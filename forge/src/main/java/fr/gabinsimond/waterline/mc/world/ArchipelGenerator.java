@@ -258,6 +258,6 @@ public final class ArchipelGenerator extends ChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> lines, RandomState random, BlockPos pos) {
         lines.add("Rise of Isles : " + world().watersAt(pos.getX(), pos.getZ())
-            .map(Isle::name).map(name -> "eaux de " + name.title()).orElse("au large"));
+            .map(isle -> "eaux de " + isle.title()).orElse("au large"));
     }
 }

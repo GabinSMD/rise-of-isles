@@ -39,7 +39,7 @@ final class Upland {
                 int x = west + column * STEP;
                 double inland = coast.inland(x, z);
                 heights[row * size + column] = inland <= 0 ? Archipelago.WATER_TOP
-                    : (float) recipe.height(inland, x, z);
+                    : (float) recipe.height(inland, x - isle.x(), z - isle.z());
             }
         });
         Rain.fall(heights, size, LOW, seed);
@@ -57,6 +57,7 @@ final class Upland {
         return Math.max(Archipelago.WATER_TOP, near + fz * (far - near));
     }
 
+    /** Les coordonnées partent du centre de l'île : au bout du monde, un {@code float} perd ses blocs. */
     private interface Recipe {
         double height(double inland, int x, int z);
     }
@@ -69,11 +70,11 @@ final class Upland {
         double radius = isle.radius();
         Noise plains = reliefs.plains();
         Noise edge = reliefs.plains();
-        return switch (isle.name().kind()) {
+        return switch (isle.kind()) {
             case VOLCAN -> {
                 Noise foot = reliefs.lowlands();
                 yield (inland, x, z) -> {
-                    double away = Math.hypot(x - isle.x(), z - isle.z()) / radius;
+                    double away = Math.hypot(x, z) / radius;
                     double down = Math.max(0, (away - Archipelago.CRATER) / 0.46);
                     double cone = down >= 1 ? 0 : (Archipelago.rim(isle) - Archipelago.SEA_LEVEL)
                         * Math.pow(1 - down, 1.9);
@@ -98,7 +99,7 @@ final class Upland {
             case CALDEIRA -> {
                 Noise crest = reliefs.lowlands();
                 yield (inland, x, z) -> {
-                    double away = Math.hypot(x - isle.x(), z - isle.z()) / radius;
+                    double away = Math.hypot(x, z) / radius;
                     double ring = smooth(Archipelago.LAKE, 0.42, away) * (1 - smooth(0.42, 0.78, away));
                     double ground = lowland(inland, radius, 8 * plains.compute(x, z));
                     // Le lac est au niveau de la mer : la rive intérieure descend jusqu'à lui.

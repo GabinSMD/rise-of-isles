@@ -1,17 +1,18 @@
 package fr.gabinsimond.waterline.core.world;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
-import java.util.concurrent.atomic.AtomicReferenceArray;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Le monde de jeu : douze îles à prendre, des îlots, et la mer entre elles. Tout vient de la graine,
- * et chaque colonne se calcule seule : le générateur du jeu et le dessinateur de cartes posent les
- * mêmes questions et reçoivent les mêmes réponses.
+ * Le monde de jeu : au milieu, douze îles à prendre ; autour, un large sans fin semé d'îles sauvages
+ * ({@link Wilds}). Tout vient de la graine, et chaque colonne se calcule seule : le générateur du jeu
+ * et le dessinateur de cartes posent les mêmes questions et reçoivent les mêmes réponses.
  */
 public final class Archipelago {
 
@@ -22,8 +23,9 @@ public final class Archipelago {
     public static final int WATER_TOP = SEA_LEVEL - 1;
 
     /**
-     * Du centre au bord du monde. À 3 blocs par seconde, la vitesse mesurée du navire d'essai, le
-     * monde se traverse en quarante minutes et l'île voisine est à quelques minutes.
+     * Du centre au bord des mers à conquérir, celles que montre la carte. À 3 blocs par
+     * seconde, la vitesse mesurée du navire d'essai, elles se traversent en quarante minutes et l'île
+     * voisine est à quelques minutes.
      */
     public static final int WORLD_RADIUS = 3300;
 
@@ -65,6 +67,24 @@ public final class Archipelago {
     /** Un rocher ou un banc de sable, sans nom et sans maître. */
     record Islet(int x, int z, int radius, boolean rocky) {}
 
+    /** Une île et son relief, calculé à la première question qu'on lui pose. */
+    private static final class Spot {
+        final Isle isle;
+        volatile Upland upland;
+
+        Spot(Isle isle) {
+            this.isle = isle;
+        }
+    }
+
+    /** Ce qui peut toucher un carré de mer : le reste du monde n'a pas à être regardé. */
+    private record Patch(List<Spot> spots, List<Islet> islets) {}
+
+    private static final int PATCH = 256;
+    private static final int PATCHES = 8192;
+    /** Le relief d'une grande île pèse trois mégaoctets : on garde celui des dernières visitées. */
+    private static final int UPLANDS = 48;
+
     private final long seed;
     private final Noise coast;
     private final Noise detail;
@@ -74,8 +94,11 @@ public final class Archipelago {
     private final Noise caveB;
     private final List<Isle> isles;
     private final List<Islet> islets;
-    private final AtomicReferenceArray<Upland> uplands =
-        new AtomicReferenceArray<>(IsleName.values().length);
+    private final List<Spot> named;
+    private final Wilds wilds;
+    private final ConcurrentHashMap<Long, Patch> patches = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Isle, Spot> found = new ConcurrentHashMap<>();
+    private final ArrayDeque<Spot> raised = new ArrayDeque<>();
 
     public Archipelago(long seed) {
         this.seed = seed;
@@ -88,13 +111,15 @@ public final class Archipelago {
         Random random = new Random(Noise.mix(seed));
         isles = List.copyOf(place(random));
         islets = List.copyOf(scatter(random));
+        named = isles.stream().map(Spot::new).toList();
+        wilds = new Wilds(seed, this);
     }
 
     public long seed() {
         return seed;
     }
 
-    /** Les douze îles, dans l'ordre de {@link IsleName}. */
+    /** Les douze îles à conquérir, dans l'ordre de {@link IsleName}. */
     public List<Isle> isles() {
         return isles;
     }
@@ -107,14 +132,61 @@ public final class Archipelago {
         return islets;
     }
 
-    /** L'île dont ce point occupe les eaux ou les terres. */
+    /** Les îles sauvages dont le centre est à moins de {@code reach} blocs d'un point, à peu près. */
+    public List<Isle> wildIsles(double x, double z, double reach) {
+        return wilds.isles(x, z, x, z, reach);
+    }
+
+    /** L'île dont ce point occupe les eaux ou les terres, sauvage ou non : voir {@link Isle#wild()}. */
     public Optional<Isle> watersAt(double x, double z) {
         for (Isle isle : isles) {
             if (isle.holds(x, z)) {
                 return Optional.of(isle);
             }
         }
-        return Optional.empty();
+        return wildIsles(x, z, Wilds.CELL).stream().filter(isle -> isle.holds(x, z)).findFirst();
+    }
+
+    private Patch patch(int x, int z) {
+        int px = Math.floorDiv(x, PATCH);
+        int pz = Math.floorDiv(z, PATCH);
+        long key = (long) px << 32 | pz & 0xFFFFFFFFL;
+        Patch known = patches.get(key);
+        if (known == null) {
+            if (patches.size() > PATCHES) {
+                patches.clear();
+                found.clear();
+            }
+            known = survey(px * PATCH, pz * PATCH);
+            patches.put(key, known);
+        }
+        return known;
+    }
+
+    private Patch survey(int west, int north) {
+        double x = west + PATCH / 2.0;
+        double z = north + PATCH / 2.0;
+        double corner = PATCH * 0.71;
+        List<Spot> spots = new ArrayList<>();
+        for (Spot spot : named) {
+            if (touches(spot.isle, x, z, corner)) {
+                spots.add(spot);
+            }
+        }
+        for (Isle isle : wilds.isles(x, z, x, z, Wilds.CELL)) {
+            if (touches(isle, x, z, corner)) {
+                spots.add(found.computeIfAbsent(isle, Spot::new));
+            }
+        }
+        List<Islet> near = new ArrayList<>(islets);
+        near.addAll(wilds.islets(x, z, x, z, 400));
+        near.removeIf(islet -> length(islet.x - x, islet.z - z) > islet.radius * 2 + 90 + corner);
+        return new Patch(List.copyOf(spots), List.copyOf(near));
+    }
+
+    /** Ses fonds, et son chenal qui va un peu plus loin. */
+    private static boolean touches(Isle isle, double x, double z, double corner) {
+        return length(x - isle.x(), z - isle.z()) <= isle.reach() + SKIRT + 60 + corner;
     }
 
     // ------------------------------------------------------------------ placer
@@ -136,7 +208,7 @@ public final class Archipelago {
             for (Isle isle : placed.values()) {
                 PortSite port = harbour(isle);
                 if (port != null) {
-                    settled.add(new Isle(isle.name(), isle.x(), isle.z(), isle.radius(), port));
+                    settled.add(isle.with(port));
                 }
             }
             if (settled.size() == placed.size()) {
@@ -155,8 +227,8 @@ public final class Archipelago {
             if (name == IsleName.BRAISE) {
                 far *= 0.35;
             }
-            Isle isle = new Isle(name, (int) Math.round(StrictMath.cos(angle) * far),
-                (int) Math.round(StrictMath.sin(angle) * far), radius, null);
+            Isle isle = Isle.named(name, (int) Math.round(StrictMath.cos(angle) * far),
+                (int) Math.round(StrictMath.sin(angle) * far), radius);
             if (fits(isle, placed)) {
                 return isle;
             }
@@ -184,10 +256,10 @@ public final class Archipelago {
     /**
      * La place du port, ou {@code null} si aucune des quatre côtes ne convient.
      *
-     * <p>Il s'ouvre vers le milieu du monde quand la côte le permet : c'est là que sont les
-     * autres.
+     * <p>Celui d'une île à conquérir s'ouvre vers le milieu du monde quand la côte le permet : c'est là
+     * que sont les autres.
      */
-    private PortSite harbour(Isle isle) {
+    PortSite harbour(Isle isle) {
         PortSite best = null;
         double bestScore = Double.NEGATIVE_INFINITY;
         for (int[] sea : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
@@ -199,11 +271,11 @@ public final class Archipelago {
             // En retrait de la côte : les deux pointes abritent la crique.
             int board = edge - 16;
             // Le terrain du port ne mord jamais sur un cratère : la côte doit en être assez loin.
-            if (isle.name().kind() == IsleKind.VOLCAN
+            if (isle.kind() == IsleKind.VOLCAN
                     && board - PortSite.FLAG - 4 < CRATER_FOOT * isle.radius() + CRATER_MARGIN) {
                 continue;
             }
-            double inward = -(isle.x() * sea[0] + isle.z() * sea[1]) / (double) CENTRES;
+            double inward = isle.wild() ? 0 : -(isle.x() * sea[0] + isle.z() * sea[1]) / (double) CENTRES;
             double score = inward + 0.5 * edge / isle.radius()
                 + 1.5 * landBehind(isle, isle.x() + sea[0] * (board - 100), isle.z() + sea[1] * (board - 100));
             if (score > bestScore) {
@@ -245,12 +317,8 @@ public final class Archipelago {
 
     private boolean isolated(Islet islet, List<Islet> others) {
         for (Isle isle : isles) {
-            if (length(islet.x - isle.x(), islet.z - isle.z()) < isle.reach() + 90) {
+            if (crowds(islet, isle)) {
                 return false;
-            }
-            double outward = isle.port().outward(islet.x, islet.z);
-            if (outward > 0 && outward < 600 && isle.port().aside(islet.x, islet.z) < 110) {
-                return false; // jamais devant la sortie d'un port
             }
         }
         for (Islet other : others) {
@@ -259,6 +327,13 @@ public final class Archipelago {
             }
         }
         return true;
+    }
+
+    /** Vrai si l'îlot gênerait l'île : trop près de sa côte, ou devant la sortie de son port. */
+    static boolean crowds(Islet islet, Isle isle) {
+        double outward = isle.port().outward(islet.x, islet.z);
+        return length(islet.x - isle.x(), islet.z - isle.z()) < isle.reach() + 90
+            || outward > 0 && outward < 600 && isle.port().aside(islet.x, islet.z) < 110;
     }
 
     // ------------------------------------------------------------------ le relief
@@ -271,7 +346,7 @@ public final class Archipelago {
         double dz = z - isle.z();
         double away = length(dx, dz) / isle.radius();
         // Une île est plus longue que large, chacune à sa façon.
-        double turn = isle.name().ordinal() * 2.4 + (seed & 1023) * 0.0061;
+        double turn = isle.salt() * 2.4 + (seed & 1023) * 0.0061;
         double along = (dx * StrictMath.cos(turn) + dz * StrictMath.sin(turn)) / isle.radius();
         double stretched = Math.sqrt(Math.max(0, 1.28 * away * away - 0.56 * along * along));
         double wide = 0.55 * isle.radius();
@@ -290,13 +365,15 @@ public final class Archipelago {
         double crater = Double.NaN;
         boolean port = false;
 
-        for (Isle isle : isles) {
+        Patch patch = patch(x, z);
+        for (Spot spot : patch.spots) {
+            Isle isle = spot.isle;
             double away = length(x - isle.x(), z - isle.z());
             if (away > isle.reach() + SKIRT) {
                 continue;
             }
             double inland = coastline(isle, x, z);
-            double local = inland >= 0 ? land(isle, inland, x, z) : seabed(isle, inland, x, z);
+            double local = inland >= 0 ? land(spot, inland, x, z) : seabed(isle, inland, x, z);
             if (local > height) {
                 height = local;
             }
@@ -304,7 +381,7 @@ public final class Archipelago {
                 shore = inland * isle.radius();
                 owner = isle;
             }
-            if (isle.name().kind() == IsleKind.VOLCAN) {
+            if (isle.kind() == IsleKind.VOLCAN) {
                 // Le cratère échappe à la pluie : son bord doit tenir la lave.
                 double rim = rim(isle);
                 double hole = away / (CRATER * isle.radius());
@@ -321,7 +398,7 @@ public final class Archipelago {
                 }
             }
         }
-        for (Islet islet : islets) {
+        for (Islet islet : patch.islets) {
             double away = length(x - islet.x, z - islet.z);
             if (away < islet.radius * 2 + 90) {
                 double inland = 1 - away / islet.radius + 0.5 * coast.fractal(x / 24.0, z / 24.0, 2);
@@ -342,14 +419,14 @@ public final class Archipelago {
             height = lerp(pad, height, SEA_LEVEL);
             port = pad > 0.8;
         }
-        for (Isle isle : isles) {
-            double basin = basinAt(isle, x, z);
+        for (Spot spot : patch.spots) {
+            double basin = basinAt(spot.isle, x, z);
             if (basin > 0) {
                 height = Math.min(height, lerp(basin, height, WATER_TOP - PORT_DEPTH));
                 port |= basin > 0.55;
             }
         }
-        if (owner != null && owner.name().kind() == IsleKind.ATOLL) {
+        if (owner != null && owner.kind() == IsleKind.ATOLL) {
             height = Math.min(height, pass(owner, x, z, height));
         }
         int top = (int) Math.floor(height + 0.5);
@@ -361,24 +438,34 @@ public final class Archipelago {
         return SEA_LEVEL + 0.27 * isle.radius();
     }
 
-    /** Le relief d'une île, calculé à la première question qu'on lui pose. */
-    private Upland upland(Isle isle) {
-        int i = isle.name().ordinal();
-        Upland known = uplands.get(i);
+    private Upland upland(Spot spot) {
+        Upland known = spot.upland;
         if (known != null) {
             return known;
         }
-        synchronized (isle) {
-            if (uplands.get(i) == null) {
-                uplands.set(i, new Upland(isle, Noise.mix(seed + 31L * i), (x, z) -> coastline(isle, x, z)));
+        synchronized (spot) {
+            if (spot.upland != null) {
+                return spot.upland;
             }
-            return uplands.get(i);
+            Isle isle = spot.isle;
+            known = new Upland(isle, Noise.mix(seed + 31L * isle.salt()), (x, z) -> coastline(isle, x, z));
+            spot.upland = known;
         }
+        if (spot.isle.wild()) {
+            synchronized (raised) {
+                raised.add(spot);
+                if (raised.size() > UPLANDS) {
+                    raised.remove().upland = null;
+                }
+            }
+        }
+        return known;
     }
 
-    private double land(Isle isle, double inland, int x, int z) {
-        double ground = upland(isle).at(x, z);
-        return switch (isle.name().kind()) {
+    private double land(Spot spot, double inland, int x, int z) {
+        Isle isle = spot.isle;
+        double ground = upland(spot).at(x, z);
+        return switch (isle.kind()) {
             case ATOLL -> inland <= LAGOON ? ground
                 : WATER_TOP - 7 * smooth(0, 0.16, inland - LAGOON) + detail.at(x / 19.0, z / 19.0);
             case AIGUILLES -> ground + smooth(0.3, 0.55, inland)
@@ -395,7 +482,7 @@ public final class Archipelago {
 
     private double seabed(Isle isle, double inland, int x, int z) {
         double off = -inland * isle.radius();
-        double steep = switch (isle.name().kind()) {
+        double steep = switch (isle.kind()) {
             case FALAISES, AIGUILLES -> 3 * smooth(0, 6, off);
             default -> 0;
         };
@@ -411,7 +498,7 @@ public final class Archipelago {
     private double town(Isle isle, int x, int z, double height) {
         double off = length(x - isle.port().flagX(), z - isle.port().flagZ());
         double calm = 1 - smooth(TOWN, TOWN + TOWN_BLEND, off + 40 * detail.at(x / 61.0, z / 61.0));
-        if (isle.name().kind() == IsleKind.VOLCAN) {
+        if (isle.kind() == IsleKind.VOLCAN) {
             // Une ville au pied du cône ne l'entame pas : le cratère se viderait.
             calm *= smooth(0.2, 0.45, length(x - isle.x(), z - isle.z()) / isle.radius());
         }
@@ -433,7 +520,7 @@ public final class Archipelago {
         }
         double pad = 1 - smooth(PAD, PAD + PAD_BLEND, off + 11 * smooth(PAD, PAD + 8, off)
             * detail.at(x / 17.0, z / 17.0));
-        if (isle.name().kind() == IsleKind.VOLCAN) {
+        if (isle.kind() == IsleKind.VOLCAN) {
             double foot = CRATER_FOOT * isle.radius();
             pad *= smooth(foot, foot + CRATER_MARGIN, length(x - isle.x(), z - isle.z()));
         }
@@ -468,7 +555,7 @@ public final class Archipelago {
 
     /** @param slope le plus grand écart de hauteur avec les quatre colonnes voisines */
     public Ground ground(Terrain here, int x, int z, int slope) {
-        IsleKind kind = here.isle() == null ? null : here.isle().name().kind();
+        IsleKind kind = here.isle() == null ? null : here.isle().kind();
         if (here.lava()) {
             return Ground.LAVE;
         }
@@ -481,8 +568,11 @@ public final class Archipelago {
         }
         if (here.port()) {
             PortSite site = here.isle().port();
-            return site.outward(x, z) >= -5 && site.aside(x, z) <= 10 ? Ground.QUAI
-                : kind == IsleKind.MARAIS ? Ground.BOUE : kind == IsleKind.DESERT ? Ground.SABLE : Ground.HERBE;
+            if (!here.isle().wild() && site.outward(x, z) >= -5 && site.aside(x, z) <= 10) {
+                return Ground.QUAI;
+            }
+            return kind == IsleKind.MARAIS ? Ground.BOUE : here.isle().flora().baked() ? Ground.SABLE
+                : here.isle().flora() == Flora.MYCELIUM ? Ground.MYCELIUM : Ground.HERBE;
         }
         if (kind == null) {
             return slope >= 4 || here.height() > SEA_LEVEL + 4 ? Ground.ROCHE : Ground.SABLE;
@@ -490,8 +580,7 @@ public final class Archipelago {
         if (slope >= (rocky(kind) ? 3 : 4)) {
             return switch (kind) {
                 case VOLCAN, CALDEIRA -> Ground.BASALTE;
-                case DESERT -> Ground.TERRE_CUITE;
-                default -> Ground.ROCHE;
+                default -> here.isle().flora().baked() ? Ground.TERRE_CUITE : Ground.ROCHE;
             };
         }
         if (beach(here) && kind != IsleKind.MARAIS) {
@@ -499,14 +588,24 @@ public final class Archipelago {
         }
         int rise = here.height() - SEA_LEVEL;
         double grain = detail.at(x / 27.0, z / 27.0);
-        return switch (kind) {
-            case MARAIS -> rise <= 0 ? Ground.BOUE : Ground.HERBE;
-            case VOLCAN -> here.height() > blackLine(here.isle(), x, z) ? Ground.BASALTE : Ground.HERBE;
-            case CALDEIRA -> grain + rise / 70.0 > 0.45 ? Ground.CENDRE : Ground.HERBE;
-            case MONTAGNE -> snowy(here, x, z) ? Ground.NEIGE : Ground.HERBE;
-            case LANDES -> grain > 0.5 ? Ground.GALETS : cover(x, z) > 0 ? Ground.PODZOL : Ground.HERBE;
-            case DESERT -> rise > 11 ? slope >= 2 ? Ground.TERRE_CUITE : Ground.SABLE_ROUGE
-                : rise <= 3 && grain > 0.15 ? Ground.SEL : Ground.SABLE;
+        if (kind == IsleKind.MARAIS && rise <= 0) {
+            return Ground.BOUE;
+        }
+        if (kind == IsleKind.CALDEIRA && grain + rise / 70.0 > 0.45) {
+            return Ground.CENDRE;
+        }
+        if (kind == IsleKind.LANDES && grain > 0.5) {
+            return Ground.GALETS;
+        }
+        return switch (clime(here, x, z)) {
+            case SOMMET -> kind == IsleKind.VOLCAN ? Ground.BASALTE
+                : here.isle().flora().baked() ? Ground.TERRE_CUITE : Ground.ROCHE;
+            case DESERT -> rise <= 3 && grain > 0.15 ? Ground.SEL : Ground.SABLE;
+            case MESA, MESA_ERODEE -> slope >= 2 ? Ground.TERRE_CUITE : Ground.SABLE_ROUGE;
+            case BOSQUET_ENNEIGE, NEIGE, PICS_GELES, PICS_ACERES, PICS_DE_GLACE -> Ground.NEIGE;
+            case COLLINES_DE_GRAVIER -> Ground.GALETS;
+            case VIEUX_EPICEAS, VIEUX_PINS -> Ground.PODZOL;
+            case CHAMPIGNONS -> Ground.MYCELIUM;
             default -> Ground.HERBE;
         };
     }
@@ -516,8 +615,28 @@ public final class Archipelago {
         return kind == IsleKind.FALAISES || kind == IsleKind.AIGUILLES || kind == IsleKind.LANDES;
     }
 
-    private boolean snowy(Terrain here, int x, int z) {
-        return here.height() > SEA_LEVEL + 0.21 * here.isle().radius() + 9 * detail.at(x / 27.0, z / 27.0);
+    /** La hauteur d'un point, en rayons d'île, brouillée pour qu'aucune limite ne soit une ligne. */
+    private double rise(Terrain here, int x, int z) {
+        return (here.height() - SEA_LEVEL - 9 * detail.at(x / 27.0, z / 27.0)) / here.isle().radius();
+    }
+
+    /** Ce qui pousse sur une pente, ou {@code null} si elle est trop basse pour changer de climat. */
+    private Clime upSlope(Terrain here, int x, int z) {
+        Isle isle = here.isle();
+        double rise = rise(here, x, z);
+        return switch (isle.kind()) {
+            case VOLCAN -> here.height() > blackLine(isle, x, z) ? Clime.SOMMET : null;
+            case AIGUILLES -> here.height() > SEA_LEVEL + 26 && !isle.flora().baked() ? Clime.SOMMET : null;
+            case DESERT -> here.height() > SEA_LEVEL + 11 ? Clime.MESA : null;
+            case MONTAGNE -> switch (isle.flora().zone()) {
+                case CHAUD -> rise > 0.24 ? Clime.SOMMET : null;
+                case GLACE -> rise > 0.24 ? Clime.PICS_GELES : rise > 0.14 ? Clime.NEIGE
+                    : rise > 0.08 ? Clime.BOSQUET_ENNEIGE : null;
+                default -> rise > 0.3 ? Clime.PICS_ACERES : rise > 0.21 ? Clime.NEIGE
+                    : rise > 0.16 ? Clime.BOSQUET_ENNEIGE : rise > 0.07 ? Clime.TAIGA : null;
+            };
+            default -> null;
+        };
     }
 
     /** L'épaisseur de la végétation, par grandes taches : 1 pour un bois, −1 pour une clairière. */
@@ -537,11 +656,11 @@ public final class Archipelago {
     }
 
     public Clime clime(Terrain here, int x, int z) {
-        IsleKind kind = here.isle() == null ? null : here.isle().name().kind();
+        IsleKind kind = here.isle() == null ? null : here.isle().kind();
         if (here.port() && here.height() < WATER_TOP) {
             return Clime.CHENAL;
         }
-        if (here.port()) {
+        if (here.port() && !here.isle().wild()) {
             // Aucun arbre ne pousse sur un rivage : le tableau et le mât restent dégagés.
             PortSite site = here.isle().port();
             if (length(x - site.x(), z - site.z()) <= 7 || length(x - site.flagX(), z - site.flagZ()) <= 7) {
@@ -549,43 +668,51 @@ public final class Archipelago {
             }
         }
         if (kind == IsleKind.MARAIS && here.height() >= WATER_TOP - 2 && here.shore() > 0) {
-            return Clime.MANGROVE;
+            return here.isle().flora().at(0);
         }
         if (here.height() < WATER_TOP) {
             if (kind == IsleKind.CALDEIRA && here.shore() > 0.5 * here.isle().radius()) {
-                return Clime.CHENAL; // un lac, sans corail
+                return here.isle().flora().zone() == Zone.GLACE ? Clime.CHENAL_GELE
+                    : Clime.CHENAL; // un lac, sans corail
             }
-            return here.depth() <= 14 ? Clime.LAGON : here.depth() <= 32 ? Clime.MER : Clime.LARGE;
+            return sea(here.depth(), x, z);
         }
         if (kind == null) {
-            return here.height() > SEA_LEVEL + 4 ? Clime.RIVAGE_ROCHEUX : Clime.RIVAGE;
+            return here.height() > SEA_LEVEL + 4 ? Clime.RIVAGE_ROCHEUX
+                : wilds.zone(x, z) == Zone.GLACE ? Clime.RIVAGE_ENNEIGE : Clime.RIVAGE;
         }
         if (beach(here)) {
-            return rocky(kind) ? Clime.RIVAGE_ROCHEUX : Clime.RIVAGE;
+            return here.isle().flora().zone() == Zone.GLACE ? Clime.RIVAGE_ENNEIGE
+                : rocky(kind) ? Clime.RIVAGE_ROCHEUX : Clime.RIVAGE;
         }
-        int cover = cover(x, z);
-        return switch (kind) {
-            case VOLCAN -> here.height() > blackLine(here.isle(), x, z) ? Clime.SOMMET
-                : cover > 0 ? Clime.JUNGLE_CLAIRE : Clime.SAVANE;
-            case FALAISES -> pick(cover, Clime.PRAIRIE, Clime.BOULEAUX, Clime.FORET);
-            case MONTAGNE -> snowy(here, x, z) ? Clime.NEIGE
-                : here.height() > SEA_LEVEL + 0.07 * here.isle().radius() ? Clime.TAIGA
-                : pick(cover, Clime.PRAIRIE, Clime.TAIGA, Clime.FORET);
-            case CALDEIRA -> pick(cover, Clime.PRAIRIE, Clime.LANDES, Clime.FORET_SOMBRE);
-            case LANDES -> pick(cover, Clime.LANDES, Clime.TAIGA, Clime.VIEUX_EPICEAS);
-            case PLAINE -> pick(cover, Clime.TOURNESOLS, Clime.PRAIRIE, Clime.BOULEAUX);
-            case JUNGLE -> pick(cover, Clime.BAMBOUS, Clime.JUNGLE, Clime.JUNGLE);
-            case COLLINES -> pick(cover, Clime.PRAIRIE, Clime.FLEURS, Clime.CERISIERS);
-            case DESERT -> here.height() > SEA_LEVEL + 11 ? Clime.MESA : Clime.DESERT;
-            case ATOLL -> Clime.JUNGLE_CLAIRE;
-            case MARAIS -> Clime.MANGROVE;
-            case AIGUILLES -> here.height() > SEA_LEVEL + 26 ? Clime.SOMMET
-                : pick(cover, Clime.LANDES, Clime.BAMBOUS, Clime.FORET_SOMBRE);
+        Clime high = upSlope(here, x, z);
+        return high != null ? high : here.isle().flora().at(cover(x, z));
+    }
+
+    /** La mer selon son climat et sa profondeur. Les glaces laissent toujours des passes. */
+    private Clime sea(int depth, int x, int z) {
+        return switch (wilds.zone(x, z)) {
+            case CHAUD -> depth <= 14 ? Clime.LAGON : depth <= 32 ? Clime.MER : Clime.LARGE;
+            case TEMPERE -> depth <= 32 ? Clime.MER_TEMPEREE : Clime.LARGE_TEMPERE;
+            case FROID -> depth <= 32 ? Clime.MER_FROIDE : Clime.LARGE_FROID;
+            case GLACE -> {
+                boolean ice = plants.at(x / 210.0, z / 210.0) > 0.3;
+                yield depth <= 32 ? ice ? Clime.BANQUISE : Clime.MER_FROIDE
+                    : ice ? Clime.LARGE_GELE : Clime.LARGE_FROID;
+            }
         };
     }
 
-    private static Clime pick(int cover, Clime open, Clime between, Clime thick) {
-        return cover > 0 ? thick : cover < 0 ? open : between;
+    /** Ce qui vit dans les grottes à cette profondeur, ou {@code null} si c'est comme à la surface. */
+    public Clime under(Terrain here, int x, int y, int z) {
+        if (y > here.height() - 12 || y > SEA_LEVEL - 8 || here.isle() == null) {
+            return null;
+        }
+        double damp = plants.at(x / 230.0 + 500, z / 230.0);
+        if (y < -8 && Math.abs(damp) < 0.07) {
+            return Clime.ABIMES;
+        }
+        return damp > 0.2 ? Clime.GROTTE_LUXURIANTE : damp < -0.2 ? Clime.GROTTE_A_CONCRETIONS : null;
     }
 
     /**
@@ -611,7 +738,7 @@ public final class Archipelago {
             return false;
         }
         double away = length(x - isle.x(), z - isle.z()) / isle.radius();
-        return switch (isle.name().kind()) {
+        return switch (isle.kind()) {
             case VOLCAN -> away < CRATER_FOOT + 0.03;
             case CALDEIRA -> away < LAKE + 0.09;
             default -> false;
@@ -620,7 +747,7 @@ public final class Archipelago {
 
     // ------------------------------------------------------------------ calcul
 
-    private static double length(double a, double b) {
+    static double length(double a, double b) {
         return Math.sqrt(a * a + b * b);
     }
 

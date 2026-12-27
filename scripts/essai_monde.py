@@ -3,9 +3,9 @@
 
 Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur y trouverait : les deux
 ports fondés, douze îles à leur place, un chenal devant chaque quai, la carte rangée avec la
-sauvegarde. Mesure aussi le temps de génération.
+sauvegarde, et au large des îles sauvages de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.7.2.jar [dossier] [--joueur]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.8.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client visite les îles et des captures sont posées dans le dossier.
 """
@@ -71,8 +71,6 @@ def trial(rcon):
     check("la graine du monde est celle de la carte", chart["graine"] == re.search(
         r"\[(-?\d+)\]", rcon("seed")).group(1))
     check("douze îles", len(chart["iles"]) == 12)
-    border = rcon("worldborder get")
-    check("le monde s'arrête au bord de la carte", str(2 * chart["rayon"]) in border.replace(",", ""), border)
     log = (HOME / "console.log").read_text(errors="replace")
     check("deux ports fondés", len(re.findall(r"archipel : (Port-Braise|Fort-Galet) fondé", log)) == 2)
     masts = {name: at.replace(",", "") for name, at in re.findall(
@@ -82,8 +80,41 @@ def trial(rcon):
     braise = isles["braise"]["port"]
     check("on arrive à Port-Braise", passed(
         rcon, f"block {braise['x']} {braise['y']} {braise['z']} waterline:port_board"))
+    wild = roam(rcon, chart["rayon"])
     if PLAYER:
         visit(rcon, isles)
+        for name, (x, z) in wild.items():
+            photograph(rcon, name, x, z, -60, 60, 125)
+
+
+# Un climat par sorte d'île sauvage qu'on ne trouve pas dans les mers à conquérir.
+FAR = ("mushroom_fields", "ice_spikes", "jagged_peaks", "swamp", "eroded_badlands", "meadow", "frozen_ocean")
+
+
+def roam(rcon, radius):
+    """Prend le large : les îles sauvages existent, et leur terrain se génère."""
+    found = {}
+    for name in FAR:
+        started = time.time()
+        answer = rcon(f"execute positioned {radius + 1500} 64 0 run locate biome minecraft:{name}")
+        spot = re.search(r"\[(-?\d+), (-?\d+), (-?\d+)\]", answer)
+        check(f"au large : {name}", bool(spot), answer)
+        if spot:
+            x, z = int(spot.group(1)), int(spot.group(3))
+            check(f"{name} : au-delà des mers à conquérir", (x * x + z * z) ** 0.5 > radius, (x, z))
+            print(f"MESURE recherche de {name} : {time.time() - started:.0f} s")
+            rate = load(rcon, x, z, 48)
+            check(f"{name} : généré assez vite", rate > 10, f"{rate:.0f}/s")
+            check(f"{name} : le bon climat", passed(rcon, f"biome {x} 64 {z} minecraft:{name}"))
+            rcon.quiet("forceload remove all")
+            found[name] = (x, z)
+    return found
+
+
+def photograph(rcon, name, x, z, dx, dz, y):
+    rcon.quiet(f"tp Essai {x + dx} {y} {z + dz} facing {x} 70 {z}")
+    time.sleep(int(os.environ.get("POSE", "12")))
+    essai.picture(f"monde-{name}")
 
 
 def visit(rcon, isles):

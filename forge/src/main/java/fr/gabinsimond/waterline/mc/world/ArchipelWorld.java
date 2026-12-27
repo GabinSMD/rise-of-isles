@@ -3,7 +3,6 @@ package fr.gabinsimond.waterline.mc.world;
 import com.mojang.serialization.Codec;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.world.Archipelago;
-import fr.gabinsimond.waterline.core.world.Chart;
 import fr.gabinsimond.waterline.core.world.ChartPrinter;
 import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.core.world.IsleName;
@@ -29,7 +28,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
-import net.minecraft.world.level.border.WorldBorder;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
@@ -66,12 +64,15 @@ public final class ArchipelWorld {
             ? Optional.of(sea.world()) : Optional.empty();
     }
 
-    /** Les douze îles, toujours dans le même ordre ; aucune dans un monde d'un autre type. */
+    /**
+     * Les douze îles à conquérir, toujours dans le même ordre ; aucune dans un monde d'un autre type.
+     * Les îles sauvages du large n'y sont pas.
+     */
     public static List<Isle> isles(MinecraftServer server) {
         return of(server).map(Archipelago::isles).orElse(List.of());
     }
 
-    /** L'île dont ce point occupe les terres ou les eaux. */
+    /** L'île dont ce point occupe les terres ou les eaux, sauvage ou non : voir {@link Isle#wild()}. */
     public static Optional<Isle> isleAt(ServerLevel level, double x, double z) {
         return level.dimension() == Level.OVERWORLD
             ? of(level.getServer()).flatMap(world -> world.watersAt(x, z)) : Optional.empty();
@@ -101,13 +102,7 @@ public final class ArchipelWorld {
     public static void onStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
         of(server).ifPresent(world -> {
-            if (found(server, Harbour.BRAISE, world.isle(IsleName.BRAISE).port())) {
-                // Monde neuf : il s'arrête où finit la carte. Plus tôt, Minecraft y remettrait la
-                // bordure par défaut ; plus tard, on écraserait le réglage d'un opérateur.
-                WorldBorder border = server.overworld().getWorldBorder();
-                border.setCenter(0, 0);
-                border.setSize(Chart.SPAN);
-            }
+            found(server, Harbour.BRAISE, world.isle(IsleName.BRAISE).port());
             found(server, Harbour.GALET, world.isle(IsleName.GALET).port());
             world.isles().forEach(isle -> raise(server, isle));
             Path folder = folder(server);
@@ -117,17 +112,15 @@ public final class ArchipelWorld {
         });
     }
 
-    /** @return faux si le port existait déjà */
-    private static boolean found(MinecraftServer server, Harbour harbour, PortSite site) {
+    private static void found(MinecraftServer server, Harbour harbour, PortSite site) {
         if (PortLedger.of(server).where(harbour).isPresent()) {
-            return false;
+            return;
         }
         ServerLevel level = server.overworld();
         BlockPos board = new BlockPos(site.x(), PortSite.Y, site.z());
         Direction sea = Direction.fromDelta(site.seaX(), 0, site.seaZ());
         clear(level, board);
         Waterline.LOGGER.info("archipel : {}", Ports.found(level, harbour, board, sea).message());
-        return true;
     }
 
     /** Dresse le mât d'une île à prendre. Les deux ports restent à tout le monde. */

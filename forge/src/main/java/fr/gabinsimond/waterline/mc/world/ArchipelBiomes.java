@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.Clime;
+import fr.gabinsimond.waterline.core.world.Terrain;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
@@ -37,6 +38,7 @@ public final class ArchipelBiomes extends BiomeSource {
     private static final class Recent {
         final long[] columns = new long[256];
         final Clime[] climes = new Clime[256];
+        final Terrain[] terrain = new Terrain[256];
         Archipelago world;
     }
 
@@ -71,6 +73,34 @@ public final class ArchipelBiomes extends BiomeSource {
             case MESA -> Biomes.BADLANDS;
             // Pas un océan : ni épave ni ruine n'y gêne les navires.
             case CHENAL -> Biomes.RIVER;
+            case CHENAL_GELE -> Biomes.FROZEN_RIVER;
+            case MER_TEMPEREE -> Biomes.OCEAN;
+            case LARGE_TEMPERE -> Biomes.DEEP_OCEAN;
+            case MER_FROIDE -> Biomes.COLD_OCEAN;
+            case LARGE_FROID -> Biomes.DEEP_COLD_OCEAN;
+            case BANQUISE -> Biomes.FROZEN_OCEAN;
+            case LARGE_GELE -> Biomes.DEEP_FROZEN_OCEAN;
+            case RIVAGE_ENNEIGE -> Biomes.SNOWY_BEACH;
+            case PLATEAU_DE_SAVANE -> Biomes.SAVANNA_PLATEAU;
+            case SAVANE_VENTEUSE -> Biomes.WINDSWEPT_SAVANNA;
+            case MESA_ERODEE -> Biomes.ERODED_BADLANDS;
+            case MESA_BOISEE -> Biomes.WOODED_BADLANDS;
+            case VIEUX_BOULEAUX -> Biomes.OLD_GROWTH_BIRCH_FOREST;
+            case ALPAGE -> Biomes.MEADOW;
+            case MARECAGE -> Biomes.SWAMP;
+            case CHAMPIGNONS -> Biomes.MUSHROOM_FIELDS;
+            case VIEUX_PINS -> Biomes.OLD_GROWTH_PINE_TAIGA;
+            case COLLINES_VENTEUSES -> Biomes.WINDSWEPT_HILLS;
+            case COLLINES_DE_GRAVIER -> Biomes.WINDSWEPT_GRAVELLY_HILLS;
+            case PLAINE_ENNEIGEE -> Biomes.SNOWY_PLAINS;
+            case TAIGA_ENNEIGEE -> Biomes.SNOWY_TAIGA;
+            case PICS_DE_GLACE -> Biomes.ICE_SPIKES;
+            case BOSQUET_ENNEIGE -> Biomes.GROVE;
+            case PICS_GELES -> Biomes.FROZEN_PEAKS;
+            case PICS_ACERES -> Biomes.JAGGED_PEAKS;
+            case GROTTE_LUXURIANTE -> Biomes.LUSH_CAVES;
+            case GROTTE_A_CONCRETIONS -> Biomes.DRIPSTONE_CAVES;
+            case ABIMES -> Biomes.DEEP_DARK;
             case LAGON -> Biomes.WARM_OCEAN;
             case MER -> Biomes.LUKEWARM_OCEAN;
             case LARGE -> Biomes.DEEP_LUKEWARM_OCEAN;
@@ -108,8 +138,10 @@ public final class ArchipelBiomes extends BiomeSource {
             int x = (quartX << 2) + 2;
             int z = (quartZ << 2) + 2;
             cache.columns[slot] = column;
-            cache.climes[slot] = current.clime(current.at(x, z), x, z);
+            cache.terrain[slot] = current.at(x, z);
+            cache.climes[slot] = current.clime(cache.terrain[slot], x, z);
         }
-        return biomes.get(cache.climes[slot]);
+        Clime under = current.under(cache.terrain[slot], (quartX << 2) + 2, quartY << 2, (quartZ << 2) + 2);
+        return biomes.get(under != null ? under : cache.climes[slot]);
     }
 }
