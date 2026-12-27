@@ -36,6 +36,13 @@ public final class HullScanner {
 
     private HullScanner() {}
 
+    /**
+     * La coque, ou {@code null} si on ne peut pas s'y fier.
+     *
+     * <p>Au réveil d'un navire, la boîte rendue par Valkyrien Skies est parfois fausse : un seul
+     * bloc pour une coque de 13 × 22 × 38. Une coque vide, ou qui se poursuit hors de sa boîte,
+     * est donc refusée : la porter reviendrait à couler un navire sain.
+     */
     public static HullSnapshot scan(ServerLevel level, ServerShip ship, double waterY) {
         AABBic aabb = ship.getShipAABB();
         if (aabb == null) {
@@ -72,7 +79,29 @@ public final class HullScanner {
                 }
             }
         }
+        if (grid.solidIndices().length == 0 || overflows(level, aabb)) {
+            return null;
+        }
         return new HullSnapshot(grid, ship.getId(), waterY);
+    }
+
+    /** Vrai si un bloc de coque touche la boîte par l'extérieur. */
+    private static boolean overflows(ServerLevel level, AABBic box) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+        for (int y = box.minY() - 1; y <= box.maxY() + 1; y++) {
+            boolean lid = y < box.minY() || y > box.maxY();
+            for (int z = box.minZ() - 1; z <= box.maxZ() + 1; z++) {
+                boolean side = lid || z < box.minZ() || z > box.maxZ();
+                // Au milieu d'une tranche, seuls les deux bouts de la rangée sont dehors.
+                int step = side ? 1 : box.maxX() - box.minX() + 2;
+                for (int x = box.minX() - 1; x <= box.maxX() + 1; x += step) {
+                    if (isHull(level, cursor.set(x, y, z))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     /**
