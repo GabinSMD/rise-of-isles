@@ -53,7 +53,8 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 ### Le monde Rise of Isles
 
 À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
-Douze îles nommées, chacune avec son visage et une crique où accoster, et la mer entre elles.
+Douze îles nommées, de 350 à 1 000 blocs de large, chacune avec son relief et sa végétation (volcan,
+montagne enneigée, plaine fleurie, désert, mangrove, atoll…), de quoi bâtir et une anse où accoster.
 Port-Braise et Fort-Galet y sont déjà fondés, à quelques minutes de voile l'un de l'autre.
 Les dix autres îles sont à prendre : leur mât attend au-dessus du port. Ni Nether ni
 End : les distances comptent. Sur un serveur : `level-type=waterline\:archipel` dans
@@ -260,7 +261,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.7.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.7.2.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -325,3 +326,6 @@ instructifs que le plan lui-même.
 
 **LGPL-3.0-or-later**, comme le déclare `mods.toml`. Le texte est dans [LICENSE](LICENSE) ; la
 LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).
+
+Le relief des îles est adapté de [ReTerraForged](https://github.com/racoonman2/ReTerraForged), sous
+licence MIT : [texte](core/src/main/resources/META-INF/LICENSE-ReTerraForged.txt).

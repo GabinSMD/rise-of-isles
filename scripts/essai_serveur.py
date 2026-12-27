@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.7.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.7.2.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -542,8 +542,13 @@ def gunnery(rcon):
         check("le coup part", "FOUL" in rcon(f"data get block {gun} etape"))
         ready = number(r"data: (\d+)L", rcon(f"data get block {gun} pret"))
         check("la pièce doit refroidir", ready is not None and ready > gametime(rcon), ready)
-        time.sleep(2)
-        check("la cible est touchée", mass(rcon, target) < whole)
+        # Sur une machine chargée, le boulet met plusieurs secondes à arriver et la masse à suivre.
+        for _ in range(10):
+            time.sleep(1)
+            hit = mass(rcon, target)
+            if hit < whole:
+                break
+        check("la cible est touchée", hit < whole, f"{whole} puis {hit} kg")
         cannon(rcon, gun)
         # Sur une machine lente, recharger dure plus que refroidir : on repart d'une pièce chaude.
         ready = int(gametime(rcon)) + 200
@@ -557,10 +562,11 @@ def gunnery(rcon):
         check("puis elle tire de nouveau", "FOUL" in rcon(f"data get block {gun} etape"))
         rcon("ride Essai dismount")
         pumping(rcon, ship, (x, y, z))
-    # La cible flotte à 13 blocs à l'est de l'axe. Des coups à la flottaison, dans ses deux cales.
-    for side in (-6.5, -8.5, -13.5, -15.5):
-        for _ in range(2):
-            rcon(f"naval fire 409.0 120.3 {side} 413.0 120.1 {side} 3")
+    # La coque de la cible va de 413 à 422. Des coups droits vers le bas, à travers le pont puis le fond
+    # de ses deux cales. Au ras de la flottaison, un centimètre de tirant d'eau décidait du naufrage.
+    for x in (416.0, 419.0):
+        for side in (-8.5, -13.5):
+            rcon(f"naval fire {x} 124.5 {side} {x} 118.0 {side} 3")
             time.sleep(1)
     time.sleep(10)
     hit = rcon(f"naval debug {target}")
