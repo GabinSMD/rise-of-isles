@@ -382,7 +382,9 @@ public final class Ports {
         if (arrived && c.kind() != ContractKind.COURRIER) {
             ready += Goods.aboard(player.serverLevel(), board, c).size();
         }
-        String text = arrived
+        String text = arrived && ready == 0 && c.kind() == ContractKind.CARGAISON
+            ? "Amenez le navire à moins de " + (int) Goods.DOCKSIDE + " blocs du tableau."
+            : arrived
             ? "Prêt à livrer : " + Math.min(ready, c.missing()) + " sur " + c.missing() + "."
             : "À livrer à " + c.to().title() + ".";
         return new BoardView.Sheet(c.title(), text, "Livré " + c.delivered() + "/" + c.quantity(),

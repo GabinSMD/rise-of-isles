@@ -35,11 +35,11 @@ pas tout perdre à la première brèche. Une coque pleine coule.
 
 | Bloc | Recette | Usage |
 |---|---|---|
-| **Barre** | une vergue entourée de 4 planches, en croix | Clic droit : assemble tout ce qui la touche. Accroupi + clic droit : rend le navire au monde |
+| **Barre** | une vergue entourée de 4 planches, en croix | Clic droit : assemble tout ce qui la touche, puis s'assoit derrière la roue. Les touches gauche et droite tournent, un cran par pression, et la barre reste où on la laisse. Accroupi + clic droit : rend le navire au monde. Garder libre le bloc à l'arrière (au sud à la construction) |
 | **Mât** ×3 | 3 planches en colonne | Porte la vergue |
 | **Vergue** ×3 | 3 planches en ligne | Clic droit : hisse ou affale la toile suspendue dessous |
 | **Voile** ×6 | 6 laines, sur deux lignes de trois | À suspendre sous une vergue, 8 blocs au plus. La laine seule marche aussi, deux fois moins bien |
-| **Gouvernail** | 2 planches et un lingot de fer, en colonne | Clic droit : tribord. Accroupi + clic droit : bâbord. Sans vitesse, il ne fait rien |
+| **Gouvernail** | 2 planches et un lingot de fer, en colonne | Se mène depuis la barre, ou d'un clic droit : tribord, accroupi : bâbord. Sans vitesse, il ne fait rien |
 | **Ancre** | 6 lingots de fer : `I I`, `III`, ` I ` | Clic droit : mouille ou relève |
 
 Le navire avance vers le **nord de sa construction**. Tout est dans l'onglet créatif **Waterline**.
