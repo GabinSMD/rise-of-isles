@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Essai du monde Rise of Isles sur un vrai serveur Forge.
+
+Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur y trouverait : les deux
+ports fondés, douze îles à leur place, un chenal devant chaque quai, la carte rangée avec la
+sauvegarde. Mesure aussi le temps de génération.
+
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.5.2.jar [dossier] [--joueur]
+
+Avec --joueur, un vrai client visite les îles et des captures sont posées dans le dossier.
+"""
+import json, os, re, signal, subprocess, sys, time
+
+import essai_serveur as essai
+from essai_serveur import HOME, PLAYER, check
+
+SEED = os.environ.get("GRAINE", "2017")
+
+
+def passed(rcon, test):
+    return "passed" in rcon.quiet(f"execute if {test}")
+
+
+def load(rcon, x, z, reach):
+    """Génère un carré autour d'un point et rend le nombre de tronçons par seconde."""
+    started = time.time()
+    rcon.quiet(f"forceload add {x - reach} {z - reach} {x + reach} {z + reach}")
+    corners = [(x + a * reach, z + b * reach) for a in (-1, 1) for b in (-1, 1)]
+    while not all(passed(rcon, f"loaded {a} 64 {b}") for a, b in corners):
+        if time.time() - started > 180:
+            check("génération en moins de trois minutes", False)
+            break
+        time.sleep(0.2)
+    return (2 * reach // 16 + 1) ** 2 / (time.time() - started)
+
+
+def look(rcon, isles, masts):
+    rates = []
+    for isle in isles:
+        port = isle["port"]
+        rates.append(load(rcon, port["x"], port["z"], 48))
+        x, y, z = port["x"], port["y"], port["z"]
+        founded = isle["id"] in ("braise", "galet")
+        check(f"{isle['nom']} : {'un tableau' if founded else 'pas de tableau'}",
+              passed(rcon, f"block {x} {y} {z} waterline:port_board") == founded)
+        if not founded:
+            check(f"{isle['nom']} : un mât libre", isle["nom"] in masts and passed(
+                rcon, f"block {masts[isle['nom']]} waterline:flag_mast[flag=none]"))
+        # Le quai est ferme, et rien n'a poussé à hauteur d'homme devant le tableau.
+        check(f"{isle['nom']} : sol du port", not passed(rcon, f"block {x} {y - 1} {z} minecraft:air")
+              and not passed(rcon, f"block {x} {y - 1} {z} minecraft:water"))
+        sea = [(dx, dz) for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1))
+               if passed(rcon, f"block {x + 12 * dx} 62 {z + 12 * dz} minecraft:water")
+               and passed(rcon, f"block {x + 12 * dx} 55 {z + 12 * dz} minecraft:water")]
+        check(f"{isle['nom']} : de l'eau profonde à quai", len(sea) >= 1, sea)
+        rcon.quiet("forceload remove all")
+    rate = sum(rates) / len(rates)
+    print(f"MESURE génération : {rate:.0f} tronçons par seconde en moyenne, {min(rates):.0f} au pire")
+    check("génération assez rapide pour naviguer", rate > 10, f"{rate:.0f}/s")
+    return {isle["id"]: isle for isle in isles}
+
+
+def trial(rcon):
+    folder = HOME / "world/carte"
+    for _ in range(60):
+        if (folder / "iles.json").exists():
+            break
+        time.sleep(1)
+    check("la carte est rangée avec la sauvegarde", (folder / "carte.png").exists())
+    chart = json.loads((folder / "iles.json").read_text())
+    check("la graine du monde est celle de la carte", chart["graine"] == re.search(
+        r"\[(-?\d+)\]", rcon("seed")).group(1))
+    check("douze îles", len(chart["iles"]) == 12)
+    border = rcon("worldborder get")
+    check("le monde s'arrête au bord de la carte", str(2 * chart["rayon"]) in border.replace(",", ""), border)
+    log = (HOME / "console.log").read_text(errors="replace")
+    check("deux ports fondés", len(re.findall(r"archipel : (Port-Braise|Fort-Galet) fondé", log)) == 2)
+    masts = {name: at.replace(",", "") for name, at in re.findall(
+        r"archipel : (.+) est à prendre : mât en (-?\d+, -?\d+, -?\d+)", log)}
+    check("dix îles à prendre", len(masts) == 10, sorted(masts))
+    isles = look(rcon, chart["iles"], masts)
+    braise = isles["braise"]["port"]
+    check("on arrive à Port-Braise", passed(
+        rcon, f"block {braise['x']} {braise['y']} {braise['z']} waterline:port_board"))
+    if PLAYER:
+        visit(rcon, isles)
+
+
+def visit(rcon, isles):
+    here = rcon("data get entity Essai Pos")
+    at = [float(v) for v in re.findall(r"(-?[\d.]+)d", here)]
+    port = isles["braise"]["port"]
+    check("le joueur apparaît sur le quai", abs(at[0] - port["x"]) < 30 and abs(at[2] - port["z"]) < 30, here)
+    essai.picture("monde-0-arrivee")
+    rcon("gamemode spectator Essai")
+    subprocess.run(["xdotool", "key", "F1"], check=False)
+    for isle in isles.values():
+        off = isle["rayon"] * 1.5
+        # De trois quarts, depuis le côté du port.
+        dx, dz = isle["port"]["x"] - isle["x"], isle["port"]["z"] - isle["z"]
+        ux, uz = (1 if dx > 5 else -1 if dx < -5 else 0.6), (1 if dz > 5 else -1 if dz < -5 else 0.6)
+        x, z = isle["x"] + ux * off, isle["z"] + uz * off
+        rcon.quiet(f"tp Essai {x:.0f} 135 {z:.0f} facing {isle['x']} 70 {isle['z']}")
+        time.sleep(int(os.environ.get("POSE", "12")))
+        essai.picture(f"monde-{isle['id']}")
+
+
+def main():
+    essai.install()
+    properties = HOME / "server.properties"
+    properties.write_text(properties.read_text()
+                          .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
+                          .replace("generate-structures=false", "generate-structures=true")
+                          + f"view-distance={os.environ.get('VUE', '10')}\n")
+    client = None
+    log = open(HOME / "console.log", "w")
+    server = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=HOME, stdout=log,
+                              stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
+    try:
+        started = time.time()
+        while "Done (" not in (HOME / "console.log").read_text(errors="replace"):
+            if server.poll() is not None or time.time() - started > 300:
+                sys.exit("le serveur n'a pas démarré :\n"
+                         + (HOME / "console.log").read_text(errors="replace")[-4000:])
+            time.sleep(1)
+        time.sleep(2)
+        rcon = essai.Rcon()
+        if PLAYER:
+            client = essai.join(rcon)
+        trial(rcon)
+        check("le serveur tourne toujours", server.poll() is None)
+    finally:
+        if client:
+            os.killpg(client.pid, signal.SIGTERM)
+        if server.poll() is None:
+            server.communicate("stop\n", timeout=90)
+        text = (HOME / "console.log").read_text(errors="replace")
+        errors = [l for l in text.splitlines() if "ERROR" in l or "aterline" in l and "xception" in l]
+        print("\n".join(["--- erreurs du journal"] + errors[-30:] + ["--- fin du journal"]))
+    print(f"{len(essai.failures)} échec(s)" + "".join(f"\n - {f}" for f in essai.failures))
+    sys.exit(bool(essai.failures))
+
+
+if __name__ == "__main__":
+    main()

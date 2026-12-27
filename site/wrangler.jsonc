@@ -1,0 +1,8 @@
+{
+  // Site statique du serveur. Aucune construction : `public/` est servi tel quel.
+  "name": "rise-of-isles",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public" },
+  "workers_dev": false,
+  "routes": [{ "pattern": "riseofisles.gabin-simond.fr", "custom_domain": true }]
+}

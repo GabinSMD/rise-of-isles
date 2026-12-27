@@ -1,0 +1,327 @@
+# Waterline
+
+Mod Minecraft de **combat naval** : on construit son bateau en blocs, un boulet perce la coque
+sous la ligne de flottaison, l'eau entre compartiment par compartiment, le navire gîte et
+finit par sombrer avec son équipage.
+
+> **Où en est-on ?** Les cales se remplissent pour de vrai. Les voiles et le gouvernail marchent
+> dans l'essai automatique, et attendent comme l'ancre leur premier essai par un joueur. Deux ports
+> proposent trois contrats, achètent et vendent trois marchandises. Les canons tirent, la pompe vide
+> les cales, un naufrage s'annonce à tous, et des îles se prennent, se défendent et se couronnent.
+
+## Jouer en solo
+
+Il faut Minecraft Java **1.20.1** et le lanceur officiel.
+
+1. Installer [Forge 1.20.1, version 47.4.2](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.20.1.html),
+   puis lancer le jeu une fois avec le profil Forge, et le quitter.
+2. Mettre trois fichiers dans le dossier `mods` de Minecraft (`%appdata%\.minecraft\mods` sous
+   Windows, `~/Library/Application Support/minecraft/mods` sous macOS, `~/.minecraft/mods` sous
+   Linux) :
+   - `waterline-forge-….jar`, depuis les [versions publiées](https://github.com/GabinSMD/rise-of-isles/releases) ;
+   - [Valkyrien Skies 2.4.11 pour Forge](https://cdn.modrinth.com/data/V5ujR2yw/versions/pOkdwuUh/valkyrienskies-120-2.4.11.jar) ;
+   - [Kotlin for Forge 4.12.0](https://cdn.modrinth.com/data/ordsPcFz/versions/Zsh14XeQ/kotlinforforge-4.12.0-all.jar).
+3. Relancer le profil Forge et créer un monde **créatif, superplat, commandes autorisées**.
+4. Pour un premier navire tout prêt : monter à une quinzaine de blocs au-dessus du sol, se poser
+   sur un bloc, regarder vers le nord et taper `/naval testhull rigged`. La commande **remplace le
+   terrain** devant soi, sur 51 blocs de large et 114 de long.
+
+Ne pas installer Eureka : il redresse les navires, et empêcherait Waterline de les faire gîter.
+
+### Bâtir et mener son navire
+
+Une coque qui flotte est un **volume d'air fermé** : il lui faut un pont, et des cloisons pour ne
+pas tout perdre à la première brèche. Une coque pleine coule.
+
+| Bloc | Recette | Usage |
+|---|---|---|
+| **Barre** | une vergue entourée de 4 planches, en croix | Clic droit : assemble tout ce qui la touche. Accroupi + clic droit : rend le navire au monde |
+| **Mât** ×3 | 3 planches en colonne | Porte la vergue |
+| **Vergue** ×3 | 3 planches en ligne | Clic droit : hisse ou affale la toile suspendue dessous |
+| **Voile** ×6 | 6 laines, sur deux lignes de trois | À suspendre sous une vergue, 8 blocs au plus. La laine seule marche aussi, deux fois moins bien |
+| **Gouvernail** | 2 planches et un lingot de fer, en colonne | Clic droit : tribord. Accroupi + clic droit : bâbord. Sans vitesse, il ne fait rien |
+| **Ancre** | 6 lingots de fer : `I I`, `III`, ` I ` | Clic droit : mouille ou relève |
+
+Le navire avance vers le **nord de sa construction**. Tout est dans l'onglet créatif **Waterline**.
+
+Arrêtent l'eau : planches, blocs pleins, escaliers, dalles, portes et trappes **fermées**. La
+laissent passer : torches, tapis, vitres, barrières, portes ouvertes.
+
+Pour désassembler, le navire doit être droit et tourné face au nord, à l'est, au sud ou à l'ouest,
+à 10° près.
+
+### Le monde Rise of Isles
+
+À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
+Douze îles nommées, chacune avec son visage et une crique où accoster, et la mer entre elles.
+Port-Braise et Fort-Galet y sont déjà fondés, à quelques minutes de voile l'un de l'autre.
+Les dix autres îles sont à prendre : leur mât attend au-dessus du port. Ni Nether ni
+End : les distances comptent. Sur un serveur : `level-type=waterline\:archipel` dans
+`server.properties`, avant le premier démarrage.
+
+La carte est écrite dans le dossier `carte` de la sauvegarde. Pour voir celle d'une graine sans lancer
+le jeu :
+
+```bash
+./gradlew :core:carte --args="2017 /tmp/carte"
+```
+
+### Ports et contrats
+
+Pour essayer tout de suite : `/naval testhull ports`, comme au point 4 ci-dessus. La commande pose
+en plus **Port-Braise** derrière le quai et **Fort-Galet** à l'autre bout du bassin. Ailleurs, un
+opérateur fonde un port sur n'importe quel rivage, tourné vers la mer, avec `/naval port braise` et
+`/naval port galet`. Refaire la commande déménage le port.
+
+Clic droit sur le tableau : trois contrats y sont toujours affichés. On en prend un à la fois, rien
+n'expire, et y renoncer ne coûte rien.
+
+| Contrat | À faire | Payé |
+|---|---|---|
+| **Courrier** | Porter 3 à 5 lettres à l'autre port, comme on veut | 20 doublons, plus 4 par 100 blocs |
+| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 24 blocs du tableau d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
+| **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
+
+`/contrat`, ouverte à tous, redit le contrat en cours et le cap à suivre. `/contrat abandonner` y
+renonce depuis la mer. Les doublons sont des objets : ils se transportent et se perdent.
+
+### Comptoir
+
+Bouton **Comptoir** du tableau. Un port vend ce qu'il produit et achète le reste : il faut traverser.
+
+| Marchandise | S'achète à | Se vend à | Prix courant, à la caisse |
+|---|---|---|---|
+| **Sucre** | Port-Braise | Fort-Galet | 12, puis 22 |
+| **Fer** | Port-Braise | Fort-Galet | 18, puis 32 |
+| **Bois d'œuvre** | Fort-Galet | Port-Braise | 14, puis 25 |
+
+- Chaque caisse achetée fait monter le prix de 3 %, chaque caisse vendue le fait baisser d'autant. Il
+  revient à la normale en quelques heures de jeu.
+- On vend ce qui est **posé à bord** de son navire ou de celui de son équipage, à quai. Une caisse
+  appartient à qui l'a : volée au large, elle se vend.
+- Le port vend aussi planches, voiles, fer, vivres et armes. Le canot est offert.
+
+`/comptoir acheter`, `vendre` et `prendre` font la même chose au clavier, devant le tableau.
+
+### Canon, pompe et naufrage
+
+Pour essayer tout de suite : `/naval testhull canons` lance un navire armé, une cible par son
+travers, et vous donne de quoi tirer.
+
+| Objet | Recette | Au comptoir |
+|---|---|---|
+| **Canon** | 1 bloc de fer et 2 lingots au-dessus de 3 planches | 40 doublons |
+| **Gargousse** ×2 | papier et poudre à canon | 6 les huit |
+| **Boulet** ×2 | 1 lingot de fer | 6 les huit |
+| **Pompe** | 2 lingots de fer entourés de 7 planches | 10 doublons |
+
+1. Clic droit sur la pièce avec une à trois **gargousses** (plus loin, plus fort), puis un **boulet**.
+2. Clic droit **main vide** : on s'assoit derrière. La vue suit le roulis du pont.
+3. **Clic gauche** : feu. On ne pointe que de 15° de chaque côté, de −5° à +20°.
+4. Clic droit main vide pour nettoyer, puis on recharge sans se lever. Onze secondes entre deux coups.
+
+- Un boulet ne casse que des **navires**. Les îles, les quais et les navires à quai ne craignent rien,
+  et on ne tire pas depuis un port.
+- L'eau arrête les boulets : on coule un navire en le touchant **à la flottaison**.
+- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt.
+- Quand toutes ses cales sont sous l'eau, le navire est perdu. Le naufrage est annoncé à tous, avec le
+  nom de qui l'a coulé, et l'épave n'a plus de maître : sa cargaison est à qui plonge la chercher.
+
+### Îles et couronne
+
+L'équipage qui tient le plus d'îles porte la couronne. `/couronne` montre la carte et le classement.
+
+- **Île libre** : clic droit sur son mât, puis **Hisser**. Elle est à votre équipage.
+- **Île tenue** : hisser commence un **blocus**. Gardez dix minutes un navire dans ses eaux, plus
+  nombreux que les défenseurs, et la **bataille** est annoncée : le soir même à 21 h, ou le lendemain si
+  c'est dans moins de deux heures.
+- **Bataille** : tenez seuls le pied du mât deux minutes, en vingt minutes au plus. Amener plus de
+  navires que le camp d'en face fait perdre le droit d'y compter.
+- **On n'attaque pas des absents.** Si les défenseurs manquent le rendez-vous, il est remis d'un jour,
+  une fois. Après une bataille, l'île a un jour de trêve.
+- Une île rapporte 10 doublons par jour et en garde trois jours. Au-delà de **quatre îles**, il faut
+  livrer 4 caisses de marchandise par semaine et par île, posées à bord d'un navire dans leurs eaux.
+  Sinon, la dernière prise se perd.
+- À partir de **cinq îles**, le meneur est une cible : une prime tombe sur ses navires, et les autres
+  équipages peuvent s'allier contre lui en rejoignant un blocus.
+- Une **saison** dure huit semaines. À la fin, le roi est couronné, son nom est gardé, et toutes les îles
+  se libèrent. Le meneur proclame une loi par semaine : `/couronne loi <texte>`.
+
+Toutes ces valeurs se règlent dans `serverconfig/waterline-server.toml`, dans le dossier du monde.
+
+### Équipages
+
+`/equipage fonder <nom>`, puis `inviter`, `rejoindre`, `quitter`, `debarquer`. Huit marins au plus. Le
+nom s'affiche devant celui du joueur, et deux membres d'un même bord ne se blessent pas.
+
+Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À quai, personne d'autre que
+votre équipage ne peut y toucher, et le quai lui-même ne se démonte pas. Au large, tout est permis. Un
+opérateur n'est jamais arrêté par ces protections.
+
+### Le lien avec le site, le launcher et Discord
+
+Un petit service, la [capitainerie](capitainerie/README.md), relie les outils et porte le panel
+d'administration. Le serveur s'y branche par `config/waterline-common.toml` ; sans réglage, la
+liaison est éteinte et rien ne change en jeu. `/lier`, ouverte à tous, donne le code qui relie son
+compte Minecraft au site ou à Discord.
+
+### Commandes
+
+Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
+`<id>` est le numéro donné à l'assemblage.
+
+| Commande | Effet |
+|---|---|
+| `/naval testhull rigged` | Creuse un bassin et y lance un navire gréé. **Remplace le terrain** |
+| `/naval testhull ports` | La même chose, avec un port à chaque bout. **Remplace le terrain** |
+| `/naval testhull canons` | Un navire armé et une cible à couler. **Remplace le terrain** |
+| `/naval fire <de> <vers> <gargousses>` | Tire un boulet sans canon, d'une position à une autre |
+| `/naval port braise` ou `galet` | Fonde le port aux pieds du joueur, ou le déménage |
+| `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
+| `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
+| `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
+| `/naval testhull` | Petite coque sans voile, posée presque au fond |
+| `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
+| `/naval breach <id>` | Perce la première cale |
+| `/naval disassemble <id>` | Rend le navire au monde |
+| `/naval scuttle <id>` | Supprime le navire et ses blocs |
+
+## Pourquoi ce mod existe
+
+L'écosystème Valkyrien Skies sait déjà faire naviguer une structure de blocs et lui accrocher
+des canons. **Aucun de ces mods n'a de modèle de dégâts naval** : chez VS2 comme chez Eureka,
+un navire troué flotte exactement aussi bien qu'un navire intact.
+
+C'est le trou que Waterline remplit, et c'est son seul argument d'existence.
+
+## État — 2026-12-27
+
+**682 tests verts** (644 pour le cœur et le launcher, 12 pour la couche Minecraft, 26 pour la
+capitainerie), et
+l'inondation fonctionne pour de bon sur le serveur. Une coque percée sous la flottaison se
+remplit, sa cloison étanche tient, la poussée tombe de 26 % et le centre de carène se déporte
+de 1,12 m — le tout mesuré en jeu, pas simulé en test.
+
+Ce qui n'a **pas encore** été vu tient en une phrase : **tout ce qui demande un navire flottant
+librement**. Les coques d'essai reposent sur le fond, et un navire posé ne gîte pas, n'avance
+pas et n'obéit pas à la barre. Restent donc à voir la gîte, la nage dans l'eau de cale et son
+horizontalité, et la navigation à la voile.
+
+| Jalon | État |
+|---|---|
+| **1 — `naval-core`** | ✅ 80 tests. Compartiments, brèches, inondation, flottabilité |
+| **2 — Liaison VS2** | ✅ **validé en jeu.** Inondation, cloisons, hydrostatique |
+| **3 — `bilge_water`** | ✅ 13 tests. Blocs d'eau réels dans la cale, peinture différentielle |
+| **Launcher L1 — cœur pur** | ✅ 65 tests. Manifeste signé, réconciliation, ligne de commande |
+| **Launcher L2 — installation** | ✅ 61 tests. Produit un `.minecraft` complet et jouable |
+| **Launcher L3 — fenêtre** | 🚧 installe, met à jour et passe la main au lanceur Minecraft. Session Microsoft et installeurs `.dmg`, `.msi`, `.deb` à faire |
+| **4 — Navigation** | 🚧 11 tâches sur 12. Voilure, barre, gouvernail, ancre. **Essai en jeu à faire**, avec `/naval testhull rigged` |
+| **5 — Artillerie** | 🚧 cœur pur : 69 tests. Pièce, cycle, pointage, balistique, pénétration. **En jeu** : canon, pompe et naufrage, essayés par un vrai client. Un seul calibre |
+| 6 — contre-jeu | à venir |
+| **Archipel** | 🚧 type de monde, douze îles, carte. Vérifié sur un vrai serveur, essai par un joueur à faire |
+| **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
+| **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
+| **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
+
+## Cible technique
+
+Minecraft **1.20.1** + **Forge 47.4.2**, avec **Valkyrien Skies 2.4.11** et **Kotlin for
+Forge 4.12.0** en dépendances — sans Eureka, dont le correcteur anti-gîte contredit
+frontalement le modèle.
+
+## Architecture
+
+Quatre modules Gradle, séparés par des frontières strictes, et la capitainerie à côté.
+
+- **`core`** — Java pur, **zéro import** Minecraft, Forge, VS2 ou JOML, vérifié par un test.
+  Toute la physique navale, prouvée en JUnit sans lancer le jeu. C'est aussi l'assurance-vie
+  du projet : si VS2 casse, le modèle survit intact.
+- **`forge`** — la couche Minecraft : l'attachment branché sur `physTick`, le mixin qui
+  intercepte la destruction de blocs, la commande de diagnostic.
+- **`launcher`** — Kotlin. Installe et met à jour le pack chez les joueurs. Il n'importe
+  **jamais** de code d'interface graphique, pour que remplacer sa peau ne coûte pas son
+  squelette.
+- **`launcher-ui`** — la fenêtre du launcher, en Compose. Elle dépend de `launcher`, jamais
+  l'inverse.
+
+## Démarrer
+
+```bash
+export JAVA_HOME=/usr/local/opt/openjdk@17   # macOS avec Homebrew
+./gradlew test                                # les 644 tests du cœur et du launcher
+```
+
+Le module `core` ne demande qu'un JDK 17 — ni Minecraft, ni Forge. Le module `forge` télécharge
+et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 Go.
+
+> **Gradle 8.1.1 est imposé**, pas choisi : ForgeGradle 6 échoue sous Gradle ≥ 8.6 sur
+> `DefaultToolchainSpec`. C'est la version du MDK Forge 1.20.1.
+
+### Essayer le jar sur un vrai serveur
+
+```bash
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.7.0.jar
+```
+
+Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
+ne le ralentit pas. Avec `--joueur`, comme la CI à chaque PR, un vrai client rejoint le serveur, puis
+lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit être libre.
+
+`scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
+chenaux, carte et temps de génération.
+
+### Ouvrir la fenêtre du launcher
+
+```bash
+./gradlew :launcher-ui:run                               # depuis le dépôt
+./gradlew :launcher-ui:jarUnique -Pcible=macos-x64       # un seul jar, à lancer avec java -jar
+```
+
+L'adresse du pack se donne à la construction, avec `-PpackUrl=https://…/manifest.json` ou une ligne
+`packUrl=…` dans `~/.gradle/gradle.properties`. Sans elle, la fenêtre s'ouvre et dit que le serveur
+est injoignable.
+
+Cibles : `macos-x64`, `macos-arm64`, `windows-x64`, `linux-x64`, `linux-arm64`. Il faut Java 17 et le
+lanceur Minecraft, déjà ouvert une fois. « Prendre la mer » pose Forge et les mods, ajoute
+l'installation **Rise of Isles** au lanceur Minecraft et l'ouvre ; il reste à cliquer sur Jouer. Le jeu
+vit dans son propre dossier, les mondes et les mods habituels n'y sont pas mêlés. Ce que dit la
+fenêtre dans chaque cas : `./gradlew :launcher-ui:test`, puis `launcher-ui/build/apercus/`.
+
+### Installer un client en ligne de commande
+
+```bash
+./gradlew :launcher:install \
+  --args="https://pack.example.org/files/manifest.json ~/waterline-client"
+```
+
+Télécharge Minecraft, ses ressources, pose Forge et les mods aux versions exactes du serveur.
+Le manifeste est signé en ed25519 et vérifié avant toute écriture. Relancée, la commande ne
+retélécharge rien. Elle demande Java 17 et **ne lance pas le jeu** : dans le lanceur officiel,
+créer une installation Forge 1.20.1 dont le répertoire est `~/waterline-client`.
+
+`pack.example.org` tient la place de l'adresse du pack, qui n'est pas publique : le serveur de test
+n'est ouvert qu'à son équipe.
+
+## Documentation
+
+| Document | Contenu |
+|---|---|
+| [Feuille de route de l'écosystème](docs/superpowers/specs/2026-08-08-ecosysteme-pirate-roadmap.md) | L'ambition, 5 phases à portes |
+| [Spec Waterline](docs/superpowers/specs/2026-08-08-waterline-design.md) | Compartiments, inondation, artillerie, gréement |
+| [Spec du launcher](docs/superpowers/specs/2026-08-09-launcher-design.md) | Manifeste, réconciliation, authentification |
+| [Spec serveur RP](docs/superpowers/specs/2026-08-08-serveur-rp-pirate-design.md) | Factions, îles, blocus |
+| [L'archipel](docs/superpowers/specs/2026-12-27-archipel.md) | Le monde de jeu, ses règles, la carte pour les autres outils |
+| [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
+| [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
+| [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
+| [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
+| [Publication du manifeste](infra/manifest/README.md) | Estampiller, signer, publier |
+
+Les plans d'implémentation vivent dans [`docs/superpowers/plans/`](docs/superpowers/plans/).
+Chacun consigne en fin de fichier les écarts constatés à l'exécution — ils sont souvent plus
+instructifs que le plan lui-même.
+
+## Licence
+
+**LGPL-3.0-or-later**, comme le déclare `mods.toml`. Le texte est dans [LICENSE](LICENSE) ; la
+LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).

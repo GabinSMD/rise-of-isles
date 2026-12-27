@@ -1,0 +1,19 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        maven { name = 'MinecraftForge'; url = 'https://maven.minecraftforge.net/' }
+        maven { name = 'ValkyrienSkies'; url = 'https://maven.valkyrienskies.org' }
+    }
+}
+
+rootProject.name = 'waterline'
+include 'core'
+include 'launcher'
+include 'launcher-ui'
+// La couche Minecraft est exclue quand WATERLINE_SANS_FORGE est pose : le job CI
+// `coeur` tourne sur le runner Forgejo (4 Go de RAM au total), ou le seul
+// fait de CONFIGURER le module appliquerait ForgeGradle et ses telechargements.
+// core et launcher ne dependent pas de forge : rien d'autre ne change.
+if (!System.getenv('WATERLINE_SANS_FORGE')) {
+    include 'forge'
+}

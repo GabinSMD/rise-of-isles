@@ -1,0 +1,112 @@
+package fr.gabinsimond.waterline.launcher.official
+
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Instant
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class OfficialLauncherTest {
+
+    private val existing = """{"profiles":{"mien":{"name":"À moi","type":"custom"}},"settings":{"locale":"fr"},"version":3}"""
+
+    private fun profile(dir: Path, forge: String = "47.4.2") = GameProfile(
+        "Rise of Isles", "1.20.1-forge-$forge", dir.resolve("jeu"), listOf("-Xmx4G", "-XX:+UseG1GC"), "Grass")
+
+    private fun read(file: Path) = Json.parseToJsonElement(Files.readString(file)).jsonObject
+
+    @Test
+    fun `adds one installation and leaves the rest alone`(@TempDir dir: Path) {
+        val file = dir.resolve("launcher_profiles.json")
+        Files.writeString(file, existing)
+        OfficialLauncher(dir, emptyList()).writeProfile(profile(dir), Instant.EPOCH)
+
+        val before = Json.parseToJsonElement(existing).jsonObject
+        val after = read(file)
+        assertEquals(before["settings"], after["settings"])
+        assertEquals(before["version"], after["version"])
+        val profiles = after["profiles"]!!.jsonObject
+        assertEquals(before["profiles"]!!.jsonObject["mien"], profiles["mien"])
+        val ours = profiles[OfficialLauncher.PROFILE_KEY]!!.jsonObject
+        assertEquals("1.20.1-forge-47.4.2", ours["lastVersionId"]!!.jsonPrimitive.content)
+        assertEquals("-Xmx4G -XX:+UseG1GC", ours["javaArgs"]!!.jsonPrimitive.content)
+        assertEquals("1970-01-01T00:00:00Z", ours["lastUsed"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `keeps the memory the player chose and follows the pack version`(@TempDir dir: Path) {
+        val file = dir.resolve("launcher_profiles.json")
+        Files.writeString(file, """{"profiles":{"rise-of-isles":{"javaArgs":"-Xmx8G","lastVersionId":"vieux"}}}""")
+        OfficialLauncher(dir, emptyList()).writeProfile(profile(dir, "47.5.0"))
+        val ours = read(file)["profiles"]!!.jsonObject["rise-of-isles"]!!.jsonObject
+        assertEquals("-Xmx8G", ours["javaArgs"]!!.jsonPrimitive.content)
+        assertEquals("1.20.1-forge-47.5.0", ours["lastVersionId"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `undoes what the forge installer does to the list`(@TempDir dir: Path) {
+        val file = dir.resolve("launcher_profiles.json")
+        val ownForge = """{"profiles":{"forge":{"icon":"à moi","lastVersionId":"vieux"}},"version":3}"""
+        for (before in listOf(existing, ownForge)) {
+            Files.writeString(file, before)
+            OfficialLauncher(dir, emptyList()).keepingInstallations {
+                Files.writeString(file, """{"profiles":{"forge":{"icon":"Forge"}},"version":4}""")
+            }
+            assertEquals(Json.parseToJsonElement(before).jsonObject["profiles"], read(file)["profiles"])
+            assertEquals("4", read(file)["version"]!!.jsonPrimitive.content, "le reste suit son cours")
+        }
+    }
+
+    @Test
+    fun `serves the microsoft store launcher too`(@TempDir dir: Path) {
+        val store = dir.resolve("launcher_profiles_microsoft_store.json")
+        Files.writeString(store, """{"profiles":{}}""")
+        OfficialLauncher(dir, emptyList()).writeProfile(profile(dir))
+        assertEquals(setOf("rise-of-isles"), read(store)["profiles"]!!.jsonObject.keys)
+        assertFalse(Files.exists(dir.resolve("launcher_profiles.json")))
+    }
+
+    @Test
+    fun `touches nothing when one of the files cannot be read`(@TempDir dir: Path) {
+        val good = dir.resolve("launcher_profiles.json")
+        Files.writeString(good, existing)
+        Files.writeString(dir.resolve("launcher_profiles_microsoft_store.json"), "{ coupé")
+        assertThrows(OfficialProfilesUnreadable::class.java) {
+            OfficialLauncher(dir, emptyList()).writeProfile(profile(dir))
+        }
+        assertEquals(existing, Files.readString(good))
+    }
+
+    @Test
+    fun `says so when the launcher was never opened or cannot be started`(@TempDir dir: Path) {
+        val launcher = OfficialLauncher(dir, listOf(listOf("commande-qui-n-existe-pas"), listOf("false")))
+        assertFalse(launcher.isPresent())
+        assertThrows(OfficialLauncherMissing::class.java) { launcher.writeProfile(profile(dir)) }
+        assertThrows(OfficialLauncherMissing::class.java) { launcher.open() }
+    }
+
+    @Test
+    fun `falls back to the next way of opening it`(@TempDir dir: Path) =
+        OfficialLauncher(dir, listOf(listOf("commande-qui-n-existe-pas"), listOf("true"))).open()
+
+    @Test
+    fun `writes a server list the game can read, once`(@TempDir dir: Path) {
+        ServerList.ensure(dir, "Rise of Isles", "waterline:25565")
+        val file = dir.resolve("servers.dat")
+        val expected = "0a0000" + "090007" + "servers".hex() + "0a00000001" +
+            "080004" + "name".hex() + "000d" + "Rise of Isles".hex() +
+            "080002" + "ip".hex() + "000f" + "waterline:25565".hex() + "0000"
+        assertEquals(expected, Files.readAllBytes(file).joinToString("") { "%02x".format(it) })
+
+        ServerList.ensure(dir, "Autre", "ailleurs")
+        assertEquals(expected.length / 2, Files.size(file).toInt())
+    }
+
+    private fun String.hex() = toByteArray().joinToString("") { "%02x".format(it) }
+}

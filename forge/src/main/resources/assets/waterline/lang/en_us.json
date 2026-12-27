@@ -1,0 +1,22 @@
+{
+  "itemGroup.waterline": "Waterline",
+  "block.waterline.bilge_water": "Bilge Water",
+  "fluid_type.waterline.bilge_water": "Bilge Water",
+  "block.waterline.mast": "Mast",
+  "block.waterline.yard": "Yard",
+  "block.waterline.sail": "Sail",
+  "block.waterline.helm": "Helm",
+  "block.waterline.rudder": "Rudder",
+  "block.waterline.anchor": "Anchor",
+  "block.waterline.crate": "Crate",
+  "block.waterline.port_board": "Contract Board",
+  "item.waterline.letter": "Sealed Letter",
+  "item.waterline.doubloon": "Doubloon",
+  "block.waterline.cannon": "Cannon",
+  "block.waterline.pump": "Pump",
+  "item.waterline.powder_charge": "Powder charge",
+  "item.waterline.round_shot": "Round shot",
+  "entity.waterline.cannonball": "Cannonball",
+  "block.waterline.flag_mast": "Flag mast",
+  "generator.waterline.archipel": "Rise of Isles"
+}

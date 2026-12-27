@@ -1,0 +1,22 @@
+{
+  "itemGroup.waterline": "Waterline",
+  "block.waterline.bilge_water": "Eau de cale",
+  "fluid_type.waterline.bilge_water": "Eau de cale",
+  "block.waterline.mast": "Mât",
+  "block.waterline.yard": "Vergue",
+  "block.waterline.sail": "Voile",
+  "block.waterline.helm": "Barre",
+  "block.waterline.rudder": "Gouvernail",
+  "block.waterline.anchor": "Ancre",
+  "block.waterline.crate": "Caisse",
+  "block.waterline.port_board": "Tableau des contrats",
+  "item.waterline.letter": "Lettre cachetée",
+  "item.waterline.doubloon": "Doublon",
+  "block.waterline.cannon": "Canon",
+  "block.waterline.pump": "Pompe",
+  "item.waterline.powder_charge": "Gargousse",
+  "item.waterline.round_shot": "Boulet",
+  "entity.waterline.cannonball": "Boulet",
+  "block.waterline.flag_mast": "Mât de pavillon",
+  "generator.waterline.archipel": "Rise of Isles"
+}

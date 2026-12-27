@@ -1,0 +1,23 @@
+.gradle/
+build/
+*.class
+.idea/
+*.iml
+run/
+run-*/
+
+secrets/
+*.priv
+
+# Installation cliente produite par le launcher : jamais dans git.
+# Le tilde entre guillemets n' est pas étendu par le shell, si bien que
+# --args="... ~/waterline-client" crée ce répertoire ici même.
+/~/
+.DS_Store
+logs/
+
+# Capitainerie : clés et base locales
+.wrangler/
+.dev.vars
+node_modules/
+__pycache__/

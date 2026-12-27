@@ -1,0 +1,303 @@
+const $ = id => document.getElementById(id);
+
+/** Un élément et ses enfants. Tout texte passe par des nœuds de texte, jamais par du HTML. */
+function h(nom, props = {}, ...enfants) {
+  const el = Object.assign(document.createElement(nom), props);
+  el.append(...enfants.filter(e => e !== null));
+  return el;
+}
+const vide = phrase => h('li', { className: 'vide' }, phrase);
+const chiffre = (v, d = 0) => (v === null || v === undefined ? '–'
+  : v.toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d }));
+
+let maintenant = Date.now();
+function depuis(ms) {
+  const s = Math.max(0, Math.round((maintenant - ms) / 1000));
+  if (s < 60) return `il y a ${s} s`;
+  if (s < 3600) return `il y a ${Math.floor(s / 60)} min`;
+  if (s < 86_400) return `il y a ${Math.floor(s / 3600)} h`;
+  return `le ${new Date(ms).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}`;
+}
+
+/* ---------- Parler au service ---------- */
+
+async function appel(methode, chemin, corps) {
+  let r;
+  try {
+    r = await fetch(`/panel/${chemin}`, { method: methode,
+      ...(corps && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }) });
+  } catch { throw new Error('Pas de réseau. Je réessaie tout seul.'); }
+  const lu = await r.json().catch(() => ({ erreur: `Réponse illisible (${r.status}).` }));
+  if (r.status === 401 && chemin !== 'session') { montrer(false); throw new Error(lu.erreur); }
+  if (!r.ok) throw new Error(lu.erreur);
+  return lu;
+}
+
+let effacer;
+function dire(phrase, bien = false) {
+  clearTimeout(effacer);
+  $('alerte').textContent = phrase;
+  $('alerte').className = bien ? 'bien' : '';
+  $('alerte').hidden = !phrase;
+  if (bien) effacer = setTimeout(() => { $('alerte').hidden = true; }, 5000);
+}
+
+async function ordonner(demande, reussite) {
+  try {
+    await appel('POST', 'ordres', demande);
+    dire(reussite, true);
+    await rafraichir();
+    return true;
+  } catch (e) { dire(e.message); return false; }
+}
+
+/* ---------- Dessiner ---------- */
+
+/** Ne redessine une liste que si elle a changé : le bouton sous le doigt reste en place. */
+const vus = new Map();
+function lister(id, donnees, ligne, rien) {
+  const cle = JSON.stringify(donnees);
+  if (vus.get(id) === cle) return;
+  vus.set(id, cle);
+  $(id).replaceChildren(...(donnees.length ? donnees.map(ligne) : [vide(rien)]));
+}
+/** Une durée écrite « il y a… » vieillit sans que la liste soit redessinée. */
+const age = quand => { const t = h('time', {}, depuis(quand)); t.dataset.quand = quand; return t; };
+const vieillir = () => document.querySelectorAll('time[data-quand]').forEach(t => {
+  t.textContent = depuis(Number(t.dataset.quand));
+});
+
+const GENRES = {
+  annonce: d => `Annonce : ${d.texte}`, expulser: d => `Expulser ${d.joueur}`, bannir: d => `Bannir ${d.joueur}`,
+  gracier: d => `Gracier ${d.joueur}`, inviter: d => `Inviter ${d.joueur}`, retirer: d => `Désinviter ${d.joueur}`,
+  sauvegarder: () => 'Sauvegarder le monde', 'retirer-annonce': () => "Retirer l'annonce",
+  maintenance: d => (d.actif ? 'Fermer pour maintenance' : 'Rouvrir après maintenance'),
+};
+const SORTS = { attente: 'En route', fait: 'Fait', echec: 'Refusé', oublie: 'Jamais reçu' };
+
+const bouton = (mot, action, joueur) => h('button', { type: 'button', className: 'bouton second petit',
+  onclick: () => sevir(action, joueur) }, mot);
+
+function dessiner(t) {
+  ({ maintenant } = t);
+  const e = $('etat');
+  if (t.vuLe === null) { e.className = 'etat'; e.textContent = 'Pas encore branché'; }
+  else if (!t.vivant) { e.className = 'etat muet'; e.textContent = `Silencieux, vu ${depuis(t.vuLe)}`; }
+  else if (t.maintenance) { e.className = 'etat'; e.textContent = 'En maintenance'; }
+  else { e.className = 'etat ouvert'; e.textContent = 'Ouvert'; }
+
+  $('chiffres').replaceChildren(...[
+    ['Joueurs', t.vivant ? `${t.joueurs} sur ${t.max ?? '–'}` : '–'], ['Navires', chiffre(t.navires)],
+    ['Cadence sur 20', chiffre(t.tps, 1)], ['Mod', t.version ?? '–'],
+  ].map(([nom, valeur]) => h('div', {}, h('dt', {}, nom), h('dd', {}, valeur))));
+  $('maintenance').textContent = t.maintenance ? 'Rouvrir le serveur' : 'Passer en maintenance';
+  $('maintenance').dataset.actif = t.maintenance ? '' : 'oui';
+  $('affichee').textContent = t.annonce ? `« ${t.annonce.texte} »` : 'Rien d’affiché.';
+  $('retirer-annonce').disabled = !t.annonce;
+  const { jeton, serveur, souci } = t.discord;
+  $('discord').textContent = !jeton ? 'Il manque le jeton du bot.' : !serveur ? 'Pas encore branché.'
+    : souci ? `${serveur}. Dernier envoi manqué : ${souci}` : `Branché sur ${serveur}.`;
+  $('brancher').disabled = !jeton;
+  $('brancher').textContent = serveur ? 'Rebrancher' : 'Brancher';
+
+  lister('presents', t.presents, j => h('li', {}, h('b', {}, j.nom),
+    bouton('Expulser', 'expulser', j.nom), bouton('Bannir', 'bannir', j.nom)), 'Personne en mer.');
+  const nomDe = id => t.equipages.find(x => x.id === id)?.nom;
+  lister('equipages', t.equipages, x => h('li', {}, h('b', {}, x.nom),
+    x.membres === undefined ? null : h('span', {}, `${x.membres} à bord`)), 'Aucun équipage fondé.');
+  lister('iles', t.iles.map(i => [i.nom, nomDe(i.equipage) ?? 'Libre']),
+    ([nom, qui]) => h('li', {}, h('b', {}, nom), h('span', {}, qui)), 'Le jeu n’a pas encore d’îles à prendre.');
+  lister('journal', t.journal, x => h('li', {}, h('span', {}, x.texte), h('small', {}, age(x.quand))),
+    'Rien à raconter pour l’instant.');
+  lister('ordres', t.ordres, o => h('li', {},
+    h('span', {}, GENRES[o.genre]?.(o.details) ?? o.genre,
+      h('small', {}, age(o.quand), o.message ? ` · ${o.message}` : '')),
+    h('span', { className: `sort ${o.etat}` }, SORTS[o.etat])), 'Aucun ordre donné.');
+  vieillir();
+}
+
+/* ---------- Les courbes : une mesure par cadre, la même journée pour les trois ---------- */
+
+const SVG = (nom, attributs, ...enfants) => {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', nom);
+  for (const [k, v] of Object.entries(attributs)) el.setAttribute(k, v);
+  el.append(...enfants);
+  return el;
+};
+const L = 380, H = 150, G = 30, D = 8, HAUT = 12, BAS = 22;
+const heure = minute => new Date(minute * 60_000).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+
+function courbe(titre, mesures, champ, fin, plafond) {
+  const debut = fin - 1440, lus = mesures.filter(m => m[champ] !== null && m.minute >= debut);
+  const haut = plafond ?? Math.max(4, Math.ceil(Math.max(0, ...lus.map(m => m[champ])) / 4) * 4);
+  const x = minute => G + (minute - debut) / 1440 * (L - G - D);
+  const y = v => H - BAS - Math.min(v, haut) / haut * (H - BAS - HAUT);
+  // Serveur éteint : le trait s'interrompt, il ne relie pas les deux bouts.
+  let trace = '', avant = -9;
+  for (const m of lus) {
+    trace += `${m.minute - avant > 5 ? 'M' : 'L'}${x(m.minute).toFixed(1)} ${y(m[champ]).toFixed(1)}`;
+    if (m.minute - avant > 5) trace += 'h.1';
+    avant = m.minute;
+  }
+  const repere = SVG('line', { class: 'repere', y1: HAUT, y2: H - BAS, visibility: 'hidden' });
+  const point = SVG('circle', { class: 'point', r: 5, visibility: 'hidden' });
+  const svg = SVG('svg', { viewBox: `0 0 ${L} ${H}`, role: 'img', tabindex: 0,
+    'aria-label': `${titre}, dernières 24 heures. Flèches gauche et droite pour lire.` });
+  for (const v of [0, haut / 2, haut]) {
+    svg.append(SVG('line', { class: 'grille', x1: G, x2: L - D, y1: y(v), y2: y(v) }),
+      SVG('text', { x: G - 6, y: y(v) + 4, 'text-anchor': 'end' }, chiffre(v)));
+  }
+  for (const [part, ancre] of [[0, 'start'], [.5, 'middle'], [1, 'end']]) {
+    const minute = debut + 1440 * part;
+    svg.append(SVG('text', { x: x(minute), y: H - 5, 'text-anchor': ancre }, heure(minute)));
+  }
+  svg.append(SVG('path', { class: 'trait', d: trace }), repere, point);
+
+  const bulle = h('span', { className: 'bulle' });
+  let choisi = null;
+  const lire = m => {
+    choisi = m ?? null;
+    for (const el of [repere, point]) el.setAttribute('visibility', m ? 'visible' : 'hidden');
+    bulle.replaceChildren(...(m ? [h('b', {}, chiffre(m[champ], champ === 'tps' ? 1 : 0)), ` à ${heure(m.minute)}`] : []));
+    if (!m) return;
+    repere.setAttribute('x1', x(m.minute)); repere.setAttribute('x2', x(m.minute));
+    point.setAttribute('cx', x(m.minute)); point.setAttribute('cy', y(m[champ]));
+  };
+  svg.onpointermove = e => {
+    const b = svg.getBoundingClientRect(), minute = debut + ((e.clientX - b.left) / b.width * L - G) / (L - G - D) * 1440;
+    let proche;
+    for (const m of lus) if (!proche || Math.abs(m.minute - minute) < Math.abs(proche.minute - minute)) proche = m;
+    lire(proche);
+  };
+  svg.onpointerleave = svg.onblur = () => lire(null);
+  svg.onkeydown = e => {
+    const pas = { ArrowLeft: -2, ArrowRight: 2 }[e.key];
+    if (!pas || !lus.length) return;
+    e.preventDefault();
+    const i = choisi ? lus.indexOf(choisi) + pas : lus.length - 1;
+    lire(lus[Math.max(0, Math.min(lus.length - 1, i))]);
+  };
+  return h('figure', {}, h('figcaption', {}, titre), bulle, svg);
+}
+
+const extreme = (l, champ, f) => {
+  const v = l.map(m => m[champ]).filter(n => n !== null);
+  return v.length ? f(...v) : null;
+};
+/** Le pire de chaque tranche : le plus de monde, la cadence la plus basse. */
+const tranches = (mesures, pas) => [...Map.groupBy(mesures, m => Math.floor(m.minute / pas) * pas)]
+  .map(([minute, l]) => ({ minute, joueurs: extreme(l, 'joueurs', Math.max),
+    navires: extreme(l, 'navires', Math.max), tps: extreme(l, 'tps', Math.min) }));
+
+function tracer(minutes) {
+  const fin = Math.floor(maintenant / 60_000), mesures = tranches(minutes, 5);
+  $('courbes').replaceChildren(courbe('Joueurs', mesures, 'joueurs', fin),
+    courbe('Navires', mesures, 'navires', fin), courbe('Cadence sur 20', mesures, 'tps', fin, 20));
+  $('heures').querySelector('div').replaceChildren(h('table', {},
+    h('tr', {}, ...['Heure', 'Joueurs, au plus', 'Navires, au plus', 'Cadence, au pire'].map(t => h('th', { scope: 'col' }, t))),
+    ...tranches(minutes, 60).reverse().map(m => h('tr', {}, h('td', {}, heure(m.minute)),
+      h('td', {}, chiffre(m.joueurs)), h('td', {}, chiffre(m.navires)), h('td', {}, chiffre(m.tps, 1))))));
+}
+
+/* ---------- Agir ---------- */
+
+const PHRASES = {
+  expulser: ['Expulser', 'Il pourra revenir tout de suite.'], bannir: ['Bannir', 'Il ne pourra plus entrer.'],
+  retirer: ['Désinviter', ''],
+};
+function sevir(genre, joueur) {
+  const boite = $('confirmer'), raison = genre !== 'retirer';
+  $('question').textContent = `${PHRASES[genre][0]} ${joueur} ? ${PHRASES[genre][1]}`;
+  $('oui').textContent = PHRASES[genre][0];
+  $('bloc-raison').hidden = !raison;
+  $('raison').value = '';
+  boite.returnValue = '';
+  boite.onclose = () => {
+    if (boite.returnValue === 'oui') ordonner({ genre, joueur, raison: $('raison').value }, 'Ordre envoyé au serveur.');
+  };
+  boite.showModal();
+}
+
+$('annoncer').onsubmit = async e => {
+  e.preventDefault();
+  const quand = $('rendezvous').value;
+  if (await ordonner({ genre: 'annonce', texte: $('texte').value,
+    ...(quand && { rendezvous: new Date(quand).getTime() }) }, 'Annonce affichée.')) e.target.reset();
+};
+$('retirer-annonce').onclick = () => ordonner({ genre: 'retirer-annonce' }, 'Annonce retirée.');
+$('brancher').onclick = async () => {
+  $('brancher').disabled = true;
+  try {
+    const { invitation, branche } = await appel('POST', 'discord', {});
+    $('inviter').hidden = !invitation;
+    if (invitation) $('inviter').href = invitation;
+    dire(invitation ? 'Invite le bot, puis appuie encore sur Brancher.' : `Discord branché sur ${branche}.`, true);
+    await rafraichir();
+  } catch (e) { dire(e.message); }
+  $('brancher').disabled = false;
+};
+$('maintenance').onclick = e => {
+  const actif = e.currentTarget.dataset.actif === 'oui';
+  ordonner({ genre: 'maintenance', actif }, actif ? 'Le serveur s’affiche fermé.' : 'Le serveur s’affiche ouvert.');
+};
+$('sauvegarder').onclick = () => ordonner({ genre: 'sauvegarder' }, 'Ordre envoyé au serveur.');
+$('joueur').onsubmit = e => {
+  e.preventDefault();
+  const genre = e.submitter.value, joueur = $('pseudo').value;
+  if (genre === 'bannir' || genre === 'retirer') sevir(genre, joueur);
+  else ordonner({ genre, joueur }, 'Ordre envoyé au serveur.');
+};
+
+let recherche;
+$('pseudo').oninput = () => { clearTimeout(recherche); recherche = setTimeout(chercher, 250); };
+async function chercher() {
+  const nom = $('pseudo').value;
+  try {
+    const fiches = await appel('GET', `capitaines?nom=${encodeURIComponent(nom)}`);
+    if (nom !== $('pseudo').value) return;
+    lister('fiches', fiches, c => h('li', {}, h('span', {}, h('b', {}, c.nom),
+      h('small', {}, [c.contratsHonores === undefined ? null : `${c.contratsHonores} contrats honorés`,
+        c.contrat ? `en cours : ${c.contrat.titre}` : null].filter(Boolean).join(' · ') || 'Pas encore de contrat'))),
+    nom ? 'Aucun joueur connu à ce nom.' : 'Aucun joueur vu pour l’instant.');
+  } catch (e) { dire(e.message); }
+}
+
+/* ---------- Entrer, veiller, sortir ---------- */
+
+let tour, mesuresLe = 0;
+function montrer(dedans) {
+  $('porte').hidden = dedans; $('pont').hidden = !dedans; $('sortir').hidden = !dedans;
+  if (!dedans) { clearTimeout(tour); mesuresLe = 0; vus.clear(); $('cle').focus(); }
+}
+
+let enPanne = false;
+async function rafraichir() {
+  clearTimeout(tour);
+  try {
+    dessiner(await appel('GET', 'tout'));
+    if ($('pont').hidden) { montrer(true); chercher(); window.graverTitres(); }
+    // La journée entière pèse 1440 lignes : toutes les cinq minutes suffisent.
+    if (Date.now() - mesuresLe > 300_000) { mesuresLe = Date.now(); tracer(await appel('GET', 'mesures')); }
+    if (enPanne) { enPanne = false; dire(''); }
+  } catch (e) {
+    if (!$('porte').hidden) return;
+    enPanne = true; dire(e.message);
+  }
+  clearTimeout(tour);
+  if (!document.hidden) tour = setTimeout(rafraichir, 10_000);
+}
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !$('pont').hidden) rafraichir();
+});
+
+$('entrer').onsubmit = async e => {
+  e.preventDefault();
+  try {
+    await appel('POST', 'session', { cle: $('cle').value });
+    $('cle').value = ''; dire('');
+    await rafraichir();
+  } catch (x) { dire(x.message); }
+};
+$('sortir').onclick = async () => { try { await appel('DELETE', 'session'); montrer(false); } catch (e) { dire(e.message); } };
+
+rafraichir();

@@ -1,0 +1,109 @@
+package fr.gabinsimond.waterline.mc.gunnery;
+
+import fr.gabinsimond.waterline.core.Compartment;
+import fr.gabinsimond.waterline.core.HullGrid;
+import fr.gabinsimond.waterline.core.Plane;
+import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.crew.CrewReport;
+import fr.gabinsimond.waterline.mc.crew.Names;
+import fr.gabinsimond.waterline.mc.isle.Isles;
+import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import fr.gabinsimond.waterline.mc.port.Goods;
+import fr.gabinsimond.waterline.mc.ship.HullModel;
+import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+
+/**
+ * Reconnaît un naufrage, l'annonce une fois et dit à qui on le doit.
+ *
+ * <p>Une épave n'a plus de maître : sa cargaison est à qui plonge la chercher.
+ */
+public final class Shipwrecks {
+
+    /** En dessous, c'est un recoin sous le gréement, pas une cale. */
+    private static final double SMALLEST_HOLD = 8.0;
+
+    /** Le pont est sous l'eau quand le plafond de toutes les cales est à cette profondeur. */
+    private static final double DEEP = 1.0;
+
+    /** Après dix minutes sans coup au but, un naufrage n'est plus une victoire de personne. */
+    private static final long CREDIT_TICKS = 10 * 60 * 20;
+
+    private record Hit(UUID gunner, long tick) {}
+
+    private static final Map<Long, Hit> HITS = new ConcurrentHashMap<>();
+
+    private Shipwrecks() {}
+
+    static void hit(long ship, UUID gunner, long tick) {
+        HITS.put(ship, new Hit(gunner, tick));
+    }
+
+    /** En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant. */
+    public static void clear() {
+        HITS.clear();
+    }
+
+    /** À appeler de temps en temps pour chaque navire chargé. */
+    public static void check(ServerLevel level, LoadedServerShip ship,
+                             NavalDamageAttachment hull) {
+        CrewLedger ledger = CrewLedger.of(level.getServer());
+        if (ledger.isWreck(ship.getId()) || !sunk(hull.model(), hull.seaPlane())) {
+            return;
+        }
+        UUID owner = ledger.masterOf(ship.getId()).orElse(null);
+        ledger.wreck(ship.getId());
+        Hit hit = HITS.remove(ship.getId());
+        boolean credited = hit != null && level.getGameTime() - hit.tick() < CREDIT_TICKS
+            && (owner == null || !ledger.roster().together(owner, hit.gunner()));
+        MinecraftServer server = level.getServer();
+        String ofWhom = owner == null ? "un navire sans maître" : "le navire de "
+            + Names.sailor(server, owner);
+        String news = credited
+            ? Names.sailor(server, hit.gunner()) + " a coulé " + ofWhom + "."
+            : Character.toUpperCase(ofWhom.charAt(0)) + ofWhom.substring(1) + " a sombré.";
+        if (credited && owner != null) {
+            int bounty = Isles.bounty(server, owner);
+            ServerPlayer winner = server.getPlayerList().getPlayer(hit.gunner());
+            if (bounty > 0 && winner != null) {
+                Goods.pay(winner, bounty);
+                news += " Prime : " + bounty + " doublons.";
+            }
+        }
+        Waterline.LOGGER.info("naufrage du navire {} : {}", ship.getId(), news);
+        server.getPlayerList().broadcastSystemMessage(Component.literal(news), false);
+        UUID told = credited ? hit.gunner() : owner;
+        HarbourLink.tell("naufrage", news, told, told == null ? null : CrewReport.of(server, told));
+    }
+
+    static boolean sunk(HullModel model, Plane sea) {
+        if (model == null || sea == null) {
+            return false;
+        }
+        HullGrid grid = model.grid();
+        boolean hasHold = false;
+        for (Compartment hold : model.compartments()) {
+            if (hold.volume() < SMALLEST_HOLD) {
+                continue;
+            }
+            hasHold = true;
+            for (int cell : hold.voxels()) {
+                if (sea.signedDistance(grid.xOf(cell) + 0.5, grid.yOf(cell) + 1.0,
+                        grid.zOf(cell) + 0.5) > -DEEP) {
+                    return false;
+                }
+            }
+        }
+        // Éventré au point de n'avoir plus de cale : c'est alors le milieu de la coque qui parle.
+        return hasHold || sea.signedDistance(grid.originX() + grid.sizeX() / 2.0,
+            grid.originY() + grid.sizeY() / 2.0, grid.originZ() + grid.sizeZ() / 2.0) < -DEEP;
+    }
+}

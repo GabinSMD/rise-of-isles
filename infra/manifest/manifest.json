@@ -1,0 +1,48 @@
+{
+    "schema": 1,
+    "pack": {
+        "version": 6,
+        "published": "2026-08-09T00:00:00Z",
+        "notes": "Waterline 0.2.0 — /naval debug indique l'eau libre sous la quille : un navire échoué se voit d'un coup d'œil."
+    },
+    "requiresLauncher": "0.1.0",
+    "minecraft": {
+        "version": "1.20.1",
+        "forge": "47.4.2"
+    },
+    "server": {
+        "host": "jeu.example.org",
+        "port": 25565,
+        "name": "Waterline — banc d'essai"
+    },
+    "java": {
+        "major": 17,
+        "args": [
+            "-Xmx4G",
+            "-XX:+UseG1GC"
+        ]
+    },
+    "mods": [
+        {
+            "id": "waterline",
+            "file": "waterline-forge-0.2.0.jar",
+            "url": "https://pack.example.org/files/waterline-forge-0.2.0.jar",
+            "sha256": "a965a601199ef92032233aa34035f670fae48d8f7c197aaca485e0c8bcacd892",
+            "size": 113862
+        },
+        {
+            "id": "valkyrienskies",
+            "file": "valkyrienskies-120-2.4.11.jar",
+            "url": "https://cdn.modrinth.com/data/V5ujR2yw/versions/pOkdwuUh/valkyrienskies-120-2.4.11.jar",
+            "sha256": "f99f24de62015451a047f90484cf9d25970cac350105b581c22b2d5247ebfd53",
+            "size": 27752937
+        },
+        {
+            "id": "kotlinforforge",
+            "file": "kotlinforforge-4.12.0-all.jar",
+            "url": "https://cdn.modrinth.com/data/ordsPcFz/versions/Zsh14XeQ/kotlinforforge-4.12.0-all.jar",
+            "sha256": "6a66c6a68ec09f8717cdbf06883394f0ee24d7cd826b7134a0f81839e8e720ae",
+            "size": 7442998
+        }
+    ]
+}

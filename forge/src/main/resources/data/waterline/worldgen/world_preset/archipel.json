@@ -1,0 +1,8 @@
+{
+  "dimensions": {
+    "minecraft:overworld": {
+      "type": "minecraft:overworld",
+      "generator": { "type": "waterline:archipel" }
+    }
+  }
+}

@@ -1,0 +1,128 @@
+package fr.gabinsimond.waterline.core.world;
+
+import java.util.Locale;
+
+/** La carte de l'archipel : un dessin vu du ciel, et la liste des îles pour les autres outils. */
+public final class Chart {
+
+    private static final int DEEP = 0x14324A;
+    private static final int OUTLINE = 0x3B2A20;
+    private static final int[] SEA = {0x3F8791, 0x2F7181, 0x24596E, 0x1B4560, 0x173B54};
+    private static final int[] SEA_DEPTHS = {4, 10, 18, 27, 34};
+
+    private Chart() {}
+
+    /** Côté du monde, en blocs. */
+    public static final int SPAN = 2 * Archipelago.WORLD_RADIUS;
+
+    /**
+     * Dessine tout le monde, le nord en haut.
+     *
+     * @param size côté de l'image, en pixels
+     * @return les pixels 0xRRGGBB, ligne par ligne
+     */
+    public static int[] paint(Archipelago world, int size) {
+        return paint(world, size, -Archipelago.WORLD_RADIUS, -Archipelago.WORLD_RADIUS, SPAN);
+    }
+
+    /** Dessine un carré du monde, depuis son coin nord-ouest. */
+    public static int[] paint(Archipelago world, int size, int west, int north, int span) {
+        double step = (double) span / size;
+        Terrain[] cells = new Terrain[(size + 2) * (size + 2)];
+        for (int row = -1; row <= size; row++) {
+            for (int column = -1; column <= size; column++) {
+                cells[(row + 1) * (size + 2) + column + 1] =
+                    world.at(at(west, column, step), at(north, row, step));
+            }
+        }
+        int[] pixels = new int[size * size];
+        for (int row = 0; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                int i = (row + 1) * (size + 2) + column + 1;
+                pixels[row * size + column] = colour(world, cells, i, size + 2, step,
+                    at(west, column, step), at(north, row, step));
+            }
+        }
+        return pixels;
+    }
+
+    private static int at(int origin, int pixel, double step) {
+        return origin + (int) Math.floor((pixel + 0.5) * step);
+    }
+
+    private static int colour(Archipelago world, Terrain[] cells, int i, int width, double step,
+                              int x, int z) {
+        Terrain here = cells[i];
+        if (here.height() < Archipelago.WATER_TOP && !here.lava()) {
+            for (int band = 0; band < SEA.length; band++) {
+                if (here.depth() <= SEA_DEPTHS[band]) {
+                    return SEA[band];
+                }
+            }
+            return DEEP;
+        }
+        for (int next : new int[] {i - 1, i + 1, i - width, i + width}) {
+            if (cells[next].height() < Archipelago.WATER_TOP && !cells[next].lava()) {
+                return OUTLINE;
+            }
+        }
+        int rise = 0;
+        for (int next : new int[] {i - 1, i + 1, i - width, i + width}) {
+            rise = Math.max(rise, Math.abs(cells[next].height() - here.height()));
+        }
+        int base = switch (world.ground(here, x, z, (int) Math.round(rise / step))) {
+            case SABLE -> 0xDCC487;
+            case GALETS -> 0xB3AC9C;
+            case ROCHE -> 0x93887C;
+            case BASALTE -> 0x57505A;
+            case BOUE -> 0x6B6243;
+            case LAVE -> 0xF08A2C;
+            case QUAI -> 0xB98B52;
+            default -> switch (world.clime(here, x, z)) {
+                case JUNGLE -> 0x3F7A35;
+                case JUNGLE_CLAIRE -> 0x5E9440;
+                case FORET -> 0x4F8440;
+                case SAVANE -> 0xA7A152;
+                case MANGROVE -> 0x55703A;
+                default -> 0x7DA64F;
+            };
+        };
+        if (here.lava()) {
+            return base;
+        }
+        // La lumière vient du nord-ouest, comme sur toutes les cartes.
+        double slope = (cells[i + 1].height() - cells[i - 1].height()
+            + cells[i + width].height() - cells[i - width].height()) / (2 * step);
+        return shade(base, 1 + Math.max(-0.32, Math.min(0.26, 0.3 * slope)));
+    }
+
+    private static int shade(int rgb, double light) {
+        int r = (int) Math.min(255, (rgb >> 16 & 255) * light);
+        int g = (int) Math.min(255, (rgb >> 8 & 255) * light);
+        int b = (int) Math.min(255, (rgb & 255) * light);
+        return r << 16 | g << 8 | b;
+    }
+
+    /** Les îles, au format que lisent le site, le launcher et le panel. */
+    public static String json(Archipelago world) {
+        StringBuilder out = new StringBuilder("{\n  \"graine\": \"" + world.seed()
+            + "\",\n  \"rayon\": " + Archipelago.WORLD_RADIUS + ",\n  \"iles\": [");
+        String separator = "\n";
+        for (Isle isle : world.isles()) {
+            PortSite port = isle.port();
+            out.append(separator).append(String.format(Locale.ROOT,
+                "    { \"id\": \"%s\", \"nom\": \"%s\", \"rang\": \"%s\", \"visage\": \"%s\", "
+                    + "\"x\": %d, \"z\": %d, \"rayon\": %d, \"eaux\": %d, "
+                    + "\"port\": { \"x\": %d, \"y\": %d, \"z\": %d } }",
+                isle.name().id(), isle.name().title(), lower(isle.name().rank()),
+                lower(isle.name().kind()), isle.x(), isle.z(), isle.radius(), isle.waters(),
+                port.x(), PortSite.Y, port.z()));
+            separator = ",\n";
+        }
+        return out.append("\n  ]\n}\n").toString();
+    }
+
+    private static String lower(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
+    }
+}

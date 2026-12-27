@@ -1,0 +1,23 @@
+plugins { id 'java-library' }
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped' }
+}
+
+// La carte d'une graine, sans lancer le jeu : ./gradlew :core:carte --args="graine dossier"
+// La police des titres vit avec les ressources du mod.
+tasks.register('carte', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath + files('../forge/src/main/resources')
+    mainClass = 'fr.gabinsimond.waterline.core.world.ChartPrinter'
+}

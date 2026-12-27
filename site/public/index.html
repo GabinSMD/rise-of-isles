@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rise of Isles, serveur Minecraft de piraterie</title>
+<meta name="description" content="Rise of Isles, serveur Minecraft semi-RP de piraterie, en construction. Monte un équipage, bâtis ton île, livre des batailles où les navires prennent l’eau et deviens roi des mers.">
+<meta name="theme-color" content="#b98d55">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Rise of Isles">
+<meta property="og:description" content="Serveur Minecraft semi-RP de piraterie, en construction.">
+<meta property="og:url" content="https://riseofisles.gabin-simond.fr/">
+<meta property="og:image" content="https://riseofisles.gabin-simond.fr/img/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://riseofisles.gabin-simond.fr/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<a class="evitement" href="#jeu">Aller au contenu</a>
+
+<header class="tete">
+  <a class="marque" href="#haut">Rise of Isles</a>
+  <nav aria-label="Sections">
+    <a href="#jeu">Le jeu</a><a href="#naufrage">Le naufrage</a><a href="#pavillons">Les pavillons</a><a href="#couronne">La couronne</a><a href="#avancee">L’avancée</a>
+  </nav>
+</header>
+
+<main id="haut">
+  <section class="ouverture">
+    <picture>
+      <source media="(max-width: 700px) and (orientation: portrait)" srcset="img/flotte-tel.webp" width="900" height="1600">
+      <img src="img/flotte.webp" width="2400" height="1260" alt="Trois navires en blocs toutes voiles dehors, au coucher du soleil, au large d’une île." fetchpriority="high">
+    </picture>
+    <div class="cadre">
+      <h1 class="or">Rise of Isles</h1>
+      <p class="accroche">Monte un équipage.<br>Deviens roi des mers.</p>
+      <p class="nature">Serveur Minecraft pirate, en construction.</p>
+      <p class="actions"><a class="bouton" href="#jeu">Découvrir le jeu</a><a class="bouton second" href="#avancee">Où en est-on&nbsp;?</a></p>
+    </div>
+    <div class="mouettes" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="credit"><p>Images de présentation, pas des captures du jeu.</p><button type="button" id="pause" aria-pressed="false" hidden>Pause</button></div>
+  </section>
+
+  <section class="tissu" id="jeu">
+    <div class="cadre">
+      <h2 class="or">Pars de rien</h2>
+      <p class="etat">Prévu, pas encore jouable</p>
+      <img class="tableau" src="img/port.webp" width="2000" height="1000" loading="lazy" alt="Une île en blocs au crépuscule : un village aux fenêtres éclairées, trois pontons, un phare et deux galions.">
+      <ol class="feuilles">
+        <li class="feuille" data-i="equipage"><h3>Un équipage</h3><p>Recrute, partage le butin.</p></li>
+        <li class="feuille" data-i="ile"><h3>Une île</h3><p>Bâtis un port, défends-le.</p></li>
+        <li class="feuille" data-i="flotte"><h3>Une flotte</h3><p>Construis tes navires bloc par bloc.</p></li>
+        <li class="feuille" data-i="nom"><h3>Un nom</h3><p>Tes actes font ta réputation.</p></li>
+        <li class="feuille" data-i="couronne"><h3>Un archipel</h3><p>Prends les îles des autres.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sombre" id="naufrage">
+    <div class="scene">
+      <img src="img/naufrage.webp" width="2000" height="1000" loading="lazy" alt="Un navire en blocs s’enfonce par l’avant et penche, un vaisseau à voiles noires s’éloigne.">
+      <div class="cadre">
+        <h2 class="or">Coule-les</h2>
+        <p class="chapeau">Une cale percée se remplit. Trop de cales noyées, et le navire sombre.</p>
+      </div>
+    </div>
+    <div class="cadre essai">
+      <div class="feuille">
+        <h3>Perce ce navire</h3>
+        <p>Touche une cale.</p>
+        <p class="journal" id="journal" aria-live="polite">Le navire est à flot.</p>
+        <button class="bouton" type="button" id="percer">Percer la coque</button>
+      </div>
+      <canvas class="tableau" id="mer" role="img" aria-label="Un trois-mâts vu en coupe, avec quatre cales séparées par des cloisons, à moitié sous la ligne de flottaison."></canvas>
+    </div>
+    <div class="cadre preuve">
+      <img class="tableau" src="img/cale.webp" width="1400" height="1000" loading="lazy" alt="L’intérieur d’une cale éclairée aux lanternes : la mer entre par une brèche et couvre déjà le plancher.">
+      <div>
+        <h3>L’eau entre déjà en jeu</h3>
+        <p class="etat vu">Vu en test</p>
+        <p>La cale percée s’est remplie jusqu’au niveau de la mer. Sa voisine est restée sèche.</p>
+        <p class="note">Le naufrage complet reste à vérifier en jeu.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tissu" id="pavillons">
+    <div class="cadre">
+      <h2 class="or">Ton pavillon</h2>
+      <p class="chapeau">Tes actes comptent, pas ta façon de parler.</p>
+      <p class="etat">Quatre camps prévus</p>
+      <ul class="drapeaux">
+        <li data-p="marchand"><h3>Marchand</h3><p>Achète ici, revend là-bas.</p></li>
+        <li data-p="marine"><h3>Marine</h3><p>Protège les ports, chasse les pirates.</p></li>
+        <li data-p="corsaire"><h3>Corsaire</h3><p>Pille au nom d’une Couronne.</p></li>
+        <li data-p="pirate"><h3>Pirate</h3><p>Pille tout le monde, sa tête est à prix.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sombre" id="couronne">
+    <div class="cadre">
+      <h2 class="or">Roi des mers</h2>
+      <p class="chapeau">Tiens le plus d’îles, et la couronne est à toi.</p>
+      <p class="etat">Prévu, règles à régler pendant les essais</p>
+    </div>
+    <div class="cadre essai carte">
+      <canvas class="tableau" id="archipel" role="img" aria-label="Une carte de douze îles, colorées selon l’équipage qui les tient."></canvas>
+      <div class="feuille">
+        <h3>Prends des îles</h3>
+        <p>Touche une île sur la carte.</p>
+        <p class="journal" id="annonce" aria-live="polite">Tu tiens une île, en rouge.</p>
+        <button class="bouton" type="button" id="prendre">Prendre une île</button>
+      </div>
+    </div>
+    <ul class="cadre cases trois">
+      <li><h3>À forces égales</h3><p>Heure annoncée, autant de navires dans chaque camp.</p></li>
+      <li><h3>Un empire coûte cher</h3><p>Plus d’îles, plus de convois à protéger.</p></li>
+      <li><h3>Du prestige, pas des armes</h3><p>La couronne ne rend pas plus fort.</p></li>
+    </ul>
+  </section>
+
+  <section class="tissu" id="evenements">
+    <div class="cadre deux">
+      <div>
+        <h2 class="or">Les grands soirs</h2>
+        <p class="etat">Événements prévus</p>
+      </div>
+      <dl class="feuille">
+        <div><dt>Le conseil des capitaines</dt><dd>Signe la paix ou déclare la guerre.</dd></div>
+        <div><dt>Le convoi du trésor</dt><dd>Escorte-le, ou trouve sa route.</dd></div>
+        <div><dt>L’île sortie de la brume</dt><dd>Tiens-la jusqu’au bout, elle est à toi.</dd></div>
+        <div><dt>La rançon</dt><dd>Un capitaine est pris. Paie ou délivre-le.</dd></div>
+        <div><dt>Le couronnement</dt><dd>Le nom du roi reste gravé au port.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sombre" id="seul">
+    <div class="cadre deux">
+      <div>
+        <h2 class="or">Seul ce soir&nbsp;?</h2>
+        <p class="chapeau">La mer reste ouverte.</p>
+        <p class="etat">Prévu, pas encore jouable</p>
+      </div>
+      <ul class="cases">
+        <li><h3>Un petit navire se mène seul</h3><p>Pour plus grand, engage des matelots.</p></li>
+        <li><h3>Des contrats courts</h3><p>Un courrier à porter, une épave à fouiller.</p></li>
+        <li><h3>Pas de minage à la chaîne</h3><p>Le minerai s’achète aussi au port.</p></li>
+        <li><h3>S’absenter ne coûte rien</h3><p>Ton île t’attend, rien ne s’y perd.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="tissu" id="avancee">
+    <div class="cadre deux">
+      <h2 class="or">Où en est-on&nbsp;?</h2>
+      <ol class="etapes">
+        <li class="fait"><p>Vu en test</p><h3>L’eau dans les cales</h3></li>
+        <li class="ici"><p>En essai</p><h3>Voiles, ports, contrats</h3></li>
+        <li><p>Ensuite</p><h3>Canons, pompes, conquête</h3></li>
+        <li><p>Plus tard</p><h3>Métiers, événements, couronne</h3></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sombre" id="rejoindre">
+    <div class="cadre deux">
+      <div>
+        <h2 class="or">Bientôt au&nbsp;port</h2>
+        <p class="chapeau">L’adresse et le Discord seront affichés ici. Pas encore de date.</p>
+      </div>
+      <div class="questions">
+        <details><summary>Que faudra-t-il pour jouer&nbsp;?</summary><p>Minecraft Java et le pack de mods. Un installateur est en préparation.</p></details>
+        <details><summary>D’où vient le projet&nbsp;?</summary><p>De Conquest of Islands, un serveur pirate annoncé en 2017.</p></details>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="cadre">
+    <p class="marque">Rise of Isles</p>
+    <div>
+      <p>Serveur non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux.</p>
+      <p lang="en">NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
+      <p>Écrire à Gabin Simond&nbsp;: <a href="https://gabin-simond.fr">gabin-simond.fr</a></p>
+      <p>Hébergé par Cloudflare, sans cookie ni mesure d’audience. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
+    </div>
+  </div>
+</footer>
+<script src="navire.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

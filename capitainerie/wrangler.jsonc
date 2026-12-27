@@ -1,0 +1,12 @@
+{
+  // Le lien entre le jeu, le site, le launcher et Discord, et le panel de Gabin.
+  // Secrets, posés une fois avec `wrangler secret put` : CLE_JEU, CLE_PANEL, DISCORD_JETON.
+  "name": "capitainerie",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "capitainerie.gabin-simond.fr", "custom_domain": true }],
+  "d1_databases": [{ "binding": "BASE", "database_name": "capitainerie", "database_id": "cf503e37-6c1c-4cc3-b3e7-574bd1d787c5" }]
+}

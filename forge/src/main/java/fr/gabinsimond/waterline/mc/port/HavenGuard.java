@@ -1,0 +1,123 @@
+package fr.gabinsimond.waterline.mc.port;
+
+import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.ExplosionEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * Le port est un abri : on n'y démonte ni le quai, ni le navire d'un autre.
+ *
+ * <p>Au large, rien de tout cela ne vaut. Les opérateurs ne sont jamais arrêtés, sinon ils ne
+ * pourraient plus bâtir autour d'un port.
+ */
+@Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
+public final class HavenGuard {
+
+    /** Le quai et ses abords, autour du tableau. */
+    static final double QUAY = 12.0;
+
+    private HavenGuard() {}
+
+    @SubscribeEvent
+    public static void onBreak(BlockEvent.BreakEvent event) {
+        if (refused(event.getLevel(), event.getPos(), event.getState(), event.getPlayer())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (refused(event.getLevel(), event.getPos(), event.getPlacedBlock(), event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Coffres, barre, ancre et voiles d'un navire à quai : pour son équipage seulement. */
+    @SubscribeEvent
+    public static void onUse(PlayerInteractEvent.RightClickBlock event) {
+        if (event.getEntity() instanceof ServerPlayer player && !player.hasPermissions(2)
+                && sheltered(player.serverLevel(), event.getPos(), player)) {
+            tell(player, "Ce navire à quai n'est pas le vôtre.");
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onExplosion(ExplosionEvent.Detonate event) {
+        if (event.getLevel() instanceof ServerLevel level) {
+            event.getAffectedBlocks().removeIf(pos -> safe(level, pos));
+        }
+    }
+
+    /** Vrai si rien ne doit casser ce bloc : quai, ou navire à quai qui a un maître. */
+    public static boolean safe(ServerLevel level, BlockPos pos) {
+        LoadedServerShip ship = VSGameUtilsKt.getLoadedShipManagingPos(level, pos);
+        if (ship == null) {
+            return onQuay(level, pos);
+        }
+        return docked(level, ship)
+            && CrewLedger.of(level.getServer()).masterOf(ship.getId()).isPresent();
+    }
+
+    /** Vrai sur le quai d'un port et à bord d'un navire qui y est amarré : on n'y tire pas. */
+    public static boolean inHaven(ServerLevel level, BlockPos pos) {
+        LoadedServerShip ship = VSGameUtilsKt.getLoadedShipManagingPos(level, pos);
+        return ship == null ? onQuay(level, pos) : docked(level, ship);
+    }
+
+    /** Vrai pour un navire dont le bord est à portée de livraison d'un port. */
+    public static boolean docked(ServerLevel level, LoadedServerShip ship) {
+        return Ports.boardWithin(level,
+            board -> Goods.distance(ship.getWorldAABB(), board) <= Goods.DOCKSIDE).isPresent();
+    }
+
+    private static boolean onQuay(ServerLevel level, BlockPos pos) {
+        return Ports.boardWithin(level, board -> board.closerThan(pos, QUAY)).isPresent();
+    }
+
+    private static boolean sheltered(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        LoadedServerShip ship = VSGameUtilsKt.getLoadedShipManagingPos(level, pos);
+        return ship != null && docked(level, ship)
+            && !CrewLedger.of(level.getServer()).mayUse(ship.getId(), player.getUUID());
+    }
+
+    private static boolean refused(LevelAccessor where, BlockPos pos, BlockState state,
+                                   Entity who) {
+        if (!(where instanceof ServerLevel level) || !(who instanceof ServerPlayer player)
+                || player.hasPermissions(2)) {
+            return false;
+        }
+        if (VSGameUtilsKt.getLoadedShipManagingPos(level, pos) != null) {
+            if (!sheltered(level, pos, player)) {
+                return false;
+            }
+            tell(player, "Ce navire à quai n'est pas le vôtre.");
+            return true;
+        }
+        // Les caisses se posent et se reprennent partout, sinon on ne pourrait rien charger.
+        if (state.is(PortRegistry.CRATE.get()) || !onQuay(level, pos)) {
+            return false;
+        }
+        tell(player, "Le quai appartient au port : seules les caisses s'y posent.");
+        return true;
+    }
+
+    private static void tell(ServerPlayer player, String why) {
+        player.displayClientMessage(Component.literal(why), true);
+    }
+}

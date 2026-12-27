@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { beforeEach, mock, test } from 'node:test';
+import service from '../src/index.js';
+import { base } from './d1.js';
+
+const MORVAN = '11111111-1111-4111-8111-111111111111', LIA = '22222222-2222-4222-8222-222222222222';
+const SITE = 'https://capitainerie.test';
+const DEBUT = 1_798_402_292_000;
+let env;
+
+beforeEach(() => {
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['Date'], now: DEBUT });
+  env = { BASE: base(), CLE_JEU: 'jeu', CLE_PANEL: 'panel' };
+});
+const attendre = ms => mock.timers.tick(ms);
+
+async function appel(methode, chemin, corps, entetes = {}) {
+  const r = await service.fetch(new Request(SITE + chemin, {
+    method: methode, body: corps && JSON.stringify(corps),
+    headers: { ...(corps && { 'content-type': 'application/json' }), ...entetes },
+  }), env, { waitUntil() {} });
+  return { code: r.status, lu: r.status === 204 ? null : await r.json(), entetes: r.headers };
+}
+const lire = async chemin => (await appel('GET', chemin)).lu;
+const SERVEUR = { version: '0.5.0', max: 20, tps: 20, navires: 2, joueurs: [{ uuid: MORVAN, nom: 'Morvan' }] };
+const rapport = (reste = {}, cle = 'jeu') =>
+  appel('POST', '/v1/jeu/rapport', { serveur: SERVEUR, ...reste }, { authorization: `Bearer ${cle}` });
+
+async function panel() {
+  const r = await appel('POST', '/panel/session', { cle: 'panel' }, { origin: SITE });
+  assert.equal(r.code, 200);
+  const cookie = r.entetes.get('set-cookie').split(';')[0];
+  return (methode, chemin, corps) => appel(methode, `/panel/${chemin}`, corps, { cookie, origin: SITE });
+}
+
+test("avant tout rapport, les outils savent que le serveur n'a jamais été vu", async () => {
+  assert.deepEqual(await lire('/v1/etat'), { ouvert: false, joueurs: 0, max: null, version: null,
+    vuLe: null, maintenance: false, annonce: null });
+  assert.deepEqual(await lire('/v1/equipages'), { equipages: [] });
+  assert.deepEqual(await lire('/v1/journal'), { evenements: [] });
+});
+
+test('un rapport ouvre le serveur, quarante-cinq secondes de silence le ferment', async () => {
+  assert.equal((await rapport()).lu.complet, true);
+  assert.equal((await rapport()).lu.complet, false);
+  const e = await lire('/v1/etat');
+  assert.deepEqual([e.ouvert, e.joueurs, e.max, e.version], [true, 1, 20, '0.5.0']);
+  assert.ok(!JSON.stringify(e).includes('Morvan'), 'les noms des présents ne sont pas publics');
+  attendre(45_000);
+  assert.deepEqual([(await lire('/v1/etat')).ouvert, (await lire('/v1/etat')).joueurs], [false, 0]);
+});
+
+test('sans la bonne clé, rien ne s’écrit et rien ne s’ouvre', async () => {
+  assert.equal((await rapport({}, 'autre')).code, 401);
+  assert.equal((await appel('POST', '/v1/jeu/rapport', { serveur: SERVEUR })).code, 401);
+  delete env.CLE_JEU;
+  assert.equal((await rapport({}, 'undefined')).code, 401);
+  assert.equal((await appel('GET', '/panel/tout')).code, 401);
+  assert.equal((await appel('POST', '/panel/session', { cle: 'non' }, { origin: SITE })).code, 401);
+  assert.equal((await lire('/v1/etat')).vuLe, null);
+});
+
+test('fiches, équipages et îles se relisent partout', async () => {
+  await rapport({
+    capitaines: [{ uuid: MORVAN, nom: 'Morvan', contratsHonores: 7, equipage: 'tenaces' },
+      { uuid: LIA, nom: 'Lia', contratsHonores: 0 }, { uuid: 'faux', nom: 'Pirate' }],
+    equipages: [{ id: 'tenaces', nom: 'Les Tenaces' }], iles: [{ id: 'braise', nom: 'Port-Braise', equipage: 'tenaces' }],
+  });
+  const fiche = await lire('/v1/capitaines/morvan');
+  assert.deepEqual([fiche.nom, fiche.contratsHonores, fiche.equipageNom], ['Morvan', 7, 'Les Tenaces']);
+  assert.deepEqual(await lire(`/v1/capitaines/${MORVAN}`), fiche);
+  assert.equal((await appel('GET', '/v1/capitaines/Pirate')).code, 404);
+  const equipage = await lire('/v1/equipages/tenaces');
+  assert.deepEqual([equipage.membres.map(m => m.nom), equipage.iles.map(i => i.id)], [['Morvan'], ['braise']]);
+
+  await rapport({ capitaines: [{ uuid: MORVAN, nom: 'Morvan2', contratsHonores: 8 }], equipages: [] });
+  assert.equal((await lire(`/v1/capitaines/${MORVAN}`)).contratsHonores, 8);
+  assert.equal((await appel('GET', '/v1/capitaines/Morvan')).code, 404);
+  assert.deepEqual(await lire('/v1/equipages'), { equipages: [] });
+  assert.equal((await lire('/v1/iles')).iles.length, 1, 'une liste absente du rapport ne change pas');
+});
+
+test('un événement renvoyé après une coupure ne compte qu’une fois', async () => {
+  const e = (id, texte) => ({ id, quand: DEBUT, genre: 'contrat-honore', texte, joueur: MORVAN });
+  await rapport({ evenements: [e('a', 'Un'), e('b', 'Deux')] });
+  await rapport({ evenements: [e('b', 'Deux'), e('c', '§cTrois\n')] });
+  const recent = (await lire('/v1/journal')).evenements;
+  assert.deepEqual(recent.map(x => x.texte), ['Trois', 'Deux', 'Un']);
+  assert.deepEqual((await lire(`/v1/journal?apres=${recent[2].n}`)).evenements.map(x => x.texte), ['Deux', 'Trois']);
+});
+
+test('un ordre est redonné jusqu’à son résultat, puis plus jamais', async () => {
+  const p = await panel();
+  const { lu: { id } } = await p('POST', 'ordres', { genre: 'expulser', joueur: 'Morvan', raison: 'Trop de rhum', op: true });
+  const attendu = [{ joueur: 'Morvan', raison: 'Trop de rhum', id, genre: 'expulser' }];
+  assert.deepEqual((await rapport()).lu.ordres, attendu);
+  assert.deepEqual((await rapport()).lu.ordres, attendu);
+  assert.deepEqual((await rapport({ resultats: [{ ordre: id, reussi: true, message: 'Fait' }] })).lu.ordres, []);
+  const [ordre] = (await p('GET', 'tout')).lu.ordres;
+  assert.deepEqual([ordre.etat, ordre.message], ['fait', 'Fait']);
+});
+
+test('une annonce oubliée ne part pas trois jours plus tard, mais reste affichée', async () => {
+  const p = await panel();
+  await p('POST', 'ordres', { genre: 'annonce', texte: 'Blocus ce soir' });
+  attendre(600_000);
+  assert.deepEqual((await rapport()).lu.ordres, []);
+  assert.equal((await p('GET', 'tout')).lu.ordres[0].etat, 'oublie');
+  assert.equal((await lire('/v1/etat')).annonce.texte, 'Blocus ce soir');
+  await p('POST', 'ordres', { genre: 'retirer-annonce' });
+  assert.equal((await lire('/v1/etat')).annonce, null);
+});
+
+test('la maintenance ferme le serveur aux yeux des outils', async () => {
+  const p = await panel();
+  await rapport();
+  await p('POST', 'ordres', { genre: 'maintenance', actif: true });
+  const e = await lire('/v1/etat');
+  assert.deepEqual([e.ouvert, e.maintenance], [false, true]);
+  assert.deepEqual((await rapport()).lu.ordres, [], "elle n'est pas un ordre pour le jeu");
+});
+
+test('le panel n’accepte que les ordres prévus', async () => {
+  const p = await panel();
+  for (const demande of [{ genre: 'op', joueur: 'Morvan' }, { genre: 'constructor' }, { genre: 'annonce', texte: ' ' },
+    { genre: 'bannir', joueur: 'Morvan @a' }, { genre: 'inviter' }]) {
+    assert.equal((await p('POST', 'ordres', demande)).code, 400, JSON.stringify(demande));
+  }
+});
+
+test('le panel refuse une autre origine, un cookie périmé ou retouché', async () => {
+  const r = await appel('POST', '/panel/session', { cle: 'panel' }, { origin: SITE });
+  assert.match(r.entetes.get('set-cookie'), /HttpOnly; Secure; SameSite=Strict/);
+  const cookie = r.entetes.get('set-cookie').split(';')[0];
+  assert.equal((await appel('GET', '/panel/tout', undefined, { cookie })).code, 200);
+  assert.equal((await appel('POST', '/panel/ordres', { genre: 'sauvegarder' }, { cookie, origin: 'https://pirate.test' })).code, 403);
+  assert.equal((await appel('GET', '/panel/tout', undefined, { cookie: cookie.replace('=1', '=2') })).code, 401);
+  attendre(12 * 3_600_000);
+  assert.equal((await appel('GET', '/panel/tout', undefined, { cookie })).code, 401);
+});
+
+test('la recherche du panel prend le _ au pied de la lettre', async () => {
+  const p = await panel();
+  await rapport({ capitaines: [{ uuid: MORVAN, nom: 'a_b' }, { uuid: LIA, nom: 'aXb' }] });
+  assert.deepEqual((await p('GET', 'capitaines?nom=A_')).lu.map(c => c.nom), ['a_b']);
+  assert.equal((await p('GET', 'capitaines')).lu.length, 2);
+  assert.equal((await p('GET', 'mesures')).lu.length, 1);
+});
+
+const lien = async (uuid = MORVAN, nom = 'Morvan') =>
+  (await appel('POST', '/v1/jeu/lien', { uuid, nom }, { authorization: 'Bearer jeu' })).lu.code;
+
+test('un code relie une fois, un joueur jamais vu y compris', async () => {
+  const code = await lien();
+  assert.match(code, /^[A-Z2-9]{8}$/);
+  const r = await appel('POST', '/v1/lien', { code: ` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()}` });
+  assert.equal(r.lu.capitaine.nom, 'Morvan');
+  assert.equal((await appel('POST', '/v1/lien', { code })).code, 404);
+  const mien = { authorization: `Bearer ${r.lu.jeton}` };
+  assert.equal((await appel('GET', '/v1/moi', undefined, mien)).lu.nom, 'Morvan');
+  await appel('DELETE', '/v1/moi', undefined, mien);
+  assert.equal((await appel('GET', '/v1/moi', undefined, mien)).code, 401);
+});
+
+test('un code périmé ou remplacé ne vaut plus rien', async () => {
+  const ancien = await lien(), nouveau = await lien();
+  assert.equal((await appel('POST', '/v1/lien', { code: ancien })).code, 404);
+  attendre(600_000);
+  assert.equal((await appel('POST', '/v1/lien', { code: nouveau })).code, 404);
+});
+
+test('une demande mal formée est refusée avec une phrase, pas une panne', async () => {
+  const cle = { authorization: 'Bearer jeu', 'content-type': 'application/json' };
+  for (const [body, code] of [['{', 400], ['null', 400], ['[]', 400], ['{}', 400],
+    [JSON.stringify({ serveur: SERVEUR, iles: 'x' }), 400], [`"${'a'.repeat(1_000_001)}"`, 413]]) {
+    const r = await service.fetch(new Request(`${SITE}/v1/jeu/rapport`, { method: 'POST', body, headers: cle }), env, {});
+    assert.equal(r.status, code, body.slice(0, 30));
+    assert.ok((await r.json()).erreur);
+  }
+  assert.equal((await appel('GET', '/v1/rien')).code, 404);
+  assert.equal((await appel('OPTIONS', '/v1/moi')).code, 204);
+});

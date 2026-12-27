@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+"""Dessine les images des ports, des contrats, des canons et de la couronne, reprises des maquettes (bois clair, drap vert, parchemin).
+
+    pip install pillow numpy
+    python3 scripts/textures_port.py
+
+Tirages fixés : relancer le script redonne exactement les mêmes fichiers.
+"""
+import pathlib
+
+import numpy as np
+from PIL import Image
+
+OUT = pathlib.Path(__file__).resolve().parent.parent / "forge/src/main/resources/assets/waterline/textures"
+INK, BRASS = "#1a1008", "#c08f3c"
+
+
+def rgb(c, k=1.0):
+    return tuple(min(255, int(int(c[i:i + 2], 16) * k)) for i in (1, 3, 5)) + (255,)
+
+
+class Sheet:
+    def __init__(self, w, h):
+        self.a = np.zeros((h, w, 4), np.uint8)
+
+    def rect(self, x, y, w, h, c, k=1.0):
+        self.a[y:y + h, x:x + w] = rgb(c, k)
+
+    def grain(self, x, y, w, h, c, shade):
+        rgb_ = np.array(rgb(c)[:3]) * shade[..., None]
+        self.a[y:y + h, x:x + w, :3] = rgb_.clip(0, 255)
+        self.a[y:y + h, x:x + w, 3] = 255
+
+    def wood(self, x, y, w, h, c, seed, upright=False):
+        """Une planche : veines en long, usure, arête claire en haut et sombre en bas."""
+        r = np.random.default_rng(seed)
+        length, width = (h, w) if upright else (w, h)
+        k = 1 + np.repeat(r.normal(0, .05, (width, length // 9 + 1)), 9, 1)[:, :length]
+        k += r.normal(0, .02, (width, length))
+        for _ in range(length * width // 180):
+            a, b = r.integers(0, max(1, length - 3)), r.integers(0, width)
+            k[b, a:a + r.integers(2, 8)] *= r.choice((.75, 1.18))
+        k[0] *= 1.22
+        k[-1] *= .7
+        self.grain(x, y, w, h, c, k.T if upright else k)
+
+    def cloth(self, x, y, w, h, c, seed):
+        r = np.random.default_rng(seed)
+        k = np.linspace(1.1, .9, h)[:, None] * np.ones((1, w)) + r.normal(0, .018, (h, w))
+        k += np.repeat(r.normal(0, .03, (h, w // 5 + 1)), 5, 1)[:, :w]
+        self.grain(x, y, w, h, c, k)
+
+    def paper(self, x, y, w, h, c, seed):
+        r = np.random.default_rng(seed)
+        k = 1 + r.normal(0, .014, (h, w))
+        k += np.kron(r.normal(0, .01, (h // 8 + 1, w // 8 + 1)), np.ones((8, 8)))[:h, :w]
+        yy, xx = np.mgrid[0:h, 0:w]
+        edge = np.minimum.reduce([xx, yy, w - 1 - xx, h - 1 - yy])
+        self.grain(x, y, w, h, c, k * np.where(edge < 1, .7, np.where(edge < 3, .9, 1)))
+
+    def nail(self, x, y):
+        self.rect(x, y, 3, 3, BRASS, .7)
+        self.rect(x, y, 2, 2, BRASS)
+        self.rect(x, y, 1, 1, BRASS, 1.5)
+
+    def rope(self, x, y, size):
+        for j in range(size):
+            for i in range(size):
+                band = j % 4
+                k = .55 if (i + j) % 5 == 0 else {0: 1.15, 3: .68}.get(band, 1)
+                self.a[y + j, x + i] = rgb("#c9a873", k)
+
+    def art(self, x, y, rows, colours):
+        for j, row in enumerate(rows):
+            for i, key in enumerate(row):
+                if key in colours:
+                    self.a[y + j, x + i] = rgb(colours[key])
+
+    def save(self, name):
+        path = OUT / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        Image.fromarray(self.a, "RGBA").save(path)
+
+
+def frame(s, w, h):
+    """Le cadre commun aux écrans du port : drap vert, bois, cordage aux coins."""
+    s.rect(0, 0, w, h, INK)
+    s.cloth(8, 8, w - 16, h - 16, "#1f4030", 3)
+    s.rect(8, 8, w - 16, 1, "#0c1a13")
+    s.rect(8, 8, 1, h - 16, "#0c1a13")
+    plank = "#b98d55"
+    s.wood(1, 1, w - 2, 7, plank, 3)
+    s.wood(1, h - 8, w - 2, 7, plank, 4)
+    s.wood(1, 8, 7, h - 16, plank, 5, True)
+    s.wood(w - 8, 8, 7, h - 16, plank, 6, True)
+    for x in range(56, w - 40, 68):
+        s.nail(x, 3)
+        s.nail(x, h - 6)
+    for x in (0, w - 12):
+        for y in (0, h - 12):
+            s.rect(x, y, 12, 12, INK)
+            s.rope(x + 1, y + 1, 10)
+
+
+def board_screen():
+    """Le tableau des contrats. Les cotes sont celles de BoardScreen."""
+    s = Sheet(512, 256)
+    frame(s, 316, 204)
+    # Les trois feuilles, chacune son grain, puis le bouton : éteint, prêt, survolé.
+    for i in range(2):
+        s.paper(320 + i * 94, 0, 92, 122, "#e6d4a8", 5 + i)
+    s.paper(320, 124, 92, 122, "#e6d4a8", 7)
+    for i, c in enumerate(("#8b7a5e", "#a8794a", "#d2a468")):
+        y = 124 + i * 18
+        s.rect(414, y, 82, 16, INK)
+        s.wood(415, y + 1, 80, 14, c, 20)
+        s.nail(417, y + 6)
+        s.nail(490, y + 6)
+    s.save("gui/contrats.png")
+
+
+def counter_screen():
+    """Le comptoir : une page de registre et une étagère. Les cotes sont celles de CounterScreen."""
+    s = Sheet(512, 256)
+    frame(s, 316, 204)
+    s.rect(16, 45, 184, 126, "#0c1a13")
+    s.paper(14, 43, 184, 126, "#e6d4a8", 9)
+    s.rect(203, 42, 101, 127, INK)
+    for row in range(4):
+        y = 43 + row * 31
+        for col in range(3):
+            s.wood(204 + col * 33, y, 33, 28, "#4d3018", 110 + row * 3 + col)
+            s.rect(204 + col * 33, y, 33, 2, INK)
+            s.rect(204 + col * 33, y, 1, 28, INK)
+        s.wood(204, y + 28, 99, 3, "#b98d55", 130 + row)
+    s.save("gui/comptoir.png")
+
+
+def crown_screen():
+    """La couronne des mers. Les cotes sont celles de CrownScreen."""
+    s = Sheet(512, 256)
+    frame(s, 316, 204)
+    # La carte : une mer sombre, quelques lames.
+    s.rect(13, 41, 120, 120, INK)
+    r = np.random.default_rng(150)
+    s.grain(14, 42, 118, 118, "#1f5378", 1 + np.repeat(r.normal(0, .04, (118, 24)), 5, 1)[:, :118])
+    for _ in range(26):
+        s.rect(14 + int(r.integers(2, 106)), 42 + int(r.integers(2, 115)), int(r.integers(4, 9)), 1, "#3d7ea6")
+    s.rect(139, 15, 166, 84, "#0c1a13")
+    s.paper(137, 13, 166, 84, "#e6d4a8", 151)
+    s.nail(218, 14)
+    s.rect(137, 100, 166, 72, "#10271d")
+    s.rect(137, 100, 166, 1, "#0a1710")
+    # Une île en deux couches : le liseré, blanc, que l'écran teint aux couleurs du tenant.
+    yy, xx = np.mgrid[0:17, 0:22]
+    ring = np.hypot((xx - 10.5) / 10.8, (yy - 8) / 8.3) + .06 * np.sin(np.arctan2(yy - 8, xx - 10.5) * 3)
+    s.a[0:17, 320:342][ring < 1] = (255, 255, 255, 255)
+    for limit, c in ((.8, "#d9c48c"), (.62, "#5c9444"), (.4, "#6fa851")):
+        s.a[20:37, 320:342][ring < limit] = rgb(c)
+    # Pavillon à teindre, épées croisées d'un siège, couronne du meneur.
+    s.rect(344, 0, 8, 6, "#ffffff")
+    s.rect(344, 0, 1, 6, "#404040")
+    s.art(344, 20, ["w.......w", ".w.....w.", "..w...w..", "...w.w...", "....w....", "...w.w...",
+                    ".bw...wb.", "..b...b..", ".b.b.b.b."], {"w": "#f4f4f4", "b": "#c0392b"})
+    s.art(356, 0, ["o....o....o", "oo..ooo..oo", "ooooooooooo", "olooloolooo", "ooooooooooo", "ddddddddddd",
+                   "ooooooooooo"], {"o": "#c9861e", "l": "#fdeeb5", "d": "#8a5a14"})
+    s.save("gui/couronne.png")
+
+
+def crate():
+    side = Sheet(16, 16)
+    for i in range(4):
+        side.wood(0, i * 4, 16, 4, "#9a6b3a", 30 + i)
+    for x in (0, 13):
+        side.wood(x, 0, 3, 16, "#7a5029", 40 + x, True)
+    for y in (0, 13):
+        side.wood(0, y, 16, 3, "#80552c", 50 + y)
+    for x in (1, 13):
+        for y in (1, 13):
+            side.rect(x, y, 1, 1, "#d8b06a")
+    # La marque du port, au fer.
+    side.art(5, 5, ["..xx..", ".x..x.", "xxxxxx", "..xx..", "x.xx.x", ".xxxx."], {"x": "#3a2210"})
+    side.save("block/crate_side.png")
+    top = Sheet(16, 16)
+    for i in range(4):
+        top.wood(i * 4, 0, 4, 16, "#a87641", 60 + i, True)
+    for y in (0, 13):
+        top.wood(0, y, 16, 3, "#80552c", 70 + y)
+    top.save("block/crate_top.png")
+
+
+def port_board():
+    front = Sheet(16, 16)
+    front.wood(0, 0, 16, 16, "#7a5029", 80)
+    front.cloth(1, 1, 14, 14, "#25523b", 81)
+    for i, (x, y, w, h) in enumerate(((2, 2, 5, 7), (8, 3, 6, 5), (4, 10, 6, 4), (11, 9, 3, 5))):
+        front.paper(x, y, w, h, "#e6d4a8", 82 + i)
+        for line in range(y + 2, y + h - 1, 2):
+            front.rect(x + 1, line, w - 2, 1, "#7c5c36")
+        front.rect(x + w // 2, y, 1, 1, "#e0b45a")
+    front.save("block/port_board_front.png")
+    back = Sheet(16, 16)
+    for i in range(4):
+        back.wood(0, i * 4, 16, 4, "#7a5029", 90 + i)
+    back.save("block/port_board_back.png")
+
+
+def items():
+    coin = Sheet(16, 16)
+    yy, xx = np.mgrid[0:16, 0:16]
+    d = np.hypot(xx - 7.5, yy - 7.5)
+    lit = (xx + yy) < 15
+    for limit, light, dark in ((7.2, "#6e4a1e", "#4d3110"), (6.3, "#f2c250", "#c4801f"), (4.6, "#dc9c2c", "#e8b040")):
+        coin.a[(d < limit) & lit] = rgb(light)
+        coin.a[(d < limit) & ~lit] = rgb(dark)
+    coin.rect(7, 4, 2, 8, "#fdeeb5")
+    coin.rect(4, 7, 8, 2, "#fdeeb5")
+    coin.save("item/doubloon.png")
+    letter = Sheet(16, 16)
+    letter.rect(1, 3, 14, 10, INK)
+    letter.paper(2, 4, 12, 8, "#ead9ae", 100)
+    for i in range(5):
+        letter.rect(2 + i, 4 + i, 1, 1, "#8a6a40")
+        letter.rect(13 - i, 4 + i, 1, 1, "#8a6a40")
+    letter.art(6, 7, [".xx.", "xoxx", "xxxx", ".xx."], {"x": "#b3271b", "o": "#ee7a62"})
+    letter.save("item/letter.png")
+
+
+
+def gunnery():
+    """Fonte sombre du canon, gargousse de toile et boulet."""
+    iron = Sheet(16, 16)
+    r = np.random.default_rng(140)
+    shade = np.repeat(np.linspace(1.25, .75, 16)[:, None], 16, 1) + r.normal(0, .06, (16, 16))
+    iron.grain(0, 0, 16, 16, "#3b4148", shade)
+    iron.save("block/cannon_iron.png")
+    bag = Sheet(16, 16)
+    bag.art(3, 1, ["...oo.oo..", "...oooo...", "...rrrr...", "..olllko..", ".olllllko.", "olllllllko",
+                   "ollllllkko", "ollllllkko", "ollllllkko", "ollllllkko", "ollllkkkko", ".okkkkkko.", "..oooooo.."],
+            {"o": "#5b4a33", "r": "#a8321f", "l": "#dccba2", "k": "#b9a478"})
+    bag.save("item/powder_charge.png")
+    ball = Sheet(16, 16)
+    yy, xx = np.mgrid[0:16, 0:16]
+    d, lit = np.hypot(xx - 7.5, yy - 7.5), np.hypot(xx - 5, yy - 5)
+    for limit, c in ((6.6, "#16191d"), (5.7, "#33393f")):
+        ball.a[d < limit] = rgb(c)
+    ball.a[(d < 5.7) & (lit < 4.2)] = rgb("#4c545c")
+    ball.a[lit < 1.6] = rgb("#8d969e")
+    ball.save("item/round_shot.png")
+
+
+board_screen()
+counter_screen()
+crown_screen()
+crate()
+port_board()
+items()
+gunnery()

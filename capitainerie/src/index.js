@@ -1,0 +1,66 @@
+/** La capitainerie. Le contrat d'échange est dans docs/superpowers/specs/2026-12-27-capitainerie.md. */
+import { moi, oublier, relier } from './comptes.js';
+import { interaction } from './discord/index.js';
+import { suivre } from './discord/suivi.js';
+import { codeDeLien, rapport } from './jeu.js';
+import { Refus, corps, exiger, json } from './outils.js';
+import { panel } from './panel.js';
+import { lecture } from './public.js';
+
+const OUVERT = { 'access-control-allow-origin': '*' };
+const PREALABLE = { ...OUVERT, 'access-control-allow-methods': 'GET, POST, DELETE',
+  'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '86400' };
+
+async function v1(requete, env, ctx, chemin, maintenant) {
+  const adresse = `${requete.method} ${chemin.join('/')}`;
+  const base = env.BASE;
+  switch (adresse) {
+    case 'POST jeu/rapport': {
+      await exiger(requete, env.CLE_JEU);
+      const reponse = json(await rapport(base, await corps(requete, 1_000_000), maintenant));
+      ctx.waitUntil(suivre(env, maintenant));
+      return reponse;
+    }
+    case 'POST jeu/lien':
+      await exiger(requete, env.CLE_JEU);
+      return json(await codeDeLien(base, await corps(requete), maintenant));
+    case 'POST lien': return json(await relier(base, await corps(requete), maintenant), 200, OUVERT);
+    case 'GET moi': return json(await moi(base, requete, maintenant), 200, OUVERT);
+    case 'DELETE moi': return json(await oublier(base, requete), 200, OUVERT);
+  }
+  if (requete.method !== 'GET') throw new Refus(404, 'Adresse inconnue.');
+
+  const url = new URL(requete.url);
+  const demande = chemin[0] === 'journal' ? url.searchParams.get('apres') : null;
+  const apres = demande !== null && /^\d{1,15}$/.test(demande) ? Number(demande) : null;
+  // La clé de cache ne garde que ce qui compte : ajouter ?x=1 ne contourne pas le cache.
+  const cle = `${url.origin}${url.pathname}${apres === null ? '' : `?apres=${apres}`}`;
+  const cache = globalThis.caches?.default;
+  const garde = await cache?.match(cle);
+  if (garde) return garde;
+  const lu = await lecture(base, chemin, apres, maintenant);
+  if (lu === undefined) throw new Refus(404, 'Adresse inconnue.');
+  const reponse = json(lu, 200, { ...OUVERT, 'cache-control': 'public, max-age=10' });
+  if (cache) ctx.waitUntil(cache.put(cle, reponse.clone()));
+  return reponse;
+}
+
+export default {
+  async fetch(requete, env, ctx) {
+    const [racine, ...chemin] = new URL(requete.url).pathname.split('/').slice(1);
+    const publique = racine === 'v1';
+    try {
+      if (publique && requete.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREALABLE });
+      if (publique) return await v1(requete, env, ctx, chemin, Date.now());
+      if (racine === 'panel') return await panel(requete, env, ctx, chemin, Date.now());
+      if (racine === 'discord' && !chemin.length && requete.method === 'POST') {
+        return await interaction(requete, env, ctx, Date.now());
+      }
+      throw new Refus(404, 'Adresse inconnue.');
+    } catch (e) {
+      if (!(e instanceof Refus)) console.error(e);
+      return json({ erreur: e instanceof Refus ? e.message : 'La capitainerie a un souci. Réessaie dans un instant.' },
+        e instanceof Refus ? e.code : 500, publique ? OUVERT : {});
+    }
+  },
+};

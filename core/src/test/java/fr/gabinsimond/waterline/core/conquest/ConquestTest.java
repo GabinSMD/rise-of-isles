@@ -1,0 +1,303 @@
+package fr.gabinsimond.waterline.core.conquest;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import fr.gabinsimond.waterline.core.conquest.Conquest.Rank;
+import fr.gabinsimond.waterline.core.conquest.Siege.Stage;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+class ConquestTest {
+
+    private static final int REDS = 1;
+    private static final int BLUES = 2;
+    private static final int GREENS = 3;
+    private static final long HOUR = 3_600_000L;
+    private static final long WEEK = 7 * 24 * HOUR;
+
+    /** Un samedi à 18 h, heure de Paris : trois heures avant la bataille du soir. */
+    private static final long START =
+        ZonedDateTime.parse("2027-01-09T18:00:00+01:00[Europe/Paris]").toInstant().toEpochMilli();
+
+    private final Conquest conquest =
+        new Conquest(id -> Map.of(1, "Les Rouges", 2, "Les Bleus", 3, "Les Verts").get(id));
+    private final List<News> news = new ArrayList<>();
+    private long now = START;
+
+    @BeforeEach
+    void isles() {
+        for (int i = 1; i <= 7; i++) {
+            conquest.declare(new Isle("ile-" + i, "Île " + i, i * 1000, 0, 100));
+        }
+    }
+
+    private static Presence there(Set<Integer> online, Map<Integer, Integer> ships,
+                                  Map<Integer, Integer> mast) {
+        return new Presence(online, ships, mast);
+    }
+
+    private static final Presence NOBODY = there(Set.of(), Map.of(), Map.of());
+
+    private Optional<String> hoist(int crew, int isle, Presence here) {
+        return conquest.hoist(crew, "ile-" + isle, here, now, news);
+    }
+
+    private void run(int seconds, Presence here) {
+        for (int i = 0; i < seconds; i++) {
+            now += 1000;
+            news.addAll(conquest.tick(now, isle -> here));
+        }
+    }
+
+    private void redsHold(int count) {
+        for (int i = 1; i <= count; i++) {
+            assertEquals(Optional.empty(), hoist(REDS, i, NOBODY));
+            now += 1000;
+        }
+    }
+
+    private Siege siege() {
+        return conquest.siegeOf("ile-1").orElseThrow();
+    }
+
+    /** Les Bleus bloquent l'île 1 jusqu'à l'annonce de la bataille. */
+    private void announced() {
+        redsHold(1);
+        Presence blockade = there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 1));
+        assertEquals(Optional.empty(), hoist(BLUES, 1, blockade));
+        run(10 * 60, blockade);
+        assertEquals(Stage.ANNOUNCED, siege().stage());
+    }
+
+    private void battle() {
+        announced();
+        now = siege().battleAt();
+        run(1, there(Set.of(REDS, BLUES), Map.of(), Map.of()));
+        assertEquals(Stage.BATTLE, siege().stage());
+    }
+
+    @Test
+    void uneIleLibreSePrendEnHissantSonPavillon() {
+        redsHold(1);
+        assertEquals(REDS, conquest.holdOf("ile-1").orElseThrow().crew());
+        assertEquals("Île 1 prise par Les Rouges.", news.get(0).text());
+        assertEquals("ile-prise", news.get(0).kind().id());
+    }
+
+    @Test
+    void onNePrendPasUneIleLibreSousLeNezDUnAutre() {
+        assertTrue(hoist(REDS, 1, there(Set.of(REDS, BLUES), Map.of(),
+            Map.of(REDS, 1, BLUES, 1))).isPresent());
+    }
+
+    @Test
+    void onNAttaquePasDesAbsents() {
+        redsHold(1);
+        assertTrue(hoist(BLUES, 1, there(Set.of(BLUES), Map.of(BLUES, 2), Map.of()))
+            .orElseThrow().contains("absents"));
+    }
+
+    @Test
+    void unBlocusDemandeUnNavire() {
+        redsHold(1);
+        assertTrue(hoist(BLUES, 1, there(Set.of(REDS, BLUES), Map.of(), Map.of())).isPresent());
+    }
+
+    @Test
+    void leBlocusAnnonceLaBatailleDuSoir() {
+        announced();
+        assertEquals(ZonedDateTime.parse("2027-01-09T21:00:00+01:00[Europe/Paris]").toInstant()
+            .toEpochMilli(), siege().battleAt());
+        assertTrue(news.get(news.size() - 1).text().contains("aujourd'hui à 21 h 00"));
+        assertEquals(siege().battleAt(), news.get(news.size() - 1).rendezvous());
+    }
+
+    @Test
+    void unBlocusTropTardifVautPourLeLendemain() {
+        now = START + 2 * HOUR; // 20 h : moins de deux heures de préavis
+        announced();
+        assertEquals(ZonedDateTime.parse("2027-01-10T21:00:00+01:00[Europe/Paris]").toInstant()
+            .toEpochMilli(), siege().battleAt());
+    }
+
+    @Test
+    void unDefenseurQuiSortSuspendLeBlocusSansLAnnuler() {
+        redsHold(1);
+        Presence alone = there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of());
+        hoist(BLUES, 1, alone);
+        run(60, alone);
+        run(60, there(Set.of(REDS, BLUES), Map.of(REDS, 1, BLUES, 1), Map.of()));
+        assertEquals(60, siege().progress());
+    }
+
+    @Test
+    void leBlocusEstLeveQuandLesNaviresPartent() {
+        redsHold(1);
+        hoist(BLUES, 1, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of()));
+        run(Conquest.BLOCKADE_PATIENCE, there(Set.of(REDS, BLUES), Map.of(), Map.of()));
+        assertTrue(conquest.siegeOf("ile-1").isEmpty());
+    }
+
+    @Test
+    void tenirLePiedDuMatDonneLIle() {
+        battle();
+        run(119, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 2)));
+        assertEquals(REDS, conquest.holdOf("ile-1").orElseThrow().crew());
+        run(1, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 2)));
+        assertEquals(BLUES, conquest.holdOf("ile-1").orElseThrow().crew());
+        assertEquals("Île 1 prise par Les Bleus, perdue par Les Rouges.", news.get(news.size() - 1).text());
+    }
+
+    @Test
+    void unSeulDefenseurAuMatBloqueLaPrise() {
+        battle();
+        run(300, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 4, REDS, 1)));
+        assertEquals(0, siege().progress());
+    }
+
+    @Test
+    void amenerPlusDeNaviresNeSertARien() {
+        battle();
+        run(300, there(Set.of(REDS, BLUES), Map.of(BLUES, 3, REDS, 2), Map.of(BLUES, 2)));
+        assertEquals(0, siege().progress());
+        run(120, there(Set.of(REDS, BLUES), Map.of(BLUES, 2, REDS, 2), Map.of(BLUES, 2)));
+        assertEquals(BLUES, conquest.holdOf("ile-1").orElseThrow().crew());
+    }
+
+    @Test
+    void vingtMinutesSuffisentAuxDefenseursEtOuvrentUneTreve() {
+        battle();
+        run(20 * 60, there(Set.of(REDS, BLUES), Map.of(), Map.of()));
+        assertTrue(conquest.siegeOf("ile-1").isEmpty());
+        assertTrue(hoist(BLUES, 1, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of()))
+            .orElseThrow().contains("Trêve"));
+    }
+
+    @Test
+    void uneBatailleSansDefenseursEstRemiseUneSeuleFois() {
+        announced();
+        long first = siege().battleAt();
+        now = first;
+        Presence attackersOnly = there(Set.of(BLUES), Map.of(BLUES, 1), Map.of(BLUES, 1));
+        run(1, attackersOnly);
+        assertEquals(first + 24 * HOUR, siege().battleAt());
+        assertEquals(siege().battleAt(), news.get(news.size() - 1).rendezvous());
+        now = siege().battleAt();
+        run(1, attackersOnly);
+        assertEquals(BLUES, conquest.holdOf("ile-1").orElseThrow().crew());
+    }
+
+    @Test
+    void sansAssaillantsLIleResteAQuiLaTient() {
+        announced();
+        now = siege().battleAt();
+        run(1, there(Set.of(REDS), Map.of(), Map.of()));
+        assertTrue(conquest.siegeOf("ile-1").isEmpty());
+        assertEquals(REDS, conquest.holdOf("ile-1").orElseThrow().crew());
+    }
+
+    @Test
+    void onNeSAllieQueContreLeMeneur() {
+        redsHold(4);
+        Presence blues = there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of());
+        Presence greens = there(Set.of(REDS, GREENS), Map.of(GREENS, 1), Map.of());
+        hoist(BLUES, 1, blues);
+        assertTrue(hoist(GREENS, 1, greens).isPresent());
+        hoist(REDS, 5, NOBODY);
+        assertEquals(Optional.empty(), hoist(GREENS, 1, greens));
+        assertEquals(Set.of(BLUES, GREENS), siege().side());
+    }
+
+    @Test
+    void auDelaDeQuatreIlesIlFautRavitailler() {
+        redsHold(6);
+        assertEquals(8, conquest.owed(REDS));
+        conquest.deliver(REDS, 8);
+        assertEquals(0, conquest.owed(REDS));
+        now = START + WEEK + 2000;
+        run(1, NOBODY);
+        assertEquals(6, conquest.held(REDS));
+        now += WEEK;
+        run(1, NOBODY);
+        assertEquals(5, conquest.held(REDS));
+        assertTrue(conquest.holdOf("ile-6").isEmpty());
+    }
+
+    @Test
+    void uneIleProduitUnPeuEtPlafonne() {
+        redsHold(1);
+        long taken = conquest.holdOf("ile-1").orElseThrow().since();
+        assertEquals(10, conquest.yieldOf("ile-1", taken + 24 * HOUR));
+        assertEquals(30, conquest.yieldOf("ile-1", taken + 30 * 24 * HOUR));
+        assertEquals(30, conquest.collect("ile-1", taken + 30 * 24 * HOUR));
+        assertEquals(0, conquest.yieldOf("ile-1", taken + 30 * 24 * HOUR));
+    }
+
+    @Test
+    void laPrimeNePorteQueSurLeMeneurEtUneFoisParJour() {
+        redsHold(4);
+        assertEquals(0, conquest.bounty(REDS, now));
+        hoist(REDS, 5, NOBODY);
+        hoist(REDS, 6, NOBODY);
+        assertEquals(0, conquest.bounty(BLUES, now));
+        assertEquals(100, conquest.bounty(REDS, now));
+        assertEquals(0, conquest.bounty(REDS, now + HOUR));
+        assertEquals(100, conquest.bounty(REDS, now + 24 * HOUR));
+    }
+
+    @Test
+    void aHuitSemainesLePremierEstCouronneEtToutSeLibere() {
+        redsHold(2);
+        hoist(BLUES, 3, NOBODY);
+        assertEquals(List.of(new Rank(REDS, 2), new Rank(BLUES, 1)), conquest.ranking());
+        now = conquest.seasonStart() + 8 * WEEK;
+        run(1, NOBODY);
+        assertEquals(List.of(new Conquest.Crown(1, "Les Rouges", 2)), conquest.crowns());
+        assertEquals(2, conquest.season());
+        assertTrue(conquest.ranking().isEmpty());
+        assertEquals(News.Kind.COURONNE, news.get(news.size() - 1).kind());
+    }
+
+    @Test
+    void aEgaliteLePremierArrivePasseDevant() {
+        hoist(BLUES, 1, NOBODY);
+        now += 1000;
+        hoist(REDS, 2, NOBODY);
+        assertEquals(BLUES, conquest.ranking().get(0).crew());
+    }
+
+    @Test
+    void uneLoiParSemaineEtParLeMeneur() {
+        redsHold(1);
+        assertTrue(conquest.proclaim(BLUES, "Pas de voiles noires", now, news).isPresent());
+        assertEquals(Optional.empty(), conquest.proclaim(REDS, "Pas de voiles noires", now, news));
+        assertTrue(conquest.proclaim(REDS, "Autre chose", now, news).isPresent());
+        assertEquals(Optional.empty(), conquest.proclaim(REDS, "Autre chose", now + WEEK, news));
+    }
+
+    @Test
+    void lEtatSeRelitTelQuel() {
+        announced();
+        conquest.deliver(REDS, 3);
+        Conquest again = new Conquest(id -> "x");
+        again.restore(conquest.remember());
+        assertEquals(conquest.remember(), again.remember());
+        assertFalse(again.remember().sieges().isEmpty());
+    }
+
+    @Test
+    void unEquipageDissousRendSesIles() {
+        redsHold(2);
+        assertTrue(conquest.retainCrews(Set.of(BLUES)));
+        assertTrue(conquest.ranking().isEmpty());
+        assertFalse(conquest.retainCrews(Set.of(BLUES)));
+    }
+}

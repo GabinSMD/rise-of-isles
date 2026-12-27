@@ -1,0 +1,145 @@
+import { RefusDiscord } from './discord/api.js';
+import { installer } from './discord/installer.js';
+import { reglages, suivre } from './discord/suivi.js';
+import { etat, journal, SILENCE } from './public.js';
+import { JOUR, Refus, corps, ecrire, estNom, hexa, json, lire, nombre, pareil, texte } from './outils.js';
+
+const COOKIE = '__Host-panel';
+const DUREE = 12 * 3_600_000;
+const COURT = 600_000, LONG = 7 * JOUR;
+
+/** La liste fermée des ordres. Un genre absent d'ici ne part jamais vers le jeu. */
+const ORDRES = {
+  annonce: { delai: COURT, texte: true },
+  expulser: { delai: COURT, joueur: true, raison: true },
+  bannir: { delai: LONG, joueur: true, raison: true },
+  gracier: { delai: LONG, joueur: true },
+  inviter: { delai: LONG, joueur: true },
+  retirer: { delai: LONG, joueur: true },
+  sauvegarder: { delai: COURT },
+};
+
+async function signature(cle, limite) {
+  const octets = v => new TextEncoder().encode(v);
+  const secret = await crypto.subtle.importKey('raw', octets(cle), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hexa(await crypto.subtle.sign('HMAC', secret, octets(`panel ${limite}`)));
+}
+
+const cookie = (valeur, duree) =>
+  `${COOKIE}=${valeur}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${duree / 1000}`;
+
+async function entre(requete, cle, maintenant) {
+  const [, limite, signe] = new RegExp(`(?:^|; )${COOKIE}=(\\d+)\\.([0-9a-f]{64})(?:;|$)`)
+    .exec(requete.headers.get('cookie') ?? '') ?? [];
+  return !!cle && !!limite && Number(limite) > maintenant && await pareil(signe, await signature(cle, limite));
+}
+
+async function tout(env, maintenant) {
+  const base = env.BASE;
+  const [e, serveur, equipages, iles, evenements, ordres, bot] = await Promise.all([
+    etat(base, maintenant), lire(base, 'serveur'), lire(base, 'equipages'), lire(base, 'iles'),
+    journal(base, null),
+    base.prepare('SELECT * FROM ordres ORDER BY id DESC LIMIT 30').all(),
+    reglages(base),
+  ]);
+  const vivant = !!serveur && maintenant - serveur.quand < SILENCE;
+  return {
+    ...e, maintenant, vivant,
+    presents: vivant ? serveur.valeur.joueurs : [],
+    tps: vivant ? serveur.valeur.tps : null,
+    navires: vivant ? serveur.valeur.navires : null,
+    discord: { jeton: !!env.DISCORD_JETON, serveur: bot.discord?.nom ?? null, souci: bot.gazette?.souci ?? null },
+    equipages: equipages?.valeur ?? [], iles: iles?.valeur ?? [], journal: evenements,
+    ordres: ordres.results.map(o => ({ ...o, details: JSON.parse(o.details),
+      etat: o.etat === 'attente' && o.limite <= maintenant ? 'oublie' : o.etat })),
+  };
+}
+
+/** Note au registre une action que la capitainerie fait elle-même, sans le jeu. */
+const noter = (base, genre, details, maintenant) => base.prepare(
+  "INSERT INTO ordres (genre, details, quand, limite, etat, fini) VALUES (?1, ?2, ?3, ?3, 'fait', ?3)")
+  .bind(genre, JSON.stringify(details), maintenant);
+
+async function ordonner(base, demande, maintenant) {
+  const { genre } = demande;
+  if (genre === 'maintenance') {
+    const actif = demande.actif === true;
+    await base.batch([ecrire(base, 'maintenance', actif, maintenant), noter(base, genre, { actif }, maintenant)]);
+    return { fait: true };
+  }
+  if (genre === 'retirer-annonce') {
+    await base.batch([ecrire(base, 'annonce', null, maintenant), noter(base, genre, {}, maintenant)]);
+    return { fait: true };
+  }
+  const modele = Object.hasOwn(ORDRES, genre) ? ORDRES[genre] : null;
+  if (!modele) throw new Refus(400, 'Ordre inconnu.');
+  const details = {};
+  if (modele.joueur) {
+    if (!estNom(demande.joueur)) throw new Refus(400, 'Un pseudo Minecraft fait 1 à 16 lettres, chiffres ou _.');
+    details.joueur = demande.joueur;
+  }
+  if (modele.raison) details.raison = texte(demande.raison, 200) ?? '';
+  if (modele.texte) {
+    details.texte = texte(demande.texte, 200);
+    if (!details.texte) throw new Refus(400, "L'annonce est vide.");
+  }
+  const rendezvous = genre === 'annonce' ? nombre(demande.rendezvous) : null;
+  if (rendezvous !== null && !(rendezvous > maintenant && rendezvous < maintenant + 90 * JOUR)) {
+    throw new Refus(400, 'Le rendez-vous est à venir, dans les 90 jours.');
+  }
+  const lot = [base.prepare(
+    "INSERT INTO ordres (genre, details, quand, limite, etat) VALUES (?, ?, ?, ?, 'attente') RETURNING id")
+    .bind(genre, JSON.stringify(details), maintenant, maintenant + modele.delai)];
+  if (genre === 'annonce') {
+    lot.push(ecrire(base, 'annonce', details.texte, maintenant),
+      base.prepare('INSERT INTO evenements (id, quand, genre, texte, rendezvous) VALUES (?, ?, ?, ?, ?)')
+        .bind(crypto.randomUUID(), maintenant, genre, details.texte, rendezvous));
+  }
+  return { id: (await base.batch(lot))[0].results[0].id };
+}
+
+export async function panel(requete, env, ctx, chemin, maintenant) {
+  const adresse = `${requete.method} ${chemin.join('/')}`;
+  // Le cookie est SameSite=Strict ; l'origine est une seconde serrure contre une page piégée.
+  if (requete.method !== 'GET' && requete.headers.get('origin') !== new URL(requete.url).origin) {
+    throw new Refus(403, 'Origine refusée.');
+  }
+  if (adresse === 'POST session') {
+    const { cle } = await corps(requete);
+    if (!env.CLE_PANEL || typeof cle !== 'string' || !(await pareil(cle, env.CLE_PANEL))) {
+      throw new Refus(401, "Ce n'est pas la bonne clé.");
+    }
+    const limite = maintenant + DUREE;
+    return json({ fait: true }, 200,
+      { 'set-cookie': cookie(`${limite}.${await signature(env.CLE_PANEL, limite)}`, DUREE) });
+  }
+  if (adresse === 'DELETE session') return json({ fait: true }, 200, { 'set-cookie': cookie('', 0) });
+
+  if (!(await entre(requete, env.CLE_PANEL, maintenant))) throw new Refus(401, 'Entre ta clé.');
+  if (adresse === 'GET tout') return json(await tout(env, maintenant));
+  if (adresse === 'POST ordres') {
+    const reponse = json(await ordonner(env.BASE, await corps(requete), maintenant));
+    ctx.waitUntil(suivre(env, maintenant)); // une annonce part sur Discord même serveur éteint
+    return reponse;
+  }
+  if (adresse === 'POST discord') {
+    try {
+      return json(await installer(env, new URL(requete.url).origin, maintenant));
+    } catch (e) { throw e instanceof RefusDiscord ? new Refus(502, e.message) : e; }
+  }
+  if (adresse === 'GET mesures') {
+    const { results } = await env.BASE.prepare('SELECT * FROM mesures WHERE minute > ? ORDER BY minute')
+      .bind(Math.floor(maintenant / 60_000) - 1440).all();
+    return json(results);
+  }
+  if (adresse === 'GET capitaines') {
+    const debut = new URL(requete.url).searchParams.get('nom') ?? '';
+    if (debut && !estNom(debut)) return json([]);
+    // Le _ d'un pseudo est un joker de LIKE : on compare par bornes, ce qui suit aussi l'index.
+    const { results } = await env.BASE.prepare(
+      'SELECT fiche, quand FROM capitaines WHERE nom >= ?1 AND nom < ?2 ORDER BY nom LIMIT 50')
+      .bind(debut, `${debut}\u{10FFFF}`).all();
+    return json(results.map(l => ({ ...JSON.parse(l.fiche), quand: l.quand })));
+  }
+  throw new Refus(404, 'Adresse inconnue.');
+}

@@ -1,0 +1,124 @@
+plugins {
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
+}
+
+// Nécessaire pour lire sourceSets de :core plus bas, dans les configurations de lancement.
+evaluationDependsOn(':core')
+
+version = project.modVersion
+group = 'fr.gabinsimond.waterline'
+base { archivesName = 'waterline-forge' }
+
+// Volontairement source/target et non une toolchain : ForgeGradle 6 casse sur les toolchains
+// (voir le commentaire du build.gradle racine). Le daemon Gradle tourne déjà sous Java 17.
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+minecraft {
+    mappings channel: project.mappingsChannel, version: project.mappingsVersion
+    copyIdeResources = true
+    runs {
+        client {
+            // Un dossier par marin : deux clients ne peuvent pas partager le même.
+            workingDirectory project.file(project.findProperty('marin') in [null, 'Essai']
+                ? 'run' : "run-${project.property('marin').toLowerCase()}")
+            property 'forge.logging.markers', 'REGISTRIES'
+            // Rejoint un serveur tout seul : c'est le joueur de scripts/essai_serveur.py.
+            if (project.hasProperty('rejoindre')) {
+                args '--username', project.findProperty('marin') ?: 'Essai',
+                     '--quickPlayMultiplayer', project.property('rejoindre')
+            }
+            property 'forge.logging.console.level', 'debug'
+            // naval-core doit être déclaré ici en plus du jar : sans lui, le client de
+            // développement charge le mod sans son cœur et plante au premier bloc cassé
+            // sur un NoClassDefFoundError.
+            mods {
+                waterline {
+                    source sourceSets.main
+                    source project(':core').sourceSets.main
+                }
+            }
+        }
+        server {
+            workingDirectory project.file('run-server')
+            property 'forge.logging.console.level', 'debug'
+            // naval-core doit être déclaré ici en plus du jar : sans lui, le client de
+            // développement charge le mod sans son cœur et plante au premier bloc cassé
+            // sur un NoClassDefFoundError.
+            mods {
+                waterline {
+                    source sourceSets.main
+                    source project(':core').sourceSets.main
+                }
+            }
+        }
+    }
+}
+
+mixin {
+    add sourceSets.main, 'waterline.refmap.json'
+    config 'waterline.mixins.json'
+}
+
+repositories {
+    // ForgeGradle tire ses propres outils (mergetool, installertools…) d'ici : le dépôt du
+    // bloc pluginManagement ne sert qu'aux plugins, pas aux dépendances.
+    maven { name = 'MinecraftForge'; url = 'https://maven.minecraftforge.net/' }
+    maven { name = 'ValkyrienSkies'; url = 'https://maven.valkyrienskies.org' }
+    maven { name = 'KotlinForForge'; url = 'https://thedarkcolour.github.io/KotlinForForge/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${project.forgeVersion}"
+
+    // naval-core n'est pas publié : il est compilé ici et embarqué dans le jar plus bas.
+    implementation project(':core')
+
+    implementation fg.deobf("org.valkyrienskies:valkyrienskies-120-forge:${project.vs2Version}")
+    implementation "org.valkyrienskies.core:api:${project.vsCoreVersion}"
+    implementation "thedarkcolour:kotlinforforge:${project.kotlinForForgeVersion}"
+
+    // VS2 sérialise ses attachments avec Jackson mais ne l'expose qu'en runtime : les
+    // annotations sont donc compileOnly. Absentes à l'exécution, elles seraient simplement
+    // ignorées par la JVM — mais VS2 les apporte, puisqu'il s'en sert lui-même.
+    compileOnly 'com.fasterxml.jackson.core:jackson-annotations:2.15.2'
+
+    // Sans ce processeur, aucun refmap n'est généré : le mixin s'applique en développement
+    // (noms Mojang) et échoue silencieusement sur un serveur en noms SRG.
+    annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testImplementation 'com.fasterxml.jackson.core:jackson-databind:2.15.2'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+// Une seule source pour le numéro de version : gradle.properties.
+tasks.named('processResources') {
+    inputs.property 'modVersion', project.modVersion
+    filesMatching('META-INF/mods.toml') { expand modVersion: project.modVersion }
+}
+
+tasks.named('jar') {
+    // naval-core voyage dans le jar du mod. jarJar serait la voie Forge canonique, mais elle
+    // exige des métadonnées de jar-in-jar pour une bibliothèque qu'on ne publie pas et que
+    // personne d'autre ne consomme : embarquer les classes est plus simple et plus sûr.
+    from project(':core').sourceSets.main.output
+
+    manifest {
+        attributes([
+            'Specification-Title'   : project.modId,
+            'Specification-Version' : project.modVersion,
+            'Implementation-Title'  : project.modId,
+            'Implementation-Version': project.modVersion,
+            'MixinConfigs'          : 'waterline.mixins.json'
+        ])
+    }
+    finalizedBy 'reobfJar'
+}
+
+test { useJUnitPlatform() }

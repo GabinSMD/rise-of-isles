@@ -1,0 +1,11 @@
+// La toolchain n'est PAS déclarée ici : ForgeGradle 6 la résout pendant la résolution de
+// dépendances, alors que les services du projet sont déjà fermés, et la configuration
+// explose sur « Could not create an instance of DefaultToolchainSpec ». Chaque module
+// déclare donc lui-même sa version de Java.
+subprojects {
+    apply plugin: 'java'
+    repositories { mavenCentral() }
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+}

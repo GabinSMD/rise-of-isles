@@ -1,0 +1,39 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '1.9.22'
+    id 'org.jetbrains.kotlin.plugin.serialization' version '1.9.22'
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+dependencies {
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2'
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped' }
+}
+
+tasks.register('manifestTool', JavaExec) {
+    group = 'waterline'
+    description = "Outil de manifeste : keygen, stamp, sign"
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'fr.gabinsimond.waterline.launcher.tool.ManifestTool'
+    // Sans cela, JavaExec part du répertoire du module et « infra/manifest/… » pointe dans le
+    // vide. On veut des chemins relatifs à la racine du dépôt, comme on les tape.
+    workingDir = rootProject.projectDir
+}
+
+tasks.register('install', JavaExec) {
+    group = 'waterline'
+    description = "Installe le pack dans un répertoire : install <url-manifeste> <répertoire>"
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'fr.gabinsimond.waterline.launcher.install.InstallCli'
+    workingDir = rootProject.projectDir
+}

@@ -1,0 +1,128 @@
+package fr.gabinsimond.waterline.mc.net;
+
+import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.client.BoardScreen;
+import fr.gabinsimond.waterline.mc.client.CounterScreen;
+import fr.gabinsimond.waterline.mc.client.CrownScreen;
+import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.PacketDistributor;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+/** Le canal entre le client (écrans du port, canon) et le serveur. */
+public final class WaterlineNetwork {
+
+    /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
+    private static final String PROTOCOL = "4";
+
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+        new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
+        PROTOCOL::equals, PROTOCOL::equals);
+
+    private WaterlineNetwork() {}
+
+    public static void register() {
+        CHANNEL.registerMessage(0, BoardView.class, BoardView::write, BoardView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> BoardScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(1, BoardAction.class, BoardAction::write, BoardAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(2, CounterView.class, CounterView::write, CounterView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> CounterScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(3, CounterAction.class, CounterAction::write, CounterAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(5, CrownView.class, CrownView::write, CrownView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> CrownScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(6, IsleAction.class, IsleAction::write, IsleAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(4, GunOrder.class,
+            (order, buf) -> buf.writeBoolean(order.trigger()),
+            buf -> new GunOrder(buf.readBoolean()),
+            (order, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        CannonFiring.order(player, order.trigger());
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    public static void show(ServerPlayer player, CrownView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void ask(IsleAction action) {
+        CHANNEL.sendToServer(action);
+    }
+
+    /**
+     * Un geste du canonnier assis, sans rien d'autre : la pièce, la visée et ce qu'il tient, le
+     * serveur les connaît déjà.
+     *
+     * @param trigger vrai pour tirer, faux pour servir la pièce avec l'objet en main
+     */
+    private record GunOrder(boolean trigger) {}
+
+    public static void orderGun(boolean trigger) {
+        CHANNEL.sendToServer(new GunOrder(trigger));
+    }
+
+    public static void show(ServerPlayer player, BoardView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, CounterView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void ask(BoardAction action) {
+        CHANNEL.sendToServer(action);
+    }
+
+    public static void ask(CounterAction action) {
+        CHANNEL.sendToServer(action);
+    }
+}

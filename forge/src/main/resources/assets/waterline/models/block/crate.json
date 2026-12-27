@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "waterline:block/crate_top",
+    "side": "waterline:block/crate_side"
+  }
+}

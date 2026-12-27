@@ -1,0 +1,75 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '1.9.22'
+    id 'org.jetbrains.compose' version '1.6.0'
+}
+
+// La fenêtre, et elle seule. Le module `launcher` ne la connaît pas : c'est le compilateur, et non
+// une consigne, qui garantit que le moteur reste pilotable sans interface (spec launcher §4 bis).
+
+repositories {
+    google()
+}
+
+java {
+    toolchain { languageVersion = JavaLanguageVersion.of(17) }
+}
+
+// Compose et JavaFX embarquent du code propre à chaque système. Par défaut on vise la machine qui
+// construit ; `-Pcible=macos-x64` prépare le jar d'une autre.
+def cible = findProperty('cible') ?: {
+    def os = System.getProperty('os.name').toLowerCase()
+    def arm = System.getProperty('os.arch') in ['aarch64', 'arm64']
+    (os.startsWith('mac') ? 'macos' : os.startsWith('win') ? 'windows' : 'linux') + (arm ? '-arm64' : '-x64')
+}()
+def javafx = [
+    'macos-x64': 'mac', 'macos-arm64': 'mac-aarch64', 'windows-x64': 'win',
+    'linux-x64': 'linux', 'linux-arm64': 'linux-aarch64',
+][cible]
+if (javafx == null) {
+    throw new GradleException("cible inconnue : $cible")
+}
+
+dependencies {
+    implementation project(':launcher')
+    implementation "org.jetbrains.compose.desktop:desktop-jvm-$cible:1.6.0"
+    // La vue web des pages du site. `transitive = false` : sinon Gradle ajoute le JavaFX de la
+    // machine qui construit à celui de la cible.
+    ['base', 'graphics', 'controls', 'media', 'swing', 'web'].each { nom ->
+        implementation("org.openjfx:javafx-$nom:21.0.5:$javafx") { transitive = false }
+    }
+
+    testImplementation platform('org.junit:junit-bom:5.10.2')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    testLogging { events 'passed', 'failed', 'skipped' }
+}
+
+// L'adresse du pack n'est pas dans le dépôt : elle vient de `-PpackUrl` ou de ~/.gradle/gradle.properties.
+processResources {
+    def adresse = (findProperty('packUrl') ?: '').toString()
+    inputs.property('packUrl', adresse)
+    doLast { new File(destinationDir, 'pack-url.txt').text = adresse }
+}
+
+compose.desktop {
+    application {
+        mainClass = 'fr.gabinsimond.waterline.launcher.ui.MainKt'
+    }
+}
+
+// Un seul fichier à lancer avec `java -jar`, pour essayer sans installer.
+tasks.register('jarUnique', Jar) {
+    group = 'waterline'
+    description = 'La fenêtre et tout ce qu\'il lui faut, en un jar pour la cible choisie'
+    archiveBaseName = 'rise-of-isles-launcher'
+    archiveClassifier = cible
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    manifest { attributes 'Main-Class': 'fr.gabinsimond.waterline.launcher.ui.MainKt' }
+    from sourceSets.main.output
+    from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', '**/module-info.class'
+}

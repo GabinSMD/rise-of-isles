@@ -1,0 +1,516 @@
+package fr.gabinsimond.waterline.core.conquest;
+
+import fr.gabinsimond.waterline.core.conquest.News.Kind;
+import fr.gabinsimond.waterline.core.conquest.Siege.Stage;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.IntFunction;
+
+/**
+ * Qui tient quelle île, qui la dispute, et quand tombe la couronne.
+ *
+ * <p>Une île libre se prend en hissant son pavillon. Une île tenue se prend en deux temps : un
+ * blocus, qui annonce la bataille, puis la bataille elle-même, à une heure connue de tous. Personne
+ * ne perd une île sans avoir eu une chance d'être là.
+ *
+ * <p>L'horloge est toujours donnée par l'appelant, en millisecondes. Comme dans
+ * {@link fr.gabinsimond.waterline.core.crew.CrewRoster}, un geste rend vide s'il est fait, ou la
+ * raison du refus, à montrer telle quelle.
+ */
+public final class Conquest {
+
+    /** Sans navire assaillant pendant cinq minutes, le blocus est levé. */
+    static final int BLOCKADE_PATIENCE = 5 * 60;
+
+    private static final long DAY = Duration.ofDays(1).toMillis();
+    private static final long WEEK = 7 * DAY;
+    private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("H 'h' mm");
+
+    /**
+     * @param since     depuis quand
+     * @param collected jusqu'à quand la production a été touchée
+     * @param truce     aucune attaque avant cette heure
+     */
+    public record Hold(int crew, long since, long collected, long truce) {}
+
+    /** Un nom gravé : le roi d'une saison finie. */
+    public record Crown(int season, String crew, int isles) {}
+
+    public record Rank(int crew, int isles) {}
+
+    private final Map<String, Isle> isles = new LinkedHashMap<>();
+    private final Map<String, Hold> holds = new HashMap<>();
+    private final Map<String, Siege> sieges = new HashMap<>();
+    private final Map<Integer, Integer> delivered = new HashMap<>();
+    private final Map<Integer, Long> bountyPaid = new HashMap<>();
+    private final List<Crown> crowns = new ArrayList<>();
+    private final IntFunction<String> names;
+    private Rules rules = Rules.defaults();
+    private int season = 1;
+    private long seasonStart;
+    private int week;
+    private String law = "";
+    private int lawWeek = -1;
+
+    /** @param names le nom d'un équipage d'après son numéro */
+    public Conquest(IntFunction<String> names) {
+        this.names = names;
+    }
+
+    public void rules(Rules rules) {
+        this.rules = rules;
+    }
+
+    public Rules rules() {
+        return rules;
+    }
+
+    // ------------------------------------------------------------------ îles
+
+    /** Ajoute une île, ou la met à jour sans changer qui la tient. */
+    public void declare(Isle isle) {
+        isles.put(isle.id(), isle);
+    }
+
+    public void forget(String id) {
+        isles.remove(id);
+        holds.remove(id);
+        sieges.remove(id);
+    }
+
+    public Collection<Isle> isles() {
+        return List.copyOf(isles.values());
+    }
+
+    public Optional<Isle> isle(String id) {
+        return Optional.ofNullable(isles.get(id));
+    }
+
+    public Optional<Isle> watersAt(double x, double z) {
+        return isles.values().stream().filter(i -> i.watersHold(x, z))
+            .min(Comparator.comparingDouble(i -> Math.hypot(x - i.x(), z - i.z())));
+    }
+
+    public Optional<Hold> holdOf(String isle) {
+        return Optional.ofNullable(holds.get(isle));
+    }
+
+    public Optional<Siege> siegeOf(String isle) {
+        return Optional.ofNullable(sieges.get(isle));
+    }
+
+    public int held(int crew) {
+        return (int) holds.values().stream().filter(h -> h.crew() == crew).count();
+    }
+
+    /** Du plus grand au plus petit. À égalité, le premier à y être arrivé passe devant. */
+    public List<Rank> ranking() {
+        Map<Integer, Long> reached = new HashMap<>();
+        holds.values().forEach(h -> reached.merge(h.crew(), h.since(), Math::max));
+        return reached.keySet().stream()
+            .sorted(Comparator.<Integer>comparingInt(c -> -held(c))
+                .thenComparing(reached::get).thenComparing(c -> c))
+            .map(c -> new Rank(c, held(c))).toList();
+    }
+
+    /** Le premier du classement, s'il tient assez d'îles pour que les autres s'allient. */
+    public Optional<Integer> feared() {
+        return ranking().stream().findFirst().filter(r -> r.isles() >= rules.crownFrom())
+            .map(Rank::crew);
+    }
+
+    // ------------------------------------------------------------------ prendre
+
+    /** Hisser son pavillon au mât : prend une île libre, ou commence le blocus d'une île tenue. */
+    public Optional<String> hoist(int crew, String id, Presence here, long now, List<News> news) {
+        Isle isle = isles.get(id);
+        if (isle == null) {
+            return Optional.of("Cette île n'est pas à prendre.");
+        }
+        Hold hold = holds.get(id);
+        if (hold == null) {
+            if (here.mast().keySet().stream().anyMatch(other -> other != crew)) {
+                return Optional.of("Un autre équipage est au pied du mât.");
+            }
+            take(isle, crew, now, now);
+            news.add(new News(Kind.ILE_PRISE, isle.name() + " prise par "
+                + names.apply(crew) + ".", crew));
+            return Optional.empty();
+        }
+        if (hold.crew() == crew) {
+            return Optional.of("Votre pavillon y flotte déjà.");
+        }
+        return blockade(crew, isle, hold, here, now, news);
+    }
+
+    private Optional<String> blockade(int crew, Isle isle, Hold hold, Presence here, long now,
+                                      List<News> news) {
+        Siege siege = sieges.get(isle.id());
+        if (siege != null) {
+            return siege.side().contains(crew)
+                ? Optional.of("Vous y êtes déjà : tenez bon.") : join(crew, isle, hold, siege, news);
+        }
+        if (now < hold.truce()) {
+            return Optional.of("Trêve sur " + isle.name() + " encore "
+                + hours(hold.truce() - now) + ".");
+        }
+        if (!here.online().contains(hold.crew())) {
+            return Optional.of(names.apply(hold.crew())
+                + " : personne en mer. On n'attaque pas des absents.");
+        }
+        if (here.ships().getOrDefault(crew, 0) == 0) {
+            return Optional.of("Il faut un de vos navires dans les eaux de l'île.");
+        }
+        sieges.put(isle.id(), Siege.blockade(crew));
+        news.add(new News(Kind.BLOCUS, "Blocus devant " + isle.name() + " : "
+            + names.apply(crew) + " contre " + names.apply(hold.crew()) + ".", crew));
+        return Optional.empty();
+    }
+
+    private Optional<String> join(int crew, Isle isle, Hold hold, Siege siege, List<News> news) {
+        if (feared().filter(leader -> leader == hold.crew()).isEmpty()) {
+            return Optional.of("Déjà attaquée. On ne s'allie que contre qui tient "
+                + rules.crownFrom() + " îles.");
+        }
+        sieges.put(isle.id(), siege.joinedBy(crew));
+        news.add(new News(Kind.BLOCUS, "Blocus devant " + isle.name() + " : "
+            + names.apply(crew) + " en renfort.", crew));
+        return Optional.empty();
+    }
+
+    private void take(Isle isle, int crew, long now, long truce) {
+        holds.put(isle.id(), new Hold(crew, now, now, truce));
+        sieges.remove(isle.id());
+        if (seasonStart == 0) {
+            seasonStart = now; // la saison commence avec la première île prise
+        }
+    }
+
+    // ------------------------------------------------------------------ le temps qui passe
+
+    /** À appeler une fois par seconde. */
+    public List<News> tick(long now, Function<Isle, Presence> presence) {
+        List<News> news = new ArrayList<>();
+        for (Isle isle : isles()) {
+            Siege siege = sieges.get(isle.id());
+            Hold hold = holds.get(isle.id());
+            if (siege == null || hold == null) {
+                continue;
+            }
+            Presence here = presence.apply(isle);
+            switch (siege.stage()) {
+                case BLOCKADE -> blockading(isle, hold, siege, here, now, news);
+                case ANNOUNCED -> appointment(isle, hold, siege, here, now, news);
+                case BATTLE -> fighting(isle, hold, siege, here, now, news);
+            }
+        }
+        if (seasonStart > 0) {
+            int current = (int) ((now - seasonStart) / WEEK);
+            if (current > week) {
+                week = current;
+                unpaid(news);
+            }
+            if (now >= seasonEnd()) {
+                crown(now, news);
+            }
+        }
+        return news;
+    }
+
+    private void blockading(Isle isle, Hold hold, Siege siege, Presence here, long now,
+                            List<News> news) {
+        int ours = here.ships(siege.side());
+        int theirs = here.ships(Set.of(hold.crew()));
+        if (ours == 0) {
+            if (siege.idle() + 1 >= BLOCKADE_PATIENCE) {
+                lift(isle, news, "Blocus levé devant " + isle.name() + ".", hold.crew());
+            } else {
+                sieges.put(isle.id(), siege.with(siege.progress(), siege.idle() + 1));
+            }
+            return;
+        }
+        // Un défenseur qui sort en force suffit à suspendre le blocus, jamais à l'annuler.
+        boolean closed = ours > theirs && here.online().contains(hold.crew());
+        int progress = siege.progress() + (closed ? 1 : 0);
+        if (progress < rules.blockadeMinutes() * 60) {
+            sieges.put(isle.id(), siege.with(progress, 0));
+            return;
+        }
+        long battle = rules.nextBattle(now);
+        sieges.put(isle.id(), siege.announced(battle, false));
+        news.add(new News(Kind.BATAILLE, "Bataille pour " + isle.name() + " " + when(battle, now)
+            + " : " + names.apply(siege.attacker()) + " contre " + names.apply(hold.crew()) + ".",
+            siege.attacker(), battle));
+    }
+
+    private void appointment(Isle isle, Hold hold, Siege siege, Presence here, long now,
+                             List<News> news) {
+        if (now < siege.battleAt()) {
+            return;
+        }
+        if (!here.online(siege.side())) {
+            lift(isle, news, isle.name() + " : assaillants absents, défendue par "
+                + names.apply(hold.crew()) + ".", hold.crew());
+        } else if (here.online().contains(hold.crew())) {
+            sieges.put(isle.id(), siege.battle(now));
+            news.add(new News(Kind.BATAILLE, "Bataille pour " + isle.name()
+                + " : elle commence. Tenez le pied du mât !", siege.attacker()));
+        } else if (!siege.delayed()) {
+            long later = rules.dayAfter(siege.battleAt());
+            sieges.put(isle.id(), siege.announced(later, true));
+            news.add(new News(Kind.BATAILLE, "Bataille pour " + isle.name()
+                + " remise " + when(later, now) + " : défenseurs absents. Pas d'autre report.", hold.crew(),
+                later));
+        } else {
+            win(isle, hold, siege, now, news);
+        }
+    }
+
+    private void fighting(Isle isle, Hold hold, Siege siege, Presence here, long now,
+                          List<News> news) {
+        Set<Integer> defenders = Set.of(hold.crew());
+        int ours = here.ships(siege.side());
+        int theirs = here.ships(defenders);
+        // Autant de navires par camp : celui qui en amène trop ne compte plus au pied du mât.
+        boolean attack = here.mast(siege.side()) > 0 && ours <= Math.max(1, theirs);
+        boolean defend = here.mast(defenders) > 0 && theirs <= Math.max(1, ours);
+        int progress = attack && !defend ? siege.progress() + 1
+            : attack ? siege.progress() : Math.max(0, siege.progress() - 1);
+        if (progress >= rules.holdSeconds()) {
+            win(isle, hold, siege, now, news);
+        } else if (now >= siege.battleAt() + Duration.ofMinutes(rules.battleMinutes()).toMillis()) {
+            holds.put(isle.id(), new Hold(hold.crew(), hold.since(), hold.collected(), truce(now)));
+            lift(isle, news, isle.name() + " défendue par " + names.apply(hold.crew()) + ".",
+                hold.crew());
+        } else {
+            sieges.put(isle.id(), siege.with(progress, 0));
+        }
+    }
+
+    private void win(Isle isle, Hold hold, Siege siege, long now, List<News> news) {
+        take(isle, siege.attacker(), now, truce(now));
+        news.add(new News(Kind.ILE_PRISE, isle.name() + " prise par "
+            + names.apply(siege.attacker()) + ", perdue par " + names.apply(hold.crew()) + ".", siege.attacker()));
+    }
+
+    private void lift(Isle isle, List<News> news, String text, int crew) {
+        sieges.remove(isle.id());
+        news.add(new News(Kind.BATAILLE, text, crew));
+    }
+
+    /** Commence tout de suite une bataille annoncée ou un blocus : pour l'essai et les événements. */
+    public boolean hasten(String isle, long now) {
+        Siege siege = sieges.get(isle);
+        if (siege == null || siege.stage() == Stage.BATTLE) {
+            return false;
+        }
+        sieges.put(isle, siege.announced(now, false));
+        return true;
+    }
+
+    private long truce(long now) {
+        return now + Duration.ofHours(rules.truceHours()).toMillis();
+    }
+
+    // ------------------------------------------------------------------ entretien et production
+
+    /** Caisses que cet équipage doit encore livrer cette semaine. */
+    public int owed(int crew) {
+        int extra = Math.max(0, held(crew) - rules.freeIsles());
+        return Math.max(0, extra * rules.cratesPerIsle() - delivered.getOrDefault(crew, 0));
+    }
+
+    public void deliver(int crew, int crates) {
+        delivered.merge(crew, crates, Integer::sum);
+    }
+
+    /** Doublons à prendre au mât. Une île d'absents en garde quelques jours, pas davantage. */
+    public int yieldOf(String isle, long now) {
+        Hold hold = holds.get(isle);
+        if (hold == null) {
+            return 0;
+        }
+        double days = Math.min(rules.yieldDays(), (now - hold.collected()) / (double) DAY);
+        return (int) (Math.max(0, days) * rules.dailyYield());
+    }
+
+    public int collect(String isle, long now) {
+        int yield = yieldOf(isle, now);
+        if (yield > 0) {
+            Hold h = holds.get(isle);
+            holds.put(isle, new Hold(h.crew(), h.since(), now, h.truce()));
+        }
+        return yield;
+    }
+
+    /** Fin de semaine : qui n'a pas tout livré perd sa dernière île prise, et une seule. */
+    private void unpaid(List<News> news) {
+        for (Rank rank : ranking()) {
+            if (owed(rank.crew()) == 0) {
+                continue;
+            }
+            holds.entrySet().stream().filter(e -> e.getValue().crew() == rank.crew())
+                .max(Comparator.comparingLong(e -> e.getValue().since())).map(Map.Entry::getKey)
+                .ifPresent(id -> {
+                    holds.remove(id);
+                    sieges.remove(id);
+                    news.add(new News(Kind.ILE_PERDUE, title(id) + ", mal ravitaillée, "
+                        + "perdue par " + names.apply(rank.crew()) + ".", rank.crew()));
+                });
+        }
+        delivered.clear();
+    }
+
+    /**
+     * La prime d'un navire coulé à l'équipage le plus craint, une fois par jour.
+     *
+     * @return zéro si ce navire ne vaut rien ce soir
+     */
+    public int bounty(int sunk, long now) {
+        if (feared().filter(leader -> leader == sunk).isEmpty()
+                || now - bountyPaid.getOrDefault(sunk, Long.MIN_VALUE / 2) < DAY) {
+            return 0;
+        }
+        bountyPaid.put(sunk, now);
+        return bountyOn(sunk);
+    }
+
+    public int bountyOn(int crew) {
+        return feared().filter(leader -> leader == crew).isEmpty() ? 0
+            : (held(crew) - rules.crownFrom() + 1) * rules.bounty();
+    }
+
+    // ------------------------------------------------------------------ saison et couronne
+
+    public int season() {
+        return season;
+    }
+
+    /** Zéro tant que personne n'a pris d'île. */
+    public long seasonStart() {
+        return seasonStart;
+    }
+
+    /** De 1 au nombre de semaines de la saison. */
+    public int weekOf(long now) {
+        return seasonStart == 0 ? 1
+            : (int) Math.min(rules.seasonWeeks(), (now - seasonStart) / WEEK + 1);
+    }
+
+    private long seasonEnd() {
+        return seasonStart + rules.seasonWeeks() * WEEK;
+    }
+
+    public List<Crown> crowns() {
+        return List.copyOf(crowns);
+    }
+
+    /** Le premier est couronné, son nom gravé, et toutes les îles redeviennent libres. */
+    public void crown(long now, List<News> news) {
+        ranking().stream().findFirst().ifPresentOrElse(king -> {
+            crowns.add(new Crown(season, names.apply(king.crew()), king.isles()));
+            news.add(new News(Kind.COURONNE, "Couronne de la saison " + season + " : "
+                + names.apply(king.crew()) + ", avec " + king.isles() + (king.isles() > 1 ? " îles" : " île")
+                + ". Toutes les îles sont de nouveau libres.", king.crew()));
+        }, () -> news.add(new News(Kind.COURONNE, "La saison " + season
+            + " finit sans roi. Toutes les îles sont libres.", 0)));
+        season++;
+        seasonStart = 0;
+        week = 0;
+        holds.clear();
+        sieges.clear();
+        delivered.clear();
+        bountyPaid.clear();
+        law = "";
+        lawWeek = -1;
+    }
+
+    /** La loi du meneur : une phrase par semaine, que tout le monde lit et que personne n'applique. */
+    public Optional<String> proclaim(int crew, String text, long now, List<News> news) {
+        if (ranking().stream().findFirst().filter(r -> r.crew() == crew).isEmpty()) {
+            return Optional.of("Seul l'équipage qui tient le plus d'îles fait la loi.");
+        }
+        int thisWeek = weekOf(now);
+        if (lawWeek == thisWeek) {
+            return Optional.of("Une loi par semaine : « " + law + " » tient encore.");
+        }
+        String clean = text.strip();
+        if (clean.isEmpty() || clean.length() > 80) {
+            return Optional.of("Une loi tient en 80 lettres.");
+        }
+        law = clean;
+        lawWeek = thisWeek;
+        news.add(new News(Kind.LOI, "Loi de la semaine, par " + names.apply(crew) + " : « "
+            + clean + " »", crew));
+        return Optional.empty();
+    }
+
+    public String law() {
+        return law;
+    }
+
+    /** Un équipage dissous rend ses îles. */
+    public boolean retainCrews(Set<Integer> alive) {
+        boolean changed = holds.values().removeIf(h -> !alive.contains(h.crew()));
+        changed |= sieges.entrySet().removeIf(e -> !alive.contains(e.getValue().attacker())
+            || !holds.containsKey(e.getKey()));
+        return changed;
+    }
+
+    // ------------------------------------------------------------------ sauvegarde
+
+    /** Tout l'état, pour l'écrire et le relire. Les îles et les règles n'en font pas partie. */
+    public record Memory(Map<String, Hold> holds, Map<String, Siege> sieges,
+                         Map<Integer, Integer> delivered, Map<Integer, Long> bountyPaid,
+                         List<Crown> crowns, int season, long seasonStart, int week,
+                         String law, int lawWeek) {}
+
+    public Memory remember() {
+        return new Memory(Map.copyOf(holds), Map.copyOf(sieges), Map.copyOf(delivered),
+            Map.copyOf(bountyPaid), List.copyOf(crowns), season, seasonStart, week, law, lawWeek);
+    }
+
+    public void restore(Memory memory) {
+        holds.putAll(memory.holds());
+        sieges.putAll(memory.sieges());
+        delivered.putAll(memory.delivered());
+        bountyPaid.putAll(memory.bountyPaid());
+        crowns.addAll(memory.crowns());
+        season = Math.max(1, memory.season());
+        seasonStart = memory.seasonStart();
+        week = memory.week();
+        law = memory.law();
+        lawWeek = memory.lawWeek();
+    }
+
+    // ------------------------------------------------------------------ dire
+
+    /** « ce soir à 21 h 00 », ou « demain à 21 h 00 ». */
+    public String when(long at, long now) {
+        var then = Instant.ofEpochMilli(at).atZone(rules.zone());
+        var today = Instant.ofEpochMilli(now).atZone(rules.zone()).toLocalDate();
+        String day = then.toLocalDate().equals(today) ? "aujourd'hui" : "demain";
+        return day + " à " + HOUR.format(then);
+    }
+
+    /** Une île que la carte ne connaît plus garde au moins son identifiant. */
+    private String title(String id) {
+        return isle(id).map(Isle::name).orElse(id);
+    }
+
+    private static String hours(long millis) {
+        long hours = (millis + Duration.ofHours(1).toMillis() - 1) / Duration.ofHours(1).toMillis();
+        return hours + (hours > 1 ? " heures" : " heure");
+    }
+}

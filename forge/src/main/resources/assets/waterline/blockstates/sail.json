@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "hoisted=true": {
+      "model": "waterline:block/sail_hoisted"
+    },
+    "hoisted=false": {
+      "model": "waterline:block/sail_furled"
+    }
+  }
+}

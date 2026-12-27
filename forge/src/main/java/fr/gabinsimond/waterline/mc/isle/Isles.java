@@ -1,0 +1,463 @@
+package fr.gabinsimond.waterline.mc.isle;
+
+import fr.gabinsimond.waterline.core.conquest.Conquest;
+import fr.gabinsimond.waterline.core.conquest.Conquest.Hold;
+import fr.gabinsimond.waterline.core.conquest.Isle;
+import fr.gabinsimond.waterline.core.conquest.News;
+import fr.gabinsimond.waterline.core.conquest.Presence;
+import fr.gabinsimond.waterline.core.conquest.Siege;
+import fr.gabinsimond.waterline.core.crew.Crew;
+import fr.gabinsimond.waterline.core.crew.CrewRoster;
+import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.isle.FlagMastBlock.Flag;
+import fr.gabinsimond.waterline.mc.net.CrownView;
+import fr.gabinsimond.waterline.mc.net.CrownView.Line;
+import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import fr.gabinsimond.waterline.mc.port.Goods;
+import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.joml.primitives.AABBdc;
+import org.valkyrienskies.core.api.ships.LoadedServerShip;
+import org.valkyrienskies.mod.common.VSGameUtilsKt;
+
+/**
+ * Ce qu'un joueur peut faire sur une île. L'écran et la commande {@code /ile} passent tous deux par
+ * ici, et {@link Conquest} décide.
+ */
+@Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
+public final class Isles {
+
+    /** Le pied du mât, en blocs. On s'y bat, et on n'y bâtit rien. */
+    private static final double FOOT = 8.0;
+
+    /** Les eaux d'une île fondée à la commande. Celles de la carte viennent avec elle. */
+    private static final int WATERS = 100;
+
+    private Isles() {}
+
+    // ------------------------------------------------------------------ fonder
+
+    /** Dresse le mât d'une île à prendre. Si elle existait déjà, il déménage. */
+    public static Outcome found(ServerLevel level, String id, String name, BlockPos mast) {
+        try {
+            return found(level, new Isle(id, name.strip(), mast.getX(), mast.getZ(), WATERS), mast);
+        } catch (IllegalArgumentException refused) {
+            return Ports.no("Un identifiant d'île s'écrit en minuscules, chiffres et tirets.");
+        }
+    }
+
+    public static Outcome found(ServerLevel level, Isle isle, BlockPos mast) {
+        IsleLedger ledger = IsleLedger.of(level.getServer());
+        GlobalPos place = GlobalPos.of(level.dimension(), mast.immutable());
+        GlobalPos old = ledger.mastOf(isle.id()).orElse(null);
+        if (!place.equals(old) && !level.getBlockState(mast).canBeReplaced()) {
+            return Ports.no("La place du mât est prise : reculez d'un bloc.");
+        }
+        if (old != null && !old.equals(place)) {
+            ServerLevel before = level.getServer().getLevel(old.dimension());
+            if (before != null && before.getBlockState(old.pos()).is(IsleRegistry.MAST.get())) {
+                before.removeBlock(old.pos(), false);
+            }
+        }
+        ledger.found(isle, place);
+        paint(level.getServer(), ledger, isle);
+        return Ports.yes(isle.name() + " est à prendre : mât en " + mast.getX() + ", "
+            + mast.getY() + ", " + mast.getZ() + ".");
+    }
+
+    public static Outcome hasten(MinecraftServer server, String isle) {
+        IsleLedger ledger = IsleLedger.of(server);
+        if (!ledger.conquest().hasten(isle, now())) {
+            return Ports.no("Aucun blocus ni bataille à venir sur « " + isle + " ».");
+        }
+        ledger.setDirty();
+        return Ports.yes("La bataille commence.");
+    }
+
+    public static Outcome crown(MinecraftServer server) {
+        IsleLedger ledger = IsleLedger.of(server);
+        List<News> news = new ArrayList<>();
+        ledger.conquest().crown(now(), news);
+        changed(server, ledger, news);
+        return Ports.yes("Saison close.");
+    }
+
+    // ------------------------------------------------------------------ au pied du mât
+
+    /** L'île dont le mât est à portée du joueur. */
+    private static Optional<Isle> nearby(ServerPlayer player) {
+        IsleLedger ledger = IsleLedger.of(player.server);
+        return ledger.conquest().isles().stream()
+            .filter(isle -> atFoot(player, ledger.mastOf(isle.id()).orElseThrow())).findFirst();
+    }
+
+    private static boolean atFoot(ServerPlayer player, GlobalPos mast) {
+        return mast.dimension().equals(player.level().dimension())
+            && mast.pos().closerToCenterThan(player.position(), FOOT);
+    }
+
+    private static Optional<Crew> crewOf(ServerPlayer player) {
+        return CrewLedger.of(player.server).roster().of(player.getUUID());
+    }
+
+    public static Outcome hoist(ServerPlayer player) {
+        return gesture(player, (ledger, isle, crew) -> {
+            List<News> news = new ArrayList<>();
+            Optional<String> refusal = ledger.conquest().hoist(crew.id(), isle.id(),
+                presence(player.server, ledger, isle), now(), news);
+            if (refusal.isPresent()) {
+                return Ports.no(refusal.get());
+            }
+            changed(player.server, ledger, news);
+            return Ports.yes(ledger.conquest().siegeOf(isle.id()).isPresent()
+                ? "Blocus commencé : gardez un navire dans ces eaux."
+                : "Votre pavillon flotte sur " + isle.name() + ".");
+        });
+    }
+
+    public static Outcome collect(ServerPlayer player) {
+        return gesture(player, (ledger, isle, crew) -> {
+            if (!holds(ledger, isle, crew)) {
+                return Ports.no("Cette île n'est pas à votre équipage.");
+            }
+            int yield = ledger.conquest().collect(isle.id(), now());
+            if (yield == 0) {
+                return Ports.no("Rien à toucher pour l'instant.");
+            }
+            ledger.setDirty();
+            Goods.pay(player, yield);
+            return Ports.yes(yield + " doublons de " + isle.name() + ".");
+        });
+    }
+
+    /** Décharge les caisses des navires de l'équipage qui mouillent dans les eaux de l'île. */
+    public static Outcome supply(ServerPlayer player) {
+        return gesture(player, (ledger, isle, crew) -> {
+            if (!holds(ledger, isle, crew)) {
+                return Ports.no("Cette île n'est pas à votre équipage.");
+            }
+            int owed = ledger.conquest().owed(crew.id());
+            if (owed == 0) {
+                return Ports.no("Vos îles ont tout ce qu'il leur faut cette semaine.");
+            }
+            List<BlockPos> crates = Goods.cargoOn(player, ship -> inWaters(ship, isle));
+            if (crates.isEmpty()) {
+                return Ports.no("Aucune caisse de marchandise posée à bord, dans ces eaux.");
+            }
+            List<BlockPos> taken = crates.subList(0, Math.min(owed, crates.size()));
+            Goods.unload(player.serverLevel(), taken);
+            ledger.conquest().deliver(crew.id(), taken.size());
+            ledger.setDirty();
+            int left = owed - taken.size();
+            return Ports.yes(taken.size() + " caisse(s) livrée(s)."
+                + (left == 0 ? " Tout y est." : " Il en manque " + left + "."));
+        });
+    }
+
+    public static Outcome proclaim(ServerPlayer player, String text) {
+        Crew crew = crewOf(player).orElse(null);
+        if (crew == null) {
+            return noCrew();
+        }
+        IsleLedger ledger = IsleLedger.of(player.server);
+        List<News> news = new ArrayList<>();
+        Optional<String> refusal = ledger.conquest().proclaim(crew.id(), text, now(), news);
+        if (refusal.isPresent()) {
+            return Ports.no(refusal.get());
+        }
+        changed(player.server, ledger, news);
+        return Ports.yes("Loi proclamée.");
+    }
+
+    @FunctionalInterface
+    private interface Gesture {
+        Outcome make(IsleLedger ledger, Isle isle, Crew crew);
+    }
+
+    private static Outcome gesture(ServerPlayer player, Gesture gesture) {
+        Isle isle = nearby(player).orElse(null);
+        if (isle == null) {
+            return Ports.no("Aucun mât d'île à portée.");
+        }
+        return crewOf(player)
+            .map(crew -> gesture.make(IsleLedger.of(player.server), isle, crew))
+            .orElseGet(Isles::noCrew);
+    }
+
+    private static Outcome noCrew() {
+        return Ports.no("Il faut un équipage : /equipage fonder <nom>");
+    }
+
+    private static boolean holds(IsleLedger ledger, Isle isle, Crew crew) {
+        return ledger.conquest().holdOf(isle.id()).filter(h -> h.crew() == crew.id()).isPresent();
+    }
+
+    // ------------------------------------------------------------------ le temps qui passe
+
+    @SubscribeEvent
+    public static void onServerTick(TickEvent.ServerTickEvent event) {
+        MinecraftServer server = event.getServer();
+        if (event.phase != TickEvent.Phase.END || server.getTickCount() % 20 != 0) {
+            return;
+        }
+        IsleLedger ledger = IsleLedger.of(server);
+        Conquest conquest = ledger.conquest();
+        if (conquest.isles().isEmpty()) {
+            return;
+        }
+        Set<Integer> crews = CrewLedger.of(server).roster().all().stream().map(Crew::id)
+            .collect(Collectors.toSet());
+        boolean dissolved = conquest.retainCrews(crews);
+        List<News> news = conquest.tick(now(), isle -> presence(server, ledger, isle));
+        if (dissolved || !news.isEmpty()) {
+            changed(server, ledger, news);
+        } else if (conquest.isles().stream().anyMatch(i -> conquest.siegeOf(i.id()).isPresent())) {
+            ledger.setDirty();
+            guide(server, ledger);
+        }
+    }
+
+    /** Pendant un siège, ceux qui sont sur place voient où il en est. */
+    private static void guide(MinecraftServer server, IsleLedger ledger) {
+        Conquest conquest = ledger.conquest();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            conquest.watersAt(player.getX(), player.getZ())
+                .filter(isle -> ledger.mastOf(isle.id()).orElseThrow().dimension()
+                    .equals(player.level().dimension()))
+                .flatMap(isle -> conquest.siegeOf(isle.id())
+                    .filter(siege -> siege.stage() != Siege.Stage.ANNOUNCED)
+                    .map(siege -> isle.name() + " : " + progress(conquest, siege)))
+                .ifPresent(text -> player.displayClientMessage(Component.literal(text), true));
+        }
+    }
+
+    private static String progress(Conquest conquest, Siege siege) {
+        return switch (siege.stage()) {
+            case BLOCKADE -> "blocus à " + 100 * siege.progress()
+                / (conquest.rules().blockadeMinutes() * 60) + " %";
+            case ANNOUNCED -> "bataille " + conquest.when(siege.battleAt(), now());
+            case BATTLE -> "mât tenu " + siege.progress() + " s sur "
+                + conquest.rules().holdSeconds();
+        };
+    }
+
+    private static Presence presence(MinecraftServer server, IsleLedger ledger, Isle isle) {
+        GlobalPos mast = ledger.mastOf(isle.id()).orElseThrow();
+        CrewLedger crews = CrewLedger.of(server);
+        CrewRoster roster = crews.roster();
+        Set<Integer> online = new HashSet<>();
+        Map<Integer, Integer> foot = new HashMap<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            roster.of(player.getUUID()).ifPresent(crew -> {
+                online.add(crew.id());
+                if (player.isAlive() && !player.isSpectator() && atFoot(player, mast)) {
+                    foot.merge(crew.id(), 1, Integer::sum);
+                }
+            });
+        }
+        Map<Integer, Integer> ships = new HashMap<>();
+        ServerLevel level = server.getLevel(mast.dimension());
+        if (level != null) {
+            String dimension = VSGameUtilsKt.getDimensionId(level);
+            for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
+                if (dimension.equals(ship.getChunkClaimDimension()) && inWaters(ship, isle)) {
+                    // Une épave n'a plus de maître : elle ne compte pour personne.
+                    crews.masterOf(ship.getId()).flatMap(roster::of)
+                        .ifPresent(crew -> ships.merge(crew.id(), 1, Integer::sum));
+                }
+            }
+        }
+        return new Presence(online, ships, foot);
+    }
+
+    private static boolean inWaters(LoadedServerShip ship, Isle isle) {
+        AABBdc hull = ship.getWorldAABB();
+        return isle.watersHold((hull.minX() + hull.maxX()) / 2, (hull.minZ() + hull.maxZ()) / 2);
+    }
+
+    private static void changed(MinecraftServer server, IsleLedger ledger, List<News> news) {
+        ledger.setDirty();
+        for (Isle isle : ledger.conquest().isles()) {
+            paint(server, ledger, isle);
+        }
+        for (News one : news) {
+            IsleReport.tell(one);
+            Waterline.LOGGER.info("conquête, {} : {}", one.kind().id(), one.text());
+            server.getPlayerList().broadcastSystemMessage(
+                Component.literal(one.text()).withStyle(ChatFormatting.GOLD), false);
+        }
+    }
+
+    /** Met le mât aux couleurs du tenant, et le redresse s'il a disparu. */
+    private static void paint(MinecraftServer server, IsleLedger ledger, Isle isle) {
+        GlobalPos mast = ledger.mastOf(isle.id()).orElseThrow();
+        ServerLevel level = server.getLevel(mast.dimension());
+        if (level == null || !level.isLoaded(mast.pos())) {
+            return; // l'île dort : onPlayerTick s'en chargera à la première visite
+        }
+        BlockState due = IsleRegistry.MAST.get().defaultBlockState().setValue(FlagMastBlock.FLAG,
+            Flag.of(ledger.conquest().holdOf(isle.id()).map(Hold::crew).orElse(0)));
+        if (level.getBlockState(mast.pos()) != due) {
+            level.setBlockAndUpdate(mast.pos(), due);
+        }
+    }
+
+    /** Un mât peut avoir changé de main pendant que personne n'était sur l'île. */
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player
+                && player.tickCount % 100 == 0) {
+            IsleLedger ledger = IsleLedger.of(player.server);
+            ledger.conquest().watersAt(player.getX(), player.getZ())
+                .ifPresent(isle -> paint(player.server, ledger, isle));
+        }
+    }
+
+    /** Ce qui attend le joueur ce soir, dès qu'il arrive. */
+    @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Conquest conquest = IsleLedger.of(player.server).conquest();
+            for (Isle isle : conquest.isles()) {
+                conquest.siegeOf(isle.id()).ifPresent(siege -> player.sendSystemMessage(
+                    Component.literal(isle.name() + " : " + progress(conquest, siege) + ".")
+                        .withStyle(ChatFormatting.GOLD)));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ garder le mât dégagé
+
+    @SubscribeEvent
+    public static void onPlace(BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof ServerLevel level
+                && event.getEntity() instanceof ServerPlayer player && !player.hasPermissions(2)
+                && IsleLedger.of(level.getServer()).masts().stream()
+                    .anyMatch(mast -> mast.dimension().equals(level.dimension())
+                        && mast.pos().closerThan(event.getPos(), FOOT))) {
+            player.displayClientMessage(
+                Component.literal("Le pied du mât reste dégagé : on s'y bat."), true);
+            event.setCanceled(true);
+        }
+    }
+
+    // ------------------------------------------------------------------ prime
+
+    /** La prime d'un navire coulé, selon son maître. Zéro presque toujours. */
+    public static int bounty(MinecraftServer server, UUID owner) {
+        IsleLedger ledger = IsleLedger.of(server);
+        int bounty = CrewLedger.of(server).roster().of(owner)
+            .map(crew -> ledger.conquest().bounty(crew.id(), now())).orElse(0);
+        if (bounty > 0) {
+            ledger.setDirty();
+        }
+        return bounty;
+    }
+
+    // ------------------------------------------------------------------ montrer
+
+    /** L'écran de la couronne, avec les gestes de l'île si le joueur est au pied de son mât. */
+    public static void show(ServerPlayer player, String message, boolean open) {
+        IsleLedger ledger = IsleLedger.of(player.server);
+        Conquest conquest = ledger.conquest();
+        long now = now();
+        CrewRoster roster = CrewLedger.of(player.server).roster();
+        Isle here = nearby(player).orElse(null);
+        int mine = crewOf(player).map(Crew::id).orElse(0);
+
+        List<CrownView.Dot> dots = new ArrayList<>();
+        for (Isle isle : conquest.isles()) {
+            dots.add(new CrownView.Dot(isle.name(), isle.x(), isle.z(),
+                Flag.of(conquest.holdOf(isle.id()).map(Hold::crew).orElse(0)).argb(),
+                conquest.siegeOf(isle.id()).isPresent(), isle == here));
+        }
+        List<CrownView.Rank> ranks = new ArrayList<>();
+        for (Conquest.Rank rank : conquest.ranking()) {
+            ranks.add(new CrownView.Rank(name(roster, rank.crew()), Flag.of(rank.crew()).argb(),
+                rank.isles()));
+        }
+        boolean held = here != null && conquest.holdOf(here.id())
+            .filter(h -> h.crew() == mine).isPresent();
+        int yield = held ? conquest.yieldOf(here.id(), now) : 0;
+        int owed = conquest.owed(mine);
+        String season = "Saison " + conquest.season() + ", semaine " + conquest.weekOf(now) + "/"
+            + conquest.rules().seasonWeeks();
+        String footer = !message.isEmpty() ? message
+            : !conquest.law().isEmpty() ? "Loi : « " + conquest.law() + " »"
+            : conquest.crowns().isEmpty() ? "Personne n'a encore porté la couronne."
+            : "Dernier roi : " + conquest.crowns().get(conquest.crowns().size() - 1).crew() + ".";
+        WaterlineNetwork.show(player, new CrownView(season, dots, ranks,
+            here == null ? "Porter la couronne" : here.name(),
+            here == null ? burden(conquest, roster) : details(conquest, roster, here, now),
+            footer, here != null, held, yield, owed, open));
+    }
+
+    private static List<Line> burden(Conquest conquest, CrewRoster roster) {
+        Conquest.Rank first = conquest.ranking().stream().findFirst().orElse(null);
+        if (first == null) {
+            return List.of(new Line("Toutes les îles sont libres.", "", 0),
+                new Line("Hissez votre pavillon à un mât.", "", 0));
+        }
+        int bounty = conquest.bountyOn(first.crew());
+        boolean feared = conquest.feared().isPresent();
+        int owed = conquest.owed(first.crew());
+        return List.of(new Line("Meneur", name(roster, first.crew()), 0),
+            new Line("Caisses à livrer", String.valueOf(owed), owed > 0 ? -1 : 0),
+            new Line("Prime sur ses navires", String.valueOf(bounty), bounty > 0 ? -1 : 0),
+            new Line("Alliances contre lui", feared ? "ouvertes" : "fermées", feared ? 1 : 0));
+    }
+
+    private static List<Line> details(Conquest conquest, CrewRoster roster, Isle isle, long now) {
+        Hold hold = conquest.holdOf(isle.id()).orElse(null);
+        if (hold == null) {
+            return List.of(new Line("Tenue par", "personne", 1),
+                new Line("Production", conquest.rules().dailyYield() + " par jour", 0));
+        }
+        List<Line> lines = new ArrayList<>();
+        lines.add(new Line("Tenue par", name(roster, hold.crew()), 0));
+        lines.add(new Line("Production", conquest.yieldOf(isle.id(), now) + " doublons", 0));
+        Siege siege = conquest.siegeOf(isle.id()).orElse(null);
+        if (siege != null) {
+            lines.add(new Line("Attaquée par", name(roster, siege.attacker()), -1));
+            lines.add(new Line(capital(progress(conquest, siege)), "", -1));
+        } else if (now < hold.truce()) {
+            lines.add(new Line("Trêve jusqu'à", conquest.when(hold.truce(), now), 1));
+        }
+        return lines;
+    }
+
+    private static String capital(String text) {
+        return Character.toUpperCase(text.charAt(0)) + text.substring(1);
+    }
+
+    private static String name(CrewRoster roster, int crew) {
+        return roster.byId(crew).map(Crew::name).orElse("un équipage dissous");
+    }
+
+    private static long now() {
+        return System.currentTimeMillis();
+    }
+}

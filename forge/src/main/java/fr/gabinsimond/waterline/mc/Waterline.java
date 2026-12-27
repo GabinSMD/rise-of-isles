@@ -1,0 +1,71 @@
+package fr.gabinsimond.waterline.mc;
+
+import com.mojang.logging.LogUtils;
+import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import fr.gabinsimond.waterline.mc.crew.CrewReport;
+import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
+import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
+import fr.gabinsimond.waterline.mc.isle.ConquestSettings;
+import fr.gabinsimond.waterline.mc.isle.IsleRegistry;
+import fr.gabinsimond.waterline.mc.isle.IsleReport;
+import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.ModLoadingContext;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import org.slf4j.Logger;
+import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
+
+/** Point d'entrée du mod. Tout le branchement réel arrive aux tâches suivantes. */
+@Mod(Waterline.MOD_ID)
+public final class Waterline {
+
+    public static final String MOD_ID = "waterline";
+    public static final Logger LOGGER = LogUtils.getLogger();
+
+    public Waterline() {
+        IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+        WaterlineFluids.register(bus);
+        PortRegistry.register(bus);
+        GunneryRegistry.register(bus);
+        IsleRegistry.register();
+        WaterlineBlocks.register(bus);
+        ArchipelWorld.register(bus);
+        WaterlineNetwork.register();
+        // COMMON et non SERVER : Forge envoie la configuration SERVER à chaque joueur, clé comprise.
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, HarbourLink.CONFIG);
+        CrewReport.register();
+        IsleReport.register();
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
+        bus.addListener(Waterline::setup);
+        LOGGER.info("Waterline : cœur naval chargé");
+    }
+
+    /**
+     * Déclare notre attachment auprès de Valkyrien Skies.
+     *
+     * <p>Sans cet enregistrement, VS2 refuse de le poser sur un navire — {@code setAttachment}
+     * lève « attempted to set an attachment with unregistered class » et le serveur plante à
+     * chaque tick où un navire est chargé. L'oubli ne se voit ni à la compilation, ni au
+     * démarrage : seulement quand un premier navire existe.
+     *
+     * <p>C'est aussi ce qui donne la persistance : l'état sérialisé par Jackson —
+     * {@code storedWater} et rien d'autre — voyage alors dans la sauvegarde du monde.
+     */
+    @SubscribeEvent
+    public static void setup(FMLCommonSetupEvent event) {
+        event.enqueueWork(() -> {
+            ValkyrienSkiesMod.getVsCore().registerAttachment(NavalDamageAttachment.class);
+            ValkyrienSkiesMod.getVsCore().registerAttachment(RigAttachment.class);
+            LOGGER.info("Waterline : attachments naval et gréement enregistrés auprès de VS2");
+        });
+    }
+}

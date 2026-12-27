@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "SSS",
+    "SSS"
+  ],
+  "key": {
+    "S": {
+      "tag": "minecraft:wool"
+    }
+  },
+  "result": {
+    "item": "waterline:sail",
+    "count": 6
+  }
+}

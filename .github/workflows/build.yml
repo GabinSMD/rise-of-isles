@@ -1,0 +1,129 @@
+name: Construction et tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Une seule construction à la fois par branche : les suivantes annulent la précédente.
+# ForgeGradle décompile Minecraft au premier passage, et laisser s'empiler des exécutions
+# devenues inutiles coûte des dizaines de minutes pour rien.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Le cœur pur d'abord, et seul : il ne dépend ni de Minecraft ni de Forge, donc il rend son
+  # verdict en moins d'une minute là où la construction complète en demande quinze. Une
+  # régression de logique navale n'a aucune raison d'attendre une décompilation.
+  coeur:
+    name: Cœur pur et launcher
+    runs-on: ubuntu-latest
+    env:
+      # Sans le module forge : ForgeGradle ne doit meme pas etre configure ici (voir
+      # settings.gradle).
+      WATERLINE_SANS_FORGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a  # v4 — épinglé : v4 est un tag de tag, que le runner Forgejo ne sait pas résoudre
+
+      - name: Tests du cœur et du launcher
+        # -Xmx1g en ligne de commande (prioritaire sur gradle.properties) : les 4G
+        # qu'il demande sont TOUTE la RAM du runner Forgejo.
+        run: ./gradlew -Dorg.gradle.jvmargs=-Xmx1g :core:test :launcher:test
+
+      # La fenêtre dessine avec Compose : trop gourmand pour les 2 Go du runner Forgejo.
+      - name: Tests de la fenêtre du launcher
+        if: github.server_url == 'https://github.com'
+        run: ./gradlew -Dorg.gradle.jvmargs=-Xmx1g :launcher-ui:test
+
+      - name: Rapports de test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapports-coeur
+          path: '*/build/reports/tests/**'
+
+  # Le service qui relie les outils. Aucune dépendance à installer : Node seul suffit.
+  capitainerie:
+    name: Capitainerie
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+        working-directory: capitainerie
+
+  # La couche Minecraft ensuite. Elle est lente par nature : ForgeGradle télécharge et décompile
+  # le jeu. Le cache Gradle rend les passages suivants supportables.
+  forge:
+    name: Couche Minecraft
+    # ForgeGradle decompile Minecraft : quinze minutes, et couramment 4-8 Go de
+    # disque plus 2-4 Go de RAM pour le seul daemon Gradle. Le runner Forgejo
+    # dispose de 3,8 Go libres et 2 Go de RAM — le job echouerait, et
+    # surtout il saturerait son disque. C'est exactement ce qui a tue
+    # pulse pendant 3 jours et demi le 2026-08-20.
+    # Le job `coeur` ci-dessus, lui, rend son verdict en moins d'une minute et
+    # couvre l'essentiel des regressions : il tourne sur les deux serveurs.
+    if: github.server_url == 'https://github.com'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    needs: coeur
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a  # v4 — épinglé : v4 est un tag de tag, que le runner Forgejo ne sait pas résoudre
+
+      - name: Construction complète
+        run: ./gradlew build
+
+      - name: Jar du mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: waterline-forge
+          path: forge/build/libs/*.jar
+          if-no-files-found: error
+
+      # Le jar qui vient d'être construit, sur un vrai serveur Forge : c'est le seul contrôle qui
+      # voie ce que ni les tests ni la compilation ne montrent (noms SRG, attachments VS2, physique).
+      - name: Essai sur un serveur Minecraft
+        env:
+          DISPLAY: ':99'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo apt-get install -y -qq xvfb xdotool imagemagick libgl1-mesa-dri >/dev/null
+          Xvfb :99 -screen 0 1280x720x24 +extension GLX >/dev/null 2>&1 &
+          python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-*.jar "$RUNNER_TEMP/essai" --joueur
+
+      # Le monde de jeu, sans joueur : un type de monde mal enregistré ne se voit qu'au démarrage.
+      - name: Essai du monde Rise of Isles
+        run: python3 scripts/essai_monde.py forge/build/libs/waterline-forge-*.jar "$RUNNER_TEMP/monde"
+
+      - name: Journaux et captures de l'essai
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: essai-serveur
+          path: |
+            ${{ runner.temp }}/essai/*.log
+            ${{ runner.temp }}/essai/*.png
+            ${{ runner.temp }}/monde/*.log
+            ${{ runner.temp }}/monde/world/carte/*

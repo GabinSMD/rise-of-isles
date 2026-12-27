@@ -1,0 +1,19 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    " P ",
+    "PYP",
+    " P "
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "Y": {
+      "item": "waterline:yard"
+    }
+  },
+  "result": {
+    "item": "waterline:helm"
+  }
+}

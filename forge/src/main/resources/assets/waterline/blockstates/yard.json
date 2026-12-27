@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "waterline:block/yard",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y": {
+      "model": "waterline:block/yard"
+    },
+    "axis=z": {
+      "model": "waterline:block/yard",
+      "x": 90
+    }
+  }
+}

@@ -1,0 +1,92 @@
+/** Ce que le bot fait de lui-même, après chaque rapport du jeu : la gazette et les rôles. */
+import { discord } from './api.js';
+import { nouvelle } from './cartes.js';
+
+/** Trop fréquent pour déranger un salon. Le site et le launcher le montrent. */
+const TUS = ['contrat-honore'];
+
+/** Les inscrits d'un rendez-vous, avec le nom de leur équipage s'ils sont reliés. */
+export async function presents(base, n) {
+  const { results } = await base.prepare(`SELECT p.compte, e.value ->> 'nom' AS equipage FROM presences p
+    LEFT JOIN discord d ON d.compte = p.compte LEFT JOIN capitaines c ON c.uuid = d.uuid
+    LEFT JOIN json_each((SELECT valeur FROM etat WHERE cle = 'equipages')) e ON e.value ->> 'id' = c.equipage
+    WHERE p.evenement = ?`).bind(n).all();
+  return results;
+}
+
+async function gazette(env, reglage, curseur, maintenant) {
+  const base = env.BASE;
+  // Un salon accepte cinq messages d'affilée : la suite part au rapport suivant.
+  const { results } = await base.prepare(
+    'SELECT n, genre, texte, rendezvous FROM evenements WHERE n > ? ORDER BY n LIMIT 5').bind(curseur.n).all();
+  let { n, souci } = curseur;
+  for (const e of results) {
+    if (!TUS.includes(e.genre)) {
+      const salon = e.genre === 'annonce' || e.rendezvous ? 'annonces' : 'gazette';
+      try {
+        // Le nonce évite un doublon si deux rapports se chevauchent.
+        await discord(env, 'POST', `/channels/${reglage.salons[salon]}/messages`, {
+          ...nouvelle(reglage.origine, e, await presents(base, e.n), maintenant),
+          nonce: `gazette-${e.n}`, enforce_nonce: true });
+        souci = null;
+      } catch (x) {
+        souci = x.message;
+        // Un refus définitif (salon supprimé) ne doit pas bloquer toutes les nouvelles suivantes.
+        if (x.passager !== false) break;
+      }
+    }
+    n = e.n;
+  }
+  if (n !== curseur.n || souci !== curseur.souci) {
+    await base.prepare(`UPDATE etat SET valeur = ?1, quand = ?2 WHERE cle = 'gazette' AND valeur ->> 'n' <= ?3`)
+      .bind(JSON.stringify({ n, souci }), maintenant, n).run();
+  }
+}
+
+/** Les rôles qu'un compte relié mérite. */
+function merites(fiche, roi) {
+  if (!fiche) return [];
+  if (fiche.role !== 'capitaine') return ['marin'];
+  return fiche.equipage && fiche.equipage === roi ? ['marin', 'capitaine', 'roi'] : ['marin', 'capitaine'];
+}
+
+async function roles(env, reglage) {
+  const base = env.BASE;
+  const { results } = await base.prepare(`SELECT d.compte, d.uuid, d.roles, d.a_revoir, c.fiche FROM discord d
+    LEFT JOIN capitaines c ON c.uuid = d.uuid WHERE d.a_revoir IS NOT NULL ORDER BY d.a_revoir LIMIT 5`).all();
+  if (!results.length) return;
+  const roi = (await base.prepare(
+    "SELECT equipage FROM evenements WHERE genre = 'couronne' ORDER BY n DESC LIMIT 1").first())?.equipage ?? null;
+  for (const d of results) {
+    const voulus = merites(d.fiche && JSON.parse(d.fiche), roi), portes = d.roles && JSON.parse(d.roles);
+    for (const [cle, id] of Object.entries(reglage.roles)) {
+      const voulu = voulus.includes(cle);
+      if (portes && portes.includes(cle) === voulu) continue;
+      try {
+        await discord(env, voulu ? 'PUT' : 'DELETE', `/guilds/${reglage.serveur}/members/${d.compte}/roles/${id}`);
+      } catch (x) {
+        // Parti du serveur, ou plus haut placé que le bot : insister n'y changerait rien.
+        if (x.passager !== false) return;
+      }
+    }
+    // Un changement arrivé entre-temps a posé une autre heure : il sera revu.
+    await base.prepare(d.uuid
+      ? 'UPDATE discord SET roles = ?1, a_revoir = NULL WHERE compte = ?2 AND a_revoir = ?3'
+      : 'DELETE FROM discord WHERE ?1 IS NOT NULL AND compte = ?2 AND a_revoir = ?3')
+      .bind(JSON.stringify(voulus), d.compte, d.a_revoir).run();
+  }
+}
+
+export async function reglages(base) {
+  const { results } = await base.prepare("SELECT cle, valeur FROM etat WHERE cle IN ('discord', 'gazette')").all();
+  return Object.fromEntries(results.map(l => [l.cle, JSON.parse(l.valeur)]));
+}
+
+/** À lancer après la réponse : une panne de Discord ne touche jamais le jeu. */
+export async function suivre(env, maintenant) {
+  if (!env.DISCORD_JETON) return;
+  const { discord: reglage, gazette: curseur } = await reglages(env.BASE);
+  if (!reglage?.serveur || !curseur) return;
+  await gazette(env, reglage, curseur, maintenant);
+  await roles(env, reglage);
+}

@@ -1,0 +1,194 @@
+package fr.gabinsimond.waterline.launcher.ui
+
+import com.sun.net.httpserver.HttpServer
+import fr.gabinsimond.waterline.launcher.install.PackInstaller
+import fr.gabinsimond.waterline.launcher.install.PackRefused
+import fr.gabinsimond.waterline.launcher.manifest.JavaInfo
+import fr.gabinsimond.waterline.launcher.manifest.Links
+import fr.gabinsimond.waterline.launcher.manifest.MinecraftInfo
+import fr.gabinsimond.waterline.launcher.manifest.PackInfo
+import fr.gabinsimond.waterline.launcher.manifest.PackManifest
+import fr.gabinsimond.waterline.launcher.manifest.ServerInfo
+import fr.gabinsimond.waterline.launcher.net.DownloadException
+import fr.gabinsimond.waterline.launcher.net.Downloader
+import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.LocalDate
+import java.time.ZoneOffset
+import kotlin.concurrent.thread
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+
+class LauncherModelTest {
+
+    private class FakeForge(var fails: Boolean = false) : Forge {
+        var installs = 0
+        override fun isInstalled(manifest: PackManifest) = installs > 0
+        override fun install(manifest: PackManifest) {
+            installs++ // comme le vrai : son profil est là même quand la suite échoue
+            if (fails) throw DownloadException("processeur en échec")
+        }
+    }
+
+    private fun pack(version: Int = 1) = PackManifest(
+        1, PackInfo(version, ""), "0.1.0", MinecraftInfo("1.20.1", "47.4.2"),
+        ServerInfo("127.0.0.1", 1, "banc"), JavaInfo(17), emptyList())
+
+    private val forge = FakeForge()
+    private var read: () -> PackManifest = { pack() }
+
+    private fun model(scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true): LauncherModel {
+        val minecraft = Files.createDirectories(dir.resolve("minecraft"))
+        if (withMinecraft) Files.writeString(minecraft.resolve("launcher_profiles.json"), """{"profiles":{}}""")
+        val game = Files.createDirectories(dir.resolve("jeu"))
+        return LauncherModel(
+            scope, game, { read() }, PackInstaller(game, Downloader()), forge,
+            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone")
+    }
+
+    private suspend fun CoroutineScope.settle() = coroutineContext.job.children.toList().joinAll()
+
+    private fun Game.problem() = (this as Game.Blocked).problem.title
+
+    @Test
+    fun `one press installs everything then hands over`(@TempDir dir: Path) = runBlocking {
+        val model = model(this, dir)
+        model.check(); settle()
+        assertEquals(Game.NotInstalled, model.game)
+        model.act(); settle()
+        assertEquals(Game.HandedOver, model.game)
+        assertEquals(1, forge.installs)
+        assertTrue(Files.readString(dir.resolve("minecraft/launcher_profiles.json")).contains("1.20.1-forge-47.4.2"))
+        assertTrue(Files.exists(dir.resolve("jeu/servers.dat")))
+
+        model.check(); settle()
+        assertEquals(Game.UpToDate, model.game)
+        model.act(); settle()
+        assertEquals(1, forge.installs, "rien à refaire la deuxième fois")
+    }
+
+    @Test
+    fun `a forge that stopped halfway is installed again`(@TempDir dir: Path) = runBlocking {
+        forge.fails = true
+        val model = model(this, dir)
+        model.act(); settle()
+        model.check(); settle()
+        model.act(); settle()
+        assertEquals("Forge n'a pas pu s'installer", model.game.problem())
+
+        forge.fails = false
+        model.act(); settle()
+        assertEquals(Game.HandedOver, model.game)
+        assertEquals(2, forge.installs)
+    }
+
+    @Test
+    fun `an unreachable server is said, then retried`(@TempDir dir: Path) = runBlocking {
+        read = { throw DownloadException("coupé") }
+        val model = model(this, dir)
+        model.check(); settle()
+        assertEquals("Serveur injoignable", model.game.problem())
+        read = { pack() }
+        model.act(); settle()
+        assertEquals(Game.NotInstalled, model.game, "réessayer vérifie, sans rien installer")
+    }
+
+    @Test
+    fun `a server lost since the start does not keep anyone ashore`(@TempDir dir: Path) = runBlocking {
+        val model = model(this, dir)
+        model.check(); settle()
+        read = { throw DownloadException("coupé") }
+        model.act(); settle()
+        assertEquals(Game.HandedOver, model.game)
+    }
+
+    @Test
+    fun `a forged pack is never installed, even over a good one`(@TempDir dir: Path) = runBlocking {
+        val model = model(this, dir)
+        model.check(); settle()
+        read = { throw PackRefused.NotAuthentic() }
+        model.act(); settle()
+        assertEquals("Pack refusé", model.game.problem())
+        assertEquals(0, forge.installs)
+    }
+
+    @Test
+    fun `without minecraft it says so before downloading anything`(@TempDir dir: Path) = runBlocking {
+        val model = model(this, dir, withMinecraft = false)
+        model.check(); settle()
+        model.act(); settle()
+        assertEquals("Minecraft introuvable", model.game.problem())
+        assertFalse(Files.exists(dir.resolve("jeu/mods")))
+    }
+
+    @Test
+    fun `a silent server is closed, not empty`(@TempDir dir: Path) = runBlocking {
+        val model = model(this, dir)
+        model.check(); settle()
+        model.lookAtSea()
+        assertEquals(Sea(open = false), model.sea)
+    }
+
+    @Test
+    fun `asks the server itself when the harbour believes it closed`(@TempDir dir: Path) = runBlocking {
+        val harbour = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        harbour.createContext("/v1/etat") { ex ->
+            val body = """{"ouvert":false,"joueurs":0,"vuLe":null}""".toByteArray()
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        harbour.start()
+        val json = """{"players":{"max":20,"online":3}}""".toByteArray()
+        val minecraft = ServerSocket(0)
+        thread(isDaemon = true) {
+            minecraft.accept().use { socket ->
+                repeat(2) { socket.getInputStream().let { it.readNBytes(it.read()) } }
+                socket.getOutputStream().write(
+                    byteArrayOf((json.size + 2).toByte(), 0, json.size.toByte()) + json)
+            }
+        }
+        read = {
+            pack().copy(
+                server = ServerInfo("127.0.0.1", minecraft.localPort, "banc"),
+                links = Links("http://127.0.0.1:${harbour.address.port}"))
+        }
+        try {
+            val model = model(this, dir)
+            model.check(); settle()
+            model.lookAtSea()
+            assertEquals(Sea(open = true, players = 3), model.sea)
+        } finally {
+            harbour.stop(0)
+            minecraft.close()
+        }
+    }
+
+    @Test
+    fun `marks the site pages and never leaves the site`() {
+        val home = URI("https://site.fr/equipage")
+        assertEquals("https://site.fr/equipage?dans=launcher", address(home))
+        assertEquals("https://site.fr/e?a=1&dans=launcher#b", address(URI("https://site.fr/e?a=1#b")))
+        assertTrue(staysOnSite(home, "https://site.fr/carte"))
+        for (away in listOf("https://site.fr.mal.fr/", "http://site.fr/", "file:///etc/passwd", "https://x@mal.fr/")) {
+            assertFalse(staysOnSite(home, away), away)
+        }
+    }
+
+    @Test
+    fun `dates today by the hour and the rest by the day`() {
+        val noon = 1798372800000 // 2026-12-27 12:00 UTC
+        assertEquals("12:00", shortDate(noon, ZoneOffset.UTC, LocalDate.of(2026, 12, 27)))
+        assertEquals("27/12", shortDate(noon, ZoneOffset.UTC, LocalDate.of(2026, 12, 28)))
+    }
+}

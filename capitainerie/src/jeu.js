@@ -1,0 +1,108 @@
+import { Refus, ecrire, estNom, estUuid, nombre, texte } from './outils.js';
+
+const liste = (v, max) => {
+  if (v === undefined) return null;
+  if (!Array.isArray(v) || v.length > max) throw new Refus(400, `Liste attendue, ${max} éléments au plus.`);
+  return v.filter(x => x !== null && typeof x === 'object');
+};
+const identifiant = v => (typeof v === 'string' && /^[a-z0-9-]{1,64}$/.test(v) ? v : null);
+
+function capitaine(c) {
+  if (!estUuid(c.uuid) || !estNom(c.nom)) return null;
+  return { ...c, equipage: identifiant(c.equipage) };
+}
+
+function evenement(e, maintenant) {
+  const phrase = texte(e.texte, 300), genre = identifiant(e.genre);
+  if (!identifiant(e.id) || !genre || !phrase) return null;
+  return { id: e.id, quand: nombre(e.quand) ?? maintenant, genre, texte: phrase,
+    joueur: estUuid(e.joueur) ? e.joueur : null, equipage: identifiant(e.equipage), rendezvous: nombre(e.rendezvous) };
+}
+
+/**
+ * Le rapport du jeu. Tout s'écrit d'un bloc : soit le rapport compte en entier, soit le jeu le
+ * renvoie. Les listes passent par json_each, pour ne faire qu'une requête quelle que soit leur taille.
+ */
+export async function rapport(base, r, maintenant) {
+  const s = r.serveur;
+  if (!s || typeof s !== 'object' || !Array.isArray(s.joueurs)) throw new Refus(400, 'Il manque `serveur`.');
+  const serveur = {
+    version: texte(s.version, 32), max: nombre(s.max), tps: nombre(s.tps), navires: nombre(s.navires),
+    joueurs: s.joueurs.filter(j => estUuid(j?.uuid) && estNom(j.nom)).map(({ uuid, nom }) => ({ uuid, nom })),
+  };
+  const neuf = !(await base.prepare("SELECT 1 FROM etat WHERE cle = 'serveur'").first());
+  const minute = Math.floor(maintenant / 60_000);
+  const lot = [
+    ecrire(base, 'serveur', serveur, maintenant),
+    base.prepare('INSERT OR IGNORE INTO mesures VALUES (?, ?, ?, ?)')
+      .bind(minute, serveur.joueurs.length, serveur.tps, serveur.navires),
+  ];
+
+  const capitaines = liste(r.capitaines, 500)?.map(capitaine).filter(Boolean);
+  if (capitaines?.length) {
+    lot.push(base.prepare(`INSERT INTO capitaines
+      SELECT value ->> 'uuid', value ->> 'nom', value ->> 'equipage', value, ?2 FROM json_each(?1) WHERE true
+      ON CONFLICT (uuid) DO UPDATE SET nom = excluded.nom, equipage = excluded.equipage,
+        fiche = excluded.fiche, quand = excluded.quand`).bind(JSON.stringify(capitaines), maintenant),
+      // Leur rang a pu changer : Discord le suivra.
+      base.prepare(`UPDATE discord SET a_revoir = ? WHERE uuid IN (SELECT value ->> 'uuid' FROM json_each(?))`)
+        .bind(maintenant, JSON.stringify(capitaines)));
+  }
+  for (const cle of ['equipages', 'iles']) {
+    const entiere = liste(r[cle], 1000);
+    if (entiere) lot.push(ecrire(base, cle, entiere.filter(x => identifiant(x.id) && texte(x.nom, 64)), maintenant));
+  }
+  const evenements = liste(r.evenements, 500)?.map(e => evenement(e, maintenant)).filter(Boolean);
+  if (evenements?.length) {
+    lot.push(base.prepare(`INSERT OR IGNORE INTO evenements (id, quand, genre, texte, joueur, equipage, rendezvous)
+      SELECT value ->> 'id', value ->> 'quand', value ->> 'genre', value ->> 'texte',
+        value ->> 'joueur', value ->> 'equipage', value ->> 'rendezvous' FROM json_each(?)`).bind(JSON.stringify(evenements)));
+    // Un nouveau roi : l'ancien perd son titre.
+    if (evenements.some(e => e.genre === 'couronne')) {
+      lot.push(base.prepare('UPDATE discord SET a_revoir = ?').bind(maintenant));
+    }
+  }
+  for (const { ordre, reussi, message } of liste(r.resultats, 50) ?? []) {
+    if (Number.isInteger(ordre)) {
+      lot.push(base.prepare(
+        "UPDATE ordres SET etat = ?, message = ?, fini = ? WHERE id = ? AND etat = 'attente'")
+        .bind(reussi === true ? 'fait' : 'echec', texte(message, 300), maintenant, ordre));
+    }
+  }
+  if (minute % 60 === 0) {
+    lot.push(
+      base.prepare('DELETE FROM mesures WHERE minute < ?').bind(minute - 30 * 1440),
+      base.prepare('DELETE FROM liens WHERE limite < ?').bind(maintenant),
+      base.prepare('DELETE FROM jetons WHERE limite < ?').bind(maintenant));
+  }
+  lot.push(base.prepare(
+    "SELECT id, genre, details FROM ordres WHERE etat = 'attente' AND limite > ? ORDER BY id LIMIT 20")
+    .bind(maintenant));
+
+  const ordres = (await base.batch(lot)).at(-1).results;
+  return { ordres: ordres.map(o => ({ ...JSON.parse(o.details), id: o.id, genre: o.genre })), complet: neuf };
+}
+
+// Ni 0 ni O, ni 1 ni I ni L : le code se recopie à la main.
+const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+/** Le code affiché par /lier. En redemander un annule le précédent. */
+export async function codeDeLien(base, { uuid, nom }, maintenant) {
+  if (!estUuid(uuid) || !estNom(nom)) throw new Refus(400, 'Joueur inconnu.');
+  let code = '';
+  while (code.length < 8) {
+    // 248 = 31 × 8 : au-delà, certaines lettres sortiraient plus souvent.
+    for (const o of crypto.getRandomValues(new Uint8Array(16))) {
+      if (o < 248 && code.length < 8) code += ALPHABET[o % 31];
+    }
+  }
+  const limite = maintenant + 600_000;
+  await base.batch([
+    base.prepare('DELETE FROM liens WHERE uuid = ?').bind(uuid),
+    base.prepare('INSERT INTO liens VALUES (?, ?, ?)').bind(code, uuid, limite),
+    // Un joueur tout neuf a sa fiche avant le prochain rapport.
+    base.prepare('INSERT OR IGNORE INTO capitaines VALUES (?1, ?2, NULL, ?3, ?4)')
+      .bind(uuid, nom, JSON.stringify({ uuid, nom }), maintenant),
+  ]);
+  return { code, limite };
+}

@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[47,)"
+license = "LGPL-3.0-or-later"
+issueTrackerURL = "https://github.com/GabinSMD/rise-of-isles/issues"
+
+[[mods]]
+modId = "waterline"
+version = "${modVersion}"
+displayName = "Waterline"
+description = '''
+Combat naval : compartiments étanches, inondation, gîte et naufrage.
+'''
+
+[[dependencies.waterline]]
+    modId = "forge"
+    mandatory = true
+    versionRange = "[47,)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.waterline]]
+    modId = "minecraft"
+    mandatory = true
+    versionRange = "[1.20.1,1.20.2)"
+    ordering = "NONE"
+    side = "BOTH"
+
+[[dependencies.waterline]]
+    modId = "valkyrienskies"
+    mandatory = true
+    versionRange = "[2.4.11,)"
+    ordering = "AFTER"
+    side = "BOTH"

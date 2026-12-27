@@ -1,0 +1,7 @@
+{
+  "replace": false,
+  "values": [
+    "waterline:bilge_water",
+    "waterline:bilge_water_flowing"
+  ]
+}

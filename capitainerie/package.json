@@ -1,0 +1,12 @@
+{
+  "name": "capitainerie",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "dev": "npx wrangler@4 dev",
+    "migrate": "npx wrangler@4 d1 migrations apply capitainerie",
+    "deploy": "npx wrangler@4 deploy"
+  }
+}

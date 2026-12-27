@@ -1,0 +1,133 @@
+package fr.gabinsimond.waterline.mc.trade;
+
+import fr.gabinsimond.waterline.core.port.Harbour;
+import fr.gabinsimond.waterline.core.trade.Commodity;
+import fr.gabinsimond.waterline.core.trade.Market;
+import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.net.CounterView;
+import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import fr.gabinsimond.waterline.mc.port.Goods;
+import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
+
+/**
+ * Le comptoir d'un port : acheter ce qu'il produit, lui vendre ce qu'il n'a pas, se ravitailler.
+ *
+ * <p>Comme pour les contrats, l'écran et la commande passent par les mêmes gestes.
+ */
+public final class Counter {
+
+    /** Une cale d'un coup : au-delà, on perdrait de vue que le prix monte à chaque caisse. */
+    public static final int BULK = 8;
+
+    private Counter() {}
+
+    // ------------------------------------------------------------------ gestes
+
+    public static Outcome buy(ServerPlayer player, Commodity commodity, int count) {
+        Harbour port = Ports.nearby(player).orElse(null);
+        if (port == null) {
+            return Ports.noPort();
+        }
+        if (!Market.sells(port, commodity)) {
+            return Ports.no(commodity.title() + " : à acheter à " + commodity.source().title() + ".");
+        }
+        if (count < 1 || count > BULK) {
+            return Ports.no("De 1 à " + BULK + " caisses à la fois.");
+        }
+        long now = now(player);
+        MarketLedger ledger = MarketLedger.of(player.server);
+        int cost = Market.total(port, commodity, ledger.glut(port, commodity, now), count);
+        if (!Goods.charge(player, cost)) {
+            return Ports.no("Il faut " + cost + " doublons, vous en avez " + Goods.purse(player) + ".");
+        }
+        ledger.trade(port, commodity, count, now);
+        Goods.give(player, Goods.cargo(commodity, count));
+        return Ports.yes(plural(count, commodity) + " pour " + cost + " doublons. À poser à bord.");
+    }
+
+    /** Vend d'un coup toutes les caisses de cette marchandise posées sur vos navires à quai. */
+    public static Outcome sell(ServerPlayer player, Commodity commodity) {
+        Harbour port = Ports.nearby(player).orElse(null);
+        if (port == null) {
+            return Ports.noPort();
+        }
+        if (Market.sells(port, commodity)) {
+            return Ports.no(port.title() + " en produit déjà : vendez à "
+                + port.other().title() + ".");
+        }
+        BlockPos board = Ports.board(player.server, port);
+        List<BlockPos> crates = Goods.cargoAboard(player, board, commodity);
+        if (crates.isEmpty()) {
+            return Ports.no("Aucune caisse de ce genre posée à bord d'un de vos navires à quai.");
+        }
+        long now = now(player);
+        MarketLedger ledger = MarketLedger.of(player.server);
+        int gain = Market.total(port, commodity, ledger.glut(port, commodity, now), crates.size());
+        Goods.unload(player.serverLevel(), crates);
+        ledger.trade(port, commodity, crates.size(), now);
+        Goods.pay(player, gain);
+        Waterline.LOGGER.info("vente de {} {} à {} par {} : {} doublons", crates.size(),
+            commodity.id(), port.id(), player.getScoreboardName(), gain);
+        return Ports.yes(plural(crates.size(), commodity) + " : " + gain + " doublons.");
+    }
+
+    public static Outcome supply(ServerPlayer player, Supply supply) {
+        if (Ports.nearby(player).isEmpty()) {
+            return Ports.noPort();
+        }
+        if (supply == Supply.CANOT && player.getInventory().contains(ItemTags.BOATS)) {
+            return Ports.no("Vous avez déjà un canot.");
+        }
+        if (!Goods.charge(player, supply.price())) {
+            return Ports.no("Il faut " + supply.price() + " doublons, vous en avez "
+                + Goods.purse(player) + ".");
+        }
+        String name = supply.stack().getHoverName().getString();
+        Goods.give(player, supply.stack());
+        return Ports.yes(supply.price() == 0 ? "Un canot, offert par le port."
+            : supply.stack().getCount() + " × " + name + " : " + supply.price() + " doublons.");
+    }
+
+    private static long now(ServerPlayer player) {
+        return player.server.overworld().getGameTime();
+    }
+
+    private static String plural(int count, Commodity commodity) {
+        return count + (count > 1 ? " caisses de " : " caisse de ")
+            + commodity.title().toLowerCase(java.util.Locale.FRENCH);
+    }
+
+    // ------------------------------------------------------------------ montrer
+
+    public static void show(ServerPlayer player, BlockPos board, String message, boolean open) {
+        Harbour port = Ports.at(player, board).orElse(null);
+        if (port == null) {
+            return;
+        }
+        long now = now(player);
+        MarketLedger ledger = MarketLedger.of(player.server);
+        int purse = Goods.purse(player);
+        List<CounterView.Row> rows = new ArrayList<>();
+        for (Commodity commodity : Commodity.values()) {
+            double glut = ledger.glut(port, commodity, now);
+            int price = Market.price(port, commodity, glut);
+            boolean sold = Market.sells(port, commodity);
+            int aboard = sold ? 0 : Goods.cargoAboard(player, board, commodity).size();
+            int total = Market.total(port, commodity, glut, sold ? BULK : aboard);
+            rows.add(new CounterView.Row(commodity.title(), Market.mood(glut), price, total,
+                sold, aboard, sold ? purse >= price : aboard > 0, sold && purse >= total));
+        }
+        List<CounterView.Item> items = new ArrayList<>();
+        for (Supply supply : Supply.values()) {
+            items.add(new CounterView.Item(supply.stack(), supply.price(), purse >= supply.price()));
+        }
+        WaterlineNetwork.show(player, new CounterView(board, port.title(), purse, rows, items,
+            message.isEmpty() ? "Vendre : posez les caisses à bord, à quai." : message, open));
+    }
+}

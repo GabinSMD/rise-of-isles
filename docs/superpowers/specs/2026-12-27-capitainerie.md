@@ -1,0 +1,186 @@
+# Capitainerie : le lien entre le jeu, le site, le launcher et Discord
+
+**Date** : 2026-12-27
+**Statut** : contrat d'échange `v1`. Le code est dans `capitainerie/` et `mc.link`
+**Vient de** : Gabin, le 27/12/2026 : « Discord, site, launcher et jeu doivent donner l'impression
+d'un seul outil », puis « créer mod et plugins pour mettre en place tout notre écosystème, un panel »
+
+## L'idée
+
+Un petit service, la **capitainerie**, que tous les outils consultent. Le serveur Minecraft lui
+raconte ce qui se passe ; elle le garde et le redit au site, au launcher, à Discord et au panel.
+
+```
+             rapport toutes les 10 s                lecture publique
+  Jeu  ───────────────────────────►  Capitainerie  ◄──────────────── Site, launcher
+       ◄───────────────────────────       │        ◄───────────────► Discord (signé)
+             ordres du panel              └────────◄──────────────── Panel (clé de Gabin)
+```
+
+## Les règles qui comptent
+
+- **Le jeu fait foi** pour les capitaines, équipages, îles, contrats et réputation. La capitainerie
+  n'en garde qu'une copie et ne les modifie jamais.
+- **C'est toujours le jeu qui appelle.** Le serveur n'ouvre aucun port : il peut rester derrière
+  Tailscale. Les ordres du panel reviennent dans la réponse au rapport.
+- **Sans capitainerie, on joue quand même.** Une panne n'arrête ni ne ralentit le jeu : l'appel se
+  fait hors du fil du serveur, et les événements attendent (500 au plus).
+- **Pas de console à distance.** Le panel n'envoie que les ordres d'une liste fermée. Une clé volée
+  ne donne pas les pleins pouvoirs sur le serveur.
+- **Un champ inconnu s'ignore, un champ absent n'est pas zéro.** Le lecteur affiche « pas encore »,
+  il n'invente pas. Ajouter un champ ne change donc pas la version ; en retirer un, si.
+
+## Où ça tourne
+
+Un Worker Cloudflare et sa base D1, dans l'offre gratuite. Elle permet 100 000 lignes
+écrites par jour, partagées avec les autres projets du compte ; le jeu en écrit environ 10 000, plus
+les fiches qui changent. Aucun serveur loué. Adresse prévue : `capitainerie.gabin-simond.fr`.
+Le site reste un Worker à part : mettre l'un en ligne ne met pas l'autre en ligne.
+
+## Les clés
+
+| Clé | Qui la tient | Ce qu'elle permet |
+|---|---|---|
+| `CLE_JEU` | le serveur Minecraft | envoyer les rapports, créer un code de liaison |
+| `DISCORD_JETON` | la capitainerie | parler au nom du bot Discord |
+| `CLE_PANEL` | Gabin | ouvrir le panel |
+
+Trois secrets du Worker, jamais dans le dépôt. Envoyées en `Authorization: Bearer …`. Le panel
+échange la sienne contre un cookie de 12 heures. Côté jeu, la clé est dans
+`config/waterline-common.toml` (`capitainerie.adresse`, `capitainerie.cle`), un fichier que Forge
+n'envoie pas aux joueurs. Sans adresse ni clé, la liaison est éteinte.
+
+## Lire (site, launcher, Discord)
+
+Public, sans clé, lisible depuis n'importe quel site. Gardé 10 secondes en cache : ne pas
+interroger plus souvent.
+
+| Adresse | Rend |
+|---|---|
+| `GET /v1/etat` | serveur ouvert ou non, nombre de joueurs, annonce, maintenance |
+| `GET /v1/capitaines/{uuid ou pseudo}` | la fiche d'un joueur |
+| `GET /v1/equipages` | `{ "equipages": […] }`, avec le nombre de membres |
+| `GET /v1/equipages/{id}` | un équipage ; `membres` y devient la liste de leurs fiches, et `iles` ses îles |
+| `GET /v1/iles` | `{ "iles": […] }`, avec qui les tient |
+| `GET /v1/journal?apres={n}` | `{ "evenements": [ { "n", "quand", "genre", "texte", "joueur", "equipage", "rendezvous" } ] }` : les 50 derniers, du plus récent au plus ancien, ou ceux d'après `n` dans l'ordre |
+
+```jsonc
+// GET /v1/etat
+{ "ouvert": true,              // un rapport reçu depuis moins de 45 s, et pas de maintenance
+  "joueurs": 3, "max": 20,
+  "version": "0.5.0",          // du mod, à comparer avec celle du launcher
+  "vuLe": 1798402292000,       // dernier rapport, en ms ; null si jamais
+  "maintenance": false,
+  "annonce": { "texte": "Blocus ce soir, 21 h", "quand": 1798402000000 } }  // ou null
+```
+
+Les noms des joueurs connectés ne sont pas publics : seul le panel les voit. Une erreur est toujours
+`{ "erreur": "une phrase en français" }` avec le code HTTP qui convient.
+
+## Raconter (jeu)
+
+`POST /v1/jeu/rapport`, toutes les 10 secondes. `serveur` est toujours là, le reste seulement quand
+il a changé.
+
+```jsonc
+{ "serveur": { "version": "0.5.0", "max": 20, "tps": 20.0, "navires": 4,
+               "joueurs": [ { "uuid": "…", "nom": "Morvan" } ] },
+  // Fiches ajoutées ou remplacées, une par une.
+  "capitaines": [ { "uuid": "…", "nom": "Morvan", "contratsHonores": 7,
+                    "contrat": { "titre": "…", "genre": "courrier", "vers": "Fort-Galet",
+                                 "livre": 2, "quantite": 5 },   // null sans contrat
+                    "equipage": "tenaces", "role": "capitaine", "renom": 120, "pavillon": "marchand" } ],
+  // Listes entières : ce qui n'y est plus a disparu.
+  "equipages": [ { "id": "tenaces", "nom": "Les Tenaces", "pavillon": "marchand", "renom": 340,
+                   "chef": "uuid", "membres": 4 } ],
+  // `equipage` est null si l'île est libre, `conteste` est vrai pendant un blocus ou une bataille.
+  "iles": [ { "id": "cendres", "nom": "Anse aux Cendres", "equipage": "tenaces", "x": 120, "z": -340,
+              "conteste": false } ],
+  "evenements": [ { "id": "uuid", "quand": 1798402292000, "genre": "contrat-honore",
+                    "texte": "Morvan a honoré un contrat pour Fort-Galet.",
+                    "joueur": "uuid", "equipage": null,
+                    "rendezvous": 1798480800000 } ],   // facultatif : l'heure où venir, en ms
+  "resultats": [ { "ordre": 12, "reussi": true, "message": "Annonce faite." } ] }
+```
+
+Réponse : `{ "ordres": [ { "id": 12, "genre": "annonce", "texte": "…" } ], "complet": false }`.
+
+- **Un événement compte une fois**, grâce à son `id`. Après une coupure, le jeu renvoie sans risque.
+- **Un ordre est redonné jusqu'à son résultat.** Le jeu retient ceux qu'il a déjà exécutés et
+  renvoie le résultat sans recommencer.
+- **`complet: true`** demande de tout renvoyer : base neuve, ou premier rapport.
+- Le `texte` d'un événement est rédigé par le jeu. Site, launcher et Discord l'affichent tel quel :
+  c'est ce qui leur donne la même voix.
+
+### Pour ajouter quelque chose depuis le mod
+
+```java
+HarbourLink.tell("ile-prise", "Anse aux Cendres prise par Les Tenaces.", null, "tenaces");
+HarbourLink.tell("bataille", "Bataille pour Les Salines…", null, "tenaces", heure);   // avec rendez-vous
+HarbourLink.crews(server -> listeDEquipages);   // une fois, au démarrage
+HarbourLink.isles(server -> listeDIles);
+HarbourLink.captains((server, uuid, fiche) -> fiche.addProperty("renom", 120));
+```
+
+La liaison appelle ces fonctions sur le fil du serveur, compare, et n'envoie que ce qui change.
+Genres d'événements déjà pris : `contrat-honore`, `equipage-fonde`, `naufrage`, `ile-prise`,
+`ile-perdue`, `blocus`, `bataille`, `loi`, `couronne`. Pas encore envoyés : le renom et le pavillon,
+qui n'existent pas en jeu.
+
+## Les ordres du panel
+
+| Genre | Champs | Oublié après |
+|---|---|---|
+| `annonce` | `texte` | 10 min |
+| `expulser` | `joueur`, `raison` | 10 min |
+| `bannir`, `gracier` | `joueur`, `raison` | 7 jours |
+| `inviter`, `retirer` (liste blanche) | `joueur` | 7 jours |
+| `sauvegarder` | | 10 min |
+
+Une annonce s'affiche aussi sur le site et dans le launcher, jusqu'à ce qu'on la retire. La
+maintenance prévient les outils que le serveur est fermé ; elle n'expulse personne. Chaque action du
+panel est notée dans un registre.
+
+## Relier un compte
+
+1. En jeu, le joueur tape `/lier`. Le jeu demande un code (`POST /v1/jeu/lien`, `uuid` et `nom`) et
+   l'affiche : 8 lettres, valables 10 minutes, une seule fois.
+2. Il donne ce code au site, au launcher ou au bot.
+   - Site et launcher : `POST /v1/lien` `{ "code" }` rend `{ "jeton", "capitaine" }`. Le jeton vaut
+     90 jours, dans `Authorization: Bearer …` sur `GET /v1/moi`. `DELETE /v1/moi` le jette.
+   - Discord : `/lier` suivi du code, ou le bouton du salon `#embarquer`. Les rôles suivent.
+
+Aucun mot de passe et aucun compte à créer : le compte Minecraft suffit. Le launcher, qui connaît
+déjà l'UUID du joueur, peut lire sa fiche publique sans liaison.
+
+## Discord
+
+Le bot, « La Gazette », vit dans la capitainerie : même base, même mise en ligne, aucun programme à
+laisser allumé. Discord appelle `POST /discord` et signe chaque appel ; la capitainerie écrit dans les
+salons après chaque rapport du jeu. **Une panne de Discord ne touche pas le jeu** : les nouvelles
+attendent et partent au retour.
+
+| Où | Quoi |
+|---|---|
+| `#embarquer` | Le bouton pour relier son compte |
+| `#annonces` | Les annonces du panel et tout événement qui porte un `rendezvous`, avec « J'en suis » |
+| `#gazette` | Les autres événements, sauf `contrat-honore`, trop fréquent |
+| Commandes | `/lier`, `/delier`, `/serveur`, `/capitaine`, `/equipage`, `/iles` |
+| Rôles | **Marin** : compte relié. **Capitaine** : chef d'équipage. **Roi des mers** : chef de l'équipage couronné en dernier |
+
+- **Aucun rôle ne donne de droit.** Un rôle du même nom qui en donnerait n'est jamais distribué.
+- **Personne n'est notifié.** Un nom d'équipage ne peut ni mentionner, ni mettre un lien.
+- **« J'en suis » est ouvert à tous**, relié ou non ; relié, on compte pour son équipage. L'inscription
+  n'engage à rien et le jeu ne la lit pas encore.
+- **Un genre inconnu s'affiche quand même**, sous un titre général : le mod peut en ajouter seul.
+
+## Pas là, et pourquoi
+
+| Absent | Raison |
+|---|---|
+| Démarrer ou arrêter la machine | Le jeu appelle, donc un serveur éteint n'entend rien. À faire par `systemd` |
+| Régler la conquête depuis le panel | Les règles ne sont pas tranchées |
+| « Voir la carte » et « Choisir son poste » depuis Discord | Le site n'est pas en ligne, le jeu n'a pas de postes |
+| Un salon par équipage | À voir quand il y aura des équipages |
+| Le pavillon sur Discord | Il n'existe pas en jeu |
+| Plusieurs modérateurs | Une seule clé suffit tant que Gabin est seul |

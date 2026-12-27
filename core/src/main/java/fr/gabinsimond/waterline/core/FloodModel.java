@@ -1,0 +1,72 @@
+package fr.gabinsimond.waterline.core;
+
+/**
+ * Fait avancer l'inondation d'un compartiment d'un pas de temps.
+ *
+ * <p>L'inondation et la vidange ne sont pas deux cas : le débit d'une brèche est piloté par
+ * la différence de charge entre la mer et l'eau embarquée. Charge positive, l'eau entre ;
+ * négative, elle sort. Un seul chemin de code, donc un seul chemin à tester.
+ *
+ * <p>La spirale de la mort en découle sans être écrite : à mesure que le navire s'enfonce,
+ * les brèches restées sèches passent sous la flottaison et la charge croît sur toutes les
+ * autres.
+ */
+public final class FloodModel {
+
+    private FloodModel() {}
+
+    /** Toutes les brèches grandes ouvertes : le cas du navire qu'on ne répare pas. */
+    public static double tick(HullGrid grid, Compartment compartment, Plane sea,
+                              double waterVolume, double dtSeconds, FloodConfig cfg) {
+        return tick(grid, compartment, sea, waterVolume, dtSeconds, cfg, Breach::area);
+    }
+
+    /**
+     * @param effectiveArea surface réellement ouverte de chaque brèche, en m². C'est ici que
+     *                      se branche le colmatage : un kit posé réduit la surface, un
+     *                      bouchage complet renvoie 0 et l'inondation s'arrête.
+     */
+    public static double tick(HullGrid grid, Compartment compartment, Plane sea,
+                              double waterVolume, double dtSeconds, FloodConfig cfg,
+                              java.util.function.ToDoubleFunction<Breach> effectiveArea) {
+        if (compartment.breaches().isEmpty()) {
+            return clamp(waterVolume, compartment.volume());
+        }
+
+        WaterSurface.Result surface = WaterSurface.solve(grid, compartment, sea, waterVolume);
+        double net = 0.0;
+
+        for (Breach breach : compartment.breaches()) {
+            double breachHeight =
+                sea.signedDistance(breach.centroidX(), breach.centroidY(), breach.centroidZ());
+
+            // profondeur sous la mer, nulle si la brèche est émergée
+            double outsideHead = Math.max(0.0, -breachHeight);
+
+            // profondeur sous la nappe intérieure, nulle si la brèche est au-dessus
+            double insideHead = surface.surfaceHeight() == Double.NEGATIVE_INFINITY
+                ? 0.0
+                : Math.max(0.0, surface.surfaceHeight() - breachHeight);
+
+            double head = outsideHead - insideHead;
+            double area = effectiveArea.applyAsDouble(breach);
+            if (head == 0.0 || area <= 0.0) {
+                continue;
+            }
+            double speed = Math.sqrt(2 * cfg.gravity() * Math.abs(head));
+            double flow = cfg.dischargeCoefficient() * area * speed * cfg.rateMultiplier();
+            net += Math.signum(head) * flow;
+        }
+
+        return clamp(waterVolume + net * dtSeconds, compartment.volume());
+    }
+
+    /** Retire de l'eau à la main. Une pompe ne peut jamais créer de volume négatif. */
+    public static double pump(double waterVolume, double rateCubicMetresPerSecond, double dtSeconds) {
+        return Math.max(0.0, waterVolume - rateCubicMetresPerSecond * dtSeconds);
+    }
+
+    private static double clamp(double value, double capacity) {
+        return Math.max(0.0, Math.min(value, capacity));
+    }
+}

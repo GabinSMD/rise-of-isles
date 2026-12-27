@@ -1,0 +1,823 @@
+#!/usr/bin/env python3
+"""Essai du mod sur un vrai serveur Forge, sans joueur.
+
+Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y pose le jar
+construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
+reboucher, désassembler. Bibliothèque standard seulement.
+
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.7.0.jar [dossier] [--joueur]
+
+Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
+et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
+seulement que le mod se charge et qu'un navire endormi ne ralentit pas le serveur. Des captures sont
+posées dans le dossier.
+
+Avec --ports, seul l'essai des ports, des contrats et de la capitainerie est déroulé ; avec --canons, seul celui des
+canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la couronne.
+Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages. Hors de l'essai
+automatique, car deux clients demandent une bonne machine.
+
+Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
+"""
+import base64, hashlib, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PLAYER = "--joueur" in sys.argv
+PORTS_ONLY = "--ports" in sys.argv
+GUNS_ONLY = "--canons" in sys.argv
+ISLES_ONLY = "--iles" in sys.argv
+BATTLE = "--bataille" in sys.argv
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+JAR = pathlib.Path(ARGS[0]).resolve()
+HOME = pathlib.Path(ARGS[1] if len(ARGS) > 1 else "essai-serveur").resolve()
+MANIFEST = json.loads((ROOT / "infra/manifest/manifest.json").read_text())
+failures = []
+
+
+def check(label, ok, detail=""):
+    print(f"{'OK   ' if ok else 'ÉCHEC'} {label}{' : ' + str(detail) if detail != '' else ''}", flush=True)
+    if not ok:
+        failures.append(label)
+
+
+def fetch(url, target, sha256=None):
+    request = urllib.request.Request(url, headers={"User-Agent": "essai-serveur"})
+    with urllib.request.urlopen(request, timeout=120) as r:
+        data = r.read()
+    if sha256 and hashlib.sha256(data).hexdigest() != sha256:
+        sys.exit(f"empreinte inattendue : {url}")
+    target.write_bytes(data)
+
+
+class Harbour(http.server.BaseHTTPRequestHandler):
+    """Une fausse capitainerie : garde les rapports du jeu et lui donne les ordres en attente."""
+    reports, orders, links = [], [], []
+
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        allowed = self.headers["Authorization"] == "Bearer essai"
+        if self.path == "/v1/jeu/lien":
+            self.links.append(body)
+            answer = {"code": "ABCD2345", "limite": 0}
+        else:
+            for result in body.get("resultats", []):
+                self.orders[:] = [o for o in self.orders if o["id"] != result["ordre"]]
+            answer = {"ordres": list(self.orders), "complet": not self.reports}
+            self.reports.append(body)
+        data = json.dumps(answer).encode()
+        self.send_response(200 if allowed else 401)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *_):
+        pass
+
+    @classmethod
+    def told(cls, field):
+        return [x for r in cls.reports for x in r.get(field, [])]
+
+
+def install():
+    (HOME / "mods").mkdir(parents=True, exist_ok=True)
+    mc, forge = MANIFEST["minecraft"]["version"], MANIFEST["minecraft"]["forge"]
+    installer = HOME / "installer.jar"
+    fetch(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{mc}-{forge}/"
+          f"forge-{mc}-{forge}-installer.jar", installer)
+    subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, check=True,
+                   stdout=subprocess.DEVNULL)
+    for mod in MANIFEST["mods"]:
+        if mod["id"] != "waterline":
+            fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])
+    shutil.copy(JAR, HOME / "mods")
+    (HOME / "eula.txt").write_text("eula=true\n")
+    (HOME / "server.properties").write_text(
+        "online-mode=false\nenable-rcon=true\nrcon.password=essai\nrcon.port=25575\n"
+        "server-ip=127.0.0.1\nlevel-type=minecraft\\:flat\ngenerate-structures=false\n"
+        "spawn-monsters=false\nspawn-animals=false\nmax-tick-time=-1\nsync-chunk-writes=false\n")
+    (HOME / "config").mkdir(exist_ok=True)
+    (HOME / "config/waterline-common.toml").write_text(
+        '[capitainerie]\nadresse = "http://127.0.0.1:8788"\ncle = "essai"\n')
+    if BATTLE:
+        settings = HOME / "world/serverconfig"
+        settings.mkdir(parents=True, exist_ok=True)
+        (settings / "waterline-server.toml").write_text(
+            "[conquete]\nminutesDeBlocus = 1\nsecondesAuMat = 15\n")
+    (HOME / "user_jvm_args.txt").write_text("-Xmx4G\n")
+
+
+class Rcon:
+    def __init__(self):
+        self.sock = socket.create_connection(("127.0.0.1", 25575), timeout=60)
+        self._send(3, "essai")
+
+    def _read(self, n):
+        data = b""
+        while len(data) < n:
+            chunk = self.sock.recv(n - len(data))
+            if not chunk:
+                raise ConnectionError("le serveur a coupé")
+            data += chunk
+        return data
+
+    def _send(self, kind, text):
+        body = struct.pack("<ii", 7, kind) + text.encode() + b"\0\0"
+        self.sock.sendall(struct.pack("<i", len(body)) + body)
+        size = struct.unpack("<i", self._read(4))[0]
+        return self._read(size)[8:-2].decode(errors="replace")
+
+    def quiet(self, command):
+        return self._send(2, command)
+
+    def __call__(self, command):
+        answer = self.quiet(command)
+        print(f"> {command}\n{answer}", flush=True)
+        return answer
+
+
+def number(pattern, text):
+    found = re.search(pattern, text)
+    return float(found.group(1).replace(",", ".")) if found else None
+
+
+def water(debug):
+    return sum(float(v.replace(",", ".")) for v in re.findall(r"eau ([\d.,]+) m³", debug))
+
+
+def launch(rcon, x, z):
+    rcon(f"setblock {x} 119 {z} minecraft:stone")
+    if PLAYER:
+        rcon(f"tp Essai {x}.5 120 {z}.5 180 30")
+        time.sleep(6)
+    answer = rcon(f"execute positioned {x} 120 {z} run naval testhull rigged")
+    ship = re.search(r"navire gréé (\d+)", answer)
+    if not ship:
+        sys.exit("le navire d'essai n'a pas été lancé")
+    time.sleep(12)
+    return ship.group(1)
+
+
+def sump(debug):
+    return tuple(map(int, re.findall(r"point bas \((-?\d+),(-?\d+),(-?\d+)\) — 70", debug)[0]))
+
+
+def hold_breaches(debug):
+    """Brèches des deux vraies cales, sans les cases d'un bloc au bout du gréement."""
+    return sum(int(n) for n in re.findall(r"— 7[01] m³, .*?, (\d+) brèche", debug))
+
+
+def hoist(rcon, debug):
+    x, y, z = sump(debug)
+    rcon(f"fill {x - 8} {y} {z - 8} {x + 12} {y + 9} {z + 16} "
+         "waterline:sail[hoisted=true] replace waterline:sail")
+
+
+def speed(debug):
+    return number(r"marche : erre (-?[\d.,]+)", debug)
+
+
+def picture(name):
+    if PLAYER:
+        shot = HOME / f"{name}.png"
+        subprocess.run(["import", "-window", "root", str(shot)], check=False)
+        # En petit dans le journal aussi : une session cloud lit le journal, pas les artefacts.
+        small = subprocess.run(["convert", str(shot), "-resize", "640x", "-quality", "60", "jpg:-"],
+                               capture_output=True, check=False).stdout
+        print(f"CAPTURE {name} {base64.b64encode(small).decode()}", flush=True)
+
+
+def click(button="3"):
+    subprocess.run(["xdotool", "click", button], check=False)
+    time.sleep(1)
+
+
+def flotation(rcon):
+    """Un navire flotte, avance, se fait percer, se fait reboucher."""
+    ship = launch(rcon, 0, 0)
+    calm = rcon(f"naval debug {ship}")
+    heel = number(r"gîte ([\d.,]+)", calm)
+    check("le navire flotte sans toucher le fond", "sous la quille" in calm)
+    check("il reste droit", heel is not None and heel < 5, f"{heel}°")
+    margin, weight = number(r"marge ([+-]?\d+) N", calm), number(r"sur ([\d.,]+) kg", calm) * 9.81
+    check("seule la poussée du mod le porte", abs(margin) < 0.1 * weight, f"{margin:.0f} N")
+    check("deux cales de 70 m³", calm.count("— 70 m³") == 2)
+    picture("1-a-flot")
+
+    # Sans joueur à proximité, Valkyrien Skies n'intègre pas le mouvement : rien ne bougerait.
+    hoist(rcon, calm)
+    time.sleep(12)  # il file ensuite vers 3 m/s, et le bassin ne fait que 112 blocs
+    sailing = rcon(f"naval debug {ship}")
+    check("trois voiles relues", "3 hissé(s)" in sailing)
+    if PLAYER:
+        check("il avance sous voiles", (speed(sailing) or 0) > 1.5, f"{speed(sailing)} m/s")
+    picture("2-sous-voiles")
+
+    mass = number(r"sur ([\d.,]+) kg", sailing)
+    hole = re.search(r"brèche ouverte en \((-?\d+),(-?\d+),(-?\d+)\)", rcon(f"naval breach {ship}"))
+    time.sleep(15)
+    heavy = rcon(f"naval debug {ship}")
+    check("la cale percée se remplit", water(heavy) > 2, f"{water(heavy)} m³")
+    check("l'eau est posée en blocs", re.search(r"brèche\(s\), [2-9]\d* bloc\(s\) peint", heavy))
+    check("l'eau alourdit le navire", number(r"sur ([\d.,]+) kg", heavy) > mass)
+    print(f"MESURE {speed(sailing)} m/s avant la brèche, {speed(heavy)} m/s 15 s après, "
+          f"{water(heavy)} m³ embarqués, gîte {number(r'gîte ([0-9.,]+)', heavy)}°")
+    picture("3-percee")
+
+    at = " ".join(hole.groups())
+    rcon(f"setblock {at} minecraft:torch")
+    time.sleep(2)
+    check("une torche ne bouche pas la brèche", hold_breaches(rcon(f"naval debug {ship}")) == 1)
+    rcon(f"setblock {at} minecraft:oak_planks")
+    time.sleep(2)
+    check("une planche la bouche", hold_breaches(rcon(f"naval debug {ship}")) == 0)
+    rcon(f"naval scuttle {ship}")
+
+
+def steering(rcon):
+    """Un vrai clic droit sur le gouvernail, puis le navire doit virer sur tribord."""
+    ship = launch(rcon, 100, 0)
+    # Le gouvernail est au deuxième rang de la coque, trois blocs devant le quai.
+    keel = number(r"coque monde y ([\d.,]+)", rcon(f"naval debug {ship}"))
+    down = math.degrees(math.atan2(121.62 - (keel + 1.5), 3.1))
+    rcon(f"tp Essai 100.5 120 -0.4 180 {down:.1f}")
+    time.sleep(2)
+    for _ in range(3):
+        click()
+    turned = rcon(f"naval debug {ship}")
+    check("un clic droit tourne la barre", (number(r"· barre ([\d.,]+)°", turned) or 0) > 0)
+    picture("4-gouvernail")
+    hoist(rcon, turned)
+    time.sleep(12)
+    turning = rcon(f"naval debug {ship}")
+    heading = number(r"cap (\d+)°", turning)
+    check("le navire vire sur tribord", "sur tribord" in turning and 5 < heading < 180,
+          f"cap {heading:.0f}° après 12 s, {speed(turning)} m/s")
+    picture("5-en-virage")
+    refused = rcon(f"naval disassemble {ship}")
+    print(f"MESURE désassemblage en virage : {refused}")
+    rcon(f"naval scuttle {ship}")
+
+
+def disassembly(rcon):
+    """Désassemblé, le navire rend tous ses blocs et le contenu de ses coffres."""
+    ship = launch(rcon, 200, 0)
+    x, y, z = sump(rcon(f"naval debug {ship}"))
+    rcon(f"setblock {x} {y} {z} minecraft:chest"
+         "{Items:[{Slot:0b,id:\"minecraft:diamond\",Count:7b}]}")
+    time.sleep(2)
+    rcon("kill @e[type=item]")
+    check("le navire se désassemble", "désassemblé" in rcon(f"naval disassemble {ship}"))
+    time.sleep(2)
+    loose = rcon("execute if entity @e[type=item]")
+    check("aucun objet répandu", "failed" in loose.lower(), loose)
+    picture("6-desassemble")
+    # Le bassin commence à z = -2 ; le navire est resté près de son point de lancement.
+    zone = "185 105 -40 215 130 -1"
+    planks = rcon(f"fill {zone} minecraft:spruce_planks replace minecraft:oak_planks")
+    check("les 328 planches sont là", number(r"(\d+) block", planks) == 328, planks)
+    parts = sum(int(number(r"(\d+) block", rcon(f"fill {zone} minecraft:stone replace waterline:{p}")) or 0)
+                for p in ("mast", "yard", "sail", "helm", "rudder", "anchor"))
+    check("les 12 pièces de gréement aussi", parts == 12, parts)
+    found = chest_contents(rcon)
+    check("le coffre a gardé ses diamants", "diamond" in found and "Count: 7b" in found, found)
+
+
+def sailor(rcon, command):
+    return rcon(f"execute as Essai at Essai run {command}")
+
+
+def held(rcon, item):
+    """Combien d'exemplaires le joueur a sur lui. « clear … 0 » compte sans rien retirer."""
+    return int(number(r"(\d+) matching", rcon(f"clear Essai {item} 0")) or 0)
+
+
+def screen_click(x, y):
+    """Clic gauche en coordonnées d'interface (échelle 2), dans la fenêtre du jeu."""
+    window = subprocess.run("xdotool search --name Minecraft | tail -1", shell=True,
+                            capture_output=True, text=True).stdout.strip()
+    subprocess.run(["xdotool", "mousemove", "--window", window, str(x * 2), str(y * 2)], check=False)
+    time.sleep(1)
+    click("1")
+
+
+def wreck_crate(rcon):
+    """Va chercher la caisse que le contrat désigne, comme un plongeur qui la casse."""
+    found = re.search(r"\((-?\d+), (-?\d+)\)", sailor(rcon, "contrat"))
+    x, z = found.groups()
+    if "passed" not in rcon(f"execute if block {x} 110 {z} waterline:crate"):
+        return False
+    rcon(f"loot give Essai mine {x} 110 {z}")
+    rcon(f"setblock {x} 110 {z} minecraft:water")
+    return True
+
+
+def counter(rcon, deck):
+    """Le comptoir, à l'écran puis à la commande. Pose quatre caisses de sucre à bord, rend leur prix."""
+    rcon("clear Essai waterline:doubloon")
+    rcon("tp Essai 308.5 120 0.0 0 90")
+    time.sleep(2)
+    click("1")
+    check("le quai ne se démonte pas", "passed" in rcon("execute if block 308 119 0 minecraft:spruce_planks"))
+    check("pas de crédit", "Il faut" in sailor(rcon, "comptoir acheter sucre 4"))
+    rcon("give Essai waterline:doubloon 200")
+    rcon("tp Essai 308.5 120 0.0 0 25")
+    time.sleep(2)
+    click()
+    time.sleep(1)
+    screen_click(316, 201)
+    time.sleep(1)
+    picture("11-comptoir")
+    screen_click(206, 91)
+    time.sleep(1)
+    picture("12-sucre-achete")
+    spent = 200 - held(rcon, "waterline:doubloon")
+    check("huit caisses de sucre achetées à l'écran", held(rcon, "waterline:crate") == 8 and spent > 90, spent)
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    check("le canot est offert", "offert" in sailor(rcon, "comptoir prendre canot"))
+    check("un seul canot", "déjà" in sailor(rcon, "comptoir prendre canot"))
+    sailor(rcon, "comptoir prendre planches")
+    check("trente-deux planches", held(rcon, "minecraft:oak_planks") == 32)
+    check("un équipage se fonde", "fondé" in sailor(rcon, "equipage fonder Les Embruns"))
+    check("son nom est affiché", "passed" in rcon("execute if entity @a[name=Essai,team=waterline_1]"))
+    x, y, z = deck
+    for i in range(4):
+        rcon(f"setblock {x + i % 2} {y} {z + 2 + i // 2} waterline:crate{{Marchandise:\"sucre\"}}")
+    rcon("clear Essai waterline:crate")
+    rcon("clear Essai waterline:doubloon")
+    return spent // 2
+
+
+def ports(rcon):
+    """Deux ports, puis les trois contrats, dont une vraie traversée avec six caisses à bord."""
+    rcon("setblock 300 119 0 minecraft:stone")
+    if PLAYER:
+        rcon("tp Essai 300.5 120 0.5 180 30")
+        time.sleep(6)
+    ship = re.search(r"navire gréé (\d+)", rcon("execute positioned 300 120 0 run naval testhull ports"))
+    ship = ship.group(1)
+    check("Port-Braise a son tableau", "passed" in rcon("execute if block 308 120 2 waterline:port_board"))
+    check("Fort-Galet a son tableau", "passed" in rcon("execute if block 300 120 -117 waterline:port_board"))
+    time.sleep(12)
+    if not PLAYER:
+        rcon(f"naval scuttle {ship}")
+        return
+    light = rcon(f"naval debug {ship}")
+
+    # Le tableau s'ouvre d'un vrai clic, et le bouton du milieu accepte la cargaison.
+    rcon("tp Essai 308.5 120 0.0 0 25")
+    time.sleep(3)
+    click()
+    time.sleep(1)
+    picture("7-tableau")
+    screen_click(213, 171)
+    time.sleep(1)
+    picture("8-contrat-accepte")
+    check("le bouton accepte la cargaison", "0 sur 6" in sailor(rcon, "contrat"))
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    check("six caisses remises", held(rcon, "waterline:crate") == 6)
+    check("un seul contrat à la fois", "en cours" in sailor(rcon, "contrat accepter courrier"))
+    check("pas de livraison au port de départ", "Fort-Galet" in sailor(rcon, "contrat livrer"))
+
+    # Posée à la main, une caisse garde son contrat ; cassée, elle le rend.
+    rcon("setblock 304 119 1 minecraft:stone")
+    rcon("tp Essai 304.5 120 -0.5 0 45")
+    time.sleep(2)
+    click()
+    placed = rcon("data get block 304 120 1 Contrat")
+    if "has the following" not in placed:
+        placed = rcon("data get block 304 120 0 Contrat")
+    picture("9-caisse-posee")
+    contract = number(r"data: (\d+)", placed)
+    check("une caisse posée garde son contrat", bool(contract), placed)
+    rcon("loot replace entity Essai weapon.offhand mine " + ("304 120 1" if "304, 120, 1 " in placed else "304 120 0"))
+    check("une caisse cassée aussi", "Contrat" in rcon("data get entity Essai Inventory[{Slot:-106b}]"))
+    rcon("fill 304 120 0 304 120 1 minecraft:air")
+
+    # Sur le pont, toutes du même bord : le pire chargement qu'un joueur pressé puisse faire. La
+    # console les pose, mais les blocs sont les mêmes que posés à la main.
+    x, y, z = sump(light)
+    y += 3
+    for i in range(6):
+        rcon(f"setblock {x + i % 3} {y} {z + i // 3} waterline:crate{{Contrat:{contract:.0f}}}")
+    rcon("clear Essai waterline:crate")
+    time.sleep(3)
+    heavy = rcon(f"naval debug {ship}")
+    gain = number(r"sur ([\d.,]+) kg", heavy) - number(r"sur ([\d.,]+) kg", light)
+    check("la cargaison pèse neuf tonnes", abs(gain - 9000) < 500, f"{gain:.0f} kg")
+    sugar = counter(rcon, (x, y, z))
+    rcon("tp Essai 300.5 120 -115.5 180 10")
+    time.sleep(4)
+    check("rien à livrer tant que le navire est au large", "à bord" in sailor(rcon, "contrat livrer"))
+    hoist(rcon, light)
+    for _ in range(30):
+        time.sleep(3)
+        if "honoré" in sailor(rcon, "contrat livrer"):
+            break
+    sailed = rcon(f"naval debug {ship}")
+    picture("10-arrivee")
+    heel = number(r"gîte ([\d.,]+)", sailed)
+    check("le navire chargé arrive droit", heel < 10, f"{heel}°")
+    check("la cargaison est payée", held(rcon, "waterline:doubloon") > 40, held(rcon, "waterline:doubloon"))
+    before = held(rcon, "waterline:doubloon")
+    check("on ne revend pas là où on produit", "en produit" in sailor(rcon, "comptoir vendre bois"))
+    check("le sucre se vend en face", "4 caisses de sucre" in sailor(rcon, "comptoir vendre sucre"))
+    gain = held(rcon, "waterline:doubloon") - before
+    check("la traversée rapporte", gain > sugar, f"{gain} doublons pour {sugar} payés")
+    check("rien à vendre deux fois", "Aucune caisse" in sailor(rcon, "comptoir vendre sucre"))
+    check("le pont est vidé", "passed" not in rcon(f"execute if block {x} {y} {z} waterline:crate"))
+    rcon(f"naval scuttle {ship}")
+
+    # L'épave, puis le courrier dans l'autre sens.
+    before = held(rcon, "waterline:doubloon")
+    check("une épave est signalée", "Caisse au fond" in sailor(rcon, "contrat accepter epave"))
+    check("quatre caisses au fond", all([wreck_crate(rcon) for _ in range(4)]))
+    sailor(rcon, "contrat livrer")
+    check("l'épave est payée", held(rcon, "waterline:doubloon") == before + 60)
+    sailor(rcon, "contrat accepter courrier")
+    check("des lettres remises", held(rcon, "waterline:letter") == 5)
+    sailor(rcon, "contrat abandonner")
+    check("abandonner reprend les lettres", held(rcon, "waterline:letter") == 0)
+    sailor(rcon, "contrat accepter courrier")
+    rcon("tp Essai 308.5 120 0.0 0 25")
+    time.sleep(2)
+    check("le courrier est payé", "honoré" in sailor(rcon, "contrat livrer"))
+    check("plus rien en cours", "Aucun contrat" in sailor(rcon, "contrat"))
+
+
+def harbour(rcon):
+    """Le jeu raconte à la capitainerie, et exécute les ordres du panel une seule fois."""
+    Harbour.orders += [{"id": 1, "genre": "inviter", "joueur": "Morvan"},
+                       {"id": 2, "genre": "annonce", "texte": "Blocus ce soir"},
+                       {"id": 3, "genre": "expulser", "joueur": "Personne", "raison": ""},
+                       {"id": 4, "genre": "op", "joueur": "Morvan"}]
+    if PLAYER:
+        sailor(rcon, "lier")
+    time.sleep(25)  # un rapport pour recevoir les ordres, un autre pour rendre les résultats
+    results = {r["ordre"]: r["reussi"] for r in Harbour.told("resultats")}
+    check("les ordres du panel sont exécutés ou refusés",
+          results == {1: True, 2: True, 3: False, 4: False}, Harbour.told("resultats"))
+    check("l'invité est sur la liste", "Morvan" in rcon("whitelist list"))
+    server = Harbour.reports[-1]["serveur"]
+    check("le rapport dit la cadence et les navires", 0 < server["tps"] <= 20 and "navires" in server, server)
+    if PLAYER:
+        check("le joueur est à bord", [p["nom"] for p in server["joueurs"]] == ["Essai"])
+        check("sa fiche suit ses contrats", Harbour.told("capitaines")[-1]["contratsHonores"] == 3)
+        check("son équipage est connu", [(c["nom"], c["membres"]) for c in Harbour.told("equipages")][-1:]
+              == [("Les Embruns", 1)] and Harbour.told("capitaines")[-1].get("role") == "capitaine")
+        check("sa fondation est racontée",
+              [e["genre"] for e in Harbour.told("evenements")].count("equipage-fonde") == 1)
+        told = [e["id"] for e in Harbour.told("evenements") if e["genre"] == "contrat-honore"]
+        check("trois contrats honorés racontés, une fois chacun", len(told) == len(set(told)) == 3, told)
+        check("/lier demande un code", [l["nom"] for l in Harbour.links] == ["Essai"])
+        picture("13-lier")
+
+
+def asleep(rcon):
+    """Un navire que personne ne regarde ne doit rien faire charger, donc rien coûter."""
+    rcon("forceload add 560 -130 640 10")
+    time.sleep(5)
+    rcon("setblock 600 119 0 minecraft:stone")
+    launched = rcon("execute positioned 600 120 0 run naval testhull rigged")
+    rcon("forceload remove all")
+    time.sleep(30)
+    tick = number(r"Overall: Mean tick time: ([\d.,]+)", rcon("forge tps").replace("\n", " "))
+    check("un navire endormi ne ralentit pas le serveur",
+          "navire gréé" in launched and tick is not None and tick < 15, f"{tick} ms par tour")
+
+
+def cannon(rcon, at):
+    """Une charge complète à la main, et le canonnier s'assoit. « at » : la pièce, au chantier."""
+    if "FOUL" in rcon(f"data get block {at} etape"):
+        rcon("item replace entity Essai weapon.mainhand with minecraft:air")
+        click()
+    rcon("item replace entity Essai weapon.mainhand with waterline:powder_charge 16")
+    time.sleep(1)
+    click()
+    click()
+    rcon("item replace entity Essai weapon.mainhand with waterline:round_shot 16")
+    time.sleep(1)
+    click()
+    rcon("item replace entity Essai weapon.mainhand with minecraft:air")
+    time.sleep(1)
+
+
+def mass(rcon, ship):
+    return number(r"sur ([\d.,]+) kg", rcon(f"naval debug {ship}"))
+
+
+def gametime(rcon):
+    return number(r"time is (\d+)", rcon("time query gametime"))
+
+
+def gunnery(rcon):
+    """Charger, s'asseoir, tirer, pomper, et couler une cible, qui doit être annoncée perdue."""
+    rcon("setblock 400 119 0 minecraft:stone")
+    if PLAYER:
+        rcon("tp Essai 400.5 120 0.5 180 30")
+        time.sleep(6)
+    answer = rcon("execute positioned 400 120 0 run naval testhull canons")
+    ship = re.search(r"navire gréé (\d+)", answer).group(1)
+    target = re.search(r"cible (\d+)", answer).group(1)
+    time.sleep(12)
+    armed = rcon(f"naval debug {ship}")
+    heel = number(r"gîte ([\d.,]+)", armed)
+    check("le navire armé flotte droit", heel is not None and heel < 5, f"{heel}°")
+    whole = mass(rcon, target)
+    if PLAYER:
+        x, y, z = sump(armed)
+        gun = f"{x + 6} {y + 3} {z + 8}"
+        check("un canon à tribord", "passed" in rcon(f"execute if block {gun} waterline:cannon[facing=east]"))
+        rcon("tp Essai 401.7 122 -7.5 -90 28")
+        time.sleep(3)
+        cannon(rcon, gun)
+        loaded = rcon(f"data get block {gun}")
+        check("deux gargousses et un boulet", 'etape: "LOADED"' in loaded and "gargousses: 2" in loaded, loaded)
+        picture("13-canon-charge")
+        click()
+        seated = "execute if entity @e[type=valkyrienskies:ship_mounting_entity]"
+        check("le canonnier s'assoit", "passed" in rcon(seated))
+        picture("14-canonnier")
+        click("1")
+        picture("15-feu")
+        check("le coup part", "FOUL" in rcon(f"data get block {gun} etape"))
+        ready = number(r"data: (\d+)L", rcon(f"data get block {gun} pret"))
+        check("la pièce doit refroidir", ready is not None and ready > gametime(rcon), ready)
+        time.sleep(2)
+        check("la cible est touchée", mass(rcon, target) < whole)
+        cannon(rcon, gun)
+        # Sur une machine lente, recharger dure plus que refroidir : on repart d'une pièce chaude.
+        ready = int(gametime(rcon)) + 200
+        rcon(f"data merge block {gun} {{pret:{ready}L}}")
+        click("1")
+        check("la pièce chauffe encore", "LOADED" in rcon(f"data get block {gun} etape"))
+        while gametime(rcon) <= ready:
+            time.sleep(1)
+        picture("15b-recharge-assis")
+        click("1")
+        check("puis elle tire de nouveau", "FOUL" in rcon(f"data get block {gun} etape"))
+        rcon("ride Essai dismount")
+        pumping(rcon, ship, (x, y, z))
+    # La cible flotte à 13 blocs à l'est de l'axe. Des coups à la flottaison, dans ses deux cales.
+    for side in (-6.5, -8.5, -13.5, -15.5):
+        for _ in range(2):
+            rcon(f"naval fire 409.0 120.3 {side} 413.0 120.1 {side} 3")
+            time.sleep(1)
+    time.sleep(10)
+    hit = rcon(f"naval debug {target}")
+    # Trop ouverte, une cale n'en est plus une : elle ne porte plus, au lieu de se remplir. La marge
+    # change de signe à chaque vague : une forte gîte dit la même chose sans dépendre de l'instant.
+    check("la cible prend l'eau, se couche ou ne porte plus",
+          water(hit) > 5 or number(r"gîte ([\d.,]+)", hit) > 10
+          or number(r"marge ([+-]?\d+) N", hit) < -50_000, hit.splitlines()[0])
+    sunk = ""
+    for _ in range(40):
+        time.sleep(4)
+        sunk = "\n".join(l for l in (HOME / "console.log").read_text(errors="replace").splitlines()
+                         if f"naufrage du navire {target}" in l)
+        if sunk:
+            break
+    picture("17-naufrage")
+    rcon(f"naval debug {target}")
+    check("le naufrage est annoncé", sunk.count("naufrage") == 1, sunk)
+    if PLAYER:
+        check("et crédité au canonnier", re.search(r"Essai\b.* a coulé", sunk) is not None)
+    check("le tireur flotte toujours", "sous la quille" in rcon(f"naval debug {ship}"))
+    for one in (ship, target):
+        rcon(f"naval scuttle {one}")
+
+
+def pumping(rcon, ship, sump_at):
+    """Une brèche, une planche, puis la pompe, bouton gardé enfoncé."""
+    x, y, z = sump_at
+    # Deux tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
+    hole = f"{x - 1} {y} {z + 8}"
+    rcon(f"setblock {hole} minecraft:air")
+    for _ in range(20):
+        time.sleep(1)
+        if water(rcon.quiet(f"naval debug {ship}")) > 6:
+            break
+    rcon(f"setblock {hole} minecraft:oak_planks")
+    time.sleep(2)
+    before = water(rcon(f"naval debug {ship}"))
+    pump = (x + 5, y + 3, z + 6)
+    check("une pompe sur le pont", "passed" in rcon("execute if block %d %d %d waterline:pump" % pump))
+    rcon("tp Essai 402.5 122 -7.9 180 30")
+    time.sleep(2)
+    subprocess.run(["xdotool", "mousedown", "3"], check=False)
+    time.sleep(4)
+    picture("16-pompe")
+    subprocess.run(["xdotool", "mouseup", "3"], check=False)
+    time.sleep(1)
+    after = water(rcon(f"naval debug {ship}"))
+    check("la pompe vide la cale", after < before - 3, f"{before} puis {after} m³")
+
+
+ISLES = {"le-croc": ("Le Croc", 503, 2), "la-faucille": ("La Faucille", 530, -60),
+         "sable-noir": ("Sable-Noir", 470, -90), "les-soeurs": ("Les Sœurs", 480, -40),
+         "cap-gris": ("Cap-Gris", 525, -115), "la-dent": ("La Dent", 466, 4)}
+
+
+def isles(rcon):
+    """Prendre six îles, les ravitailler par mer, faire la loi, puis être couronné."""
+    if not PLAYER:
+        return
+    rcon("fill 498 119 0 508 119 5 minecraft:stone")
+    rcon("tp Essai 500.5 120 0.5 180 30")
+    time.sleep(6)
+    launched = sailor(rcon, "naval testhull rigged")
+    ship = re.search(r"navire gréé (\d+)", launched).group(1)
+    time.sleep(12)
+    for key, (name, x, z) in ISLES.items():
+        rcon(f"execute positioned {x} 120 {z} run naval ile {key} {name}")
+        rcon(f"fill {x - 1} 119 {z - 2} {x + 1} 119 {z - 1} minecraft:stone")
+    check("un mât se dresse", "passed" in rcon("execute if block 503 120 2 waterline:flag_mast[flag=none]"))
+    sailor(rcon, "equipage fonder Les Embruns")
+    rcon("item replace entity Essai weapon.mainhand with minecraft:air")
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    time.sleep(2)
+    click()
+    time.sleep(1)
+    picture("18-ile-libre")
+    screen_click(317, 202)
+    time.sleep(1)
+    picture("19-pavillon-hisse")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    check("le pavillon est hissé", "passed" not in rcon("execute if block 503 120 2 waterline:flag_mast[flag=none]"))
+    check("rien à toucher le premier jour", "Rien" in sailor(rcon, "ile toucher"))
+    for key, (name, x, z) in list(ISLES.items())[1:]:
+        rcon(f"tp Essai {x}.5 120 {z - 1}.5 0 30")
+        time.sleep(1)
+        check(f"{name} est prise", "flotte" in sailor(rcon, "ile hisser"))
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    time.sleep(1)
+    check("sans caisse à bord, rien à livrer", "Aucune caisse" in sailor(rcon, "ile ravitailler"))
+    x, y, z = sump(rcon(f"naval debug {ship}"))
+    for i in range(10):
+        rcon(f"setblock {x + i % 5} {y + 3} {z + i // 5} waterline:crate{{Marchandise:\"sucre\"}}")
+    check("huit caisses pour deux îles de trop", "8 caisse(s) livrée(s). Tout y est" in sailor(rcon, "ile ravitailler"))
+    check("le meneur fait la loi", "proclamée" in sailor(rcon, "couronne loi Pas de voiles noires au nord"))
+    sailor(rcon, "couronne")
+    time.sleep(2)
+    picture("20-couronne")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    rcon("naval couronner")
+    log = (HOME / "console.log").read_text(errors="replace")
+    check("le roi est couronné", "Couronne de la saison 1 : Les Embruns, avec 6 îles" in log)
+    check("les îles se libèrent", "passed" in rcon("execute if block 503 120 2 waterline:flag_mast[flag=none]"))
+    time.sleep(12)  # le temps d'un rapport
+    known = Harbour.told("iles")
+    check("les autres outils voient les îles", {i["nom"] for i in known} == {n for n, _, _ in ISLES.values()}
+          and any(i["equipage"] for i in known) and known[-1]["equipage"] is None, known[-1:])
+    kinds = [e["genre"] for e in Harbour.told("evenements")]
+    check("et les événements", kinds.count("ile-prise") == 6 and "couronne" in kinds and "loi" in kinds, kinds)
+    rcon(f"naval scuttle {ship}")
+
+
+def rival(rcon, command):
+    return rcon(f"execute as Rival at Rival run {command}")
+
+
+def battle(rcon):
+    """Deux vrais joueurs, deux équipages : blocus, défenseur au mât, puis prise."""
+    rcon("forceload add 460 -130 600 10")
+    rcon("fill 498 119 0 508 119 5 minecraft:stone")
+    rcon("execute positioned 503 120 2 run naval ile le-croc Le Croc")
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    rcon("setblock 560 119 0 minecraft:stone")
+    rcon("tp Rival 560.5 120 0.5 180 30")
+    time.sleep(6)
+    sailor(rcon, "equipage fonder Les Embruns")
+    rival(rcon, "equipage fonder Les Cendreux")
+    check("les Embruns tiennent Le Croc", "flotte" in sailor(rcon, "ile hisser"))
+    rcon("tp Rival 505.5 120 1.5")
+    time.sleep(1)
+    check("pas de blocus sans navire", "navires dans les eaux" in rival(rcon, "ile hisser"))
+    rcon("tp Rival 560.5 120 0.5 180 30")
+    time.sleep(1)
+    ship = re.search(r"navire gréé (\d+)", rival(rcon, "naval testhull rigged")).group(1)
+    time.sleep(8)
+    rcon("tp Rival 505.5 120 1.5 90 20")
+    time.sleep(1)
+    check("le blocus commence", "Blocus commencé" in rival(rcon, "ile hisser"))
+    time.sleep(3)
+    picture("21-blocus")
+    time.sleep(62)
+    log = (HOME / "console.log").read_text(errors="replace")
+    check("la bataille est annoncée à une heure", re.search(r"Bataille pour Le Croc \S+ à 21 h 00", log))
+    rcon("naval bataille le-croc")
+    time.sleep(20)
+    flag = "execute if block 503 120 2 waterline:flag_mast[flag=red]"
+    check("un défenseur au mât tient l'île", "passed" in rcon(flag))
+    rcon("tp Essai 530.5 120 0.3 90 0")
+    time.sleep(20)
+    check("sans lui, l'île change de main", "passed" in rcon(flag.replace("red", "blue")))
+    log = (HOME / "console.log").read_text(errors="replace")
+    check("et tout le monde l'apprend", "Le Croc prise par Les Cendreux, perdue par Les Embruns" in log)
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    time.sleep(1)
+    check("trêve après la bataille", "Trêve" in sailor(rcon, "ile hisser"))
+    rcon(f"naval scuttle {ship}")
+
+
+def trial(rcon):
+    for x in (0, 100, 200, 300, 400, 500):
+        rcon(f"forceload add {x - 40} -130 {x + 40} 10")
+    time.sleep(5)
+    if BATTLE:
+        battle(rcon)
+        return
+    chosen = PORTS_ONLY or GUNS_ONLY or ISLES_ONLY
+    if PORTS_ONLY or not chosen:
+        ports(rcon)
+        harbour(rcon)
+    if GUNS_ONLY or not chosen:
+        gunnery(rcon)
+    if ISLES_ONLY or not chosen:
+        isles(rcon)
+    if chosen:
+        return
+    flotation(rcon)
+    if PLAYER:
+        steering(rcon)
+    disassembly(rcon)
+
+
+def chest_contents(rcon):
+    """Cherche le coffre dans la coque : le mouvement du navire décale sa place d'un bloc ou deux."""
+    for x in range(194, 207):
+        for y in range(113, 121):
+            for z in range(-22, -2):
+                if "passed" in rcon.quiet(f"execute if block {x} {y} {z} minecraft:chest"):
+                    return rcon(f"data get block {x} {y} {z} Items")
+    return "coffre introuvable"
+
+
+def join(rcon, name="Essai"):
+    """Lance le client de développement et attend qu'il soit en jeu."""
+    run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
+    run.mkdir(exist_ok=True)
+    (run / "options.txt").write_text(
+        "onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\n"
+        "tutorialStep:none\nrenderDistance:8\nmaxFps:30\ngraphicsMode:0\nguiScale:2\n")
+    client = subprocess.Popen(
+        ["./gradlew", ":forge:runClient", "-Prejoindre=127.0.0.1:25565",
+         f"-Pmarin={name}"], cwd=ROOT,
+        stdout=open(HOME / f"client-{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
+    for _ in range(420):
+        if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
+            break
+        if client.poll() is not None:
+            break
+        time.sleep(1)
+    else:
+        print("le client n'a pas rejoint à temps")
+    if name not in rcon("list"):
+        picture("0-client")
+        print("\n".join((HOME / f"client-{name}.log").read_text(errors="replace").splitlines()[-60:]))
+        sys.exit("le client n'a pas rejoint le serveur")
+    rcon(f"gamemode creative {name}")
+    rcon("time set noon")
+    time.sleep(15)
+    subprocess.run("xdotool search --name Minecraft windowfocus", shell=True, check=False)
+    return client
+
+
+def main():
+    install()
+    threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), Harbour).serve_forever,
+                     daemon=True).start()
+    clients = []
+    log = open(HOME / "console.log", "w")
+    server = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=HOME, stdout=log,
+                              stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
+    try:
+        for _ in range(300):
+            if server.poll() is not None or "Done (" in (HOME / "console.log").read_text(errors="replace"):
+                break
+            time.sleep(1)
+        if server.poll() is not None:
+            sys.exit("le serveur s'est arrêté au démarrage")
+        time.sleep(2)
+        rcon = Rcon()
+        asleep(rcon)
+        if PLAYER:
+            if BATTLE:
+                clients.append(join(rcon, "Rival"))
+            clients.append(join(rcon))
+            trial(rcon)
+        check("le serveur tourne toujours", server.poll() is None)
+    finally:
+        for client in clients:
+            os.killpg(client.pid, signal.SIGTERM)
+        if server.poll() is None:
+            server.communicate("stop\n", timeout=90)
+        text = (HOME / "console.log").read_text(errors="replace")
+        errors = [l for l in text.splitlines() if "ERROR" in l or "aterline" in l and "xception" in l]
+        print("\n".join(["--- erreurs du journal"] + errors[-30:] + ["--- fin du journal"]
+                        + text.splitlines()[-25:]))
+    print(f"{len(failures)} échec(s)" + "".join(f"\n - {f}" for f in failures))
+    sys.exit(bool(failures))
+
+
+if __name__ == "__main__":
+    main()
