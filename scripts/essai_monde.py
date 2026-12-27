@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, douze îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.5.2.jar [dossier] [--joueur]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.7.2.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client visite les îles et des captures sont posées dans le dossier.
 """
@@ -95,12 +95,13 @@ def visit(rcon, isles):
     rcon("gamemode spectator Essai")
     subprocess.run(["xdotool", "key", "F1"], check=False)
     for isle in isles.values():
-        off = isle["rayon"] * 1.5
-        # De trois quarts, depuis le côté du port.
-        dx, dz = isle["port"]["x"] - isle["x"], isle["port"]["z"] - isle["z"]
-        ux, uz = (1 if dx > 5 else -1 if dx < -5 else 0.6), (1 if dz > 5 else -1 if dz < -5 else 0.6)
-        x, z = isle["x"] + ux * off, isle["z"] + uz * off
-        rcon.quiet(f"tp Essai {x:.0f} 135 {z:.0f} facing {isle['x']} 70 {isle['z']}")
+        # Du large, un peu de côté : le port, puis les terres derrière lui.
+        port = isle["port"]
+        dx, dz = port["x"] - isle["x"], port["z"] - isle["z"]
+        far = (dx * dx + dz * dz) ** 0.5
+        ux, uz = dx / far, dz / far
+        x, z = port["x"] + 90 * ux - 60 * uz, port["z"] + 90 * uz + 60 * ux
+        rcon.quiet(f"tp Essai {x:.0f} 118 {z:.0f} facing {port['x'] - 60 * ux:.0f} 66 {port['z'] - 60 * uz:.0f}")
         time.sleep(int(os.environ.get("POSE", "12")))
         essai.picture(f"monde-{isle['id']}")
 

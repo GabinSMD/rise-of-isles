@@ -7,14 +7,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /** Toute graine doit donner un monde jouable : on ne choisit pas la sienne à la main. */
 class ArchipelagoTest {
+
+    private static final Map<Long, Archipelago> WORLDS = new ConcurrentHashMap<>();
+
+    /** Le relief d'un monde prend une seconde ou deux : chaque graine n'est calculée qu'une fois. */
+    private static Archipelago world(long seed) {
+        return WORLDS.computeIfAbsent(seed, Archipelago::new);
+    }
+
+    @AfterAll
+    static void forget() {
+        WORLDS.clear();
+    }
 
     static LongStream seeds() {
         return LongStream.concat(LongStream.range(0, 24),
@@ -24,7 +43,7 @@ class ArchipelagoTest {
     @ParameterizedTest
     @MethodSource("seeds")
     void twelveIslesFitWithRoomToSail(long seed) {
-        Archipelago world = new Archipelago(seed);
+        Archipelago world = world(seed);
         List<Isle> isles = world.isles();
         assertEquals(12, isles.size());
         for (Isle isle : isles) {
@@ -40,13 +59,13 @@ class ArchipelagoTest {
             }
         }
         double crossing = Archipelago.distance(world.isle(IsleName.BRAISE), world.isle(IsleName.GALET));
-        assertTrue(crossing > 600 && crossing < 900, "première traversée : " + crossing);
+        assertTrue(crossing > 1250 && crossing < 1800, "première traversée : " + crossing);
     }
 
     @ParameterizedTest
     @MethodSource("seeds")
     void noLandBeyondTheReachOfAnIsle(long seed) {
-        Archipelago world = new Archipelago(seed);
+        Archipelago world = world(seed);
         for (Isle isle : world.isles()) {
             assertTrue(world.at(isle.x() + 60, isle.z()).height() > 0);
             for (int degree = 0; degree < 360; degree++) {
@@ -60,17 +79,19 @@ class ArchipelagoTest {
 
     @ParameterizedTest
     @MethodSource("seeds")
-    void everyPortIsFlatShelteredAndDeep(long seed) {
-        Archipelago world = new Archipelago(seed);
+    void everyPortIsFirmAndDeep(long seed) {
+        Archipelago world = world(seed);
         for (Isle isle : world.isles()) {
             PortSite port = isle.port();
             assertEquals(1, Math.abs(port.seaX()) + Math.abs(port.seaZ()));
-            for (int aside = -9; aside <= 9; aside++) {
+            for (int aside = -8; aside <= 8; aside++) {
                 for (int back = 0; back <= PortSite.FLAG + 4; back++) {
                     Terrain land = along(world, port, -back, aside);
-                    assertEquals(PortSite.Y - 1, land.height(),
-                        isle.name() + " : terrain du port à " + back + ", " + aside);
-                    assertFalse(land.lava());
+                    if (Math.abs(aside) <= 4 || back <= 3) {
+                        assertEquals(PortSite.Y - 1, land.height(),
+                            isle.name() + " : terrain du port à " + back + ", " + aside);
+                    }
+                    assertFalse(land.lava() || land.submerged());
                 }
                 for (int out = 2; out <= 160; out++) {
                     assertTrue(along(world, port, out, aside).depth() >= 8,
@@ -81,10 +102,116 @@ class ArchipelagoTest {
         }
     }
 
+    /**
+     * Une première version avait des carrés plats, trop petits pour construire. Une parcelle est
+     * un carré de seize blocs, au sec, où le sol ne varie pas de plus de trois.
+     */
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void thereIsRoomToBuildButNoFlatSquare(long seed) {
+        Archipelago world = world(seed);
+        for (Isle isle : world.isles()) {
+            int plots = 0;
+            for (int z = isle.z() - isle.reach(); z < isle.z() + isle.reach(); z += 16) {
+                for (int x = isle.x() - isle.reach(); x < isle.x() + isle.reach(); x += 16) {
+                    plots += spread(world, x, z, 16) <= 3 ? 1 : 0;
+                }
+            }
+            int wanted = switch (isle.name().rank()) {
+                case GRANDE -> 300;
+                case MOYENNE -> 130;
+                case PETITE -> 60;
+            };
+            assertTrue(plots >= wanted, isle.name() + " : " + plots + " parcelles");
+            // Le terrain du port ondule comme le reste : c'était un carré de soixante blocs.
+            PortSite port = isle.port();
+            assertTrue(spread(world, port.flagX() - 30, port.flagZ() - 30, 60) > 0,
+                isle.name() + " : port posé sur un carré plat");
+        }
+    }
+
+    /** L'écart de hauteur dans un carré, ou l'infini s'il touche l'eau. */
+    private static int spread(Archipelago world, int west, int north, int side) {
+        int low = Integer.MAX_VALUE;
+        int high = 0;
+        for (int z = north; z < north + side; z += 3) {
+            for (int x = west; x < west + side; x += 3) {
+                int height = world.at(x, z).height();
+                if (height < Archipelago.SEA_LEVEL) {
+                    return Integer.MAX_VALUE;
+                }
+                low = Math.min(low, height);
+                high = Math.max(high, height);
+            }
+        }
+        return high - low;
+    }
+
+    @Test
+    void noTwoIslesLookAlike() {
+        assertEquals(IsleName.values().length,
+            Arrays.stream(IsleName.values()).map(IsleName::kind).distinct().count());
+    }
+
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void someIslesAreFlatAndSomeAreMountains(long seed) {
+        Archipelago world = world(seed);
+        assertTrue(summit(world, IsleKind.PLAINE) <= 16, "la plaine reste plate");
+        assertTrue(summit(world, IsleKind.ATOLL) <= 16, "l'atoll reste bas");
+        assertTrue(summit(world, IsleKind.MARAIS) <= 16, "le marais reste bas");
+        assertTrue(summit(world, IsleKind.MONTAGNE) >= 90, "la montagne domine l'archipel");
+        assertTrue(summit(world, IsleKind.CALDEIRA) >= 40, "la caldeira a ses crêtes");
+        Isle caldera = isle(world, IsleKind.CALDEIRA);
+        Terrain lake = world.at(caldera.x(), caldera.z());
+        assertTrue(lake.height() < Archipelago.WATER_TOP - 8 && !lake.lava(), "un lac au milieu");
+    }
+
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void everyIsleHasItsOwnVegetation(long seed) {
+        Archipelago world = world(seed);
+        Map<IsleName, Set<Clime>> seen = new EnumMap<>(IsleName.class);
+        Set<Clime> all = EnumSet.noneOf(Clime.class);
+        for (Isle isle : world.isles()) {
+            Set<Clime> climes = seen.computeIfAbsent(isle.name(), name -> EnumSet.noneOf(Clime.class));
+            for (int x = isle.x() - isle.reach(); x <= isle.x() + isle.reach(); x += 8) {
+                for (int z = isle.z() - isle.reach(); z <= isle.z() + isle.reach(); z += 8) {
+                    Terrain here = world.at(x, z);
+                    if (here.isle() == isle && here.height() >= Archipelago.WATER_TOP) {
+                        climes.add(world.clime(here, x, z));
+                    }
+                }
+            }
+            climes.remove(Clime.RIVAGE);
+            climes.remove(Clime.RIVAGE_ROCHEUX);
+            all.addAll(climes);
+        }
+        assertEquals(12, Set.copyOf(seen.values()).size(), "deux îles ont la même végétation : " + seen);
+        assertTrue(all.size() >= 16, "végétations : " + all);
+        assertTrue(seen.get(isle(world, IsleKind.MONTAGNE).name()).contains(Clime.NEIGE), "sommet enneigé");
+    }
+
+    private static Isle isle(Archipelago world, IsleKind kind) {
+        return world.isles().stream().filter(isle -> isle.name().kind() == kind).findFirst().orElseThrow();
+    }
+
+    /** Le point le plus haut d'une île, au-dessus de la mer. */
+    private static int summit(Archipelago world, IsleKind kind) {
+        Isle isle = isle(world, kind);
+        int top = 0;
+        for (int x = isle.x() - isle.reach(); x <= isle.x() + isle.reach(); x += 4) {
+            for (int z = isle.z() - isle.reach(); z <= isle.z() + isle.reach(); z += 4) {
+                top = Math.max(top, world.at(x, z).height() - Archipelago.SEA_LEVEL);
+            }
+        }
+        return top;
+    }
+
     @ParameterizedTest
     @MethodSource("seeds")
     void theFlagStandsApartFromTheBoard(long seed) {
-        for (Isle isle : new Archipelago(seed).isles()) {
+        for (Isle isle : world(seed).isles()) {
             PortSite port = isle.port();
             double walk = Math.hypot(port.flagX() - port.x(), port.flagZ() - port.z());
             assertTrue(walk >= 25 && walk <= 60);
@@ -95,7 +222,7 @@ class ArchipelagoTest {
     @ParameterizedTest
     @MethodSource("seeds")
     void aShipReachesEveryPort(long seed) {
-        Archipelago world = new Archipelago(seed);
+        Archipelago world = world(seed);
         int cell = 10;
         int half = Archipelago.WORLD_RADIUS / cell;
         int side = 2 * half + 1;
@@ -125,7 +252,7 @@ class ArchipelagoTest {
     @ParameterizedTest
     @MethodSource("seeds")
     void wrecksFindShallowWater(long seed) {
-        Archipelago world = new Archipelago(seed);
+        Archipelago world = world(seed);
         for (IsleName name : List.of(IsleName.BRAISE, IsleName.GALET)) {
             PortSite port = world.isle(name).port();
             for (int contract = 1; contract <= 40; contract++) {
@@ -143,8 +270,8 @@ class ArchipelagoTest {
         Archipelago second = new Archipelago(2017);
         assertEquals(first.isles(), second.isles());
         for (int i = 0; i < 4000; i++) {
-            int x = i * 7919 % 3000 - 1500;
-            int z = i * 104729 % 3000 - 1500;
+            int x = i * 7919 % 6000 - 3000;
+            int z = i * 104729 % 6000 - 3000;
             assertEquals(first.at(x, z), second.at(x, z));
         }
         assertNotEquals(first.isles(), new Archipelago(2018).isles());
@@ -153,18 +280,18 @@ class ArchipelagoTest {
     /** Une saison retrouve ses îles : changer ce relevé, c'est déplacer les mondes déjà créés. */
     @Test
     void knownSeedStaysPut() {
-        Isle braise = new Archipelago(1).isle(IsleName.BRAISE);
+        Isle braise = world(1).isle(IsleName.BRAISE);
         assertEquals(RELEVE, braise.x() + "," + braise.z() + "," + braise.radius() + ","
             + braise.port().x() + "," + braise.port().z());
     }
 
-    private static final String RELEVE = "-312,91,152,-173,91";
+    private static final String RELEVE = "-619,180,364,-209,180";
 
     @ParameterizedTest
     @MethodSource("seeds")
     void lavaStaysInItsCrater(long seed) {
-        Archipelago world = new Archipelago(seed);
-        for (IsleName name : List.of(IsleName.BRAISE, IsleName.CENDRES)) {
+        Archipelago world = world(seed);
+        for (IsleName name : List.of(IsleName.BRAISE)) {
             Isle isle = world.isle(name);
             int around = isle.radius() / 2;
             int pools = 0;
@@ -187,7 +314,7 @@ class ArchipelagoTest {
 
     @Test
     void cavesNeverDrainTheSea() {
-        Archipelago world = new Archipelago(5);
+        Archipelago world = world(5);
         int hollow = 0;
         for (Isle isle : world.isles()) {
             for (int x = isle.x() - isle.reach(); x < isle.x() + isle.reach(); x += 3) {
@@ -212,11 +339,11 @@ class ArchipelagoTest {
 
     @Test
     void theChartShowsLandAndListsEveryIsle() {
-        Archipelago world = new Archipelago(3);
-        int[] pixels = Chart.paint(world, 165);
-        assertEquals(165 * 165, pixels.length);
+        Archipelago world = world(3);
+        int[] pixels = Chart.paint(world, 330);
+        assertEquals(330 * 330, pixels.length);
         Isle vigie = world.isle(IsleName.VIGIE);
-        int centre = pixels[(vigie.z() + Archipelago.WORLD_RADIUS) / 20 * 165
+        int centre = pixels[(vigie.z() + Archipelago.WORLD_RADIUS) / 20 * 330
             + (vigie.x() + Archipelago.WORLD_RADIUS) / 20];
         assertTrue((centre >> 8 & 255) > (centre & 255), "Haute-Vigie n'est pas dessinée en vert");
         assertTrue((pixels[0] & 255) > (pixels[0] >> 16 & 255), "le coin du monde n'est pas la mer");

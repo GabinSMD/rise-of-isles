@@ -2,9 +2,9 @@ package fr.gabinsimond.waterline.core.world;
 
 /** La taille d'une île. Le rayon est en blocs, avant que la côte ne soit découpée. */
 public enum IsleRank {
-    GRANDE(150, 175),
-    MOYENNE(105, 130),
-    PETITE(74, 92);
+    GRANDE(360, 410),
+    MOYENNE(240, 285),
+    PETITE(165, 195);
 
     final int smallest;
     final int largest;

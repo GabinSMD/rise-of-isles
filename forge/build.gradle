@@ -99,6 +99,8 @@ dependencies {
 
 // Une seule source pour le numéro de version : gradle.properties.
 tasks.named('processResources') {
+    // Sinon les accents de mods.toml dépendent de la langue du système qui compile.
+    filteringCharset = 'UTF-8'
     inputs.property 'modVersion', project.modVersion
     filesMatching('META-INF/mods.toml') { expand modVersion: project.modVersion }
 }

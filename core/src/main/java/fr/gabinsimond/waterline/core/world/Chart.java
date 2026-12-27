@@ -76,12 +76,26 @@ public final class Chart {
             case ROCHE -> 0x93887C;
             case BASALTE -> 0x57505A;
             case BOUE -> 0x6B6243;
+            case NEIGE -> 0xEEF2F4;
+            case CENDRE -> 0x7A7672;
+            case SEL -> 0xEDE6D6;
+            case TERRE_CUITE -> 0xB0603A;
+            case SABLE_ROUGE -> 0xC8743A;
             case LAVE -> 0xF08A2C;
             case QUAI -> 0xB98B52;
             default -> switch (world.clime(here, x, z)) {
                 case JUNGLE -> 0x3F7A35;
                 case JUNGLE_CLAIRE -> 0x5E9440;
                 case FORET -> 0x4F8440;
+                case FORET_SOMBRE -> 0x33582E;
+                case BOULEAUX -> 0x74A05A;
+                case TOURNESOLS -> 0x9DB84C;
+                case FLEURS -> 0x86AD5C;
+                case CERISIERS -> 0xDFA0BC;
+                case TAIGA -> 0x4A7558;
+                case VIEUX_EPICEAS -> 0x3D5F45;
+                case LANDES -> 0x7F9A74;
+                case BAMBOUS -> 0x7DB043;
                 case SAVANE -> 0xA7A152;
                 case MANGROVE -> 0x55703A;
                 default -> 0x7DA64F;

@@ -24,6 +24,14 @@ final class Strata {
         Blocks.TUFF, Blocks.BLACKSTONE};
     private static final Block[] MIRE = {Blocks.MUD, Blocks.MUD, Blocks.GRASS_BLOCK,
         Blocks.MUDDY_MANGROVE_ROOTS};
+    private static final Block[] CINDER = {Blocks.TUFF, Blocks.GRAVEL, Blocks.TUFF, Blocks.COARSE_DIRT,
+        Blocks.BASALT};
+    private static final Block[] NEEDLES = {Blocks.PODZOL, Blocks.PODZOL, Blocks.GRASS_BLOCK,
+        Blocks.COARSE_DIRT};
+    /** Les couches d'une butte, de bas en haut. */
+    private static final Block[] CLAY = {Blocks.TERRACOTTA, Blocks.TERRACOTTA, Blocks.ORANGE_TERRACOTTA,
+        Blocks.ORANGE_TERRACOTTA, Blocks.TERRACOTTA, Blocks.YELLOW_TERRACOTTA, Blocks.RED_TERRACOTTA,
+        Blocks.TERRACOTTA, Blocks.WHITE_TERRACOTTA, Blocks.BROWN_TERRACOTTA};
     /** Les bancs qu'une falaise laisse voir, de bas en haut. */
     private static final Block[] CLIFF = {Blocks.STONE, Blocks.STONE, Blocks.ANDESITE, Blocks.STONE,
         Blocks.DIORITE, Blocks.STONE, Blocks.TUFF};
@@ -55,7 +63,14 @@ final class Strata {
             case QUAI -> depth == 0 ? pick(QUAY, x, z, 1) : depth < 5
                 ? Blocks.COBBLESTONE.defaultBlockState() : null;
             case FOND_VASE -> depth < 3 ? Blocks.GRAVEL.defaultBlockState() : null;
-            case ROCHE -> null;
+            case NEIGE -> depth < 3 ? Blocks.SNOW_BLOCK.defaultBlockState() : null;
+            case CENDRE -> depth < 4 ? pick(CINDER, x, z, 4) : null;
+            case PODZOL -> depth == 0 ? pick(NEEDLES, x, z, 3)
+                : depth < 4 ? Blocks.DIRT.defaultBlockState() : null;
+            case SEL -> depth == 0 ? Blocks.CALCITE.defaultBlockState() : depth < 4
+                ? Blocks.SAND.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();
+            case SABLE_ROUGE -> depth < 2 ? Blocks.RED_SAND.defaultBlockState() : null;
+            case ROCHE, TERRE_CUITE -> null;
         };
     }
 
@@ -65,10 +80,13 @@ final class Strata {
         }
         if (y > Archipelago.SEA_LEVEL - 12 && here.isle() != null) {
             IsleKind kind = here.isle().name().kind();
-            if (kind == IsleKind.VOLCAN) {
+            if (kind == IsleKind.DESERT) {
+                return CLAY[Math.floorMod(y + (x + z) / 40, CLAY.length)].defaultBlockState();
+            }
+            if (kind == IsleKind.VOLCAN || kind == IsleKind.CALDEIRA) {
                 return pick(ASH, x + y, z - y, 5);
             }
-            if (kind == IsleKind.FALAISES || kind == IsleKind.AIGUILLES) {
+            if (kind == IsleKind.FALAISES || kind == IsleKind.AIGUILLES || kind == IsleKind.LANDES) {
                 // Des bancs un peu inclinés, épais de trois blocs.
                 return CLIFF[Math.floorMod((y * 6 + x + z / 2) / 18, CLIFF.length)].defaultBlockState();
             }

@@ -22,8 +22,8 @@ import javax.imageio.ImageIO;
  */
 public final class ChartPrinter {
 
-    private static final int CELLS = 900;
-    private static final int ZOOM = 2;
+    private static final int CELLS = 1800;
+    private static final int ZOOM = 1;
     private static final int SIZE = CELLS * ZOOM;
     private static final Color INK = new Color(0x0D1B26);
     private static final Color GOLD = new Color(0xF6D48A);
@@ -72,11 +72,25 @@ public final class ChartPrinter {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
             RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setColor(new Color(255, 255, 255, 18));
-        for (int line = -1500; line <= 1500; line += 500) {
+        for (int line = -3000; line <= 3000; line += 1000) {
             g.fillRect(pixel(line), 0, 2, SIZE);
             g.fillRect(0, pixel(line), SIZE, 2);
         }
         Font title = font();
+        g.setFont(title.deriveFont(34f));
+        FontMetrics metrics = g.getFontMetrics();
+        for (Isle isle : world.isles()) {
+            String name = isle.name().title();
+            int width = metrics.stringWidth(name) + 24;
+            int left = Math.max(8, Math.min(SIZE - width - 8, pixel(isle.x()) - width / 2));
+            int top = Math.min(SIZE - 56, pixel(isle.z() + isle.radius() * 1.25));
+            g.setColor(new Color(13, 27, 38, 215));
+            g.fillRect(left, top, width, 44);
+            g.setColor(new Color(0xC8963C));
+            g.fillRect(left, top + 44, width, 3);
+            g.setColor(GOLD);
+            g.drawString(name, left + 12, top + 33);
+        }
         for (Isle isle : world.isles()) {
             int x = pixel(isle.port().x());
             int z = pixel(isle.port().z());
@@ -84,20 +98,6 @@ public final class ChartPrinter {
             g.fillRect(x - 7, z - 7, 14, 14);
             g.setColor(GOLD);
             g.fillRect(x - 5, z - 5, 10, 10);
-        }
-        g.setFont(title.deriveFont(34f));
-        FontMetrics metrics = g.getFontMetrics();
-        for (Isle isle : world.isles()) {
-            String name = isle.name().title();
-            int width = metrics.stringWidth(name) + 24;
-            int left = Math.max(8, Math.min(SIZE - width - 8, pixel(isle.x()) - width / 2));
-            int top = Math.min(SIZE - 56, pixel(isle.z() + isle.radius() * 1.12));
-            g.setColor(new Color(13, 27, 38, 215));
-            g.fillRect(left, top, width, 44);
-            g.setColor(new Color(0xC8963C));
-            g.fillRect(left, top + 44, width, 3);
-            g.setColor(GOLD);
-            g.drawString(name, left + 12, top + 33);
         }
         compass(g, title);
         g.setColor(INK);
@@ -117,10 +117,10 @@ public final class ChartPrinter {
         g.fillPolygon(new int[] {x - 62, x, x + 62, x}, new int[] {z, z - 9, z, z + 9}, 4);
         g.setFont(title.deriveFont(34f));
         g.drawString("N", x - g.getFontMetrics().stringWidth("N") / 2, z - 70);
-        int length = 500 * SIZE / Chart.SPAN;
+        int length = 1000 * SIZE / Chart.SPAN;
         g.fillRect(SIZE - 40 - length, SIZE - 44, length, 5);
         g.setFont(title.deriveFont(28f));
-        g.drawString("500 blocs", SIZE - 40 - length, SIZE - 54);
+        g.drawString("1 000 blocs", SIZE - 40 - length, SIZE - 54);
     }
 
     private static Font font() {

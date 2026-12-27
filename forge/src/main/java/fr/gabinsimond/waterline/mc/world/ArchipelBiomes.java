@@ -57,6 +57,18 @@ public final class ArchipelBiomes extends BiomeSource {
             case SAVANE -> Biomes.SAVANNA;
             case MANGROVE -> Biomes.MANGROVE_SWAMP;
             case SOMMET -> Biomes.STONY_PEAKS;
+            case TOURNESOLS -> Biomes.SUNFLOWER_PLAINS;
+            case BOULEAUX -> Biomes.BIRCH_FOREST;
+            case FLEURS -> Biomes.FLOWER_FOREST;
+            case CERISIERS -> Biomes.CHERRY_GROVE;
+            case FORET_SOMBRE -> Biomes.DARK_FOREST;
+            case TAIGA -> Biomes.TAIGA;
+            case VIEUX_EPICEAS -> Biomes.OLD_GROWTH_SPRUCE_TAIGA;
+            case LANDES -> Biomes.WINDSWEPT_FOREST;
+            case NEIGE -> Biomes.SNOWY_SLOPES;
+            case BAMBOUS -> Biomes.BAMBOO_JUNGLE;
+            case DESERT -> Biomes.DESERT;
+            case MESA -> Biomes.BADLANDS;
             // Pas un océan : ni épave ni ruine n'y gêne les navires.
             case CHENAL -> Biomes.RIVER;
             case LAGON -> Biomes.WARM_OCEAN;
