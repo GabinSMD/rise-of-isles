@@ -6,17 +6,18 @@ import java.util.Locale;
 public final class Chart {
 
     private static final int DEEP = 0x14324A;
+    private static final int ICE = 0xB9D3DC;
     private static final int OUTLINE = 0x3B2A20;
     private static final int[] SEA = {0x3F8791, 0x2F7181, 0x24596E, 0x1B4560, 0x173B54};
     private static final int[] SEA_DEPTHS = {4, 10, 18, 27, 34};
 
     private Chart() {}
 
-    /** Côté du monde, en blocs. */
+    /** Côté des mers à conquérir, en blocs. Le large continue sans fin, et la carte ne le montre pas. */
     public static final int SPAN = 2 * Archipelago.WORLD_RADIUS;
 
     /**
-     * Dessine tout le monde, le nord en haut.
+     * Dessine les mers à conquérir, le nord en haut.
      *
      * @param size côté de l'image, en pixels
      * @return les pixels 0xRRGGBB, ligne par ligne
@@ -54,6 +55,10 @@ public final class Chart {
                               int x, int z) {
         Terrain here = cells[i];
         if (here.height() < Archipelago.WATER_TOP && !here.lava()) {
+            Clime sea = world.clime(here, x, z);
+            if (sea == Clime.BANQUISE || sea == Clime.LARGE_GELE) {
+                return ICE;
+            }
             for (int band = 0; band < SEA.length; band++) {
                 if (here.depth() <= SEA_DEPTHS[band]) {
                     return SEA[band];
@@ -81,6 +86,7 @@ public final class Chart {
             case SEL -> 0xEDE6D6;
             case TERRE_CUITE -> 0xB0603A;
             case SABLE_ROUGE -> 0xC8743A;
+            case MYCELIUM -> 0x8B6F86;
             case LAVE -> 0xF08A2C;
             case QUAI -> 0xB98B52;
             default -> switch (world.clime(here, x, z)) {
@@ -97,7 +103,16 @@ public final class Chart {
                 case LANDES -> 0x7F9A74;
                 case BAMBOUS -> 0x7DB043;
                 case SAVANE -> 0xA7A152;
+                case PLATEAU_DE_SAVANE, SAVANE_VENTEUSE -> 0xB5A862;
                 case MANGROVE -> 0x55703A;
+                case MARECAGE -> 0x5C6B45;
+                case MESA_BOISEE -> 0x9C7F43;
+                case VIEUX_BOULEAUX -> 0x6C9656;
+                case ALPAGE -> 0x83BB6D;
+                case VIEUX_PINS -> 0x486B48;
+                case COLLINES_VENTEUSES -> 0x8A9F86;
+                case PLAINE_ENNEIGEE, RIVAGE_ENNEIGE -> 0xE3EAEC;
+                case TAIGA_ENNEIGEE -> 0xB4C8C2;
                 default -> 0x7DA64F;
             };
         };

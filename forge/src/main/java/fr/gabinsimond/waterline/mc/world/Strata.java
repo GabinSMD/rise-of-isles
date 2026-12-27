@@ -67,6 +67,8 @@ final class Strata {
             case CENDRE -> depth < 4 ? pick(CINDER, x, z, 4) : null;
             case PODZOL -> depth == 0 ? pick(NEEDLES, x, z, 3)
                 : depth < 4 ? Blocks.DIRT.defaultBlockState() : null;
+            case MYCELIUM -> depth == 0 ? Blocks.MYCELIUM.defaultBlockState()
+                : depth < 4 ? Blocks.DIRT.defaultBlockState() : null;
             case SEL -> depth == 0 ? Blocks.CALCITE.defaultBlockState() : depth < 4
                 ? Blocks.SAND.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();
             case SABLE_ROUGE -> depth < 2 ? Blocks.RED_SAND.defaultBlockState() : null;
@@ -79,8 +81,8 @@ final class Strata {
             return DEEPSLATE;
         }
         if (y > Archipelago.SEA_LEVEL - 12 && here.isle() != null) {
-            IsleKind kind = here.isle().name().kind();
-            if (kind == IsleKind.DESERT) {
+            IsleKind kind = here.isle().kind();
+            if (here.isle().flora().baked()) {
                 return CLAY[Math.floorMod(y + (x + z) / 40, CLAY.length)].defaultBlockState();
             }
             if (kind == IsleKind.VOLCAN || kind == IsleKind.CALDEIRA) {

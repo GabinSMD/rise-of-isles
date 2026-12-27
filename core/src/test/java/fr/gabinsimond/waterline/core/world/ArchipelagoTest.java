@@ -7,13 +7,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
@@ -264,6 +268,94 @@ class ArchipelagoTest {
         }
     }
 
+    // ------------------------------------------------------------------ le large
+
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void wildIslesNeverShareTheirWaters(long seed) {
+        Archipelago world = world(seed);
+        for (int[] where : new int[][] {{0, 0}, {400_000, -90_000}}) {
+            List<Isle> wild = world.wildIsles(where[0], where[1], 9000);
+            assertTrue(wild.size() > 100, "un large semé d'îles : " + wild.size());
+            for (Isle isle : wild) {
+                assertTrue(isle.wild() && isle.port() != null);
+                assertTrue(Math.hypot(isle.x(), isle.z()) - isle.waters() > Archipelago.WORLD_RADIUS,
+                    "les mers à conquérir restent à part");
+                assertEquals(isle, world.watersAt(isle.port().x(), isle.port().z()).orElseThrow());
+                for (Isle other : wild) {
+                    assertTrue(other == isle
+                            || Archipelago.distance(isle, other) >= isle.waters() + other.waters(),
+                        isle + " et " + other);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theOrderOfDiscoveryChangesNothing() {
+        Archipelago there = new Archipelago(5);
+        Archipelago back = new Archipelago(5);
+        List<Terrain> going = new ArrayList<>();
+        List<Terrain> coming = new ArrayList<>();
+        for (int i = 0; i < 90; i++) {
+            going.add(there.at(8000 + 40 * i, -5000));
+            coming.add(back.at(8000 + 40 * (89 - i), -5000));
+        }
+        Collections.reverse(coming);
+        assertEquals(going, coming);
+        assertEquals(12, there.isles().size(), "les îles sauvages ne comptent pas pour la couronne");
+    }
+
+    /** Une carte Minecraft va jusqu'à trente millions de blocs : le relief y reste aussi fin. */
+    @Test
+    void theEndOfTheWorldIsStillSmooth() {
+        Archipelago world = new Archipelago(5);
+        Isle isle = world.wildIsles(20_000_000, -20_000_000, 3000).stream()
+            .filter(one -> one.kind() == IsleKind.PLAINE || one.kind() == IsleKind.COLLINES
+                || one.kind() == IsleKind.JUNGLE)
+            .findFirst().orElseThrow();
+        int steep = 0;
+        int land = 0;
+        for (int x = isle.x() - isle.radius(); x < isle.x() + isle.radius(); x += 3) {
+            Terrain here = world.at(x, isle.z());
+            if (here.height() > Archipelago.SEA_LEVEL) {
+                land++;
+                steep += Math.abs(world.at(x + 1, isle.z()).height() - here.height()) > 3 ? 1 : 0;
+            }
+        }
+        assertTrue(land > 40 && steep * 10 < land, steep + " marches sur " + land);
+    }
+
+    @Test
+    void everyClimateIsSomewhere() {
+        Set<Clime> seen = EnumSet.noneOf(Clime.class);
+        Archipelago world = world(2);
+        Set<List<Object>> known = new HashSet<>();
+        List<Isle> every = new ArrayList<>(world.isles());
+        every.addAll(world.wildIsles(0, 0, 14_000));
+        for (Isle isle : every) {
+            // Une île de chaque sorte suffit, et le test reste court.
+            if (!known.add(List.of(isle.flora(), isle.kind()))) {
+                continue;
+            }
+            for (int x = isle.x() - isle.reach(); x <= isle.x() + isle.reach(); x += 16) {
+                for (int z = isle.z() - isle.reach(); z <= isle.z() + isle.reach(); z += 16) {
+                    Terrain here = world.at(x, z);
+                    seen.add(world.clime(here, x, z));
+                    for (int y = -40; y < 60; y += 20) {
+                        Clime under = world.under(here, x, y, z);
+                        if (under != null) {
+                            seen.add(under);
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(EnumSet.noneOf(Clime.class), EnumSet.complementOf(EnumSet.copyOf(seen)));
+        assertEquals(EnumSet.allOf(Flora.class),
+            every.stream().map(Isle::flora).collect(Collectors.toCollection(() -> EnumSet.noneOf(Flora.class))));
+    }
+
     @Test
     void theSameSeedDrawsTheSameWorld() {
         Archipelago first = new Archipelago(2017);
@@ -342,11 +434,13 @@ class ArchipelagoTest {
         Archipelago world = world(3);
         int[] pixels = Chart.paint(world, 330);
         assertEquals(330 * 330, pixels.length);
-        Isle vigie = world.isle(IsleName.VIGIE);
-        int centre = pixels[(vigie.z() + Archipelago.WORLD_RADIUS) / 20 * 330
-            + (vigie.x() + Archipelago.WORLD_RADIUS) / 20];
-        assertTrue((centre >> 8 & 255) > (centre & 255), "Haute-Vigie n'est pas dessinée en vert");
-        assertTrue((pixels[0] & 255) > (pixels[0] >> 16 & 255), "le coin du monde n'est pas la mer");
+        Isle plain = world.isle(IsleName.GOELAND);
+        int centre = pixels[(plain.z() + Archipelago.WORLD_RADIUS) / 20 * 330
+            + (plain.x() + Archipelago.WORLD_RADIUS) / 20];
+        assertTrue((centre >> 8 & 255) > (centre & 255), "l'Île du Goéland n'est pas dessinée en vert");
+        // Au milieu du bord nord : les coins, eux, peuvent montrer une île sauvage.
+        int edge = pixels[165];
+        assertTrue((edge & 255) > (edge >> 16 & 255), "le bord des mers à conquérir n'est pas la mer");
 
         String json = Chart.json(world);
         for (IsleName name : IsleName.values()) {
