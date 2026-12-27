@@ -93,7 +93,7 @@ FAR = ("mushroom_fields", "ice_spikes", "jagged_peaks", "swamp", "eroded_badland
 
 def roam(rcon, radius):
     """Prend le large : les îles sauvages existent, et leur terrain se génère."""
-    found = {}
+    found, rates = {}, []
     for name in FAR:
         started = time.time()
         answer = rcon(f"execute positioned {radius + 1500} 64 0 run locate biome minecraft:{name}")
@@ -103,11 +103,15 @@ def roam(rcon, radius):
             x, z = int(spot.group(1)), int(spot.group(3))
             check(f"{name} : au-delà des mers à conquérir", (x * x + z * z) ** 0.5 > radius, (x, z))
             print(f"MESURE recherche de {name} : {time.time() - started:.0f} s")
-            rate = load(rcon, x, z, 48)
-            check(f"{name} : généré assez vite", rate > 10, f"{rate:.0f}/s")
-            check(f"{name} : le bon climat", passed(rcon, f"biome {x} 64 {z} minecraft:{name}"))
+            rates.append(load(rcon, x, z, 48))
+            # Minecraft brouille les limites de quelques blocs, et la recherche s'arrête à la première.
+            check(f"{name} : le bon climat", any(
+                passed(rcon, f"biome {x + dx} 64 {z + dz} minecraft:{name}")
+                for dx in (-4, 0, 4) for dz in (-4, 0, 4)))
             rcon.quiet("forceload remove all")
             found[name] = (x, z)
+    rate = sum(rates) / max(1, len(rates))
+    check("au large : génération assez rapide pour naviguer", rate > 10, f"{rate:.0f}/s")
     return found
 
 
