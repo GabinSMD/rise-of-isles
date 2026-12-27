@@ -658,8 +658,8 @@ def pumping(rcon, ship, sump_at):
 
 
 ISLES = {"le-croc": ("Le Croc", 503, 2), "la-faucille": ("La Faucille", 530, -60),
-         "sable-noir": ("Sable-Noir", 470, -90), "les-soeurs": ("Les Sœurs", 480, -40),
-         "cap-gris": ("Cap-Gris", 525, -115), "la-dent": ("La Dent", 466, 4)}
+         "sable-noir": ("Sable-Noir", 470, -90), "cap-gris": ("Cap-Gris", 525, -115),
+         "les-soeurs": ("Les Sœurs", 480, -40), "la-dent": ("La Dent", 466, 4)}
 
 
 def isles(rcon):
@@ -693,13 +693,17 @@ def isles(rcon):
         rcon(f"tp Essai {x}.5 120 {z - 1}.5 0 30")
         time.sleep(1)
         check(f"{name} est prise", "flotte" in sailor(rcon, "ile hisser"))
-    rcon("tp Essai 503.5 120 0.3 0 35")
-    time.sleep(1)
     check("sans caisse à bord, rien à livrer", "Aucune caisse" in sailor(rcon, "ile ravitailler"))
     x, y, z = sump(rcon(f"naval debug {ship}"))
     for i in range(10):
         rcon(f"setblock {x + i % 5} {y + 3} {z + i // 5} waterline:crate{{Marchandise:\"sucre\"}}")
-    check("huit caisses pour deux îles de trop", "8 caisse(s) livrée(s). Tout y est" in sailor(rcon, "ile ravitailler"))
+    check("cinq caisses pour la sixième île", "5 caisse(s) livrée(s). Tout y est" in sailor(rcon, "ile ravitailler"))
+    rcon("tp Essai 480.5 120 -40.5 0 30")
+    time.sleep(1)
+    check("quatre pour la cinquième, sur place", "4 caisse(s) livrée(s). Tout y est" in sailor(rcon, "ile ravitailler"))
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    time.sleep(1)
+    check("rien pour les quatre premières", "tout ce qu'il lui faut" in sailor(rcon, "ile ravitailler"))
     check("le meneur fait la loi", "proclamée" in sailor(rcon, "couronne loi Pas de voiles noires au nord"))
     sailor(rcon, "couronne")
     time.sleep(2)

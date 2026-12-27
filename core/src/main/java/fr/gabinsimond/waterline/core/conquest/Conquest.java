@@ -41,8 +41,14 @@ public final class Conquest {
      * @param since     depuis quand
      * @param collected jusqu'à quand la production a été touchée
      * @param truce     aucune attaque avant cette heure
+     * @param delivered caisses reçues cette semaine
      */
-    public record Hold(int crew, long since, long collected, long truce) {}
+    public record Hold(int crew, long since, long collected, long truce, int delivered) {
+
+        Hold with(long collected, long truce, int delivered) {
+            return new Hold(crew, since, collected, truce, delivered);
+        }
+    }
 
     /** Un nom gravé : le roi d'une saison finie. */
     public record Crown(int season, String crew, int isles) {}
@@ -52,7 +58,6 @@ public final class Conquest {
     private final Map<String, Isle> isles = new LinkedHashMap<>();
     private final Map<String, Hold> holds = new HashMap<>();
     private final Map<String, Siege> sieges = new HashMap<>();
-    private final Map<Integer, Integer> delivered = new HashMap<>();
     private final Map<Integer, Long> bountyPaid = new HashMap<>();
     private final List<Crown> crowns = new ArrayList<>();
     private final IntFunction<String> names;
@@ -190,7 +195,7 @@ public final class Conquest {
     }
 
     private void take(Isle isle, int crew, long now, long truce) {
-        holds.put(isle.id(), new Hold(crew, now, now, truce));
+        holds.put(isle.id(), new Hold(crew, now, now, truce, 0));
         sieges.remove(isle.id());
         if (seasonStart == 0) {
             seasonStart = now; // la saison commence avec la première île prise
@@ -290,7 +295,7 @@ public final class Conquest {
         if (progress >= rules.holdSeconds()) {
             win(isle, hold, siege, now, news);
         } else if (now >= siege.battleAt() + Duration.ofMinutes(rules.battleMinutes()).toMillis()) {
-            holds.put(isle.id(), new Hold(hold.crew(), hold.since(), hold.collected(), truce(now)));
+            holds.put(isle.id(), hold.with(hold.collected(), truce(now), hold.delivered()));
             lift(isle, news, isle.name() + " défendue par " + names.apply(hold.crew()) + ".",
                 hold.crew());
         } else {
@@ -325,14 +330,39 @@ public final class Conquest {
 
     // ------------------------------------------------------------------ entretien et production
 
-    /** Caisses que cet équipage doit encore livrer cette semaine. */
-    public int owed(int crew) {
-        int extra = Math.max(0, held(crew) - rules.freeIsles());
-        return Math.max(0, extra * rules.cratesPerIsle() - delivered.getOrDefault(crew, 0));
+    /** Les îles d'un équipage, de la plus anciennement tenue à la dernière prise. */
+    private List<String> holdings(int crew) {
+        return holds.entrySet().stream().filter(e -> e.getValue().crew() == crew)
+            .sorted(Comparator.<Map.Entry<String, Hold>>comparingLong(e -> e.getValue().since())
+                .thenComparing(Map.Entry::getKey))
+            .map(Map.Entry::getKey).toList();
     }
 
-    public void deliver(int crew, int crates) {
-        delivered.merge(crew, crates, Integer::sum);
+    /**
+     * Caisses que cette île attend encore cette semaine. Les premières tenues n'attendent rien ;
+     * chacune des suivantes coûte plus que la précédente, et se ravitaille sur place : dans une mer
+     * sans fin, c'est ce qui borne un empire.
+     */
+    public int owed(String isle) {
+        Hold hold = holds.get(isle);
+        return hold == null ? 0 : owed(holdings(hold.crew()), isle);
+    }
+
+    private int owed(List<String> holdings, String isle) {
+        int extra = holdings.indexOf(isle) - rules.freeIsles();
+        return extra < 0 ? 0 : Math.max(0, rules.cratesPerIsle() + extra * rules.cratesMore()
+            - holds.get(isle).delivered());
+    }
+
+    /** Le total que cet équipage doit encore livrer cette semaine. */
+    public int owed(int crew) {
+        List<String> holdings = holdings(crew);
+        return holdings.stream().mapToInt(isle -> owed(holdings, isle)).sum();
+    }
+
+    public void deliver(String isle, int crates) {
+        holds.computeIfPresent(isle,
+            (id, h) -> h.with(h.collected(), h.truce(), h.delivered() + crates));
     }
 
     /** Doublons à prendre au mât. Une île d'absents en garde quelques jours, pas davantage. */
@@ -349,27 +379,32 @@ public final class Conquest {
         int yield = yieldOf(isle, now);
         if (yield > 0) {
             Hold h = holds.get(isle);
-            holds.put(isle, new Hold(h.crew(), h.since(), now, h.truce()));
+            holds.put(isle, h.with(now, h.truce(), h.delivered()));
         }
         return yield;
     }
 
-    /** Fin de semaine : qui n'a pas tout livré perd sa dernière île prise, et une seule. */
+    /** Fin de semaine : toute île en plus qui n'a pas reçu son compte redevient libre. */
     private void unpaid(List<News> news) {
         for (Rank rank : ranking()) {
-            if (owed(rank.crew()) == 0) {
+            List<String> holdings = holdings(rank.crew());
+            List<String> lost = holdings.stream().filter(id -> owed(holdings, id) > 0).toList();
+            if (lost.isEmpty()) {
                 continue;
             }
-            holds.entrySet().stream().filter(e -> e.getValue().crew() == rank.crew())
-                .max(Comparator.comparingLong(e -> e.getValue().since())).map(Map.Entry::getKey)
-                .ifPresent(id -> {
-                    holds.remove(id);
-                    sieges.remove(id);
-                    news.add(new News(Kind.ILE_PERDUE, title(id) + ", mal ravitaillée, "
-                        + "perdue par " + names.apply(rank.crew()) + ".", rank.crew()));
-                });
+            // Une seule nouvelle, même pour vingt îles : personne ne lirait vingt lignes.
+            String which = lost.size() == 1 ? title(lost.get(0)) + ", mal ravitaillée, perdue"
+                : lost.size() <= 4 ? String.join(", ", lost.stream().map(this::title).toList())
+                    + ", mal ravitaillées, perdues"
+                : lost.size() + " îles mal ravitaillées, perdues";
+            lost.forEach(id -> {
+                holds.remove(id);
+                sieges.remove(id);
+            });
+            news.add(new News(Kind.ILE_PERDUE, which + " par " + names.apply(rank.crew()) + ".",
+                rank.crew()));
         }
-        delivered.clear();
+        holds.replaceAll((id, h) -> h.with(h.collected(), h.truce(), 0));
     }
 
     /**
@@ -430,7 +465,6 @@ public final class Conquest {
         week = 0;
         holds.clear();
         sieges.clear();
-        delivered.clear();
         bountyPaid.clear();
         law = "";
         lawWeek = -1;
@@ -472,19 +506,18 @@ public final class Conquest {
 
     /** Tout l'état, pour l'écrire et le relire. Les îles et les règles n'en font pas partie. */
     public record Memory(Map<String, Hold> holds, Map<String, Siege> sieges,
-                         Map<Integer, Integer> delivered, Map<Integer, Long> bountyPaid,
+                         Map<Integer, Long> bountyPaid,
                          List<Crown> crowns, int season, long seasonStart, int week,
                          String law, int lawWeek) {}
 
     public Memory remember() {
-        return new Memory(Map.copyOf(holds), Map.copyOf(sieges), Map.copyOf(delivered),
+        return new Memory(Map.copyOf(holds), Map.copyOf(sieges),
             Map.copyOf(bountyPaid), List.copyOf(crowns), season, seasonStart, week, law, lawWeek);
     }
 
     public void restore(Memory memory) {
         holds.putAll(memory.holds());
         sieges.putAll(memory.sieges());
-        delivered.putAll(memory.delivered());
         bountyPaid.putAll(memory.bountyPaid());
         crowns.addAll(memory.crowns());
         season = Math.max(1, memory.season());
