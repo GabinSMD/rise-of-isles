@@ -103,7 +103,9 @@ def roam(rcon, radius):
             x, z = int(spot.group(1)), int(spot.group(3))
             check(f"{name} : au-delà des mers à conquérir", (x * x + z * z) ** 0.5 > radius, (x, z))
             print(f"MESURE recherche de {name} : {time.time() - started:.0f} s")
-            rates.append(load(rcon, x, z, 48))
+            # Le premier carré prépare aussi ses abords : le suivant dit ce que vit un navire qui avance.
+            load(rcon, x, z, 48)
+            rates.append(load(rcon, x + 112, z, 48))
             # Minecraft brouille les limites de quelques blocs, et la recherche s'arrête à la première.
             check(f"{name} : le bon climat", any(
                 passed(rcon, f"biome {x + dx} 64 {z + dz} minecraft:{name}")
