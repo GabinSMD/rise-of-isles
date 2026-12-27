@@ -61,8 +61,8 @@ public class PumpBlock extends Block {
             return InteractionResult.CONSUME;
         }
         level.playSound(null, pos, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 0.4f, 0.7f);
-        player.displayClientMessage(Component.literal(left < 0.05 ? "La cale est sèche."
-            : String.format(java.util.Locale.FRENCH, "Encore %.1f m³ d'eau dans la cale.", left)),
+        player.displayClientMessage(Component.literal(left < 0.05 ? "La cale sous cette pompe est sèche."
+            : String.format(java.util.Locale.FRENCH, "Encore %.1f m³ d'eau dans cette cale.", left)),
             true);
         return InteractionResult.CONSUME;
     }
