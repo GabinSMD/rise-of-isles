@@ -13,11 +13,11 @@ public final class Chart {
 
     private Chart() {}
 
-    /** Côté des mers à conquérir, en blocs. Le large continue sans fin, et la carte ne le montre pas. */
+    /** Côté de la carte, en blocs. La mer continue sans fin au-delà. */
     public static final int SPAN = 2 * Archipelago.WORLD_RADIUS;
 
     /**
-     * Dessine les mers à conquérir, le nord en haut.
+     * Dessine les mers autour des premiers ports, le nord en haut.
      *
      * @param size côté de l'image, en pixels
      * @return les pixels 0xRRGGBB, ligne par ligne
@@ -140,11 +140,11 @@ public final class Chart {
         for (Isle isle : world.isles()) {
             PortSite port = isle.port();
             out.append(separator).append(String.format(Locale.ROOT,
-                "    { \"id\": \"%s\", \"nom\": \"%s\", \"rang\": \"%s\", \"visage\": \"%s\", "
+                "    { \"id\": \"%s\", \"nom\": \"%s\", \"visage\": \"%s\", \"climat\": \"%s\", "
                     + "\"x\": %d, \"z\": %d, \"rayon\": %d, \"eaux\": %d, "
                     + "\"port\": { \"x\": %d, \"y\": %d, \"z\": %d } }",
-                isle.name().id(), isle.name().title(), lower(isle.name().rank()),
-                lower(isle.name().kind()), isle.x(), isle.z(), isle.radius(), isle.waters(),
+                isle.id(), isle.title(), lower(isle.kind()), lower(isle.flora().zone()),
+                isle.x(), isle.z(), isle.radius(), isle.waters(),
                 port.x(), PortSite.Y, port.z()));
             separator = ",\n";
         }

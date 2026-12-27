@@ -80,7 +80,7 @@ public final class ChartPrinter {
         g.setFont(title.deriveFont(34f));
         FontMetrics metrics = g.getFontMetrics();
         for (Isle isle : world.isles()) {
-            String name = isle.name().title();
+            String name = isle.title();
             int width = metrics.stringWidth(name) + 24;
             int left = Math.max(8, Math.min(SIZE - width - 8, pixel(isle.x()) - width / 2));
             int top = Math.min(SIZE - 56, pixel(isle.z() + isle.radius() * 1.25));

@@ -1,32 +1,23 @@
 package fr.gabinsimond.waterline.core.world;
 
 /**
- * Une île placée dans l'archipel.
+ * Une île de l'archipel. Toutes sont à prendre.
  *
- * @param name   laquelle des douze îles à conquérir, ou {@code null} pour une île sauvage
- * @param title  son nom affiché
+ * @param id     tiré de sa case, le même pour toujours : minuscules, chiffres et tirets
+ * @param title  son nom affiché ; aucune autre ne le porte
  * @param kind   son relief
  * @param flora  sa végétation
  * @param salt   ce qui la distingue des autres dans les tirages
  * @param x      son centre
  * @param z      son centre
  * @param radius son rayon moyen, en blocs
- * @param port   où fonder son port ; sur une île sauvage, une crique où jeter l'ancre
+ * @param port   où accoster, où fonder un port, et où se dresse son mât
  */
-public record Isle(IsleName name, String title, IsleKind kind, Flora flora, int salt,
+public record Isle(String id, String title, IsleKind kind, Flora flora, int salt,
                    int x, int z, int radius, PortSite port) {
 
-    static Isle named(IsleName name, int x, int z, int radius) {
-        return new Isle(name, name.title(), name.kind(), name.flora(), name.ordinal(), x, z, radius, null);
-    }
-
     Isle with(PortSite port) {
-        return new Isle(name, title, kind, flora, salt, x, z, radius, port);
-    }
-
-    /** Vrai pour une île du large : ni mât, ni port, ni points pour la couronne. */
-    public boolean wild() {
-        return name == null;
+        return new Isle(id, title, kind, flora, salt, x, z, radius, port);
     }
 
     /** Aucune terre de l'île ne dépasse ce rayon. */

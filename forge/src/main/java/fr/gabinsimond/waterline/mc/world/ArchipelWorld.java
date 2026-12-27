@@ -5,30 +5,34 @@ import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.ChartPrinter;
 import fr.gabinsimond.waterline.core.world.Isle;
-import fr.gabinsimond.waterline.core.world.IsleName;
 import fr.gabinsimond.waterline.core.world.PortSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -65,14 +69,14 @@ public final class ArchipelWorld {
     }
 
     /**
-     * Les douze îles à conquérir, toujours dans le même ordre ; aucune dans un monde d'un autre type.
-     * Les îles sauvages du large n'y sont pas.
+     * Les îles que montre la carte ; aucune dans un monde d'un autre type. Celles qu'on peut prendre
+     * sont dans {@link IsleLedger}, qui les apprend une à une.
      */
     public static List<Isle> isles(MinecraftServer server) {
         return of(server).map(Archipelago::isles).orElse(List.of());
     }
 
-    /** L'île dont ce point occupe les terres ou les eaux, sauvage ou non : voir {@link Isle#wild()}. */
+    /** L'île dont ce point occupe les terres ou les eaux. */
     public static Optional<Isle> isleAt(ServerLevel level, double x, double z) {
         return level.dimension() == Level.OVERWORLD
             ? of(level.getServer()).flatMap(world -> world.watersAt(x, z)) : Optional.empty();
@@ -87,7 +91,7 @@ public final class ArchipelWorld {
             return;
         }
         of(level.getServer()).ifPresent(world -> {
-            PortSite port = world.isle(IsleName.BRAISE).port();
+            PortSite port = world.isle(Harbour.BRAISE).port();
             Direction sea = Direction.fromDelta(port.seaX(), 0, port.seaZ());
             event.getSettings().setSpawn(new BlockPos(port.x(), PortSite.Y, port.z())
                 .relative(sea.getOpposite(), 8), sea.toYRot());
@@ -102,9 +106,11 @@ public final class ArchipelWorld {
     public static void onStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
         of(server).ifPresent(world -> {
-            found(server, Harbour.BRAISE, world.isle(IsleName.BRAISE).port());
-            found(server, Harbour.GALET, world.isle(IsleName.GALET).port());
-            world.isles().forEach(isle -> raise(server, isle));
+            for (Harbour harbour : Harbour.values()) {
+                Isle isle = world.isle(harbour);
+                found(server, harbour, isle.port());
+                raise(server, isle);
+            }
             Path folder = folder(server);
             if (Files.notExists(folder.resolve("iles.json"))) {
                 Util.ioPool().execute(() -> print(world, folder));
@@ -123,19 +129,40 @@ public final class ArchipelWorld {
         Waterline.LOGGER.info("archipel : {}", Ports.found(level, harbour, board, sea).message());
     }
 
-    /** Dresse le mât d'une île à prendre. Les deux ports restent à tout le monde. */
-    private static void raise(MinecraftServer server, Isle isle) {
-        IsleName name = isle.name();
-        if (name == IsleName.BRAISE || name == IsleName.GALET
-                || IsleLedger.of(server).mastOf(name.id()).isPresent()) {
+    /** Une île se découvre en approchant : son mât se dresse, et la conquête apprend qu'elle existe. */
+    @SubscribeEvent
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)
+                || player.tickCount % 40 != 0) {
             return;
         }
+        ServerLevel level = player.serverLevel();
+        isleAt(level, player.getX(), player.getZ())
+            // On n'attend pas qu'un terrain lointain se génère : le mât viendra quand il sera en vue.
+            .filter(isle -> level.isLoaded(mast(isle)) && raise(level.getServer(), isle))
+            .ifPresent(isle -> player.sendSystemMessage(Component.literal(
+                "Terre ! Vous découvrez " + isle.title() + ".").withStyle(ChatFormatting.GOLD)));
+    }
+
+    private static BlockPos mast(Isle isle) {
+        return new BlockPos(isle.port().flagX(), PortSite.Y, isle.port().flagZ());
+    }
+
+    /**
+     * Dresse le mât d'une île. Sur celles des deux ports aussi : l'île se prend, son port reste à tous.
+     *
+     * @return faux si le mât y était déjà
+     */
+    private static boolean raise(MinecraftServer server, Isle isle) {
+        if (IsleLedger.of(server).mastOf(isle.id()).isPresent()) {
+            return false;
+        }
         ServerLevel level = server.overworld();
-        BlockPos mast = new BlockPos(isle.port().flagX(), PortSite.Y, isle.port().flagZ());
-        clear(level, mast);
-        Waterline.LOGGER.info("archipel : {}", Isles.found(level,
-            new fr.gabinsimond.waterline.core.conquest.Isle(name.id(), name.title(), isle.x(), isle.z(),
-                isle.waters()), mast).message());
+        clear(level, mast(isle));
+        Outcome raised = Isles.found(level, new fr.gabinsimond.waterline.core.conquest.Isle(isle.id(),
+            isle.title(), isle.x(), isle.z(), isle.waters()), mast(isle));
+        Waterline.LOGGER.info("archipel : {}", raised.message());
+        return raised.done();
     }
 
     /** Une fleur ou un cactus à la place du tableau ou du mât ferait refuser l'endroit. */

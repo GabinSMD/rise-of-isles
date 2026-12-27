@@ -53,15 +53,13 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 ### Le monde Rise of Isles
 
 À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
-Douze îles nommées, de 350 à 1 000 blocs de large, chacune avec son relief et sa végétation (volcan,
-montagne enneigée, plaine fleurie, désert, mangrove, atoll…), de quoi bâtir et une anse où accoster.
-Port-Braise et Fort-Galet y sont déjà fondés, à quelques minutes de voile l'un de l'autre.
-Les dix autres îles sont à prendre : leur mât attend au-dessus du port. Ni Nether ni
-End : les distances comptent.
+Une mer sans fin, une île toutes les deux à cinq minutes de voile, de 270 à 1 000 blocs de large. Chacune
+a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
+désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
+1.20.1 y sont. **Toutes les îles sont à prendre** : leur mât se dresse quand on approche.
 
-Autour, le large est **sans fin** : une île sauvage tous les 1 300 blocs environ, tirée au hasard, du
-désert à la banquise. Tous les biomes de surface de Minecraft 1.20.1 y sont. Ces îles sont libres et ne
-comptent pas pour la couronne.
+Port-Braise et Fort-Galet sont déjà fondés sur deux îles voisines, et restent à tout le monde. Ni Nether ni
+End : les distances comptent.
 
 Sur un serveur : `level-type=waterline\:archipel` dans
 `server.properties`, avant le premier démarrage.
@@ -225,7 +223,7 @@ horizontalité, et la navigation à la voile.
 | **4 — Navigation** | 🚧 11 tâches sur 12. Voilure, barre, gouvernail, ancre. **Essai en jeu à faire**, avec `/naval testhull rigged` |
 | **5 — Artillerie** | 🚧 cœur pur : 69 tests. Pièce, cycle, pointage, balistique, pénétration. **En jeu** : canon, pompe et naufrage, essayés par un vrai client. Un seul calibre |
 | 6 — contre-jeu | à venir |
-| **Archipel** | 🚧 type de monde sans fin, douze îles nommées, îles sauvages, carte. Vérifié sur un vrai serveur, essai par un joueur à faire |
+| **Archipel** | 🚧 type de monde sans fin, noms et climats, carte. Vérifié sur un vrai serveur, essai par un joueur à faire |
 | **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
 | **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
@@ -267,7 +265,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.8.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.9.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -275,7 +273,7 @@ ne le ralentit pas. Avec `--joueur`, comme la CI à chaque PR, un vrai client re
 lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit être libre.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
-chenaux, carte, îles sauvages et temps de génération.
+mâts, chenaux, carte et temps de génération.
 
 ### Ouvrir la fenêtre du launcher
 

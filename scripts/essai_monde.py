@@ -2,12 +2,12 @@
 """Essai du monde Rise of Isles sur un vrai serveur Forge.
 
 Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur y trouverait : les deux
-ports fondés, douze îles à leur place, un chenal devant chaque quai, la carte rangée avec la
-sauvegarde, et au large des îles sauvages de tous les climats. Mesure aussi le temps de génération.
+ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
+sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.8.0.jar [dossier] [--joueur]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.9.0.jar [dossier] [--joueur]
 
-Avec --joueur, un vrai client visite les îles et des captures sont posées dans le dossier.
+Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 """
 import json, os, re, signal, subprocess, sys, time
 
@@ -34,18 +34,17 @@ def load(rcon, x, z, reach):
     return (2 * reach // 16 + 1) ** 2 / (time.time() - started)
 
 
-def look(rcon, isles, masts):
+def look(rcon, isles, homes):
     rates = []
     for isle in isles:
         port = isle["port"]
         rates.append(load(rcon, port["x"], port["z"], 48))
         x, y, z = port["x"], port["y"], port["z"]
-        founded = isle["id"] in ("braise", "galet")
+        founded = isle["id"] in homes
         check(f"{isle['nom']} : {'un tableau' if founded else 'pas de tableau'}",
               passed(rcon, f"block {x} {y} {z} waterline:port_board") == founded)
-        if not founded:
-            check(f"{isle['nom']} : un mât libre", isle["nom"] in masts and passed(
-                rcon, f"block {masts[isle['nom']]} waterline:flag_mast[flag=none]"))
+        if founded:
+            check(f"{isle['nom']} : un mât libre", free(rcon, masts()[isle["nom"]]))
         # Le quai est ferme, et rien n'a poussé à hauteur d'homme devant le tableau.
         check(f"{isle['nom']} : sol du port", not passed(rcon, f"block {x} {y - 1} {z} minecraft:air")
               and not passed(rcon, f"block {x} {y - 1} {z} minecraft:water"))
@@ -57,7 +56,17 @@ def look(rcon, isles, masts):
     rate = sum(rates) / len(rates)
     print(f"MESURE génération : {rate:.0f} tronçons par seconde en moyenne, {min(rates):.0f} au pire")
     check("génération assez rapide pour naviguer", rate > 10, f"{rate:.0f}/s")
-    return {isle["id"]: isle for isle in isles}
+
+
+def masts():
+    """Les mâts dressés jusqu'ici : nom de l'île, place."""
+    log = (HOME / "console.log").read_text(errors="replace")
+    return {name: at.replace(",", "") for name, at in re.findall(
+        r"archipel : (.+) est à prendre : mât en (-?\d+, -?\d+, -?\d+)", log)}
+
+
+def free(rcon, mast):
+    return passed(rcon, f"block {mast} waterline:flag_mast[flag=none]")
 
 
 def trial(rcon):
@@ -70,29 +79,29 @@ def trial(rcon):
     chart = json.loads((folder / "iles.json").read_text())
     check("la graine du monde est celle de la carte", chart["graine"] == re.search(
         r"\[(-?\d+)\]", rcon("seed")).group(1))
-    check("douze îles", len(chart["iles"]) == 12)
+    check("au moins douze îles sur la carte", len(chart["iles"]) >= 12, len(chart["iles"]))
+    check("chaque île a son nom", len({isle["nom"] for isle in chart["iles"]}) == len(chart["iles"]))
     log = (HOME / "console.log").read_text(errors="replace")
     check("deux ports fondés", len(re.findall(r"archipel : (Port-Braise|Fort-Galet) fondé", log)) == 2)
-    masts = {name: at.replace(",", "") for name, at in re.findall(
-        r"archipel : (.+) est à prendre : mât en (-?\d+, -?\d+, -?\d+)", log)}
-    check("dix îles à prendre", len(masts) == 10, sorted(masts))
-    isles = look(rcon, chart["iles"], masts)
-    braise = isles["braise"]["port"]
-    check("on arrive à Port-Braise", passed(
-        rcon, f"block {braise['x']} {braise['y']} {braise['z']} waterline:port_board"))
+    # Les plus proches du départ : les autres sont faites pareil, et l'essai reste court.
+    isles = chart["iles"][:12]
+    raised = masts()
+    homes = {isle["id"]: isle for isle in isles if isle["nom"] in raised}
+    check("les îles des deux ports sont à prendre aussi", len(raised) == 2 and len(homes) == 2, raised)
+    look(rcon, isles, homes)
     wild = roam(rcon, chart["rayon"])
     if PLAYER:
-        visit(rcon, isles)
+        visit(rcon, isles, homes)
         for name, (x, z) in wild.items():
             photograph(rcon, name, x, z, -60, 60, 125)
 
 
-# Un climat par sorte d'île sauvage qu'on ne trouve pas dans les mers à conquérir.
+# Des climats de partout, des glaces aux terres rouges.
 FAR = ("mushroom_fields", "ice_spikes", "jagged_peaks", "swamp", "eroded_badlands", "meadow", "frozen_ocean")
 
 
 def roam(rcon, radius):
-    """Prend le large : les îles sauvages existent, et leur terrain se génère."""
+    """Prend le large : les îles continuent, et leur terrain se génère."""
     found, rates = {}, []
     for name in FAR:
         started = time.time()
@@ -101,7 +110,6 @@ def roam(rcon, radius):
         check(f"au large : {name}", bool(spot), answer)
         if spot:
             x, z = int(spot.group(1)), int(spot.group(3))
-            check(f"{name} : au-delà des mers à conquérir", (x * x + z * z) ** 0.5 > radius, (x, z))
             print(f"MESURE recherche de {name} : {time.time() - started:.0f} s")
             # Le premier carré prépare aussi ses abords : le suivant dit ce que vit un navire qui avance.
             load(rcon, x, z, 48)
@@ -123,15 +131,15 @@ def photograph(rcon, name, x, z, dx, dz, y):
     essai.picture(f"monde-{name}")
 
 
-def visit(rcon, isles):
+def visit(rcon, isles, homes):
     here = rcon("data get entity Essai Pos")
     at = [float(v) for v in re.findall(r"(-?[\d.]+)d", here)]
-    port = isles["braise"]["port"]
-    check("le joueur apparaît sur le quai", abs(at[0] - port["x"]) < 30 and abs(at[2] - port["z"]) < 30, here)
+    check("le joueur apparaît sur un quai", any(
+        abs(at[0] - isle["port"]["x"]) < 30 and abs(at[2] - isle["port"]["z"]) < 30 for isle in homes.values()), here)
     essai.picture("monde-0-arrivee")
     rcon("gamemode spectator Essai")
     subprocess.run(["xdotool", "key", "F1"], check=False)
-    for isle in isles.values():
+    for isle in isles:
         # Du large, un peu de côté : le port, puis les terres derrière lui.
         port = isle["port"]
         dx, dz = port["x"] - isle["x"], port["z"] - isle["z"]
@@ -141,6 +149,8 @@ def visit(rcon, isles):
         rcon.quiet(f"tp Essai {x:.0f} 118 {z:.0f} facing {port['x'] - 60 * ux:.0f} 66 {port['z'] - 60 * uz:.0f}")
         time.sleep(int(os.environ.get("POSE", "12")))
         essai.picture(f"monde-{isle['id']}")
+        check(f"{isle['nom']} : son mât se dresse quand on arrive",
+              isle["nom"] in masts() and free(rcon, masts()[isle["nom"]]))
 
 
 def main():
