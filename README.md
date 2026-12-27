@@ -124,7 +124,7 @@ travers, et vous donne de quoi tirer.
 
 1. Clic droit sur la pièce avec une à trois **gargousses** (plus loin, plus fort), puis un **boulet**.
 2. Clic droit **main vide** : on s'assoit derrière. La vue suit le roulis du pont.
-3. **Clic gauche** : feu. On ne pointe que de 15° de chaque côté, de −5° à +20°.
+3. **Clic gauche** : feu. On ne pointe que de 15° de chaque côté, de 20° vers le bas comme vers le haut : de près, visez la flottaison.
 4. Clic droit main vide pour nettoyer, puis on recharge sans se lever. Onze secondes entre deux coups.
 
 - Un boulet ne casse que des **navires**. Les îles, les quais et les navires à quai ne craignent rien,

@@ -11,8 +11,11 @@ package fr.gabinsimond.waterline.core.gunnery;
  */
 public record Aim(double elevation, double azimuth) {
 
-    /** Spec §6.2 : site de −5° à +20°. */
-    public static final double MIN_ELEVATION = Math.toRadians(-5);
+    /**
+     * Site de −20° à +20°. La spec §6.2 s'arrêtait à −5° : à moins de vingt blocs, aucun coup
+     * n'atteignait alors la flottaison, et vider ses soutes ne coulait personne.
+     */
+    public static final double MIN_ELEVATION = Math.toRadians(-20);
     public static final double MAX_ELEVATION = Math.toRadians(20);
 
     /** Spec §6.2 : azimut de ±15°. */

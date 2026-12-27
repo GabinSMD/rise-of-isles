@@ -425,7 +425,7 @@ l'éclatement. Le rythme est volontairement lent : c'est celui d'un équipage.
 ### 6.2 Pointage
 
 Clic droit sur la culasse : le joueur devient servant. Caméra derrière la pièce, souris en
-site (−5° à +20°) et en azimut (±15°, borné par le sabord).
+site (−20° à +20°) et en azimut (±15°, borné par le sabord).
 
 **Le pointage est relatif au navire.** Le roulis promène la ligne de visée de haut en bas :
 tirer trop tôt envoie le boulet au ciel, trop tard le fait plonger. Il faut **tirer au bon
