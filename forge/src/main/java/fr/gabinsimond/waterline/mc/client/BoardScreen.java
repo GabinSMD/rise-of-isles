@@ -115,9 +115,9 @@ public final class BoardScreen extends Screen {
         }
         List<FormattedCharSequence> footer =
             font.split(Component.literal(view.footer()), 196);
-        for (int i = 0; i < Math.min(2, footer.size()); i++) {
-            graphics.drawString(font, footer.get(i), left + 15,
-                top + (footer.size() > 1 ? 174 : 179) + i * 10, CREAM);
+        int lines = Math.min(3, footer.size());
+        for (int i = 0; i < lines; i++) {
+            graphics.drawString(font, footer.get(i), left + 15, top + 183 - lines * 5 + i * 9, CREAM);
         }
         super.render(graphics, mouseX, mouseY, partial);
     }

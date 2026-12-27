@@ -1,7 +1,6 @@
 package fr.gabinsimond.waterline.mc.block;
 
-import fr.gabinsimond.waterline.core.Propulsion;
-import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import fr.gabinsimond.waterline.mc.rig.Helmsman;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -24,9 +23,6 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  */
 public class RudderBlock extends Block {
 
-    private static final int NOTCHES = 5;
-    private static final double STEP = Propulsion.MAX_RUDDER_ANGLE / NOTCHES;
-
     public RudderBlock(Properties properties) {
         super(properties);
     }
@@ -44,14 +40,8 @@ public class RudderBlock extends Block {
             return InteractionResult.CONSUME;
         }
 
-        RigAttachment rigging = ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new);
-        double next = rigging.getRudderAngle() + (player.isShiftKeyDown() ? -STEP : STEP);
-        rigging.setRudderAngle(next);
-
-        double degrees = Math.toDegrees(rigging.getRudderAngle());
-        String side = degrees > 0.5 ? "tribord" : degrees < -0.5 ? "bâbord" : "au milieu";
         player.displayClientMessage(Component.literal(
-            String.format("Barre %s — %.0f°", side, Math.abs(degrees))), true);
+            Helmsman.turn(ship, !player.isShiftKeyDown())), true);
         return InteractionResult.CONSUME;
     }
 }

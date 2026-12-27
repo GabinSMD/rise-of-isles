@@ -13,7 +13,8 @@ seulement que le mod se charge et qu'un navire endormi ne ralentit pas le serveu
 posées dans le dossier.
 
 Avec --ports, seul l'essai des ports, des contrats et de la capitainerie est déroulé ; avec --canons, seul celui des
-canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la couronne.
+canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la couronne. Avec --barre, seul
+celui de la barre.
 Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages. Hors de l'essai
 automatique, car deux clients demandent une bonne machine.
 
@@ -26,6 +27,7 @@ PLAYER = "--joueur" in sys.argv
 PORTS_ONLY = "--ports" in sys.argv
 GUNS_ONLY = "--canons" in sys.argv
 ISLES_ONLY = "--iles" in sys.argv
+HELM_ONLY = "--barre" in sys.argv
 BATTLE = "--bataille" in sys.argv
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 JAR = pathlib.Path(ARGS[0]).resolve()
@@ -255,6 +257,43 @@ def steering(rcon):
     picture("5-en-virage")
     refused = rcon(f"naval disassemble {ship}")
     print(f"MESURE désassemblage en virage : {refused}")
+    rcon(f"naval scuttle {ship}")
+
+
+def helm(rcon):
+    """La vraie façon de barrer : assis derrière la roue, avec les touches gauche et droite."""
+    ship = launch(rcon, 200, 0)
+    # Debout sur le pont, juste derrière la roue.
+    keel = number(r"coque monde y ([\d.,]+)", rcon(f"naval debug {ship}"))
+    rcon(f"tp Essai 200.5 {keel + 4.1:.1f} -5.4 180 45")
+    time.sleep(3)
+    picture("6-roue")
+    click()
+    time.sleep(2)
+    check("un clic assoit derrière la barre",
+          "has the following" in rcon("data get entity Essai RootVehicle"))
+    picture("6-a-la-barre")
+
+    def rudder():
+        found = re.search(r"· barre (\d+° \w+)", rcon(f"naval debug {ship}"))
+        return found.group(1) if found else "au milieu"
+
+    # Le temps d'une vraie pression : plus brève qu'une image, le client ne la verrait pas.
+    subprocess.run(["xdotool", "keydown", "d", "sleep", "0.12", "keyup", "d"], check=False)
+    time.sleep(1)
+    check("une pression donne un cran à tribord", rudder() == "9° tribord", rudder())
+    subprocess.run(["xdotool", "keydown", "a"], check=False)
+    time.sleep(3)
+    subprocess.run(["xdotool", "keyup", "a"], check=False)
+    check("la touche gardée va jusqu'au bout, à bâbord", rudder() == "45° bâbord", rudder())
+    time.sleep(1)
+    check("la barre reste où on la laisse", rudder() == "45° bâbord", rudder())
+    hoist(rcon, rcon(f"naval debug {ship}"))
+    time.sleep(12)
+    turning = rcon(f"naval debug {ship}")
+    check("le navire vire sur bâbord", "sur bâbord" in turning, speed(turning))
+    picture("6-vire-a-la-barre")
+    rcon("ride Essai dismount")
     rcon(f"naval scuttle {ship}")
 
 
@@ -732,7 +771,7 @@ def trial(rcon):
     if BATTLE:
         battle(rcon)
         return
-    chosen = PORTS_ONLY or GUNS_ONLY or ISLES_ONLY
+    chosen = PORTS_ONLY or GUNS_ONLY or ISLES_ONLY or HELM_ONLY
     if PORTS_ONLY or not chosen:
         ports(rcon)
         harbour(rcon)
@@ -740,6 +779,8 @@ def trial(rcon):
         gunnery(rcon)
     if ISLES_ONLY or not chosen:
         isles(rcon)
+    if PLAYER and (HELM_ONLY or not chosen):
+        helm(rcon)
     if chosen:
         return
     flotation(rcon)

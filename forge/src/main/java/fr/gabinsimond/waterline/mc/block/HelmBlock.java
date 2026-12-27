@@ -2,12 +2,14 @@ package fr.gabinsimond.waterline.mc.block;
 
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.rig.HelmAssembler;
+import fr.gabinsimond.waterline.mc.rig.Helmsman;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -23,7 +25,7 @@ import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.assembly.ShipAssembler;
 
-/** La barre : elle fait naître le navire, et elle le rend au monde. */
+/** La barre : elle fait naître le navire, elle le mène, et elle le rend au monde. */
 public class HelmBlock extends HorizontalDirectionalBlock {
 
     public HelmBlock(Properties properties) {
@@ -63,9 +65,7 @@ public class HelmBlock extends HorizontalDirectionalBlock {
                     .filter(master -> ledger.roster().together(master, player.getUUID()))
                     .isPresent();
                 ledger.take(existing.getId(), player.getUUID());
-                player.displayClientMessage(Component.literal(mine
-                    ? "Navire " + existing.getId() + " : accroupi + clic droit pour désassembler"
-                    : "Ce navire est à vous."), true);
+                Helmsman.sit((ServerPlayer) player, pos, !mine);
                 return InteractionResult.CONSUME;
             }
             String refusal = HelmAssembler.disassemble(server, existing).orElse(null);

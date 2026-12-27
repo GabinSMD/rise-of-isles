@@ -53,7 +53,7 @@ public final class WaterlineBlocks {
     public static final RegistryObject<Block> SAIL =
         register("sail", () -> new SailBlock(cloth()));
     public static final RegistryObject<Block> HELM =
-        register("helm", () -> new HelmBlock(wood()));
+        register("helm", () -> new HelmBlock(wood().noOcclusion()));
     public static final RegistryObject<Block> RUDDER =
         register("rudder", () -> new RudderBlock(wood()));
     public static final RegistryObject<Block> ANCHOR =

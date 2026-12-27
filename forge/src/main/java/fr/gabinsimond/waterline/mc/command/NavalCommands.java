@@ -40,6 +40,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -550,7 +551,9 @@ public final class NavalCommands {
             case YARD -> WaterlineBlocks.YARD.get().defaultBlockState()
                 .setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
             case SAIL -> WaterlineBlocks.SAIL.get().defaultBlockState();
-            case HELM -> WaterlineBlocks.HELM.get().defaultBlockState();
+            // La roue du côté du timonier, qui se tient à l'arrière.
+            case HELM -> WaterlineBlocks.HELM.get().defaultBlockState()
+                .setValue(HorizontalDirectionalBlock.FACING, Direction.SOUTH);
             case RUDDER -> WaterlineBlocks.RUDDER.get().defaultBlockState();
             case ANCHOR -> WaterlineBlocks.ANCHOR.get().defaultBlockState();
         };
