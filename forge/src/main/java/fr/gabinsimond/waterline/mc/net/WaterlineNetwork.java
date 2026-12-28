@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.client.BoardScreen;
 import fr.gabinsimond.waterline.mc.client.CounterScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
+import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import java.util.Optional;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -88,6 +89,27 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(7, LinkPass.class,
+            (pass, buf) -> buf.writeUtf(pass.secret(), LinkPass.MAX),
+            buf -> new LinkPass(buf.readUtf(LinkPass.MAX)),
+            (pass, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        HarbourLink.present(player, pass.secret());
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    /** Le laissez-passer que le launcher a laissé au jeu, pour relier ce joueur à son compte Discord. */
+    private record LinkPass(String secret) {
+        static final int MAX = 128;
+    }
+
+    public static void present(String secret) {
+        CHANNEL.sendToServer(new LinkPass(secret));
     }
 
     public static void show(ServerPlayer player, CrownView view) {

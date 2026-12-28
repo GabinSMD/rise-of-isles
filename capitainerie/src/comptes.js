@@ -1,6 +1,6 @@
-import { COOKIES, fermer, session } from './connexion.js';
-import { capitaine } from './public.js';
-import { Refus, corps, lireCookie, porteur, poserCookie } from './outils.js';
+import { COOKIES, consommerJeton, fermer, ouvrir, session } from './connexion.js';
+import { capitaine, inscrire } from './public.js';
+import { Refus, corps, estNom, estUuid, lireCookie, porteur, poserCookie } from './outils.js';
 
 /** Échange un code contre son joueur. Le code sert une fois : la suppression le rend. */
 async function consommer(base, code, maintenant) {
@@ -16,14 +16,38 @@ const COMPTE = /^\d{15,20}$/;
 export async function relierDiscord(base, { code, discord }, maintenant) {
   if (!COMPTE.test(discord ?? '')) throw new Refus(400, 'Compte Discord inconnu.');
   const uuid = await consommer(base, code, maintenant);
+  await attacher(base, uuid, discord, maintenant);
+  return { capitaine: await capitaine(base, uuid) };
+}
+
+const attacher = (base, uuid, discord, maintenant) =>
   // Un compte de chaque côté : relier à nouveau remplace, et l'ancien compte perd ses rôles.
-  await base.batch([
+  base.batch([
     base.prepare('UPDATE discord SET uuid = NULL, a_revoir = ? WHERE uuid = ? AND compte <> ?')
       .bind(maintenant, uuid, discord),
     base.prepare(`INSERT INTO discord (compte, uuid, a_revoir) VALUES (?1, ?2, ?3)
       ON CONFLICT (compte) DO UPDATE SET uuid = ?2, roles = NULL, a_revoir = ?3`).bind(discord, uuid, maintenant),
   ]);
-  return { capitaine: await capitaine(base, uuid) };
+
+/** POST /v1/moi/passe : le launcher le confie au jeu, qui relie Minecraft sans que personne ne recopie un code. */
+export async function passe(requete, base, maintenant) {
+  const compte = await session(base, porteur(requete), 'launcher', maintenant);
+  if (!compte) throw new Refus(401, 'Connecte-toi avec Discord.');
+  // Déjà relié : jouer avec un autre compte Minecraft ne doit rien changer tout seul.
+  if (await relie(base, compte.compte)) return { passe: null };
+  await base.prepare("DELETE FROM sessions WHERE compte = ? AND usage = 'passe'").bind(compte.compte).run();
+  return { passe: await ouvrir(base, compte.compte, 'passe', maintenant) };
+}
+
+/** POST /v1/jeu/passe : le serveur présente le laissez-passer d'un joueur dont il a vérifié le compte Minecraft. */
+export async function relierParPasse(base, { uuid, nom, passe: jeton }, maintenant) {
+  if (!estUuid(uuid) || !estNom(nom)) throw new Refus(400, 'Joueur inconnu.');
+  const recu = typeof jeton === 'string' ? await consommerJeton(base, jeton, 'passe', maintenant) : null;
+  if (!recu) throw new Refus(404, 'Laissez-passer inconnu ou périmé.');
+  await inscrire(base, uuid, nom, maintenant).run();
+  await attacher(base, uuid, recu.compte, maintenant);
+  const { nom: compte } = await base.prepare('SELECT nom FROM comptes WHERE compte = ?').bind(recu.compte).first();
+  return { compte };
 }
 
 export const delierDiscord = (base, compte, maintenant) => base.prepare(

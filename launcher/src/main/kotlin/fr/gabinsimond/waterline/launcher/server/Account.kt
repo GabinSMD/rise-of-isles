@@ -56,6 +56,16 @@ class Account(private val harbour: String, private val file: Path) {
         return response.read(Member.serializer())
     }
 
+    /**
+     * Un laissez-passer pour relier Minecraft en entrant en jeu, ou `null` : pas connecté, ou déjà relié.
+     * Il ne sert qu'une fois, et ne donne pas accès au compte.
+     */
+    fun pass(): String? {
+        val token = token() ?: return null
+        val response = call("POST", "/v1/moi/passe", token, "{}")
+        return if (response.statusCode() == 401) null else response.read(Pass.serializer()).passe
+    }
+
     fun signOut() {
         token()?.let { token -> runCatching { call("DELETE", "/v1/moi", token) } }
         Files.deleteIfExists(file)
@@ -151,15 +161,10 @@ class Account(private val harbour: String, private val file: Path) {
 
     private fun token(): String? = runCatching { Files.readString(file).trim().ifEmpty { null } }.getOrNull()
 
-    private fun keep(token: String) {
-        Files.createDirectories(file.parent)
-        Files.deleteIfExists(file)
-        // Lisible par le seul joueur, dès sa création. Windows protège déjà son dossier.
-        if ("posix" in file.fileSystem.supportedFileAttributeViews()) {
-            Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
-        }
-        Files.writeString(file, token)
-    }
+    private fun keep(token: String) = writePrivately(file, token)
+
+    @Serializable
+    private data class Pass(val passe: String? = null)
 
     @Serializable
     private data class Token(val jeton: String)
@@ -180,4 +185,14 @@ class Account(private val harbour: String, private val file: Path) {
         fun challenge(secret: String) = base64(MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()))
         fun base64(bytes: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
     }
+}
+
+/** Écrit un secret lisible par le seul joueur, dès sa création. Windows protège déjà son dossier. */
+fun writePrivately(file: Path, secret: String) {
+    Files.createDirectories(file.parent)
+    Files.deleteIfExists(file)
+    if ("posix" in file.fileSystem.supportedFileAttributeViews()) {
+        Files.createFile(file, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")))
+    }
+    Files.writeString(file, secret)
 }
