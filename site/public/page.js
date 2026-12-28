@@ -125,6 +125,7 @@ if (!calme.matches) {
   const tous = () => { if (innerWidth !== large) { large = innerWidth; titres.forEach(graver); } };
   document.fonts.load('700 40px Titre', 'Rise').then(() => { 
     tous(); addEventListener('resize', tous);
+    addEventListener('gravure', () => { large = 0; tous(); }); // un titre caché n'avait pas de largeur
     const o = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { o.unobserve(e.target); if (!enPause()) setTimeout(() => e.target.eclat(), 250); } }), { threshold: .9 });
     titres.forEach(({ el }) => o.observe(el));
   }, () => {});

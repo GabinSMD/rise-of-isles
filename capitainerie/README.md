@@ -3,8 +3,8 @@
 Le service qui relie le jeu, le site, le launcher et Discord, et le panel de Gabin. Le contrat
 d'échange est dans [la spec](../docs/superpowers/specs/2026-12-27-capitainerie.md).
 
-- **`src/`** : le Worker. `jeu.js` reçoit les rapports, `public.js` répond aux outils, `comptes.js`
-  relie les comptes, `panel.js` donne les ordres, `discord/` est le bot. Aucune dépendance.
+- **`src/`** : le Worker. `jeu.js` reçoit les rapports, `public.js` répond aux outils, `connexion.js`
+  ouvre les sessions avec Discord, `comptes.js` relie Minecraft, `panel.js` donne les ordres, `discord/` est le bot. Aucune dépendance.
 - **`public/`** : le panel. Mêmes matières, polices et titres que le site ; ses fichiers sont des copies.
 - **`migrations/`** : la base D1. On n'édite jamais une migration déjà appliquée, on en ajoute une.
 
@@ -42,7 +42,11 @@ Changer une clé suffit à couper celui qui l'avait. Changer `CLE_PANEL` ferme a
 1. Créer une application nommée « La Gazette » sur <https://discord.com/developers/applications>. Dans
    **Bot** : **Reset Token**, puis décocher **Public Bot** (et, dans **Installation**, choisir le lien « None »).
 2. `npx wrangler@4 secret put DISCORD_JETON`, et coller le jeton.
-3. Dans le panel, **Brancher**, puis **Inviter le bot**, puis **Brancher** encore.
+3. Dans le panel, ouvert avec la clé de secours : **Brancher**, puis **Inviter le bot**, puis **Brancher** encore.
+4. Pour la connexion : dans **OAuth2**, **Redirects**, ajouter `https://capitainerie.gabin-simond.fr/retour`
+   et enregistrer. Aucun « Client Secret » à copier.
+5. Donner les rôles **Admin** et **Modérateur** à l'équipe. Créés sans aucun droit sur Discord même : à toi d'en
+   ajouter si l'équipe doit aussi modérer les salons.
 
 Le reste se fait seul : adresse d'appel, commandes, rôles, salons, avatar. **Rebrancher** répare un
 salon ou un rôle supprimé. Les images de `public/discord/` viennent de `site/public/img/`.
