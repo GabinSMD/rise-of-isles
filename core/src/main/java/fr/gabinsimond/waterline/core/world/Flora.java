@@ -47,9 +47,9 @@ public enum Flora {
 
     // les glaces
     TOUNDRA(Zone.GLACE, PLAINE_ENNEIGEE, PLAINE_ENNEIGEE, TAIGA_ENNEIGEE, IsleKind.PLAINE, IsleKind.COLLINES,
-        IsleKind.MONTAGNE, IsleKind.CALDEIRA),
+        IsleKind.MONTAGNE, IsleKind.CALDEIRA, IsleKind.LANDES, IsleKind.FALAISES),
     GLACES(Zone.GLACE, PICS_DE_GLACE, PLAINE_ENNEIGEE, TAIGA_ENNEIGEE, IsleKind.PLAINE, IsleKind.FALAISES,
-        IsleKind.ATOLL);
+        IsleKind.ATOLL, IsleKind.COLLINES, IsleKind.MONTAGNE);
 
     private final Zone zone;
     private final Clime open;

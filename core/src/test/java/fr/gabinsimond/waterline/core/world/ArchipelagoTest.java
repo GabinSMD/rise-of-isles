@@ -9,6 +9,7 @@ import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -50,7 +51,7 @@ class ArchipelagoTest {
 
     /**
      * Assez d'eau pour naviguer, pas assez pour s'ennuyer. Le rayon moyen donne la côte ; à 3 blocs par
-     * seconde, 300 blocs font moins de deux minutes et 950 un peu plus de cinq.
+     * seconde, 300 blocs font moins de deux minutes et 1 000 un peu plus de cinq.
      */
     @ParameterizedTest
     @MethodSource("seeds")
@@ -71,7 +72,7 @@ class ArchipelagoTest {
                     }
                 }
                 boolean edge = Math.max(Math.abs(isle.x() - where[0]), Math.abs(isle.z() - where[1])) > 6500;
-                assertTrue(edge || nearest >= 300 && nearest <= 950, isle + " : voisine à " + nearest);
+                assertTrue(edge || nearest >= 300 && nearest <= 1000, isle + " : voisine à " + nearest);
             }
         }
         Isle first = world.isle(Harbour.BRAISE);
@@ -79,6 +80,23 @@ class ArchipelagoTest {
         double crossing = Archipelago.distance(first, second);
         assertTrue(crossing > 750 && crossing < 1700, "première traversée : " + crossing);
         assertTrue(first.radius() >= 280 && second.radius() >= 280, "de la place aux deux premiers ports");
+    }
+
+    /** Vues de haut, les îles ne dessinent ni rangées ni colonnes. */
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void theIslesDoNotLineUp(long seed) {
+        List<Isle> isles = world(seed).isles(0, 0, 12_000);
+        int[] columns = new int[4];
+        int[] rows = new int[4];
+        for (Isle isle : isles) {
+            columns[Math.floorMod(isle.x(), Seas.CELL) * 4 / Seas.CELL]++;
+            rows[Math.floorMod(isle.z(), Seas.CELL) * 4 / Seas.CELL]++;
+        }
+        for (int quarter = 0; quarter < 4; quarter++) {
+            assertTrue(columns[quarter] > isles.size() / 8, "colonnes : " + Arrays.toString(columns));
+            assertTrue(rows[quarter] > isles.size() / 8, "rangées : " + Arrays.toString(rows));
+        }
     }
 
     @ParameterizedTest
@@ -224,7 +242,10 @@ class ArchipelagoTest {
         int top = 0;
         for (int x = isle.x() - isle.reach(); x <= isle.x() + isle.reach(); x += 4) {
             for (int z = isle.z() - isle.reach(); z <= isle.z() + isle.reach(); z += 4) {
-                top = Math.max(top, world.at(x, z).height() - Archipelago.SEA_LEVEL);
+                // Dans les coins du carré, on mesurerait l'île d'à côté.
+                if (Archipelago.length(x - isle.x(), z - isle.z()) <= isle.reach()) {
+                    top = Math.max(top, world.at(x, z).height() - Archipelago.SEA_LEVEL);
+                }
             }
         }
         return top;
@@ -414,7 +435,7 @@ class ArchipelagoTest {
             + braise.port().x() + "," + braise.port().z());
     }
 
-    private static final String RELEVE = "24,8,314,-314,8";
+    private static final String RELEVE = "-30,-38,317,-349,-38";
 
     @ParameterizedTest
     @MethodSource("seeds")

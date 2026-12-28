@@ -23,8 +23,16 @@ final class Seas {
      * minutes à 3 blocs par seconde. Assez pour naviguer, pas assez pour s'ennuyer.
      */
     static final int CELL = 1200;
-    /** Jusqu'où une île s'écarte du milieu de sa case, en parts de case. */
-    private static final double DRIFT = 0.17;
+    /**
+     * Chaque île tombe au hasard dans sa case ou un peu à côté, puis les trop proches se repoussent,
+     * plusieurs fois de suite : vues de haut elles ne s'alignent plus, et l'écart reste régulier.
+     */
+    private static final double DRIFT = 0.55;
+    private static final double ELBOW = 0.95 * CELL;
+    private static final double PUSH = 0.3;
+    private static final int PUSHES = 8;
+    /** Le plus loin qu'une île finisse du milieu de sa case, en cases. */
+    private static final int STRAY = 2;
     private static final int ISLET_CELL = 640;
     private static final double ISLET_ODDS = 0.4;
 
@@ -54,6 +62,9 @@ final class Seas {
         }
     }
 
+    /** Un centre d'île, en blocs. */
+    private record Point(double x, double z) {}
+
     /** Un relief et ce qui y pousse. */
     private record Face(Flora flora, IsleKind kind) {}
 
@@ -62,6 +73,7 @@ final class Seas {
     private final Map<Zone, List<Face>> faces = new EnumMap<>(Zone.class);
     private final Noise climate;
     private final Archipelago world;
+    private final List<ConcurrentHashMap<Long, Point>> places = new ArrayList<>();
     private final ConcurrentHashMap<Long, Isle> isles = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Optional<Archipelago.Islet>> islets = new ConcurrentHashMap<>();
 
@@ -70,6 +82,9 @@ final class Seas {
         this.world = world;
         climate = new Noise(seed, 8);
         names = new IsleNames(seed);
+        for (int turn = 0; turn <= PUSHES; turn++) {
+            places.add(new ConcurrentHashMap<>());
+        }
         for (Flora flora : Flora.values()) {
             for (IsleKind kind : flora.kinds()) {
                 faces.computeIfAbsent(flora.zone(), zone -> new ArrayList<>()).add(new Face(flora, kind));
@@ -103,9 +118,13 @@ final class Seas {
     /** Les îles dont le centre est à moins de {@code reach} blocs d'un rectangle. */
     List<Isle> isles(double west, double north, double east, double south, double reach) {
         List<Isle> found = new ArrayList<>();
-        for (int cz = near(north - reach); cz <= near(south + reach); cz++) {
-            for (int cx = near(west - reach); cx <= near(east + reach); cx++) {
-                found.add(isle(cx, cz));
+        for (int cz = near(north - reach) - STRAY; cz <= near(south + reach) + STRAY; cz++) {
+            for (int cx = near(west - reach) - STRAY; cx <= near(east + reach) + STRAY; cx++) {
+                Point place = place(cx, cz, PUSHES);
+                if (place.x >= west - reach && place.x <= east + reach
+                        && place.z >= north - reach && place.z <= south + reach) {
+                    found.add(isle(cx, cz));
+                }
             }
         }
         return found;
@@ -151,27 +170,69 @@ final class Seas {
         return known;
     }
 
-    private Wish wish(int cx, int cz) {
-        Random random = random(cx, cz, 1);
-        // Les deux premières gardent leur place, et donc de la mer autour d'elles.
+    /** Où est l'île d'une case, après que ses voisines l'ont poussée {@code turn} fois. */
+    private Point place(int cx, int cz, int turn) {
+        ConcurrentHashMap<Long, Point> settled = places.get(turn);
+        Point known = settled.get(key(cx, cz));
+        if (known == null) {
+            if (settled.size() > KEPT) {
+                settled.clear();
+            }
+            known = turn == 0 ? fall(cx, cz) : pushed(cx, cz, turn);
+            settled.put(key(cx, cz), known);
+        }
+        return known;
+    }
+
+    private Point fall(int cx, int cz) {
+        Random random = random(cx, cz, 4);
         double drift = isHome(cx, cz) ? 0.04 : DRIFT;
-        int x = (int) Math.round((cx + drift * (2 * random.nextDouble() - 1)) * CELL);
-        int z = (int) Math.round((cz + drift * (2 * random.nextDouble() - 1)) * CELL);
+        return new Point((cx + drift * (2 * random.nextDouble() - 1)) * CELL,
+            (cz + drift * (2 * random.nextDouble() - 1)) * CELL);
+    }
+
+    private Point pushed(int cx, int cz, int turn) {
+        Point here = place(cx, cz, turn - 1);
+        // Les deux premières ne bougent pas : ce sont les autres qui leur laissent de la mer.
+        if (isHome(cx, cz)) {
+            return here;
+        }
+        double x = here.x;
+        double z = here.z;
+        for (int dz = -2; dz <= 2; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                if (dx != 0 || dz != 0) {
+                    Point other = place(cx + dx, cz + dz, turn - 1);
+                    double gap = Math.max(1, Archipelago.length(here.x - other.x, here.z - other.z));
+                    double elbow = isHome(cx + dx, cz + dz) ? 1.15 * ELBOW : ELBOW;
+                    if (gap < elbow) {
+                        x += PUSH * (elbow - gap) * (here.x - other.x) / gap;
+                        z += PUSH * (elbow - gap) * (here.z - other.z) / gap;
+                    }
+                }
+            }
+        }
+        return new Point(x, z);
+    }
+
+    private Wish wish(int cx, int cz) {
+        Point place = place(cx, cz, PUSHES);
+        Random random = random(cx, cz, 1);
         double size = random.nextDouble();
         // Les deux premières prennent plus que leur part : tout le monde y passe, et y bâtira.
         int radius = isHome(cx, cz) ? 560 : size < 0.4 ? 200 + random.nextInt(50)
             : size < 0.75 ? 240 + random.nextInt(90)
             : size < 0.94 ? 330 + random.nextInt(90)
             : 420 + random.nextInt(100);
-        return new Wish(x, z, radius);
+        return new Wish((int) Math.round(place.x), (int) Math.round(place.z), radius);
     }
 
     private Isle raise(int cx, int cz) {
         Wish wish = wish(cx, cz);
         // Deux voisines se partagent la mer entre elles, chacune selon ce qu'elle voulait.
         double reach = wish.reach();
-        for (int dz = -1; dz <= 1; dz++) {
-            for (int dx = -1; dx <= 1; dx++) {
+        for (int dz = -3; dz <= 3; dz++) {
+            for (int dx = -3; dx <= 3; dx++) {
                 if (dx != 0 || dz != 0) {
                     Wish other = wish(cx + dx, cz + dz);
                     double gap = Archipelago.length(wish.x - other.x, wish.z - other.z);
