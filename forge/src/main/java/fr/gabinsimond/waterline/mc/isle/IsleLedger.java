@@ -11,11 +11,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
@@ -95,6 +93,7 @@ public final class IsleLedger extends SavedData {
             one.putLong("since", hold.since());
             one.putLong("collected", hold.collected());
             one.putLong("truce", hold.truce());
+            one.putInt("delivered", hold.delivered());
             holds.add(one);
         });
         tag.put("holds", holds);
@@ -113,17 +112,12 @@ public final class IsleLedger extends SavedData {
         });
         tag.put("sieges", sieges);
         ListTag crews = new ListTag();
-        Set<Integer> known = new HashSet<>(memory.delivered().keySet());
-        known.addAll(memory.bountyPaid().keySet());
-        for (int crew : known) {
+        memory.bountyPaid().forEach((crew, paid) -> {
             CompoundTag one = new CompoundTag();
             one.putInt("crew", crew);
-            one.putInt("delivered", memory.delivered().getOrDefault(crew, 0));
-            if (memory.bountyPaid().containsKey(crew)) {
-                one.putLong("bountyPaid", memory.bountyPaid().get(crew));
-            }
+            one.putLong("bountyPaid", paid);
             crews.add(one);
-        }
+        });
         tag.put("crews", crews);
         ListTag crowns = new ListTag();
         for (Crown crown : memory.crowns()) {
@@ -154,7 +148,7 @@ public final class IsleLedger extends SavedData {
         Map<String, Hold> holds = new HashMap<>();
         for (CompoundTag one : list(tag, "holds")) {
             holds.put(one.getString("isle"), new Hold(one.getInt("crew"), one.getLong("since"),
-                one.getLong("collected"), one.getLong("truce")));
+                one.getLong("collected"), one.getLong("truce"), one.getInt("delivered")));
         }
         Map<String, Siege> sieges = new HashMap<>();
         for (CompoundTag one : list(tag, "sieges")) {
@@ -163,10 +157,8 @@ public final class IsleLedger extends SavedData {
                 Siege.Stage.valueOf(one.getString("stage")), one.getInt("progress"),
                 one.getInt("idle"), one.getLong("battleAt"), one.getBoolean("delayed")));
         }
-        Map<Integer, Integer> delivered = new HashMap<>();
         Map<Integer, Long> bountyPaid = new HashMap<>();
         for (CompoundTag one : list(tag, "crews")) {
-            delivered.put(one.getInt("crew"), one.getInt("delivered"));
             if (one.contains("bountyPaid")) {
                 bountyPaid.put(one.getInt("crew"), one.getLong("bountyPaid"));
             }
@@ -175,7 +167,7 @@ public final class IsleLedger extends SavedData {
         for (CompoundTag one : list(tag, "crowns")) {
             crowns.add(new Crown(one.getInt("season"), one.getString("crew"), one.getInt("isles")));
         }
-        ledger.conquest.restore(new Conquest.Memory(holds, sieges, delivered, bountyPaid, crowns,
+        ledger.conquest.restore(new Conquest.Memory(holds, sieges, bountyPaid, crowns,
             tag.getInt("season"), tag.getLong("seasonStart"), tag.getInt("week"),
             tag.getString("law"), tag.getInt("lawWeek")));
         return ledger;

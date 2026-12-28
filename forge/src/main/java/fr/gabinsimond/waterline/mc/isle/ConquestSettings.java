@@ -32,7 +32,9 @@ public final class ConquestSettings {
     private static final IntValue FREE = value("ilesSansEntretien", PLAN.freeIsles(), 0, 100,
         "Nombre d'îles tenues sans rien livrer.");
     private static final IntValue CRATES = value("caissesParIle", PLAN.cratesPerIsle(), 0, 100,
-        "Caisses à livrer par semaine pour chaque île au-delà.");
+        "Caisses à livrer par semaine, sur place, à la première île au-delà.");
+    private static final IntValue MORE = value("caissesDePlus", PLAN.cratesMore(), 0, 100,
+        "Caisses de plus à chacune des îles suivantes : la mer est sans fin, la cale ne l'est pas.");
     private static final IntValue YIELD = value("doublonsParJour", PLAN.dailyYield(), 0, 10_000,
         "Production quotidienne d'une île.");
     private static final IntValue KEPT = value("joursDeProduction", PLAN.yieldDays(), 1, 30,
@@ -63,7 +65,7 @@ public final class ConquestSettings {
 
     static Rules rules() {
         return new Rules(SEASON.get(), BLOCKADE.get(), HOUR.get(), NOTICE.get(), BATTLE.get(),
-            HOLD.get(), TRUCE.get(), FREE.get(), CRATES.get(), YIELD.get(), KEPT.get(),
+            HOLD.get(), TRUCE.get(), FREE.get(), CRATES.get(), MORE.get(), YIELD.get(), KEPT.get(),
             FEARED.get(), BOUNTY.get(), ZoneId.of(ZONE.get()));
     }
 }

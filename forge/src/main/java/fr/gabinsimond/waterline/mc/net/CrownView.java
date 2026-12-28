@@ -10,7 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
  * @param atMast vrai si le joueur est au pied d'un mât, donc s'il a des gestes à faire
  * @param held   vrai si cette île est à son équipage
  * @param yield  doublons à y toucher
- * @param owed   caisses que son équipage doit encore cette semaine
+ * @param owed   caisses qu'elle attend encore cette semaine
  */
 public record CrownView(String season, List<Dot> isles, List<Rank> ranks, String panel,
                         List<Line> lines, String footer, boolean atMast, boolean held, int yield,

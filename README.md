@@ -122,7 +122,7 @@ travers, et vous donne de quoi tirer.
 
 1. Clic droit sur la pièce avec une à trois **gargousses** (plus loin, plus fort), puis un **boulet**.
 2. Clic droit **main vide** : on s'assoit derrière. La vue suit le roulis du pont.
-3. **Clic gauche** : feu. On ne pointe que de 15° de chaque côté, de −5° à +20°.
+3. **Clic gauche** : feu. On ne pointe que de 15° de chaque côté, de 20° vers le bas comme vers le haut : de près, visez la flottaison.
 4. Clic droit main vide pour nettoyer, puis on recharge sans se lever. Onze secondes entre deux coups.
 
 - Un boulet ne casse que des **navires**. Les îles, les quais et les navires à quai ne craignent rien,
@@ -134,7 +134,8 @@ travers, et vous donne de quoi tirer.
 
 ### Îles et couronne
 
-L'équipage qui tient le plus d'îles porte la couronne. `/couronne` montre la carte et le classement.
+Toutes les îles se prennent, et la mer n'a pas de bord. L'équipage qui en tient le plus porte la
+couronne. `/couronne` montre le classement et les îles connues les plus proches.
 
 - **Île libre** : clic droit sur son mât, puis **Hisser**. Elle est à votre équipage.
 - **Île tenue** : hisser commence un **blocus**. Gardez dix minutes un navire dans ses eaux, plus
@@ -144,9 +145,10 @@ L'équipage qui tient le plus d'îles porte la couronne. `/couronne` montre la c
   navires que le camp d'en face fait perdre le droit d'y compter.
 - **On n'attaque pas des absents.** Si les défenseurs manquent le rendez-vous, il est remis d'un jour,
   une fois. Après une bataille, l'île a un jour de trêve.
-- Une île rapporte 10 doublons par jour et en garde trois jours. Au-delà de **quatre îles**, il faut
-  livrer 4 caisses de marchandise par semaine et par île, posées à bord d'un navire dans leurs eaux.
-  Sinon, la dernière prise se perd.
+- Une île rapporte 10 doublons par jour et en garde trois jours. Au-delà de **quatre îles**, chacune
+  attend ses caisses de marchandise avant la fin de la semaine : 4 pour la cinquième île, 5 pour la
+  sixième, et ainsi de suite. Elles se livrent **sur place**, à bord d'un navire dans ses eaux. Une île
+  qui n'a pas son compte redevient libre.
 - À partir de **cinq îles**, le meneur est une cible : une prime tombe sur ses navires, et les autres
   équipages peuvent s'allier contre lui en rejoignant un blocus.
 - Une **saison** dure huit semaines. À la fin, le roi est couronné, son nom est gardé, et toutes les îles
@@ -253,7 +255,7 @@ Quatre modules Gradle, séparés par des frontières strictes, et la capitaineri
 
 ```bash
 export JAVA_HOME=/usr/local/opt/openjdk@17   # macOS avec Homebrew
-./gradlew test                                # les 644 tests du cœur et du launcher
+./gradlew test                                # les 646 tests du cœur et du launcher
 ```
 
 Le module `core` ne demande qu'un JDK 17 — ni Minecraft, ni Forge. Le module `forge` télécharge

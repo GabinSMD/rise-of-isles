@@ -6,10 +6,13 @@ import fr.gabinsimond.waterline.core.conquest.Conquest;
 import fr.gabinsimond.waterline.core.conquest.Isle;
 import fr.gabinsimond.waterline.core.conquest.News;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import java.util.Comparator;
 import net.minecraft.server.MinecraftServer;
 
 /** Ce que le site, le launcher et Discord savent des îles. */
 public final class IsleReport {
+
+    private static final int MOST = 500;
 
     private IsleReport() {}
 
@@ -25,7 +28,9 @@ public final class IsleReport {
     private static JsonArray all(MinecraftServer server) {
         Conquest conquest = IsleLedger.of(server).conquest();
         JsonArray isles = new JsonArray();
-        for (Isle isle : conquest.isles()) {
+        // La capitainerie refuse une liste de plus de mille îles : celles qu'on tient passent d'abord.
+        for (Isle isle : conquest.isles().stream().sorted(Comparator.comparing(
+                (Isle one) -> conquest.holdOf(one.id()).isEmpty())).limit(MOST).toList()) {
             JsonObject one = new JsonObject();
             one.addProperty("id", isle.id());
             one.addProperty("nom", isle.name());

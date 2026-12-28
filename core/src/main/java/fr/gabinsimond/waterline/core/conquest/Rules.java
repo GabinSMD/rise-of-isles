@@ -17,7 +17,8 @@ import java.time.ZonedDateTime;
  * @param holdSeconds     temps à tenir seul le pied du mât pour gagner la bataille
  * @param truceHours      répit d'une île après une bataille
  * @param freeIsles       îles tenues sans rien livrer
- * @param cratesPerIsle   caisses à livrer par semaine, pour chaque île au-delà
+ * @param cratesPerIsle   caisses à livrer par semaine, sur place, à la première île au-delà
+ * @param cratesMore      caisses de plus à chacune des suivantes
  * @param dailyYield      doublons qu'une île produit par jour
  * @param yieldDays       jours de production qu'elle garde au plus
  * @param crownFrom       îles à partir desquelles les autres peuvent s'allier contre le meneur
@@ -25,11 +26,11 @@ import java.time.ZonedDateTime;
  */
 public record Rules(int seasonWeeks, int blockadeMinutes, int battleHour, int noticeMinutes,
                     int battleMinutes, int holdSeconds, int truceHours, int freeIsles,
-                    int cratesPerIsle, int dailyYield, int yieldDays, int crownFrom, int bounty,
+                    int cratesPerIsle, int cratesMore, int dailyYield, int yieldDays, int crownFrom, int bounty,
                     ZoneId zone) {
 
     public static Rules defaults() {
-        return new Rules(8, 10, 21, 120, 20, 120, 24, 4, 4, 10, 3, 5, 50,
+        return new Rules(8, 10, 21, 120, 20, 120, 24, 4, 4, 1, 10, 3, 5, 50,
             ZoneId.of("Europe/Paris"));
     }
 

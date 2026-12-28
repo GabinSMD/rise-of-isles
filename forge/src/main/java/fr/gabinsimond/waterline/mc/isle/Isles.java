@@ -15,9 +15,11 @@ import fr.gabinsimond.waterline.mc.net.CrownView;
 import fr.gabinsimond.waterline.mc.net.CrownView.Line;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.Goods;
+import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -55,6 +57,9 @@ public final class Isles {
 
     /** Les eaux d'une île fondée à la commande. Celles de la carte viennent avec elle. */
     private static final int WATERS = 100;
+
+    /** Au-delà, les îles se recouvrent sur la carte de l'écran. */
+    private static final int MAPPED = 16;
 
     private Isles() {}
 
@@ -159,9 +164,9 @@ public final class Isles {
             if (!holds(ledger, isle, crew)) {
                 return Ports.no("Cette île n'est pas à votre équipage.");
             }
-            int owed = ledger.conquest().owed(crew.id());
+            int owed = ledger.conquest().owed(isle.id());
             if (owed == 0) {
-                return Ports.no("Vos îles ont tout ce qu'il leur faut cette semaine.");
+                return Ports.no("Cette île a tout ce qu'il lui faut cette semaine.");
             }
             List<BlockPos> crates = Goods.cargoOn(player, ship -> inWaters(ship, isle));
             if (crates.isEmpty()) {
@@ -169,7 +174,7 @@ public final class Isles {
             }
             List<BlockPos> taken = crates.subList(0, Math.min(owed, crates.size()));
             Goods.unload(player.serverLevel(), taken);
-            ledger.conquest().deliver(crew.id(), taken.size());
+            ledger.conquest().deliver(isle.id(), taken.size());
             ledger.setDirty();
             int left = owed - taken.size();
             return Ports.yes(taken.size() + " caisse(s) livrée(s)."
@@ -283,7 +288,8 @@ public final class Isles {
         if (level != null) {
             String dimension = VSGameUtilsKt.getDimensionId(level);
             for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
-                if (dimension.equals(ship.getChunkClaimDimension()) && inWaters(ship, isle)) {
+                if (dimension.equals(ship.getChunkClaimDimension()) && inWaters(ship, isle)
+                        && !HavenGuard.docked(level, ship)) { // à l'abri d'un port, on ne bloque rien
                     // Une épave n'a plus de maître : elle ne compte pour personne.
                     crews.masterOf(ship.getId()).flatMap(roster::of)
                         .ifPresent(crew -> ships.merge(crew.id(), 1, Integer::sum));
@@ -389,7 +395,7 @@ public final class Isles {
         int mine = crewOf(player).map(Crew::id).orElse(0);
 
         List<CrownView.Dot> dots = new ArrayList<>();
-        for (Isle isle : conquest.isles()) {
+        for (Isle isle : around(conquest, player)) {
             dots.add(new CrownView.Dot(isle.name(), isle.x(), isle.z(),
                 Flag.of(conquest.holdOf(isle.id()).map(Hold::crew).orElse(0)).argb(),
                 conquest.siegeOf(isle.id()).isPresent(), isle == here));
@@ -402,7 +408,7 @@ public final class Isles {
         boolean held = here != null && conquest.holdOf(here.id())
             .filter(h -> h.crew() == mine).isPresent();
         int yield = held ? conquest.yieldOf(here.id(), now) : 0;
-        int owed = conquest.owed(mine);
+        int owed = held ? conquest.owed(here.id()) : 0;
         String season = "Saison " + conquest.season() + ", semaine " + conquest.weekOf(now) + "/"
             + conquest.rules().seasonWeeks();
         String footer = !message.isEmpty() ? message
@@ -413,6 +419,12 @@ public final class Isles {
             here == null ? "Porter la couronne" : here.name(),
             here == null ? burden(conquest, roster) : details(conquest, roster, here, now),
             footer, here != null, held, yield, owed, open));
+    }
+
+    /** La mer est sans fin : la carte montre les îles connues les plus proches. */
+    private static List<Isle> around(Conquest conquest, ServerPlayer player) {
+        return conquest.isles().stream().sorted(Comparator.comparingDouble(
+            isle -> Math.hypot(isle.x() - player.getX(), isle.z() - player.getZ()))).limit(MAPPED).toList();
     }
 
     private static List<Line> burden(Conquest conquest, CrewRoster roster) {

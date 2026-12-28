@@ -11,11 +11,11 @@ class AimTest {
 
     @Test
     void aimIsClampedToTheSpecArc() {
-        // Spec §6.2 : site −5° à +20°, azimut ±15°
+        // Site −20° à +20° pour atteindre la flottaison de près, azimut ±15° (spec §6.2)
         Aim a = Aim.clamped(Math.toRadians(45), Math.toRadians(-40));
         assertEquals(Math.toRadians(20), a.elevation(), 1e-12);
         assertEquals(Math.toRadians(-15), a.azimuth(), 1e-12);
-        assertEquals(Math.toRadians(-5), Aim.clamped(Math.toRadians(-30), 0).elevation(), 1e-12);
+        assertEquals(Math.toRadians(-20), Aim.clamped(Math.toRadians(-30), 0).elevation(), 1e-12);
     }
 
     @Test
