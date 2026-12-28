@@ -2,6 +2,7 @@
 import { discord } from './api.js';
 import { nouvelle, sanction } from './cartes.js';
 import { veiller } from './equipe.js';
+import { mettreAJour } from './installer.js';
 
 /** Trop fréquent pour déranger un salon. Le site et le launcher le montrent. */
 const TUS = ['contrat-honore'];
@@ -102,8 +103,9 @@ export async function reglages(base) {
 /** À lancer après la réponse : une panne de Discord ne touche jamais le jeu. */
 export async function suivre(env, maintenant) {
   if (!env.DISCORD_JETON) return;
-  const { discord: reglage, gazette: curseur } = await reglages(env.BASE);
+  let { discord: reglage, gazette: curseur } = await reglages(env.BASE);
   if (!reglage?.serveur || !curseur) return;
+  if (await mettreAJour(env, reglage, maintenant)) reglage = (await reglages(env.BASE)).discord;
   await gazette(env, reglage, curseur, maintenant);
   await dossier(env, reglage, maintenant);
   await roles(env, reglage);

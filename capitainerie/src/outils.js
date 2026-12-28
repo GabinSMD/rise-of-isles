@@ -23,13 +23,16 @@ export async function octets(requete, max) {
   return new Uint8Array(await new Blob(morceaux).arrayBuffer());
 }
 
-export async function corps(requete, max = 16_384) {
+export async function lireJson(requete, max = 16_384) {
   if (!(requete.headers.get('content-type') ?? '').startsWith('application/json')) {
     throw new Refus(415, 'Il faut du JSON.');
   }
   const recus = await octets(requete, max);
-  let lu;
-  try { lu = JSON.parse(new TextDecoder().decode(recus)); } catch { throw new Refus(400, 'JSON illisible.'); }
+  try { return JSON.parse(new TextDecoder().decode(recus)); } catch { throw new Refus(400, 'JSON illisible.'); }
+}
+
+export async function corps(requete, max) {
+  const lu = await lireJson(requete, max);
   if (lu === null || typeof lu !== 'object' || Array.isArray(lu)) throw new Refus(400, 'Il faut un objet JSON.');
   return lu;
 }

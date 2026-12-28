@@ -1,8 +1,11 @@
 /** Branche le bot sur le serveur Discord de Gabin. On peut recommencer : rien n'est créé deux fois. */
 import { Refus, ecrire } from '../outils.js';
-import { discord } from './api.js';
+import { RefusDiscord, discord } from './api.js';
 import { OR, ROUGE, VERT, accueil } from './cartes.js';
 import { reglages } from './suivi.js';
+
+/** À augmenter dès que l'installation crée autre chose : elle se refait alors seule, au rapport suivant du jeu. */
+const POSE = 2;
 
 const nom = { type: 3, name: 'nom', description: 'Pseudo Minecraft. Sans rien : toi', max_length: 16 };
 const COMMANDES = [
@@ -21,7 +24,7 @@ const ROLES = {
   capitaine: { name: 'Capitaine', color: OR, hoist: true },
   roi: { name: 'Roi des mers', color: 0xf2d488, hoist: true },
 };
-/** Ceux de l'équipe : le bot les crée et les lit, il ne les donne jamais. */
+/** Ceux de l'équipe : le bot les crée et les lit. Il ne donne Admin qu'au propriétaire du Discord. */
 const EQUIPE = {
   admin: { name: 'Admin', color: ROUGE, hoist: true },
   moderateur: { name: 'Modérateur', color: 0x4f8fd0, hoist: true },
@@ -45,6 +48,23 @@ async function avatar(env, origine) {
   let binaire = '';
   for (const o of octets) binaire += String.fromCharCode(o);
   await discord(env, 'PATCH', '/users/@me', { avatar: `data:image/png;base64,${btoa(binaire)}` });
+}
+
+/** Une version plus récente crée d'autres rôles ou salons : inutile de rappuyer sur « Rebrancher ». */
+export async function mettreAJour(env, reglage, maintenant) {
+  if (reglage.pose === POSE) return false;
+  // Un seul essai à la fois, et pas plus d'un toutes les dix minutes si Discord refuse.
+  const tour = await env.BASE.prepare(`INSERT INTO etat (cle, valeur, quand) VALUES ('pose', 'null', ?1)
+    ON CONFLICT (cle) DO UPDATE SET quand = ?1 WHERE quand <= ?1 - 600000 RETURNING quand`).bind(maintenant).first();
+  if (!tour) return false;
+  try {
+    await installer(env, reglage.origine, maintenant);
+    return true;
+  } catch (e) {
+    if (!(e instanceof Refus) && !(e instanceof RefusDiscord)) throw e;
+    console.error('installation', e);
+    return false;
+  }
 }
 
 export async function installer(env, origine, maintenant) {
@@ -80,6 +100,13 @@ export async function installer(env, origine, maintenant) {
     const deja = la.find(r => memes && r.id === ancien.equipe?.[cle]) ?? la.find(r => r.name === modele.name && !r.managed);
     reglage.equipe[cle] = (deja ?? await discord(env, 'POST', `${guilde}/roles`, { ...modele, permissions: '0' })).id;
   }
+  // Il a déjà tous les droits : le rôle ne fait que le montrer.
+  try {
+    await discord(env, 'PUT', `${guilde}/members/${reglage.proprietaire}/roles/${reglage.equipe.admin}`);
+  } catch (e) {
+    // Un rôle Admin déjà là et plus haut que le bot : au propriétaire de se le donner.
+    if (!(e instanceof RefusDiscord) || e.passager) throw e;
+  }
   let categorie = salons.find(s => s.type === 4 && s.name === 'Rise of Isles')?.id;
   for (const [cle, modele] of Object.entries(SALONS)) {
     const deja = salons.find(s => memes && s.id === ancien.salons?.[cle])
@@ -99,6 +126,7 @@ export async function installer(env, origine, maintenant) {
     if (cle === 'embarquer') await discord(env, 'POST', `/channels/${salon.id}/messages`, accueil(origine));
   }
   await avatar(env, origine);
+  reglage.pose = POSE;
   await base.batch([
     ecrire(base, 'discord', reglage, maintenant),
     // La gazette commence aujourd'hui : elle ne redit pas tout le journal.

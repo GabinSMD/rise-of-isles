@@ -367,6 +367,35 @@ test('le propriétaire du Discord est admin sans rôle ; sortir ferme sa session
   assert.equal((await patron('GET', 'tout')).code, 401);
 });
 
+test('le propriétaire reçoit le rôle Admin ; un rôle hors de portée ne bloque rien', async () => {
+  await brancher();
+  assert.ok(faux.membres.get(PATRON).has('Admin'));
+  assert.ok(!faux.membres.get(ANNE).has('Admin'));
+  faux.membres.delete(PATRON); // le vrai répond 403 quand le rôle est plus haut que le bot : un refus définitif aussi
+  assert.equal((await panel('POST', 'discord', {})).code, 200);
+});
+
+test('une installation plus ancienne se complète seule, sans clé ni bouton', async () => {
+  await brancher();
+  const vieillir = () => env.BASE.prepare(
+    "UPDATE etat SET valeur = json_remove(valeur, '$.pose', '$.equipe', '$.proprietaire', '$.salons.moderation') WHERE cle = 'discord'").run();
+  const perdre = () => { faux.roles = faux.roles.filter(r => r.name !== 'Admin'); faux.membres.get(PATRON).clear(); };
+  await vieillir(); perdre();
+  faux.panne = 503;
+  assert.equal((await rapport()).code, 200);
+  faux.panne = null;
+  await rapport();
+  assert.ok(!faux.membres.get(PATRON).has('Admin'), 'pas d’acharnement après un refus');
+  mock.timers.tick(600_000);
+  await rapport();
+  assert.ok(faux.membres.get(PATRON).has('Admin'));
+  assert.equal(faux.salons.filter(s => s.name === 'moderation').length, 1, 'rien en double');
+  const avant = faux.appels.length;
+  await rapport();
+  assert.ok(!faux.appels.slice(avant).some(a => a.startsWith('POST') || a.includes('/roles')), 'une fois suffit');
+  assert.equal((await comme((await connexion(PATRON)).poses['__Host-panel'])('GET', 'tout')).lu.moi.rang, 'admin');
+});
+
 test('Discord en panne : l’équipe attend, la clé de secours ouvre', async () => {
   await brancher();
   const patron = comme((await connexion(PATRON)).poses['__Host-panel']);
@@ -449,13 +478,13 @@ test('le jeu reçoit l’équipe reliée et protégée, et perd qui la quitte', 
   assert.deepEqual((await rapport()).lu.equipe, []);
 });
 
-test('le bot ne donne jamais un rôle de l’équipe', async () => {
+test('le bot ne donne un rôle de l’équipe qu’au propriétaire du Discord', async () => {
   await brancher();
   faux.membres.get(ANNE).add('Admin');
   await connexion(ANNE, 'site');
   await taper('lier', await code());
   const { id } = faux.roles.find(r => r.name === 'Admin');
-  assert.ok(!faux.appels.some(a => a.includes(`/roles/${id}`)));
+  assert.deepEqual(faux.appels.filter(a => a.includes(`/roles/${id}`)), [`PUT /guilds/${GUILDE}/members/${PATRON}/roles/${id}`]);
 });
 
 test('brancher dit s’il manque l’adresse de retour chez Discord', async () => {

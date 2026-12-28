@@ -16,18 +16,20 @@ const COMPTE = /^\d{15,20}$/;
 export async function relierDiscord(base, { code, discord }, maintenant) {
   if (!COMPTE.test(discord ?? '')) throw new Refus(400, 'Compte Discord inconnu.');
   const uuid = await consommer(base, code, maintenant);
-  await attacher(base, uuid, discord, maintenant);
+  await base.batch(attacher(base, uuid, discord, maintenant));
   return { capitaine: await capitaine(base, uuid) };
 }
 
-const attacher = (base, uuid, discord, maintenant) =>
-  // Un compte de chaque côté : relier à nouveau remplace, et l'ancien compte perd ses rôles.
-  base.batch([
-    base.prepare('UPDATE discord SET uuid = NULL, a_revoir = ? WHERE uuid = ? AND compte <> ?')
-      .bind(maintenant, uuid, discord),
-    base.prepare(`INSERT INTO discord (compte, uuid, a_revoir) VALUES (?1, ?2, ?3)
-      ON CONFLICT (compte) DO UPDATE SET uuid = ?2, roles = NULL, a_revoir = ?3`).bind(discord, uuid, maintenant),
-  ]);
+/** Un compte de chaque côté : relier à nouveau remplace, et l'ancien compte perd ses rôles. Les parties ouvertes des
+ * deux se ferment pour de bon : relier plus tard ne doit pas rouvrir un ancien jeton. */
+export const attacher = (base, uuid, discord, maintenant) => [
+  base.prepare(`DELETE FROM sessions WHERE usage = 'partie'
+    AND (compte = ? OR compte IN (SELECT compte FROM discord WHERE uuid = ?))`).bind(discord, uuid),
+  base.prepare('UPDATE discord SET uuid = NULL, a_revoir = ? WHERE uuid = ? AND compte <> ?')
+    .bind(maintenant, uuid, discord),
+  base.prepare(`INSERT INTO discord (compte, uuid, a_revoir) VALUES (?1, ?2, ?3)
+    ON CONFLICT (compte) DO UPDATE SET uuid = ?2, roles = NULL, a_revoir = ?3`).bind(discord, uuid, maintenant),
+];
 
 /** POST /v1/moi/passe : le launcher le confie au jeu, qui relie Minecraft sans que personne ne recopie un code. */
 export async function passe(requete, base, maintenant) {
@@ -45,13 +47,15 @@ export async function relierParPasse(base, { uuid, nom, passe: jeton }, maintena
   const recu = typeof jeton === 'string' ? await consommerJeton(base, jeton, 'passe', maintenant) : null;
   if (!recu) throw new Refus(404, 'Laissez-passer inconnu ou périmé.');
   await inscrire(base, uuid, nom, maintenant).run();
-  await attacher(base, uuid, recu.compte, maintenant);
+  await base.batch(attacher(base, uuid, recu.compte, maintenant));
   const { nom: compte } = await base.prepare('SELECT nom FROM comptes WHERE compte = ?').bind(recu.compte).first();
   return { compte };
 }
 
-export const delierDiscord = (base, compte, maintenant) => base.prepare(
-  'UPDATE discord SET uuid = NULL, a_revoir = ? WHERE compte = ?').bind(maintenant, compte).run();
+export const delierDiscord = (base, compte, maintenant) => base.batch([
+  base.prepare("DELETE FROM sessions WHERE compte = ? AND usage IN ('partie', 'preuve')").bind(compte),
+  base.prepare('UPDATE discord SET uuid = NULL, a_revoir = ? WHERE compte = ?').bind(maintenant, compte),
+]);
 
 export async function parDiscord(base, compte) {
   const ligne = await base.prepare('SELECT uuid FROM discord WHERE compte = ? AND uuid IS NOT NULL').bind(compte).first();
@@ -59,7 +63,7 @@ export async function parDiscord(base, compte) {
   return capitaine(base, ligne.uuid);
 }
 
-const relie = (base, compte) => parDiscord(base, compte).catch(e => {
+export const relie = (base, compte) => parDiscord(base, compte).catch(e => {
   if (e instanceof Refus && e.code === 404) return null;
   throw e;
 });
