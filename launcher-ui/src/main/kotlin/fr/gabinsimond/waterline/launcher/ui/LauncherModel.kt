@@ -11,10 +11,14 @@ import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncherMissing
 import fr.gabinsimond.waterline.launcher.official.ServerList
 import fr.gabinsimond.waterline.launcher.plan.hasWork
+import fr.gabinsimond.waterline.launcher.server.Account
 import fr.gabinsimond.waterline.launcher.server.Harbour
 import fr.gabinsimond.waterline.launcher.server.HarbourState
 import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.ServerPing
+import fr.gabinsimond.waterline.launcher.server.SignInFailed
+import java.io.IOException
+import java.net.URI
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -66,6 +70,7 @@ class LauncherModel(
     private val forge: Forge,
     private val official: OfficialLauncher,
     private val profileIcon: String,
+    private val browse: (URI) -> Unit,
 ) {
     var game: Game by mutableStateOf(Game.Checking)
         private set
@@ -74,7 +79,11 @@ class LauncherModel(
     var pack: PackManifest? by mutableStateOf(null)
         private set
 
+    var identity: Identity by mutableStateOf(Identity.Unknown)
+        private set
+
     private var job: Job? = null
+    private var signIn: Account.SignIn? = null
 
     fun check() = work { game = freshness(refreshPack()) }
 
@@ -159,6 +168,59 @@ class LauncherModel(
                 announcement = state.annonce?.texte,
                 log = harbour?.log().orEmpty())
         }
+    }
+
+    // ---- le compte Discord, jamais nécessaire pour jouer
+
+    private val account: Account?
+        get() = pack?.links?.harbour?.let { Account(it, gameDir.resolve("compte")) }
+
+    /** À appeler de temps en temps : le compte a pu être relié à Minecraft sur le site. */
+    suspend fun lookAtAccount() {
+        val account = account ?: return
+        if (signIn != null) return
+        val seen = try {
+            io { account.member() }?.let { Identity.In(it) } ?: Identity.Out((identity as? Identity.Out)?.trouble)
+        } catch (e: IOException) {
+            return // la capitainerie se tait : on garde ce qu'on savait
+        }
+        if (signIn == null) identity = seen
+    }
+
+    /** Ouvre le navigateur et attend son retour. Un second appel abandonne le premier. */
+    fun signIn() {
+        val account = account ?: return
+        signIn?.close()
+        val mine = account.SignIn()
+        signIn = mine
+        identity = Identity.SigningIn
+        scope.launch {
+            val result = try {
+                io {
+                    browse(mine.page)
+                    Identity.In(mine.use { it.await() })
+                }
+            } catch (e: SignInFailed) {
+                Identity.Out(e.message)
+            } catch (e: IOException) {
+                Identity.Out("La connexion n'a pas abouti. Recommence.")
+            }
+            if (signIn === mine) {
+                signIn = null
+                identity = result
+            }
+        }
+    }
+
+    fun signOut() {
+        val account = account ?: return
+        identity = Identity.Out()
+        scope.launch { io { account.signOut() } }
+    }
+
+    /** Relier Minecraft se fait sur le site : c'est la même session Discord. */
+    fun openSite() {
+        account?.let { account -> scope.launch { io { runCatching { browse(account.sitePage) } } } }
     }
 
     private var step = Step.PACK

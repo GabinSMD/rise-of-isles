@@ -20,6 +20,7 @@ import fr.gabinsimond.waterline.launcher.manifest.PackManifest
 import fr.gabinsimond.waterline.launcher.mojang.Os
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
+import java.awt.Desktop
 import java.awt.Dimension
 import java.nio.file.Files
 import java.nio.file.Path
@@ -64,6 +65,7 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     LaunchedEffect(launcher.pack?.pack?.version) {
         while (launcher.pack != null) {
             launcher.lookAtSea()
+            launcher.lookAtAccount()
             delay(LOOK_EVERY_MILLIS)
         }
     }
@@ -74,6 +76,10 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
         onMinimize = { window.isMinimized = true },
         // JavaFX garde un fil en vie : fermer la fenêtre ne suffirait pas à finir le programme.
         onClose = { exitProcess(0) },
+        identity = launcher.identity,
+        onSignIn = { launcher.signIn() },
+        onSignOut = { launcher.signOut() },
+        onLink = { launcher.openSite() },
         titleBar = { bar -> WindowDraggableArea { bar() } })
 }
 
@@ -96,7 +102,9 @@ fun createModel(
         }
     }
     val icon = "data:image/png;base64," + Base64.getEncoder().encodeToString(Material.IconBytes)
-    return LauncherModel(scope, gameDir, readPack, PackInstaller(gameDir, downloader), forge, official, icon)
+    return LauncherModel(scope, gameDir, readPack, PackInstaller(gameDir, downloader), forge, official, icon) {
+        Desktop.getDesktop().browse(it)
+    }
 }
 
 /** Le jeu du serveur vit à part : les mondes et les mods habituels du joueur n'y sont pas mêlés. */
