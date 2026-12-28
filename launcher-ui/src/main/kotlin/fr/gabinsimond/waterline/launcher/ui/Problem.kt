@@ -2,6 +2,8 @@ package fr.gabinsimond.waterline.launcher.ui
 
 import fr.gabinsimond.waterline.launcher.install.DiskFull
 import fr.gabinsimond.waterline.launcher.install.PackRefused
+import fr.gabinsimond.waterline.launcher.launch.GameCrashed
+import fr.gabinsimond.waterline.launcher.microsoft.SignInRefused
 import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncherAlreadyOpen
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncherMissing
@@ -25,6 +27,9 @@ data class Problem(
                     "Launcher trop ancien" to "Il te faut la version ${error.required}."
                 is DiskFull ->
                     "Disque plein" to "Libère ${error.missingBytes / 1_000_000 + 1} Mo."
+                is SignInRefused -> error.title to error.remedy
+                is GameCrashed ->
+                    "Le jeu s'est arrêté" to "Réessaie, ou répare-le dans les réglages."
                 is OfficialLauncherMissing ->
                     "Minecraft introuvable" to "Installe le lanceur Minecraft et ouvre-le une fois."
                 is OfficialLauncherAlreadyOpen ->
@@ -36,10 +41,12 @@ data class Problem(
                 is DownloadException -> when (step) {
                     Step.PACK -> "Serveur injoignable" to "Tailscale est-il allumé ?"
                     Step.MODS -> "Téléchargement coupé" to "Ce qui est déjà là est gardé."
+                    Step.SIGN_IN -> "Microsoft ne répond pas" to "Vérifie ta connexion, puis réessaie."
                     Step.FORGE -> "Forge n'a pas pu s'installer" to "Copie le détail et envoie-le."
+                    Step.GAME -> "Téléchargement coupé" to "Ce qui est déjà là est gardé."
                     Step.LAUNCH -> UNKNOWN
                 }
-                else -> UNKNOWN
+                else -> if (step == Step.SIGN_IN) "Microsoft ne répond pas" to "Vérifie ta connexion, puis réessaie." else UNKNOWN
             }
             return Problem(title, remedy, "$title ($step)\n${error.stackTraceToString()}")
         }
@@ -48,4 +55,4 @@ data class Problem(
     }
 }
 
-enum class Step { PACK, MODS, FORGE, LAUNCH }
+enum class Step { PACK, MODS, FORGE, SIGN_IN, GAME, LAUNCH }

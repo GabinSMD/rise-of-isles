@@ -19,14 +19,19 @@ import fr.gabinsimond.waterline.launcher.install.ForgeInstaller
 import fr.gabinsimond.waterline.launcher.install.JavaRuntimeLocator
 import fr.gabinsimond.waterline.launcher.install.PackInstaller
 import fr.gabinsimond.waterline.launcher.install.PackSource
+import fr.gabinsimond.waterline.launcher.launch.DirectGame
 import fr.gabinsimond.waterline.launcher.manifest.PackManifest
+import fr.gabinsimond.waterline.launcher.microsoft.MicrosoftAccount
 import fr.gabinsimond.waterline.launcher.mojang.Os
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
+import fr.gabinsimond.waterline.launcher.server.Skins
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.desktop.AppForegroundEvent
 import java.awt.desktop.AppForegroundListener
+import java.lang.management.ManagementFactory
+import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Base64
@@ -42,10 +47,12 @@ import kotlinx.coroutines.withContext
  */
 private fun packUrl(): String =
     System.getProperty("waterline.manifeste")
-        ?: Material::class.java.getResource("/pack-url.txt")?.readText()?.trim()?.ifEmpty { null }
+        ?: Picture::class.java.getResource("/pack-url.txt")?.readText()?.trim()?.ifEmpty { null }
         ?: error("aucune adresse de pack : construire avec -PpackUrl=… ou lancer avec -Dwaterline.manifeste=…")
 
 private const val LOOK_EVERY_MILLIS = 30_000L
+private const val GAME_SHOWS_MILLIS = 10_000L
+private val SKIN_PAGE = URI.create("https://www.minecraft.net/fr-fr/msaprofile/mygames/editskin")
 private const val FOLLOW_EVERY_MILLIS = 2_000L
 
 fun main() = run { scope ->
@@ -55,11 +62,19 @@ fun main() = run { scope ->
     }
 }
 
+/**
+ * Notre application chez Microsoft (`-PmicrosoftClientId=…`). Tant que Mojang ne l'a pas admise, on
+ * construit sans elle, et le jeu s'ouvre par le lanceur officiel.
+ */
+private fun microsoftClientId(): String? =
+    (System.getProperty("waterline.microsoft")
+        ?: Picture::class.java.getResource("/microsoft-client-id.txt")?.readText())?.trim()?.ifEmpty { null }
+
 /** Ouvre la fenêtre sur le modèle donné. Les essais y branchent un pack et un dossier à eux. */
 fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     state = WindowState(position = WindowPosition(Alignment.Center), size = DpSize(DESIGN_WIDTH, DESIGN_HEIGHT)),
     title = SERVER_NAME,
-    icon = BitmapPainter(Material.Icon),
+    icon = BitmapPainter(Picture.Icon),
     undecorated = true,
 ) {
     val scope = rememberCoroutineScope()
@@ -99,16 +114,37 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
             delay(LOOK_EVERY_MILLIS)
         }
     }
+    LaunchedEffect(Unit) {
+        while (true) {
+            launcher.lookAtPlayer()
+            delay(LOOK_EVERY_MILLIS)
+        }
+    }
+    // Le jeu s'ouvre par-dessus : on se range une fois qu'il est là, et l'on revient avec le joueur.
+    LaunchedEffect(launcher.game == Game.Playing) {
+        if (launcher.game == Game.Playing) {
+            delay(GAME_SHOWS_MILLIS)
+            if (launcher.settings.hideWhilePlaying) window.isMinimized = true
+        } else if (!closing) {
+            window.isMinimized = false
+        }
+    }
     LauncherWindow(
         launcher.game, launcher.sea, launcher.pack?.links?.pages.orEmpty(),
-        onPlay = { launcher.act() },
-        onCopy = { clipboard.setText(AnnotatedString(it.details)) },
-        onMinimize = { window.isMinimized = true },
-        onClose = close,
-        identity = launcher.identity,
-        onSignIn = { launcher.signIn() },
-        onSignOut = { launcher.signOut() },
-        onLink = { launcher.openSite() },
+        Actions(
+            play = { launcher.act() },
+            copy = { clipboard.setText(AnnotatedString(it.details)) },
+            changeSkin = { runCatching { Desktop.getDesktop().browse(SKIN_PAGE) } },
+            signIn = { launcher.signIn() },
+            signOut = { launcher.signOut() },
+            link = { launcher.openSite() },
+            change = { launcher.change(it) },
+            openFolder = { runCatching { Desktop.getDesktop().open(launcher.folder(it).toFile()) } },
+            repair = { launcher.repair() },
+            leaveMicrosoft = { launcher.leaveMicrosoft() },
+            minimize = { window.isMinimized = true },
+            close = close),
+        launcher.options, launcher.pack?.pack?.notes, launcher.skin, launcher.identity,
         titleBar = { bar -> WindowDraggableArea { bar() } })
 }
 
@@ -152,11 +188,21 @@ fun createModel(
                 manifest.minecraft.version, manifest.minecraft.forge, JavaRuntimeLocator.current(), again = true)
         }
     }
-    val icon = "data:image/png;base64," + Base64.getEncoder().encodeToString(Material.IconBytes)
-    return LauncherModel(scope, gameDir, readPack, PackInstaller(gameDir, downloader), forge, official, icon) {
-        Desktop.getDesktop().browse(it)
+    val icon = "data:image/png;base64," + Base64.getEncoder().encodeToString(Picture.IconBytes)
+    val direct = microsoftClientId()?.let {
+        MicrosoftDirectPlay(
+            MicrosoftAccount(it, gameDir.resolve("compte-minecraft")),
+            DirectGame(gameDir.resolve("moteur"), gameDir, downloader))
     }
+    return LauncherModel(
+        scope, gameDir, readPack, PackInstaller(gameDir, downloader), forge, official, icon, direct,
+        Skins(gameDir.resolve("launcher")), machineMemory()) { Desktop.getDesktop().browse(it) }
 }
+
+/** La mémoire de la machine, en gigaoctets. */
+private fun machineMemory(): Int =
+    (ManagementFactory.getOperatingSystemMXBean() as? com.sun.management.OperatingSystemMXBean)
+        ?.let { ((it.totalMemorySize + (1L shl 29)) shr 30).toInt() } ?: 8
 
 /** Le jeu du serveur vit à part : les mondes et les mods habituels du joueur n'y sont pas mêlés. */
 private fun gameDirectory(): Path {

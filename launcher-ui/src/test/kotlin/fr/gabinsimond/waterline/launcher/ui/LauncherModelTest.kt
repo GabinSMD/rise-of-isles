@@ -9,9 +9,11 @@ import fr.gabinsimond.waterline.launcher.manifest.MinecraftInfo
 import fr.gabinsimond.waterline.launcher.manifest.PackInfo
 import fr.gabinsimond.waterline.launcher.manifest.PackManifest
 import fr.gabinsimond.waterline.launcher.manifest.ServerInfo
+import fr.gabinsimond.waterline.launcher.microsoft.Session
 import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
+import fr.gabinsimond.waterline.launcher.state.Settings
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
@@ -19,14 +21,19 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.UUID
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -52,13 +59,34 @@ class LauncherModelTest {
     private var read: () -> PackManifest = { pack() }
     private val opened = LinkedBlockingQueue<URI>()
 
-    private fun model(scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true): LauncherModel {
+    /** Un jeu de poche : `sh` à la place de Minecraft. */
+    private class FakeDirect(var known: Boolean, var script: String = "exit 0") : DirectPlay {
+        var installs = 0
+        var gaveUp = CountDownLatch(1)
+        override val lastName get() = if (known) "Morvan" else null
+        private val session = Session("Morvan", UUID(1, 2), "secret")
+        override fun session() = session.takeIf { known }
+        override fun signIn(browse: (URI) -> Unit): Session? {
+            browse(URI("https://microsoft.example"))
+            return if (gaveUp.await(200, TimeUnit.MILLISECONDS)) null else session.also { known = true }
+        }
+        override fun giveUp() = gaveUp.countDown()
+        override fun signOut() { known = false }
+        override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) { installs++ }
+        override fun start(manifest: PackManifest, session: Session, settings: Settings): Process =
+            ProcessBuilder("sh", "-c", script).start()
+        override fun lastWords() = "jeton secret"
+    }
+
+    private fun model(
+        scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true, direct: DirectPlay? = null,
+    ): LauncherModel {
         val minecraft = Files.createDirectories(dir.resolve("minecraft"))
         if (withMinecraft) Files.writeString(minecraft.resolve("launcher_profiles.json"), """{"profiles":{}}""")
         val game = Files.createDirectories(dir.resolve("jeu"))
         return LauncherModel(
             scope, game, { read() }, PackInstaller(game, Downloader()), forge,
-            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone") { opened += it }
+            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone", direct) { opened += it }
     }
 
     private suspend fun CoroutineScope.settle() = coroutineContext.job.children.toList().joinAll()
@@ -239,5 +267,64 @@ class LauncherModelTest {
         val noon = 1798372800000 // 2026-12-27 12:00 UTC
         assertEquals("12:00", shortDate(noon, ZoneOffset.UTC, LocalDate.of(2026, 12, 27)))
         assertEquals("27/12", shortDate(noon, ZoneOffset.UTC, LocalDate.of(2026, 12, 28)))
+    }
+
+    @Test
+    fun `one press signs in, installs and plays, without the official launcher`(@TempDir dir: Path) = runBlocking {
+        val direct = FakeDirect(known = false)
+        val model = model(this, dir, withMinecraft = false, direct = direct)
+        model.check(); settle()
+        model.act(); settle()
+        assertEquals(Game.UpToDate, model.game, "la partie est finie, tout est prêt pour la suivante")
+        assertEquals("https://microsoft.example", opened.poll().toString())
+        assertEquals("Morvan", model.options.microsoft)
+        assertEquals(0, forge.installs)
+
+        model.act(); settle()
+        assertTrue(opened.isEmpty(), "la deuxième fois, on ne se reconnecte pas")
+        assertEquals(1, direct.installs)
+        model.repair(); settle()
+        assertEquals(2, direct.installs)
+        assertEquals(Game.UpToDate, model.game)
+    }
+
+    @Test
+    fun `giving up the sign in installs nothing`(@TempDir dir: Path) = runBlocking {
+        val direct = FakeDirect(known = false)
+        val model = model(this, dir, direct = direct)
+        model.check(); settle()
+        model.act()
+        withTimeout(5_000) { while (model.game != Game.SigningIn) delay(5) }
+        model.act(); settle()
+        assertEquals(Game.NotInstalled, model.game)
+        assertEquals(0, direct.installs)
+    }
+
+    @Test
+    fun `the window knows the game is running, then tells a crash without the token`(@TempDir dir: Path) = runBlocking {
+        val direct = FakeDirect(known = true, script = "sleep 0.5; exit 1")
+        val model = model(this, dir, direct = direct)
+        model.check(); settle()
+        model.act()
+        withTimeout(5_000) { while (model.game != Game.Playing) delay(5) }
+        assertTrue(model.isPlaying())
+        settle()
+        assertFalse(model.isPlaying())
+        assertEquals("Le jeu s'est arrêté", model.game.problem())
+        assertFalse("secret" in (model.game as Game.Blocked).problem.details)
+
+        direct.script = "exit 143"
+        model.act(); settle()
+        assertEquals(Game.UpToDate, model.game, "fermé de l'extérieur, ce n'est pas une panne")
+    }
+
+    @Test
+    fun `the memory chosen here reaches the official launcher too`(@TempDir dir: Path) = runBlocking {
+        val model = model(this, dir)
+        model.change(Settings(memory = 6)); settle()
+        model.check(); settle()
+        model.act(); settle()
+        assertTrue(Files.readString(dir.resolve("minecraft/launcher_profiles.json")).contains("-Xmx6G"))
+        assertEquals(6, model(this, dir).settings.memory, "le choix est gardé")
     }
 }

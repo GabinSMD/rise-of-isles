@@ -27,6 +27,8 @@ data class InstallState(
      * sa seule présence ne prouve pas qu'une fenêtre fermée trop tôt n'a pas tout arrêté.
      */
     val forge: String? = null,
+    /** Le jeu complet posé chez nous, pour le lancement direct. Même règle : écrit une fois tout fini. */
+    val engine: String? = null,
 ) {
 
     fun owns(file: String): Boolean = file in files

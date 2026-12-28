@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.launcher.official
 
+import fr.gabinsimond.waterline.launcher.launch.withMemory
 import fr.gabinsimond.waterline.launcher.mojang.Os
 import java.nio.file.Files
 import java.nio.file.Path
@@ -27,6 +28,8 @@ data class GameProfile(
     val gameDir: Path,
     val javaArgs: List<String>,
     val icon: String,
+    /** La mémoire choisie dans nos réglages, comme « 6G ». `null` : on laisse ce qu'il y a. */
+    val memory: String? = null,
 )
 
 /**
@@ -122,7 +125,12 @@ class OfficialLauncher(
             "lastVersionId" to JsonPrimitive(profile.versionId),
             "gameDir" to JsonPrimitive(profile.gameDir.toString()),
             "icon" to JsonPrimitive(profile.icon))
-        return JsonObject(profiles + (PROFILE_KEY to JsonObject(defaults + previous + ours)))
+        val merged = defaults + previous + ours
+        val memory = profile.memory?.let { chosen ->
+            val args = (merged["javaArgs"] as? JsonPrimitive)?.content.orEmpty().split(' ').filter { it.isNotEmpty() }
+            mapOf("javaArgs" to JsonPrimitive(args.withMemory(chosen).joinToString(" ")))
+        }.orEmpty()
+        return JsonObject(profiles + (PROFILE_KEY to JsonObject(merged + memory)))
     }
 
     /** Essaie chaque façon connue d'ouvrir le lanceur, jusqu'à la première qui marche. */

@@ -67,8 +67,11 @@ class PackInstaller(
     }
 
     /** À n'appeler qu'une fois l'installeur Forge allé au bout. */
-    fun rememberForge(version: String) =
+    fun rememberForge(version: String?) =
         InstallState.write(statePath, state.copy(forge = version))
+
+    fun rememberEngine(version: String?) =
+        InstallState.write(statePath, state.copy(engine = version))
 
     private fun checkRoom(needed: Long) {
         val free = Files.getFileStore(root).usableSpace

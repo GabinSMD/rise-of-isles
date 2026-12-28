@@ -4,14 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -20,36 +21,54 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import fr.gabinsimond.waterline.launcher.manifest.SitePage
+import fr.gabinsimond.waterline.launcher.server.Skin
+import fr.gabinsimond.waterline.launcher.state.Settings
 
 val DESIGN_WIDTH = 1280.dp
 val DESIGN_HEIGHT = 720.dp
+private val HEADER = 64.dp
 
-/** L'onglet du compte, parmi les adresses des pages du site. */
+/** Nos onglets à nous, parmi les adresses des pages du site. */
 const val ACCOUNT = "compte"
+const val SETTINGS = "réglages"
+
+/** Ce que les boutons de la fenêtre déclenchent. */
+class Actions(
+    val play: () -> Unit = {},
+    val copy: (Problem) -> Unit = {},
+    val changeSkin: () -> Unit = {},
+    val signIn: () -> Unit = {},
+    val signOut: () -> Unit = {},
+    val link: () -> Unit = {},
+    val change: (Settings) -> Unit = {},
+    val openFolder: (Folder) -> Unit = {},
+    val repair: () -> Unit = {},
+    val leaveMicrosoft: () -> Unit = {},
+    val minimize: () -> Unit = {},
+    val close: () -> Unit = {},
+)
 
 /**
- * Le contenu de la fenêtre. Il se dessine pour 1280 sur 720 et grandit avec elle, textures
- * comprises : agrandir rend tout plus lisible, au lieu d'ajouter du vide.
+ * Le contenu de la fenêtre. Il se dessine pour 1280 sur 720 et grandit avec elle : agrandir rend
+ * tout plus lisible, au lieu d'ajouter du vide.
  *
- * @param titleBar enveloppe la planche du haut, pour que l'on puisse y saisir la fenêtre
+ * @param titleBar enveloppe la bande du haut, pour que l'on puisse y saisir la fenêtre
  */
 @Composable
 fun LauncherWindow(
     game: Game,
     sea: Sea,
     pages: List<SitePage>,
-    onPlay: () -> Unit,
-    onCopy: (Problem) -> Unit,
-    onMinimize: () -> Unit,
-    onClose: () -> Unit,
+    actions: Actions,
+    options: Options,
+    notes: String? = null,
+    skin: Skin? = null,
     identity: Identity = Identity.Unknown,
-    onSignIn: () -> Unit = {},
-    onSignOut: () -> Unit = {},
-    onLink: () -> Unit = {},
     startOn: String? = null,
     titleBar: @Composable (@Composable () -> Unit) -> Unit = { it() },
 ) = BoxWithConstraints(Modifier.fillMaxSize().background(Ink.Night)) {
@@ -58,33 +77,37 @@ fun LauncherWindow(
     var current by remember { mutableStateOf(startOn) }
     val page = pages.find { it.url == current }
     val account = current == ACCOUNT && identity != Identity.Unknown
+    val settings = current == SETTINGS
+    val home = page == null && !account && !settings
+    val captain = (identity as? Identity.In)?.member?.capitaine
 
     CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
-        Column(Modifier.fillMaxSize()) {
-            titleBar {
-                Row(
-                    Modifier.fillMaxWidth().height(56.dp).material(Material.LightWood).padding(start = 22.dp, end = 6.dp),
-                    Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
-                ) {
-                    Title(SERVER_NAME, 17, Engraving.BURNT)
-                    Spacer(Modifier.width(26.dp))
-                    Tab("Jouer", page == null && !account) { current = null }
-                    for (tab in pages) Tab(tab.title, page == tab) { current = tab.url }
-                    Spacer(Modifier.weight(1f))
-                    if (identity != Identity.Unknown) {
-                        Tab((identity as? Identity.In)?.member?.nom ?: "Se connecter", account) { current = ACCOUNT }
+        if (page == null) Backdrop(quiet = !home)
+        // Nos écrans passent sous la bande du haut ; une page du site commence après elle.
+        when {
+            page != null -> Box(Modifier.fillMaxSize().padding(top = HEADER)) { SitePageView(page) }
+            account -> AccountScreen(identity, actions)
+            settings -> SettingsScreen(options, game, actions)
+            else -> HomeScreen(game, sea, notes, skin, captain?.crewLine(), actions)
+        }
+        titleBar {
+            Row(
+                Modifier.fillMaxWidth().height(HEADER).padding(start = 42.dp, end = 16.dp),
+                Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+            ) {
+                Tab("Jouer", home) { current = null }
+                for (tab in pages) Tab(tab.title, page == tab) { current = tab.url }
+                Tab("Réglages", settings) { current = SETTINGS }
+                Spacer(Modifier.weight(1f))
+                if (identity != Identity.Unknown) {
+                    if (skin != null && identity is Identity.In) {
+                        Portrait(skin, Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)))
                     }
-                    WindowButton(Glyph.MINIMIZE, onMinimize)
-                    WindowButton(Glyph.CLOSE, onClose)
+                    Tab((identity as? Identity.In)?.member?.nom ?: "Se connecter", account) { current = ACCOUNT }
                 }
-            }
-            Box(Modifier.fillMaxWidth().height(10.dp).material(Material.Rope))
-            Box(Modifier.fillMaxWidth().weight(1f)) {
-                when {
-                    account -> AccountScreen(identity, onSignIn, onSignOut, onLink)
-                    page == null -> HomeScreen(game, sea, onPlay, onCopy)
-                    else -> SitePageView(page)
-                }
+                Spacer(Modifier.width(10.dp))
+                WindowButton(Glyph.MINIMIZE, actions.minimize)
+                WindowButton(Glyph.CLOSE, actions.close)
             }
         }
     }
