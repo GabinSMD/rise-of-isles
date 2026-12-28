@@ -30,11 +30,14 @@ const SALONS = {
   embarquer: { name: 'embarquer', topic: 'Relier son compte Minecraft' },
   annonces: { name: 'annonces', topic: 'Les rendez-vous' },
   gazette: { name: 'gazette', topic: 'Ce qui se passe en mer, écrit par le jeu' },
+  moderation: { name: 'moderation', topic: 'Signalements et sanctions, pour l’équipe' },
 };
 
 // Voir, écrire, intégrer, joindre des images ; créer les salons et donner les rôles.
 const VOIR = 1n << 10n, ECRIRE = 1n << 11n, LIENS = 1n << 14n, IMAGES = 1n << 15n;
 const DROITS = VOIR | ECRIRE | LIENS | IMAGES | 1n << 4n | 1n << 28n;
+
+const cache = (salon, tous) => salon.permission_overwrites?.some(p => p.id === tous && BigInt(p.deny ?? 0) & VOIR);
 
 async function avatar(env, origine) {
   if ((await discord(env, 'GET', '/users/@me')).avatar) return;
@@ -80,12 +83,17 @@ export async function installer(env, origine, maintenant) {
   let categorie = salons.find(s => s.type === 4 && s.name === 'Rise of Isles')?.id;
   for (const [cle, modele] of Object.entries(SALONS)) {
     const deja = salons.find(s => memes && s.id === ancien.salons?.[cle])
-      ?? salons.find(s => s.type === 0 && s.name === modele.name);
+      // Un salon du même nom que tous peuvent lire n'est pas celui de l'équipe.
+      ?? salons.find(s => s.type === 0 && s.name === modele.name && (cle !== 'moderation' || cache(s, chez.id)));
     if (deja) { reglage.salons[cle] = deja.id; continue; }
     categorie ??= (await discord(env, 'POST', `${guilde}/channels`, { type: 4, name: 'Rise of Isles' })).id;
     const salon = await discord(env, 'POST', `${guilde}/channels`, { ...modele, type: 0, parent_id: categorie,
-      // Tout le monde lit, seul le bot écrit. L'identifiant du bot est celui de l'application.
-      permission_overwrites: [{ id: chez.id, type: 0, allow: '0', deny: String(ECRIRE) },
+      // Tout le monde lit, seul le bot écrit ; l'équipe a son salon, que les autres ne voient pas.
+      // L'identifiant du bot est celui de l'application.
+      permission_overwrites: [...(cle === 'moderation'
+        ? [{ id: chez.id, type: 0, allow: '0', deny: String(VOIR) },
+          ...Object.values(reglage.equipe).map(id => ({ id, type: 0, allow: String(VOIR | ECRIRE), deny: '0' }))]
+        : [{ id: chez.id, type: 0, allow: '0', deny: String(ECRIRE) }]),
         { id: app.id, type: 1, allow: String(VOIR | ECRIRE | LIENS | IMAGES), deny: '0' }] });
     reglage.salons[cle] = salon.id;
     if (cle === 'embarquer') await discord(env, 'POST', `/channels/${salon.id}/messages`, accueil(origine));

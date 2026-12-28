@@ -119,6 +119,13 @@ public final class HarbourLink {
         outbox.tell(event);
     }
 
+    /** Une ligne au dossier d'un joueur : le panel et le salon de l'équipe la lisent, personne d'autre. */
+    public static void file(JsonObject entry) {
+        if (address() != null) {
+            outbox.file(entry);
+        }
+    }
+
     /** Déclare la liste de tous les équipages. Une fois, au chargement du mod. */
     public static void crews(Function<MinecraftServer, JsonArray> all) {
         LISTS.put("equipages", all);

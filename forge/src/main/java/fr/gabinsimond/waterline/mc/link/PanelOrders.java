@@ -1,6 +1,8 @@
 package fr.gabinsimond.waterline.mc.link;
 
 import com.google.gson.JsonObject;
+import fr.gabinsimond.waterline.mc.moderation.Moderation;
+import java.util.Set;
 import java.util.regex.Pattern;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSource;
@@ -18,6 +20,9 @@ import net.minecraft.world.phys.Vec3;
 final class PanelOrders {
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_]{1,16}");
+
+    /** Faites par une commande de Minecraft, elles se notent à part au dossier du joueur. */
+    private static final Set<String> MINECRAFT_SANCTIONS = Set.of("expulser", "bannir", "gracier");
 
     record Result(boolean success, String message) {}
 
@@ -41,7 +46,11 @@ final class PanelOrders {
         }
         // Un @ dans la raison serait lu comme un sélecteur par la commande.
         String reason = text(order, "raison").replace("@", "").strip();
-        return switch (kind) {
+        String by = text(order, "par").isEmpty() ? "Panel" : text(order, "par");
+        Result result = switch (kind) {
+            case "muet" -> result(Moderation.mute(server, name, text(order, "duree"), reason, by));
+            case "parole" -> result(Moderation.unmute(server, name, by));
+            case "avertir" -> result(Moderation.warn(server, name, reason, by));
             case "expulser" -> kick(server, name, reason);
             case "bannir" -> command(server, "ban " + name + (reason.isEmpty() ? "" : " " + reason), name + " est banni.");
             case "gracier" -> command(server, "pardon " + name, name + " peut revenir.");
@@ -49,6 +58,14 @@ final class PanelOrders {
             case "retirer" -> command(server, "whitelist remove " + name, name + " n'est plus invité.");
             default -> new Result(false, "Ordre inconnu de cette version du mod.");
         };
+        if (result.success() && MINECRAFT_SANCTIONS.contains(kind)) {
+            Moderation.note(server, kind, name, reason, by);
+        }
+        return result;
+    }
+
+    private static Result result(Moderation.Outcome outcome) {
+        return new Result(outcome.success(), outcome.message());
     }
 
     private static Result kick(MinecraftServer server, String name, String reason) {
