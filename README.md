@@ -91,7 +91,11 @@ l'eau. Seulement sur un navire à soi, à son équipage ou à personne.
 Sur un serveur : `level-type=waterline\:archipel` dans
 `server.properties`, avant le premier démarrage.
 
-La carte est écrite dans le dossier `carte` de la sauvegarde. Pour voir celle d'une graine sans lancer
+**La carte des mers** s'ouvre avec la touche **N**, ou par le bouton **Carte** du menu pause et de l'inventaire.
+Elle montre les îles et qui les tient, les ports, ses navires et soi, jamais les autres joueurs. Une île que
+personne n'a découverte n'y a que sa côte et un « ? ».
+
+L'archipel est aussi dessiné dans le dossier `carte` de la sauvegarde. Pour voir celle d'une graine sans lancer
 le jeu :
 
 ```bash
@@ -340,7 +344,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.16.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.18.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -351,6 +355,7 @@ lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit êtr
 mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
+Avec `--joueur --carte`, il ouvre la carte des mers, la déplace et y retrouve ses îles et son navire.
 
 ### Ouvrir la fenêtre du launcher
 
@@ -406,6 +411,7 @@ n'est ouvert qu'à son équipe.
 | [Spec du launcher](docs/superpowers/specs/2026-08-09-launcher-design.md) | Manifeste, réconciliation, authentification |
 | [Spec serveur RP](docs/superpowers/specs/2026-08-08-serveur-rp-pirate-design.md) | Factions, îles, blocus |
 | [L'archipel](docs/superpowers/specs/2026-12-27-archipel.md) | Le monde de jeu, ses règles, la carte pour les autres outils |
+| [La carte des mers](docs/superpowers/specs/2026-12-28-carte-en-jeu.md) | La carte en jeu : ce qu'elle montre et ce qu'elle tait |
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |

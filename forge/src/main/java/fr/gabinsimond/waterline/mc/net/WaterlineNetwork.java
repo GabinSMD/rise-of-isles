@@ -4,6 +4,8 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.client.BoardScreen;
 import fr.gabinsimond.waterline.mc.client.CounterScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
+import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
+import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import java.util.Optional;
@@ -20,7 +22,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "6";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -101,6 +103,28 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(12, ChartAsk.class, ChartAsk::write, ChartAsk::read,
+            (ask, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        ask.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(13, ChartView.class, ChartView::write, ChartView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ChartScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(14, ChartSheet.class, ChartSheet::write, ChartSheet::read,
+            (sheet, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ChartTable.receive(sheet)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** Le laissez-passer que le launcher a laissé au jeu, pour relier ce joueur à son compte Discord. */
@@ -146,5 +170,17 @@ public final class WaterlineNetwork {
 
     public static void ask(CounterAction action) {
         CHANNEL.sendToServer(action);
+    }
+
+    public static void show(ServerPlayer player, ChartView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, ChartSheet sheet) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), sheet);
+    }
+
+    public static void ask(ChartAsk ask) {
+        CHANNEL.sendToServer(ask);
     }
 }

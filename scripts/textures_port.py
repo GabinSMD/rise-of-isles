@@ -168,6 +168,48 @@ def crown_screen():
     s.save("gui/couronne.png")
 
 
+def chart():
+    """Ce qu'on pose sur la carte des mers. Les places sont celles de ChartScreen."""
+    s = Sheet(128, 64)
+    gold = {"o": INK, "g": "#f6d48a", "d": "#c8963c", "w": "#fdf3d2"}
+    s.art(0, 0, ["....ooooo....", "....ogggo....", "....ogogo....", "..ooogggooo..", "..ogggggggo..", "..ooodgdooo..",
+                 "....ogdo.....", "ooo.ogdo.ooo.", "ogo.ogdo.ogo.", "oggoogdooggo.", "ogdgogdogdgo.", ".odggggggdo..",
+                 "..odggggdo...", "...ooggoo....", ".....oo......"], gold)
+    hull = {"o": INK, "b": "#b98d55", "l": "#d9b27a", "s": "#f1e8d5", "k": "#8a5a30"}
+    s.art(16, 0, [".....o.....", "....obo....", "....olo....", "...oblbo...", "..oblllbo..", ".ossssssso.", ".ossssssso.",
+                  ".oobllboo..", "..oblllbo..", "ossssssssso", "ossssssssso", ".oobllboo..", "..oblllbo..", ".ossssssso.",
+                  ".oobllboo..", "..oblllbo..", "..obkkkbo..", "..obbbbbo..", "...ooooo..."], hull)
+    s.art(32, 0, [".....o.....", "....owo....", "....owo....", "...owrdo...", "...owrdo...", "..owrrddo..", "..owrrddo..",
+                  ".owrrrdddo.", ".owrrrdddo.", "owrrroddddo", "owrroooddfo", "owoo...oodo", "oo.......oo"],
+          {"o": INK, "w": "#ffb59a", "r": "#e0492f", "d": "#a82a1b", "f": "#a82a1b"})
+    yy, xx = np.mgrid[-15:16, -15:16]
+    ax, ay = abs(xx), abs(yy)
+    # Huit pointes, les quatre grandes par-dessus, une moitié claire et l'autre sombre.
+    small = 3 * abs(ax - ay) <= 10 - np.maximum(ax, ay)
+    big = np.minimum(ax, ay) * 4 <= 15 - np.maximum(ax, ay)
+    shape = small | big
+    ink = shape.copy()
+    for d in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+        ink |= np.roll(shape, d, (0, 1))
+    rose = s.a[0:31, 48:79]
+    rose[ink] = rgb(INK)
+    rose[small] = rgb("#8a6a34")
+    lit = np.where(ay >= ax, xx < 0, yy > 0)
+    rose[big & lit], rose[big & ~lit] = rgb("#f6d48a"), rgb("#c8963c")
+    # Le pavillon : la hampe, puis la toile, blanche, que l'écran teint aux couleurs du tenant.
+    s.rect(96, 0, 3, 17, INK)
+    s.rect(97, 1, 1, 15, "#d9b27a")
+    s.rect(99, 1, 10, 1, INK)
+    s.rect(99, 9, 10, 1, INK)
+    s.rect(108, 1, 1, 9, INK)
+    s.rect(115, 2, 9, 7, "#ffffff")
+    s.rect(115, 7, 9, 2, "#c8c8c8")
+    s.rect(118, 2, 1, 7, "#d8d8d8")
+    s.art(80, 16, ["ww.......ww", "www.....www", ".www...www.", "..www.www..", "...wwwww...", "....www....", "...wwwww...",
+                   "bbwww.wwwbb", ".bbw...wbb.", ".bbb...bbb.", "bb.......bb"], {"w": "#f4f4f4", "b": "#c0392b"})
+    s.save("gui/carte.png")
+
+
 def crate():
     side = Sheet(16, 16)
     for i in range(4):
@@ -327,6 +369,7 @@ def dressing():
 board_screen()
 counter_screen()
 crown_screen()
+chart()
 crate()
 port_board()
 items()

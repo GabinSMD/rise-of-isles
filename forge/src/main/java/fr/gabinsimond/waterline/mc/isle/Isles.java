@@ -8,9 +8,11 @@ import fr.gabinsimond.waterline.core.conquest.Presence;
 import fr.gabinsimond.waterline.core.conquest.Siege;
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.crew.CrewRoster;
+import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.FlagMastBlock.Flag;
+import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.net.CrownView;
 import fr.gabinsimond.waterline.mc.net.CrownView.Line;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
@@ -35,7 +37,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.level.BlockEvent;
@@ -489,6 +493,24 @@ public final class Isles {
             here == null ? "Porter la couronne" : here.name(),
             here == null ? burden(conquest, roster) : details(conquest, roster, here, now),
             footer, here != null, held, yield, owed, open));
+    }
+
+    /** Ce que la carte en jeu dit des îles découvertes, les plus proches d'un point d'abord. */
+    public static List<ChartView.Land> onChart(MinecraftServer server, Vec3 from, int most) {
+        IsleLedger ledger = IsleLedger.of(server);
+        Conquest conquest = ledger.conquest();
+        CrewRoster roster = CrewLedger.of(server).roster();
+        return conquest.isles().stream()
+            .filter(isle -> ledger.mastOf(isle.id()).orElseThrow().dimension() == Level.OVERWORLD)
+            .sorted(Comparator.comparingDouble(isle -> Math.hypot(isle.x() - from.x, isle.z() - from.z)))
+            .limit(most).map(isle -> {
+                int crew = conquest.holdOf(isle.id()).map(Hold::crew).orElse(0);
+                // Les eaux débordent des terres de la moitié d'un détroit : voir core.world.Isle.
+                int radius = Math.max(40, (isle.waters() - Archipelago.STRAIT / 2) * 2 / 3);
+                return new ChartView.Land(isle.name(), isle.x(), isle.z(), radius,
+                    crew == 0 ? "" : name(roster, crew), Flag.of(crew).argb(),
+                    conquest.siegeOf(isle.id()).isPresent());
+            }).toList();
     }
 
     /** La mer est sans fin : la carte montre les îles connues les plus proches. */
