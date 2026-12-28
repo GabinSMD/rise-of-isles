@@ -79,8 +79,8 @@ final class AnchorScreen extends PauseScreen {
     }
 
     private void order(Tabs tab, int y) {
-        Button button = place(tab.ordinal(), Tabs.values().length, y, tab.label,
-            () -> Orders.give(tab.command));
+        Button button = addRenderableWidget(Button.builder(Component.literal(tab.label), b -> Orders.give(tab.command))
+            .bounds(left + MARGIN + tab.offset(GAP), y, tab.width, 20).build());
         button.active = Orders.known(tab.command);
         button.setTooltip(Tooltip.create(Component.literal(tab.help)));
     }

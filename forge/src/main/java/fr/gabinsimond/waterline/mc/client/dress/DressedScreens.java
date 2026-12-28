@@ -69,19 +69,19 @@ final class DressedScreens {
     private static final class Tab extends BoardButton {
 
         private final InventoryScreen screen;
-        private final int rank;
+        private final int offset;
 
         Tab(InventoryScreen screen, Tabs tab) {
-            super(0, 0, Tabs.WIDTH, Tabs.HEIGHT, tab.label, () -> Orders.give(tab.command));
+            super(0, 0, tab.width, Tabs.HEIGHT, tab.label, () -> Orders.give(tab.command));
             this.screen = screen;
-            this.rank = tab.ordinal();
+            this.offset = tab.offset(Tabs.GAP);
             active = Orders.known(tab.command);
             setTooltip(Tooltip.create(Component.literal(tab.help)));
             follow();
         }
 
         private void follow() {
-            setPosition(screen.getGuiLeft() + 2 + rank * (Tabs.WIDTH + 2),
+            setPosition(Tabs.start(screen.getGuiLeft(), screen.getXSize()) + offset,
                 screen.getGuiTop() - Tabs.HEIGHT - 1);
         }
 

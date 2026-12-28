@@ -5,11 +5,12 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.17.0.jar [dossier] [--joueur] [--conquete] [--traversee]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.18.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
 Avec --traversee à la place, il joue une cargaison entière, d'un port à l'autre, à la souris et au clavier.
+Avec --carte à la place, il ouvre la carte des mers, la déplace, la zoome, et y suit ses îles et son navire.
 """
 import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
@@ -18,6 +19,7 @@ from essai_serveur import HOME, PLAYER, check
 
 CONQUEST = "--conquete" in sys.argv
 CROSSING = "--traversee" in sys.argv
+CHART = "--carte" in sys.argv
 SEED = os.environ.get("GRAINE", "2017")
 
 
@@ -460,6 +462,115 @@ def crossing(rcon, chart):
           essai.held(rcon, "waterline:doubloon"))
 
 
+def colours(name):
+    """Les couleurs d'une capture et leur nombre de pixels, dans le cadre de la carte."""
+    text = subprocess.run(["convert", str(HOME / f"{name}.png"), "-crop", "1180x560+50+85", "-depth", "8",
+                           "-format", "%c", "histogram:info:-"], capture_output=True, text=True).stdout
+    return {m[1].upper(): int(m[0]) for m in re.findall(r"(\d+): \([^)]*\) #([0-9A-Fa-f]{6})", text)}
+
+
+def key(name, wait=1.):
+    subprocess.run(["xdotool", "key", name], check=False)
+    time.sleep(wait)
+
+
+def charting(rcon, chart):
+    """La carte des mers : ce qu'on y voit, ce qu'elle tait, et ce qu'elle apprend en jouant."""
+    sea, blank, sail = "10304A", "CEB684", "F1E8D5"  # la mer, le parchemin après son voyage, la voile
+    key("n", 6)
+    essai.picture("carte-1-ouverte")
+    first = colours("carte-1-ouverte")
+    check("la touche N ouvre la carte", first.get(sea, 0) > 20_000, first.get(sea))
+    window = subprocess.run("xdotool search --name Minecraft | tail -1", shell=True,
+                            capture_output=True, text=True).stdout.strip()
+    subprocess.run(["xdotool", "mousemove", "--window", window, "420", "240"], check=False)
+    for _ in range(3):
+        essai.click("5")
+    time.sleep(9)
+    essai.picture("carte-2-de-loin")
+    far = colours("carte-2-de-loin")
+    check("la molette éloigne la carte, et une terre inconnue n'est que du parchemin",
+          far.get(blank, 0) > 5000 and far.get(sea, 0) > 100_000, (far.get(blank), far.get(sea)))
+    subprocess.run(["xdotool", "mousedown", "1", "mousemove_relative", "--sync", "60", "30", "sleep", ".3",
+                    "mousemove_relative", "--sync", "60", "20", "sleep", ".3", "mouseup", "1"], check=False)
+    time.sleep(5)
+    essai.picture("carte-3-glissee")
+    moved = subprocess.run(["compare", "-metric", "AE", str(HOME / "carte-2-de-loin.png"),
+                            str(HOME / "carte-3-glissee.png"), "null:"], capture_output=True, text=True).stderr
+    check("la souris fait glisser la carte", float(moved.split()[0]) > 40_000, moved)
+    key("n")
+    essai.picture("carte-4-fermee")
+    check("la même touche la referme", colours("carte-4-fermee").get(sea, 0) < 2000)
+
+    rcon("gamemode survival Essai")  # les onglets ne sont pas sur l'inventaire du mode créatif
+    key("e", 2)
+    essai.picture("carte-4-inventaire")
+    key("Escape")
+    rcon("gamemode creative Essai")
+    key("Escape", 2)
+    essai.picture("carte-4-pause")
+    essai.screen_click(129, 111)
+    time.sleep(3)
+    essai.picture("carte-4-par-le-menu")
+    check("le bouton Carte du menu pause l'ouvre", colours("carte-4-par-le-menu").get(sea, 0) > 20_000)
+    key("n")
+
+    # Une île découverte, prise, et un navire au large.
+    essai.sailor(rcon, "equipage fonder Les Embruns")
+    isles = chart["iles"][:4]
+    for isle in isles:
+        rcon(f"tp Essai {isle['port']['x'] + .5} 66 {isle['port']['z'] + .5}")
+        check(f"{isle['nom']} : son mât se dresse", raised(isle["nom"]))
+        if isle in isles[1:3]:
+            foot(rcon, isle["nom"])
+            check(f"{isle['nom']} est prise", "flotte" in essai.sailor(rcon, "ile hisser"))
+    dx, dz = isles[0]["port"]["x"] - isles[0]["x"], isles[0]["port"]["z"] - isles[0]["z"]
+    far = math.hypot(dx, dz)
+    x, z = round(isles[0]["port"]["x"] + 130 * dx / far), round(isles[0]["port"]["z"] + 130 * dz / far)
+    rcon(f"tp Essai {x} 90 {z}")
+    time.sleep(12)
+    launched = rcon(f"execute as Essai positioned {x} 63 {z} rotated 45 0 run naval testhull mouillage")
+    ship = re.search(r"navire gréé (\d+)", launched).group(1)
+    time.sleep(12)
+    pilot = Pilot(rcon, ship)
+    pilot.touch(Pilot.HELM, 0, 1.6)
+    time.sleep(1)
+    check("un clic assoit à la barre", "has the following" in rcon("data get entity Essai RootVehicle"))
+    key("n", 9)
+    essai.picture("carte-5-a-la-barre")
+    check("le navire du joueur est sur la carte", colours("carte-5-a-la-barre").get(sail, 0) > 100)
+    subprocess.run(["xdotool", "mousemove", "--window", window, "420", "240"], check=False)
+    essai.click("4")
+    essai.click("4")
+    time.sleep(6)
+    essai.picture("carte-6-de-pres")
+    key("n")
+
+    # Un second joueur à bord, sans le maître du navire : la carte ne doit pas dire où il est.
+    rcon("ride Essai dismount")
+    pilot.read()
+    rcon(f"tp Essai {pilot.x + 100:.0f} 80 {pilot.z:.0f}")
+    rival = essai.join(rcon, "Rival")
+    try:
+        rcon("gamemode spectator Essai")  # il ne tombe pas à l'eau pendant qu'il regarde
+        subprocess.run(["xdotool", "windowraise", window, "windowfocus", window], check=False)
+
+        def sails(name):
+            key("n", 6)
+            essai.picture(name)
+            seen = colours(name).get(sail, 0)
+            key("n")
+            return seen
+
+        alone = sails("carte-7-navire-seul")
+        x, y, z = pilot.at((0, 0, 0), 0, .1)
+        rcon(f"tp Rival {x:.2f} {y:.2f} {z:.2f}")
+        taken = sails("carte-8-un-autre-a-bord")
+        check("le navire se tait quand un autre est à bord sans son maître", alone - taken > 100, (alone, taken))
+    finally:
+        os.killpg(rival.pid, signal.SIGTERM)
+
+
 def main():
     essai.install()
     properties = HOME / "server.properties"
@@ -498,9 +609,13 @@ def main():
             chart = read_chart()
             client = essai.join(rcon)
             crossing(rcon, chart)
+        elif CHART:
+            chart = read_chart()
+            client = essai.join(rcon)
+            charting(rcon, chart)
         else:
             found = trial(rcon)
-        if PLAYER and not CONQUEST and not CROSSING:
+        if PLAYER and not (CONQUEST or CROSSING or CHART):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)
