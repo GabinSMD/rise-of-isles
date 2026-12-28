@@ -62,8 +62,9 @@ fun HomeScreen(game: Game, sea: Sea, onPlay: () -> Unit, onCopy: (Problem) -> Un
     }
 }
 
+/** La flotte au crépuscule, assombrie sous le texte. */
 @Composable
-private fun Backdrop() {
+fun Backdrop() {
     val fleet = Material.Fleet
     Canvas(Modifier.fillMaxSize().clipToBounds()) {
         val scale = max(size.width / fleet.width, size.height / fleet.height)

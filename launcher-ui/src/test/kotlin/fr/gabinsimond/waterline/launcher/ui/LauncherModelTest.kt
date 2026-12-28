@@ -19,11 +19,14 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -47,6 +50,7 @@ class LauncherModelTest {
 
     private val forge = FakeForge()
     private var read: () -> PackManifest = { pack() }
+    private val opened = LinkedBlockingQueue<URI>()
 
     private fun model(scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true): LauncherModel {
         val minecraft = Files.createDirectories(dir.resolve("minecraft"))
@@ -54,7 +58,7 @@ class LauncherModelTest {
         val game = Files.createDirectories(dir.resolve("jeu"))
         return LauncherModel(
             scope, game, { read() }, PackInstaller(game, Downloader()), forge,
-            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone")
+            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone") { opened += it }
     }
 
     private suspend fun CoroutineScope.settle() = coroutineContext.job.children.toList().joinAll()
@@ -171,6 +175,42 @@ class LauncherModelTest {
         } finally {
             harbour.stop(0)
             minecraft.close()
+        }
+    }
+
+    @Test
+    fun `signs in through the browser, a second click replacing the first`(@TempDir dir: Path) = runBlocking {
+        val harbour = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        harbour.createContext("/") { ex ->
+            val body = when (ex.requestURI.path) {
+                "/v1/billet" -> """{"jeton":"j"}"""
+                "/v1/moi" -> """{"nom":"Anne","capitaine":null}"""
+                else -> "{}"
+            }.toByteArray()
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        harbour.start()
+        read = { pack().copy(links = Links("http://127.0.0.1:${harbour.address.port}")) }
+        try {
+            val model = model(this, dir)
+            model.check(); settle()
+            model.lookAtAccount()
+            assertEquals(Identity.Out(), model.identity)
+            model.signIn()
+            model.signIn()
+            val ports = List(2) { withContext(Dispatchers.IO) { opened.take() } }.map { Regex("port=(\\d+)").find(it.query)!!.groupValues[1] }
+            // Une seule des deux portes reste ouverte : la dernière.
+            withContext(Dispatchers.IO) {
+                ports.forEach { runCatching { URI("http://127.0.0.1:$it/?billet=b").toURL().readText() } }
+            }
+            settle()
+            assertEquals("Anne", (model.identity as Identity.In).member.nom)
+            model.signOut(); settle()
+            assertEquals(Identity.Out(), model.identity)
+            assertFalse(Files.exists(dir.resolve("jeu/compte")))
+        } finally {
+            harbour.stop(0)
         }
     }
 
