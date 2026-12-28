@@ -11,8 +11,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * {@code /contrat}, ouverte à tous les joueurs : relire son contrat et son cap en pleine mer, ou y
- * renoncer sans revenir au port. Accepter et livrer demandent toujours d'être au tableau.
+ * {@code /contrat}, ouverte à tous les joueurs : l'écran du contrat, en pleine mer aussi. {@code cap} dit
+ * la même chose en une ligne, et {@code abandonner} y renonce sans revenir au port. Accepter et livrer demandent toujours d'être au tableau.
  */
 public final class ContractCommands {
 
@@ -25,7 +25,12 @@ public final class ContractCommands {
                 .executes(ctx -> run(ctx.getSource(), player -> Ports.accept(player, kind))));
         }
         dispatcher.register(Commands.literal("contrat")
-            .executes(ctx -> run(ctx.getSource(), Ports::status))
+            .executes(ctx -> {
+                Ports.showContract(ctx.getSource().getPlayerOrException(), "", true);
+                return 1;
+            })
+            .then(Commands.literal("cap")
+                .executes(ctx -> run(ctx.getSource(), Ports::status)))
             .then(accept)
             .then(Commands.literal("livrer")
                 .executes(ctx -> run(ctx.getSource(), Ports::deliver)))

@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -66,6 +67,12 @@ public final class CrewRoster {
 
     public void restoreLastId(int id) {
         lastId = Math.max(lastId, id);
+    }
+
+    /** Les équipages qui attendent ce joueur, du plus ancien au plus récent. */
+    public List<Crew> invitationsOf(UUID guest) {
+        return invitations.getOrDefault(guest, Set.of()).stream().sorted().map(crews::get)
+            .filter(Objects::nonNull).toList();
     }
 
     // ------------------------------------------------------------------ gestes

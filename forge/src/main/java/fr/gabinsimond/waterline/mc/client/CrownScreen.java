@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.client;
 
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.client.dress.Tabs;
 import fr.gabinsimond.waterline.mc.net.CrownView;
 import fr.gabinsimond.waterline.mc.net.IsleAction;
 import fr.gabinsimond.waterline.mc.net.IsleAction.Verb;
@@ -69,6 +70,7 @@ public final class CrownScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
+        Tabs.above(left, top, Tabs.CROWN, this::addRenderableWidget);
         if (!view.atMast()) {
             return;
         }

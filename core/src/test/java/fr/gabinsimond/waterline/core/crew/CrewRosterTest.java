@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -24,6 +25,22 @@ class CrewRosterTest {
         assertTrue(roster.together(ANNE, JACK));
         assertFalse(roster.together(ANNE, MARY));
         assertTrue(roster.together(MARY, MARY));
+    }
+
+    @Test
+    void an_invitation_is_listed_until_it_is_used_or_the_crew_dissolves() {
+        assertTrue(roster.invitationsOf(JACK).isEmpty());
+        roster.create(ANNE, "Les Embruns");
+        roster.create(MARY, "Les Cendreux");
+        roster.invite(MARY, JACK);
+        roster.invite(ANNE, JACK);
+        assertEquals(List.of("Les Embruns", "Les Cendreux"),
+            roster.invitationsOf(JACK).stream().map(Crew::name).toList());
+        roster.leave(MARY);
+        assertEquals(List.of("Les Embruns"),
+            roster.invitationsOf(JACK).stream().map(Crew::name).toList());
+        roster.join(JACK, "Les Embruns");
+        assertTrue(roster.invitationsOf(JACK).isEmpty());
     }
 
     @Test
