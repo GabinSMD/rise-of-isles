@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import net.minecraft.server.MinecraftServer;
@@ -45,7 +46,8 @@ final class TeamRights {
             return;
         }
         busy = true;
-        LuckPermsTeam.apply(team).whenComplete((changed, error) -> server.execute(() -> {
+        // Une étape avant : LuckPerms installé mais en panne lève aussitôt, et rien ne doit rester occupé.
+        CompletableFuture.completedFuture(team).thenCompose(LuckPermsTeam::apply).whenComplete((changed, error) -> server.execute(() -> {
             busy = false;
             if (error != null) {
                 Waterline.LOGGER.error("droits de l'équipe : LuckPerms a refusé, nouvel essai au prochain rapport", error);
