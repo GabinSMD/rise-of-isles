@@ -571,10 +571,13 @@ def team(rcon):
     check("un admin change l'heure", 18000 <= hour() < 19000)
     types("/op Essai")
     check("un admin ne se fait pas opérateur", "Essai" not in (HOME / "ops.json").read_text())
-    rcon("lp user Essai parent add moderateur")
-    picture("equipe")
     says(None)
-    check("sans rôle, plus aucun droit, même donné à la main", not invites("Apres"))
+    check("sans rôle, plus aucun droit", not invites("Trop"))
+    rcon("lp user Essai parent add moderateur")
+    time.sleep(3)
+    check("LuckPerms donne un droit à la main", invites("Main"))
+    time.sleep(75)
+    check("ce droit ne reste pas", not invites("Apres"))
 
 
 def asleep(rcon):

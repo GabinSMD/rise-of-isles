@@ -192,7 +192,7 @@ Avec [LuckPerms 5.4.102](https://modrinth.com/plugin/luckperms) sur le serveur, 
 donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, rien ne change.
 
 - Waterline crée deux groupes, `admin` et `moderateur`, et y tient l'équipe : un joueur ajouté à la main en
-  sort. Leurs commandes se règlent ensuite dans LuckPerms.
+  sort dans la minute. Leurs commandes se règlent ensuite dans LuckPerms.
 - **Modérateur** : `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
   `clear`, `effect`, `time`, `weather`, `save-all`. Jamais `op`, `stop` ni `execute`.
 

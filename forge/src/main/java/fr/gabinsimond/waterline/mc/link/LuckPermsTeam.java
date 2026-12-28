@@ -1,15 +1,15 @@
 package fr.gabinsimond.waterline.mc.link;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.LuckPermsProvider;
-import net.luckperms.api.model.data.NodeMap;
 import net.luckperms.api.node.matcher.NodeMatcher;
 import net.luckperms.api.node.types.InheritanceNode;
 import net.luckperms.api.node.types.PermissionNode;
@@ -32,19 +32,41 @@ final class LuckPermsTeam {
     /**
      * Les deux groupes contiennent l'équipe, et personne d'autre.
      *
+     * <p>Chaque joueur est écrit une seule fois : deux écritures à la fois, une par groupe, et la seconde
+     * effacerait la première.
+     *
      * @return les joueurs dont le rang a changé
      */
     static CompletableFuture<Set<UUID>> apply(Map<UUID, String> team) {
         LuckPerms luckPerms = LuckPermsProvider.get();
-        List<CompletableFuture<Set<UUID>>> ranks = new ArrayList<>();
-        for (String rank : TeamRights.RANKS) {
-            ranks.add(group(luckPerms, rank).thenCompose(ready -> follow(luckPerms, rank, team)));
-        }
-        return ranks.get(0).thenCombine(ranks.get(1), (one, other) -> {
-            Set<UUID> all = new HashSet<>(one);
-            all.addAll(other);
-            return all;
-        });
+        Map<UUID, Set<String>> held = new ConcurrentHashMap<>();
+        return all(TeamRights.RANKS.stream().map(rank -> group(luckPerms, rank)
+            .thenCompose(ready -> luckPerms.getUserManager().searchAll(NodeMatcher.key(member(rank))))
+            .thenAccept(holders -> holders.keySet().forEach(one ->
+                held.computeIfAbsent(one, any -> ConcurrentHashMap.newKeySet()).add(rank)))))
+            .thenCompose(read -> {
+                Set<UUID> changed = new HashSet<>(held.keySet());
+                changed.addAll(team.keySet());
+                changed.removeIf(one -> held.getOrDefault(one, Set.of()).equals(wanted(team, one)));
+                return all(changed.stream().map(one -> luckPerms.getUserManager().modifyUser(one, user -> {
+                    // Par la clé : une appartenance temporaire ou limitée à un monde part aussi.
+                    TeamRights.RANKS.forEach(rank ->
+                        user.data().clear(node -> node.getKey().equals(member(rank).getKey())));
+                    wanted(team, one).forEach(rank -> user.data().add(member(rank)));
+                }))).thenApply(written -> changed);
+            });
+    }
+
+    private static Set<String> wanted(Map<UUID, String> team, UUID one) {
+        return team.containsKey(one) ? Set.of(team.get(one)) : Set.of();
+    }
+
+    private static InheritanceNode member(String rank) {
+        return InheritanceNode.builder(rank).build();
+    }
+
+    private static CompletableFuture<Void> all(Stream<CompletableFuture<Void>> each) {
+        return CompletableFuture.allOf(each.toArray(CompletableFuture[]::new));
     }
 
     private static CompletableFuture<Void> group(LuckPerms luckPerms, String rank) {
@@ -56,27 +78,5 @@ final class LuckPermsTeam {
                     group.data().add(PermissionNode.builder("command." + command + ".*").build());
                 }
             }));
-    }
-
-    private static CompletableFuture<Set<UUID>> follow(LuckPerms luckPerms, String rank, Map<UUID, String> team) {
-        InheritanceNode member = InheritanceNode.builder(rank).build();
-        return luckPerms.getUserManager().searchAll(NodeMatcher.key(member)).thenCompose(holders -> {
-            Set<UUID> changed = new HashSet<>(holders.keySet());
-            changed.removeIf(one -> rank.equals(team.get(one)));
-            team.forEach((one, its) -> {
-                if (its.equals(rank) && !holders.containsKey(one)) {
-                    changed.add(one);
-                }
-            });
-            return CompletableFuture.allOf(changed.stream().map(one ->
-                luckPerms.getUserManager().modifyUser(one, user -> {
-                    NodeMap data = user.data();
-                    // Par la clé : une appartenance temporaire ou limitée à un monde part aussi.
-                    data.clear(node -> node.getKey().equals(member.getKey()));
-                    if (rank.equals(team.get(one))) {
-                        data.add(member);
-                    }
-                })).toArray(CompletableFuture[]::new)).thenApply(done -> changed);
-        });
     }
 }

@@ -7,6 +7,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,8 +25,12 @@ final class TeamRights {
     static final Set<String> RANKS = Set.of("admin", "moderateur");
     private static final Pattern ID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
+    /** L'équipe se revoit même sans changement : un droit donné à la main ne reste pas. */
+    private static final long REVIEW = TimeUnit.MINUTES.toNanos(1);
+
     /** La dernière équipe appliquée, ou {@code null} s'il faut tout revoir. */
     private static Map<UUID, String> applied;
+    private static long appliedAt;
     private static boolean busy;
 
     private TeamRights() {}
@@ -36,7 +41,7 @@ final class TeamRights {
             return;
         }
         Map<UUID, String> team = read(answer);
-        if (team == null || team.equals(applied)) {
+        if (team == null || team.equals(applied) && System.nanoTime() - appliedAt < REVIEW) {
             return;
         }
         busy = true;
@@ -47,6 +52,7 @@ final class TeamRights {
                 return;
             }
             applied = team;
+            appliedAt = System.nanoTime();
             for (UUID one : changed) {
                 Waterline.LOGGER.info("droits de l'équipe : {} est maintenant {}", one, team.getOrDefault(one, "simple joueur"));
                 ServerPlayer player = server.getPlayerList().getPlayer(one);
