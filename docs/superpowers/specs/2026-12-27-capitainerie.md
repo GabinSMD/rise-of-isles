@@ -212,8 +212,8 @@ seule fois (`POST /v1/jeu/lien`). Le joueur le donne au site, au launcher ou au 
 
 ## Le compte maison
 
-**Étape 1 sur 3 : le service seul.** Rien ne s'en sert encore. Le launcher (étape 2) puis le serveur (étape 3) s'y
-brancheront avec [authlib-injector](https://github.com/yushijinhun/authlib-injector).
+**Étapes 1 et 2 sur 3 : le service, le launcher et le mod.** Ils préparent la preuve d'achat, mais personne ne joue
+encore avec un compte maison : le serveur (étape 3) demande toujours à Mojang. Voir la spec du launcher.
 
 Le jeu et le serveur interrogent la capitainerie à la place de Mojang, pour les seuls joueurs dont **Mojang a
 confirmé l'achat**. L'identifiant Minecraft reste le même : inventaires, équipages, îles et sanctions aussi.

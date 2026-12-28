@@ -54,7 +54,7 @@ data class Problem(
                     Step.SIGN_IN -> "Microsoft ne répond pas" to "Vérifie ta connexion, puis réessaie."
                     Step.FORGE -> "Forge n'a pas pu s'installer" to "Copie le détail et envoie-le."
                     Step.GAME -> "Téléchargement coupé" to "Ce qui est déjà là est gardé."
-                    Step.LAUNCH -> "Téléchargement coupé" to "Vérifie ta connexion, puis réessaie."
+                    Step.LAUNCH -> "Il manque un morceau du jeu" to "Réessaie, ou répare-le dans les réglages."
                 }
                 else -> if (step == Step.SIGN_IN) "Microsoft ne répond pas" to "Vérifie ta connexion, puis réessaie." else UNKNOWN
             }

@@ -110,7 +110,8 @@ final class PurchaseProof {
             JsonObject said = JsonParser.parseString(answer.body()).getAsJsonObject();
             if (answer.statusCode() == 200) {
                 Waterline.LOGGER.info("compte Minecraft vérifié par la capitainerie");
-                return new String[] {"Compte vérifié", "Bienvenue à bord, " + said.get("nom").getAsString() + "."};
+                return new String[] {"Compte vérifié", "Bienvenue à bord, " + said.get("nom").getAsString()
+                    + ". Si le serveur te refuse, ferme le jeu et relance-le depuis le launcher."};
             }
             Waterline.LOGGER.warn("preuve d'achat refusée ({})", answer.statusCode());
             return new String[] {"Compte non vérifié", said.get("erreur").getAsString()};
@@ -124,7 +125,7 @@ final class PurchaseProof {
 
     /** La demande écrite par le launcher, ou {@code null} si le fichier est abîmé. */
     static Request read(List<String> lines) {
-        if (lines.size() != 2 || !lines.get(0).matches("(https://|http://127\\.0\\.0\\.1:)[^\\s?#]+") || !lines.get(1).matches("[0-9a-f]{64}")) {
+        if (lines.size() != 2 || !lines.get(0).matches("(https://|http://127\\.0\\.0\\.1:)[^\\s?#@]+") || !lines.get(1).matches("[0-9a-f]{64}")) {
             return null;
         }
         try {
