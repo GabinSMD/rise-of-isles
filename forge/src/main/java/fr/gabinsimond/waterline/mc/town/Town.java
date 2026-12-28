@@ -39,6 +39,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraftforge.common.Tags;
 
 /**
  * Bâtit un port d'après son {@link TownPlan}, une fois pour toutes, et y installe ses habitants.
@@ -186,9 +187,9 @@ public final class Town {
         return true;
     }
 
-    /** Le générateur sème aussi de la pierre taillable dans les falaises : en terre, elle est à lui. */
+    /** Le générateur sème aussi des minerais et de la pierre taillable : en terre, ils sont à lui. */
     private boolean bedded(BlockState state, BlockPos pos) {
-        return (state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
+        return (state.is(Tags.Blocks.ORES) || state.is(Blocks.COBBLESTONE) || state.is(Blocks.MOSSY_COBBLESTONE)
                 || state.is(Blocks.BLACKSTONE) || state.is(Blocks.SMOOTH_BASALT))
             && pos.getY() <= world.at(pos.getX(), pos.getZ()).height();
     }

@@ -400,7 +400,7 @@ def crossing(rcon, chart):
     while time.time() - started < 1500:
         pilot.read()
         left = math.dist((pilot.x, pilot.z), goal)
-        if left < 40:
+        if left < 15:  # toile affalée, il court encore une douzaine de blocs
             break
         if len(legs) > 1 and math.dist((pilot.x, pilot.z), legs[0]) < 25:
             legs.pop(0)
@@ -415,7 +415,7 @@ def crossing(rcon, chart):
     took = time.time() - started
     trip = sum(math.dist(a, b) for a, b in zip(pilot.track[::10], pilot.track[10::10]))
     print(f"MESURE traversée : {trip:.0f} blocs en {took:.0f} s, {trip / took:.1f} m/s")
-    check("le navire arrive devant Fort-Galet", left < 40, f"reste {left:.0f} blocs")
+    check("le navire arrive devant Fort-Galet", left < 15, f"reste {left:.0f} blocs")
     essai.picture("traversee-6-en-vue")
 
     # On quitte la barre, on affale, on laisse courir, on mouille au plus près.
