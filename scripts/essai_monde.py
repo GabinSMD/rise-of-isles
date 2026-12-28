@@ -502,9 +502,11 @@ def charting(rcon, chart):
     essai.picture("carte-4-fermee")
     check("la même touche la referme", colours("carte-4-fermee").get(sea, 0) < 2000)
 
+    rcon("gamemode survival Essai")  # les onglets ne sont pas sur l'inventaire du mode créatif
     key("e", 2)
     essai.picture("carte-4-inventaire")
     key("Escape")
+    rcon("gamemode creative Essai")
     key("Escape", 2)
     essai.picture("carte-4-pause")
     essai.screen_click(129, 111)
