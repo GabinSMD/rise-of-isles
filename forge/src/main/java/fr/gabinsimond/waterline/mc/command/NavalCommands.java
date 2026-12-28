@@ -25,10 +25,15 @@ import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.ship.SeaLevelSampler;
+import fr.gabinsimond.waterline.mc.town.Town;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -37,15 +42,18 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniondc;
 import org.joml.Vector3d;
+import org.joml.Vector3dc;
 import org.joml.primitives.AABBdc;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.api.ships.ServerShip;
@@ -77,6 +85,13 @@ public final class NavalCommands {
             port.then(Commands.literal(harbour.id())
                 .executes(ctx -> foundPort(ctx.getSource(), harbour)));
         }
+        port.then(Commands.literal("batir").executes(ctx -> {
+            int built = 0;
+            for (Harbour harbour : Harbour.values()) {
+                built += report(ctx.getSource(), Town.build(ctx.getSource().getServer(), harbour, false));
+            }
+            return built;
+        }));
         dispatcher.register(Commands.literal("naval")
             .requires(source -> source.hasPermission(2))
             .then(Commands.literal("debug")
@@ -88,6 +103,8 @@ public final class NavalCommands {
                 .executes(ctx -> testHull(ctx.getSource()))
                 .then(Commands.literal("rigged")
                     .executes(ctx -> riggedTestHull(ctx.getSource())))
+                .then(Commands.literal("mouillage")
+                    .executes(ctx -> mooredTestHull(ctx.getSource())))
                 .then(Commands.literal("canons")
                     .executes(ctx -> testGuns(ctx.getSource())))
                 .then(Commands.literal("ports")
@@ -219,8 +236,10 @@ public final class NavalCommands {
         }
         double rudder = Math.toDegrees(rigging.getRudderAngle());
         String side = rudder > 0.5 ? " tribord" : rudder < -0.5 ? " bâbord" : "";
-        return String.format("%s · voilure %.1f m² · barre %.0f°%s%s",
+        Vector3dc at = ship.getTransform().getPositionInWorld();
+        return String.format("%s · voilure %.1f m² · barre %.0f°%s · à %s, %s%s",
             reading.describe(), rigging.rig().deployedArea(), Math.abs(rudder), side,
+            Math.round(at.x() * 10) / 10.0, Math.round(at.z() * 10) / 10.0,
             // Un corps statique ne passe plus forcément par physTick : le relevé peut dater.
             ship.isStatic() ? " — à l'ancre, relevé d'avant le mouillage" : "");
     }
@@ -439,41 +458,83 @@ public final class NavalCommands {
     }
 
     /**
+     * Le même navire, mis à l'eau en pleine mer ou au port, sans creuser de bassin : centré sur la
+     * commande, l'étrave du côté où elle regarde.
+     */
+    private static int mooredTestHull(CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        BlockPos at = BlockPos.containing(source.getPosition()).atY(level.getSeaLevel());
+        Direction ahead = Direction.fromYRot(source.getRotation().y);
+        Rotation turn = Arrays.stream(Rotation.values())
+            .filter(rotation -> rotation.rotate(Direction.NORTH) == ahead).findFirst().orElseThrow();
+        SeaTrial.Layout plan = SeaTrial.at(0, 0, SeaTrial.LENGTH - 3);
+        UnaryOperator<BlockPos> berthed = pos -> at.offset(pos.rotate(turn));
+        SeaTrial.Box berth = plan.berth();
+        for (BlockPos pos : BlockPos.betweenClosed(berth.minX() - 1, berth.minY() - 1, berth.minZ() - 1,
+                berth.maxX() + 1, berth.maxY(), berth.maxZ() + 1)) {
+            BlockPos spot = berthed.apply(pos);
+            if (!level.getFluidState(spot).is(FluidTags.WATER)) {
+                source.sendFailure(Component.literal("pas assez d'eau libre ici, en "
+                    + spot.toShortString()));
+                return 0;
+            }
+        }
+        ServerShip ship = build(level, plan, berthed, turn, false);
+        if (ship == null) {
+            source.sendFailure(Component.literal("l'assemblage a échoué"));
+            return 0;
+        }
+        if (source.getPlayer() != null) {
+            CrewLedger.of(level.getServer()).take(ship.getId(), source.getPlayer().getUUID());
+        }
+        source.sendSuccess(() -> Component.literal(
+            "navire gréé " + ship.getId() + " mouillé"), false);
+        return 1;
+    }
+
+    /**
      * Bâtit puis assemble le navire du plan, décalé de {@code aside} blocs vers l'est.
      *
      * @param armed deux canons, un par bord, et une pompe au-dessus de la cale arrière
      */
     private static ServerShip build(ServerLevel level, SeaTrial.Layout plan, int aside,
                                     boolean armed) {
+        return build(level, plan, pos -> pos.east(aside), Rotation.NONE, armed);
+    }
+
+    /**
+     * @param berthed d'une case du plan à sa place dans le monde
+     * @param turn    le quart de tour que {@code berthed} fait faire au plan
+     */
+    private static ServerShip build(ServerLevel level, SeaTrial.Layout plan,
+                                    UnaryOperator<BlockPos> berthed, Rotation turn, boolean armed) {
         SeaTrial.Box berth = plan.berth();
-        fill(level, berth.minX() + aside, berth.minY(), berth.minZ(),
-            berth.maxX() + aside, berth.maxY(), berth.maxZ(), Blocks.AIR);
-        Set<BlockPos> hull = new HashSet<>();
+        BlockPos from = berthed.apply(new BlockPos(berth.minX(), berth.minY(), berth.minZ()));
+        BlockPos to = berthed.apply(new BlockPos(berth.maxX(), berth.maxY(), berth.maxZ()));
+        fill(level, from, to, Blocks.AIR);
+        Map<BlockPos, BlockState> parts = new HashMap<>();
         for (SeaTrial.Cell cell : plan.ship()) {
-            BlockPos pos = new BlockPos(cell.x() + aside, cell.y(), cell.z());
-            level.setBlock(pos, stateOf(cell.part()), Block.UPDATE_CLIENTS);
-            hull.add(pos);
+            parts.put(new BlockPos(cell.x(), cell.y(), cell.z()), stateOf(cell.part()));
         }
         if (armed) {
-            BlockPos waist = new BlockPos(berth.minX() + aside + SeaTrial.BEAM / 2,
+            BlockPos waist = new BlockPos(berth.minX() + SeaTrial.BEAM / 2,
                 berth.minY() + SeaTrial.HULL_HEIGHT, berth.minZ() + 9);
             BlockState cannon = GunneryRegistry.CANNON.get().defaultBlockState();
             for (Direction side : List.of(Direction.EAST, Direction.WEST)) {
-                BlockPos pos = waist.relative(side, 3);
-                level.setBlock(pos, cannon.setValue(CannonBlock.FACING, side),
-                    Block.UPDATE_CLIENTS);
-                hull.add(pos);
+                parts.put(waist.relative(side, 3), cannon.setValue(CannonBlock.FACING, side));
             }
-            BlockPos pump = waist.offset(2, 0, -2);
-            level.setBlock(pump, GunneryRegistry.PUMP.get().defaultBlockState(),
-                Block.UPDATE_CLIENTS);
-            hull.add(pump);
+            parts.put(waist.offset(2, 0, -2), GunneryRegistry.PUMP.get().defaultBlockState());
         }
+        Set<BlockPos> hull = new HashSet<>();
+        parts.forEach((cell, state) -> {
+            BlockPos pos = berthed.apply(cell);
+            level.setBlock(pos, state.rotate(level, pos, turn), Block.UPDATE_CLIENTS);
+            hull.add(pos);
+        });
         ServerShip ship = ShipAssembler.assembleToShip(level, hull, 1.0);
         // Le navire est parti dans son chantier et laisse un trou d'air à sa place. Rien ne
         // garantit que l'eau voisine le comble, et c'est là que se mesure le plan d'eau.
-        fill(level, berth.minX() + aside, berth.minY(), berth.minZ(),
-            berth.maxX() + aside, berth.maxY(), berth.maxZ(), Blocks.WATER);
+        fill(level, from, to, Blocks.WATER);
         return ship;
     }
 
@@ -676,6 +737,10 @@ public final class NavalCommands {
                     + " blocs. Chargés : " + String.join(", ", found)
                     + ". Utilisez /naval debug <id>."));
         }
+    }
+
+    private static void fill(ServerLevel level, BlockPos from, BlockPos to, Block block) {
+        fill(level, from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ(), block);
     }
 
     private static void fill(ServerLevel level, SeaTrial.Box box, Block block) {

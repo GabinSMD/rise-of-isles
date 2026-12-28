@@ -39,14 +39,14 @@ pas tout perdre à la première brèche. Une coque pleine coule.
 
 | Bloc | Recette | Usage |
 |---|---|---|
-| **Barre** | une vergue entourée de 4 planches, en croix | Clic droit : assemble tout ce qui la touche, puis s'assoit derrière la roue. Les touches gauche et droite tournent, un cran par pression, et la barre reste où on la laisse. Accroupi + clic droit : rend le navire au monde. Garder libre le bloc à l'arrière (au sud à la construction) |
+| **Barre** | une vergue entourée de 4 planches, en croix | Clic droit : assemble tout ce qui la touche, puis s'assoit derrière la roue. Les touches gauche et droite tournent, un cran par pression, et la barre reste où on la laisse. Accroupi + clic droit : rend le navire au monde. Le bloc derrière la roue, où l'on se tient, doit rester libre |
 | **Mât** ×3 | 3 planches en colonne | Porte la vergue |
 | **Vergue** ×3 | 3 planches en ligne | Clic droit : hisse ou affale la toile suspendue dessous |
 | **Voile** ×6 | 6 laines, sur deux lignes de trois | À suspendre sous une vergue, 8 blocs au plus. La laine seule marche aussi, deux fois moins bien |
 | **Gouvernail** | 2 planches et un lingot de fer, en colonne | Se mène depuis la barre, ou d'un clic droit : tribord, accroupi : bâbord. Sans vitesse, il ne fait rien |
 | **Ancre** | 6 lingots de fer : `I I`, `III`, ` I ` | Clic droit : mouille ou relève |
 
-Le navire avance vers le **nord de sa construction**. Tout est dans l'onglet créatif **Waterline**.
+Le navire avance **devant la barre** : placez-vous à l'arrière, face à l'étrave, et posez-la. Tout est dans l'onglet créatif **Waterline**.
 
 Arrêtent l'eau : planches, blocs pleins, escaliers, dalles, portes et trappes **fermées**. La
 laissent passer : torches, tapis, vitres, barrières, portes ouvertes.
@@ -62,8 +62,14 @@ a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne
 désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
 1.20.1 y sont. **Toutes les îles sont à prendre** : leur mât se dresse quand on approche.
 
-Port-Braise et Fort-Galet sont déjà fondés sur deux îles voisines, et restent à tout le monde. Ni Nether ni
+**Port-Braise** et **Fort-Galet** sont déjà bâtis sur deux îles voisines, et restent à tout le monde :
+taverne, entrepôt, forge, maisons, marché, phare, un long ponton où s'amarrer et un grand voilier à
+demeure. Leurs habitants vaquent à leurs affaires, et un clic droit les fait parler : conseils, prix du
+moment, contrats à prendre. On arrive sur le ponton de Port-Braise, la ville devant soi. Ni Nether ni
 End : les distances comptent.
+
+Pas besoin d'échelle pour embarquer : **main vide, clic droit sur la coque**, depuis le quai, un canot ou
+l'eau. Seulement sur un navire à soi, à son équipage ou à personne.
 
 Sur un serveur : `level-type=waterline\:archipel` dans
 `server.properties`, avant le premier démarrage.
@@ -82,13 +88,17 @@ en plus **Port-Braise** derrière le quai et **Fort-Galet** à l'autre bout du b
 opérateur fonde un port sur n'importe quel rivage, tourné vers la mer, avec `/naval port braise` et
 `/naval port galet`. Refaire la commande déménage le port.
 
+Dans un monde ouvert avant la 0.11.0, les ports n'ont que leur tableau et leur quai, et rien ne bouge tout
+seul. `/naval port batir` élève les deux villes autour, sans toucher à ce que des joueurs ont construit : une
+maison dont la place est prise n'est pas bâtie, et le compte rendu le dit.
+
 Clic droit sur le tableau : trois contrats y sont toujours affichés. On en prend un à la fois, rien
 n'expire, et y renoncer ne coûte rien.
 
 | Contrat | À faire | Payé |
 |---|---|---|
 | **Courrier** | Porter 3 à 5 lettres à l'autre port, comme on veut | 20 doublons, plus 4 par 100 blocs |
-| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 24 blocs du tableau d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
+| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
 | **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
 
 `/contrat`, ouverte à tous, redit le contrat en cours et le cap à suivre. `/contrat abandonner` y
@@ -188,6 +198,8 @@ Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, 
 | `/naval testhull canons` | Un navire armé et une cible à couler. **Remplace le terrain** |
 | `/naval fire <de> <vers> <gargousses>` | Tire un boulet sans canon, d'une position à une autre |
 | `/naval port braise` ou `galet` | Fonde le port aux pieds du joueur, ou le déménage |
+| `/naval port batir` | Élève les deux villes, dans un monde Rise of Isles ouvert avant la 0.11.0 |
+| `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
@@ -271,7 +283,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.9.1.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.11.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -326,6 +338,7 @@ n'est ouvert qu'à son équipe.
 | [L'archipel](docs/superpowers/specs/2026-12-27-archipel.md) | Le monde de jeu, ses règles, la carte pour les autres outils |
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
+| [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
 | [Publication du manifeste](infra/manifest/README.md) | Estampiller, signer, publier |
@@ -341,3 +354,8 @@ LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).
 
 Le relief des îles est adapté de [ReTerraForged](https://github.com/racoonman2/ReTerraForged), sous
 licence MIT : [texte](core/src/main/resources/META-INF/LICENSE-ReTerraForged.txt).
+
+Les deux voiliers amarrés dans les ports viennent de
+[Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
+[texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par
+`scripts/batir_ports.py`.

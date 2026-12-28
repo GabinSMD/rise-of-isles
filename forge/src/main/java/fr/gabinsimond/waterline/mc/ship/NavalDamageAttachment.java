@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.ship;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import fr.gabinsimond.waterline.core.Bow;
 import fr.gabinsimond.waterline.core.BuoyancySolver;
 import fr.gabinsimond.waterline.core.BuoyantForce;
 import fr.gabinsimond.waterline.core.Compartment;
@@ -53,6 +54,7 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
 
     @JsonIgnore private volatile HullModel model;
     @JsonIgnore private volatile Plane seaPlane;
+    @JsonIgnore private volatile Bow bow = Bow.NORTH;
     @JsonIgnore private volatile double[] waterSnapshot = new double[0];
     @JsonIgnore private final RescanGate gate = new RescanGate(10);
 
@@ -108,6 +110,11 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
 
     /** Vrai quand notre poussée et notre frottement remplacent ceux de Valkyrien Skies. */
     @JsonIgnore private boolean carriesHull;
+
+    /** Le sens de l'étrave, relu avec le gréement : l'eau freine peu de l'avant, beaucoup de travers. */
+    public void acceptBow(Bow newBow) {
+        this.bow = newBow;
+    }
 
     // ---------------------------------------------------------------- thread worker
 
@@ -337,13 +344,13 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
                 new Vector3d(0.0, heave, 0.0), new Vector3d(physShip.getCenterOfMass()));
         }
 
-        Vector3d forward = RigAttachment.worldForward(physShip);
+        Vector3d forward = RigAttachment.worldForward(physShip, bow);
         double level = Math.hypot(forward.x, forward.z);
         if (level > 1e-3) { // debout sur l'étrave, un navire n'a plus d'avant
             double[] resistance = Hydrodynamics.resistance(
                 physShip.getVelocity().x(), physShip.getVelocity().z(),
                 forward.x / level, forward.z / level,
-                submergedVolume, grid.sizeZ(), WATER_DENSITY);
+                submergedVolume, bow.length(grid.sizeX(), grid.sizeZ()), WATER_DENSITY);
             physShip.applyWorldForceToModelPos(
                 new Vector3d(resistance[0], 0.0, resistance[1]),
                 new Vector3d(physShip.getCenterOfMass()));

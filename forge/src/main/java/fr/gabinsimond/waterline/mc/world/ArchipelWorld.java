@@ -6,12 +6,14 @@ import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.ChartPrinter;
 import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.core.world.PortSite;
+import fr.gabinsimond.waterline.core.world.TownPlan;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.town.Town;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,7 +28,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
@@ -84,7 +85,7 @@ public final class ArchipelWorld {
 
     // ------------------------------------------------------------------ à la création du monde
 
-    /** On arrive sur le quai de Port-Braise. */
+    /** On arrive sur le ponton de Port-Braise, bâti juste après. */
     @SubscribeEvent
     public static void onCreateSpawn(LevelEvent.CreateSpawnPosition event) {
         if (!(event.getLevel() instanceof ServerLevel level) || level.dimension() != Level.OVERWORLD) {
@@ -92,11 +93,8 @@ public final class ArchipelWorld {
         }
         of(level.getServer()).ifPresent(world -> {
             PortSite port = world.isle(Harbour.BRAISE).port();
-            Direction sea = Direction.fromDelta(port.seaX(), 0, port.seaZ());
-            event.getSettings().setSpawn(new BlockPos(port.x(), PortSite.Y, port.z())
-                .relative(sea.getOpposite(), 8), sea.toYRot());
-            // Minecraft éparpille les arrivants sur dix blocs : ce serait dans l'eau une fois sur deux.
-            level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(3, level.getServer());
+            TownPlan.Cell landing = TownPlan.landing(port);
+            event.getSettings().setSpawn(new BlockPos(landing.x(), PortSite.Y, landing.z()), Town.inland(port));
             event.setCanceled(true);
         });
     }
@@ -108,8 +106,15 @@ public final class ArchipelWorld {
         of(server).ifPresent(world -> {
             for (Harbour harbour : Harbour.values()) {
                 Isle isle = world.isle(harbour);
-                found(server, harbour, isle.port());
+                boolean fresh = found(server, harbour, isle.port());
                 raise(server, isle);
+                if (fresh) {
+                    Waterline.LOGGER.info("port : {}", Town.build(server, harbour, true).message());
+                } else if (PortLedger.of(server).works(harbour).isEmpty()) {
+                    // Des joueurs ont pu bâtir là : c'est à un opérateur de décider.
+                    Waterline.LOGGER.info("port : {} n'est pas bâti. Pour le bâtir : /naval port batir",
+                        harbour.title());
+                }
             }
             Path folder = folder(server);
             if (Files.notExists(folder.resolve("iles.json"))) {
@@ -118,15 +123,18 @@ public final class ArchipelWorld {
         });
     }
 
-    private static void found(MinecraftServer server, Harbour harbour, PortSite site) {
+    /** @return vrai si le port vient de naître */
+    private static boolean found(MinecraftServer server, Harbour harbour, PortSite site) {
         if (PortLedger.of(server).where(harbour).isPresent()) {
-            return;
+            return false;
         }
         ServerLevel level = server.overworld();
         BlockPos board = new BlockPos(site.x(), PortSite.Y, site.z());
         Direction sea = Direction.fromDelta(site.seaX(), 0, site.seaZ());
         clear(level, board);
-        Waterline.LOGGER.info("archipel : {}", Ports.found(level, harbour, board, sea).message());
+        Outcome founded = Ports.found(level, harbour, board, sea);
+        Waterline.LOGGER.info("archipel : {}", founded.message());
+        return founded.done();
     }
 
     /** Une île se découvre en approchant : son mât se dresse, et la conquête apprend qu'elle existe. */

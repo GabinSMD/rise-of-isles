@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.rig;
 
 import fr.gabinsimond.waterline.core.Propulsion;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import java.util.Map;
 import java.util.Optional;
@@ -10,6 +11,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -38,8 +40,7 @@ public final class Helmsman {
     private Helmsman() {}
 
     /**
-     * Prend place à l'arrière de la barre, face à l'avant du navire (−z), quel que soit le sens
-     * dans lequel le bloc a été posé.
+     * Prend place à l'arrière de la barre, face à l'avant du navire.
      */
     public static void sit(ServerPlayer player, BlockPos helm, boolean captured) {
         if (player.getVehicle() instanceof ShipMountingEntity) {
@@ -49,7 +50,8 @@ public final class Helmsman {
             .append(Component.keybind("key.left")).append(" et ")
             .append(Component.keybind("key.right")).append(" : tourner la barre. ")
             .append(Component.keybind("key.sneak")).append(" : se lever.");
-        switch (Seat.take(player, helm.south(), Direction.NORTH, hint)) {
+        Direction ahead = HelmBlock.ahead(player.level().getBlockState(helm));
+        switch (Seat.take(player, helm.relative(ahead.getOpposite()), ahead, hint)) {
             case BLOCKED -> say(player, Component.literal(
                 "Dégagez la place à l'arrière de la barre."));
             case TAKEN -> say(player, Component.literal("Quelqu'un tient déjà la barre."));
@@ -85,9 +87,11 @@ public final class Helmsman {
 
     /** La barre que tient cette personne, ou vide si elle est assise ailleurs. */
     private static Optional<BlockPos> helmOf(ServerPlayer player) {
-        BlockPos helm = player.getVehicle().blockPosition().north();
-        return player.level().getBlockState(helm).is(WaterlineBlocks.HELM.get())
-            ? Optional.of(helm) : Optional.empty();
+        BlockPos seat = player.getVehicle().blockPosition();
+        return Direction.Plane.HORIZONTAL.stream().filter(ahead -> {
+            BlockState state = player.level().getBlockState(seat.relative(ahead));
+            return state.is(WaterlineBlocks.HELM.get()) && HelmBlock.ahead(state) == ahead;
+        }).findFirst().map(seat::relative);
     }
 
     /** Un cran de barre. Rend ce qu'il faut en dire. */

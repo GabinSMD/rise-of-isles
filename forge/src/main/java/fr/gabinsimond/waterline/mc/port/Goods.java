@@ -31,8 +31,11 @@ public final class Goods {
     static final String MARK = "Marque";
     static final String CARGO = "Marchandise";
 
-    /** Un navire est « à quai » quand son bord est à cette distance du tableau, en blocs. */
-    public static final double DOCKSIDE = 24.0;
+    /**
+     * Un navire est « à quai » quand son bord est à cette distance du tableau, en blocs : partout le long
+     * du ponton, et au bout.
+     */
+    public static final double DOCKSIDE = 40.0;
 
     private Goods() {}
 
