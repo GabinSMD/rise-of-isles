@@ -92,6 +92,20 @@ public final class NavalCommands {
             }
             return built;
         }));
+        port.then(Commands.literal("rebatir")
+            .executes(ctx -> {
+                ctx.getSource().sendSuccess(() -> Component.literal("Les deux ports seront démontés puis rebâtis "
+                    + "avec les bâtiments de cette version. Ce que des joueurs ont construit autour reste. Il n'y a pas "
+                    + "de retour en arrière : sauvegardez le monde, puis lancez /naval port rebatir confirmer"), false);
+                return 0;
+            })
+            .then(Commands.literal("confirmer").executes(ctx -> {
+                int built = 0;
+                for (Harbour harbour : Harbour.values()) {
+                    built += IsleCommands.report(ctx.getSource(), Town.rebuild(ctx.getSource().getServer(), harbour));
+                }
+                return built;
+            })));
         dispatcher.register(Commands.literal("naval")
             .requires(source -> source.hasPermission(2))
             .then(Commands.literal("debug")

@@ -40,6 +40,8 @@ public final class PortLedger extends SavedData {
     private final Map<Harbour, GlobalPos> ports = new EnumMap<>(Harbour.class);
     /** Ce qui a été bâti dans chaque port : personne ne le démonte. */
     private final Map<Harbour, List<BoundingBox>> works = new EnumMap<>(Harbour.class);
+    /** Combien de fois un port a été démonté : ses habitants d'avant ne reviennent pas. */
+    private final Map<Harbour, Integer> razings = new EnumMap<>(Harbour.class);
     private final Map<UUID, Entry> contracts = new HashMap<>();
     private final Map<UUID, Integer> honoured = new HashMap<>();
     private int lastId;
@@ -79,6 +81,17 @@ public final class PortLedger extends SavedData {
     public void built(Harbour harbour, List<BoundingBox> boxes) {
         works.put(harbour, List.copyOf(boxes));
         setDirty();
+    }
+
+    /** Le port vient d'être démonté : il n'a plus d'ouvrages, et ses anciens habitants s'en vont. */
+    public void razed(Harbour harbour) {
+        works.remove(harbour);
+        razings.merge(harbour, 1, Integer::sum);
+        setDirty();
+    }
+
+    public int razings(Harbour harbour) {
+        return razings.getOrDefault(harbour, 0);
     }
 
     // ------------------------------------------------------------------ contrats
@@ -150,6 +163,9 @@ public final class PortLedger extends SavedData {
             }
         });
         tag.put("works", workTags);
+        CompoundTag razingTags = new CompoundTag();
+        razings.forEach((harbour, times) -> razingTags.putInt(harbour.id(), times));
+        tag.put("razings", razingTags);
 
         ListTag contractTags = new ListTag();
         contracts.forEach((player, entry) -> {
@@ -198,6 +214,12 @@ public final class PortLedger extends SavedData {
                 Harbour.byId(one.getString("port")).ifPresent(harbour -> ledger.works
                     .computeIfAbsent(harbour, any -> new ArrayList<>())
                     .add(new BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5])));
+            }
+        }
+        CompoundTag razingTags = tag.getCompound("razings");
+        for (Harbour harbour : Harbour.values()) {
+            if (razingTags.contains(harbour.id())) {
+                ledger.razings.put(harbour, razingTags.getInt(harbour.id()));
             }
         }
         for (Tag raw : tag.getList("contracts", Tag.TAG_COMPOUND)) {

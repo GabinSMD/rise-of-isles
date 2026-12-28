@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.15.0.jar [dossier] [--joueur] [--conquete] [--traversee]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.16.0.jar [dossier] [--joueur] [--conquete] [--traversee]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -111,7 +111,10 @@ def trial(rcon):
     check("chaque île a son nom", len({isle["nom"] for isle in chart["iles"]}) == len(chart["iles"]))
     log = (HOME / "console.log").read_text(errors="replace")
     check("deux ports fondés", len(re.findall(r"archipel : (Port-Braise|Fort-Galet) fondé", log)) == 2)
-    check("deux villes entières", len(re.findall(r"port : (Port-Braise|Fort-Galet) est bâti : 16 ouvrages\.", log)) == 2)
+    check("deux villes entières", len(re.findall(r"port : (Port-Braise|Fort-Galet) est bâti : 18 ouvrages\.", log)) == 2)
+    rebuilt = rcon("naval port rebatir confirmer")
+    check("démontées puis rebâties, les villes sont entières", len(re.findall(
+        r"(Port-Braise|Fort-Galet) est bâti : 18 ouvrages\.", rebuilt)) == 2)
     # Les plus proches du départ : les autres sont faites pareil, et l'essai reste court.
     isles = chart["iles"][:12]
     raised = masts()
@@ -464,7 +467,7 @@ def main():
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
                           .replace("generate-structures=false", "generate-structures=true")
                           + f"view-distance={os.environ.get('VUE', '10')}\n")
-    if CONQUEST:
+    if PLAYER:
         threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
                          daemon=True).start()
     client = None

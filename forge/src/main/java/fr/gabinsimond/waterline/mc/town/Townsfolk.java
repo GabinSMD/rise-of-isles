@@ -10,6 +10,7 @@ import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
+import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -53,6 +55,8 @@ public final class Townsfolk {
     private static final String ROLE = "waterline_metier";
     private static final String PORT = "waterline_port";
     private static final String HOME = "waterline_foyer";
+    /** Combien de fois son port avait été démonté quand il est né. */
+    private static final String AGE = "waterline_age";
 
     /** Au-delà, on le ramène chez lui : un villageois tombé à l'eau dérive sans fin. */
     private static final double STRAY = 72;
@@ -97,6 +101,7 @@ public final class Townsfolk {
         data.putString(ROLE, role.name());
         data.putString(PORT, harbour.id());
         data.putLong(HOME, at.asLong());
+        data.putInt(AGE, PortLedger.of(level.getServer()).razings(harbour));
         level.addFreshEntity(one);
     }
 
@@ -187,8 +192,27 @@ public final class Townsfolk {
 
     // ------------------------------------------------------------------ rester au port
 
+    /** Les habitants d'un port démonté s'en vont, même ceux dont la maison n'était pas en vue ce jour-là. */
+    private static boolean former(ServerLevel level, Entity entity) {
+        CompoundTag data = entity.getPersistentData();
+        return ours(entity) && Harbour.byId(data.getString(PORT))
+            .filter(harbour -> data.getInt(AGE) < PortLedger.of(level.getServer()).razings(harbour)).isPresent();
+    }
+
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (event.getLevel() instanceof ServerLevel level && former(level, event.getEntity())) {
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     public static void onTick(LivingEvent.LivingTickEvent event) {
+        if (event.getEntity().tickCount % 20 == 0 && event.getEntity().level() instanceof ServerLevel level
+                && former(level, event.getEntity())) {
+            event.getEntity().discard();
+            return;
+        }
         if (event.getEntity().tickCount % 200 == 0 && !event.getEntity().level().isClientSide
                 && ours(event.getEntity())) {
             BlockPos home = BlockPos.of(event.getEntity().getPersistentData().getLong(HOME));

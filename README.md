@@ -77,9 +77,11 @@ a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne
 désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
 1.20.1 y sont. **Toutes les îles sont à prendre** : leur mât se dresse quand on approche.
 
-**Port-Braise** et **Fort-Galet** sont déjà bâtis sur deux îles voisines, et restent à tout le monde :
-taverne, entrepôt, forge, maisons, marché, phare, un long ponton où s'amarrer et un grand voilier à
-demeure. Leurs habitants vaquent à leurs affaires, et un clic droit les fait parler : conseils, prix du
+**Port-Braise** et **Fort-Galet** sont déjà bâtis sur deux îles voisines, et restent à tout le monde.
+Port-Braise est le repaire : maisons de bois aux étages en surplomb, taverne sous un mât de navire, chantier
+naval, et **le Nid**, un amas d'épaves empilées où l'on habite. Fort-Galet est la ville coloniale : murs
+ocre et tuiles rouges, église, et un **grand fort en étoile** les pieds dans la mer. Un long ponton où
+s'amarrer et un grand voilier à demeure dans chacun. Leurs habitants vaquent à leurs affaires, et un clic droit les fait parler : conseils, prix du
 moment, contrats à prendre. On arrive sur le ponton de Port-Braise, la ville devant soi. Ni Nether ni
 End : les distances comptent.
 
@@ -106,6 +108,11 @@ opérateur fonde un port sur n'importe quel rivage, tourné vers la mer, avec `/
 Dans un monde ouvert avant la 0.11.0, les ports n'ont que leur tableau et leur quai, et rien ne bouge tout
 seul. `/naval port batir` élève les deux villes autour, sans toucher à ce que des joueurs ont construit : une
 maison dont la place est prise n'est pas bâtie, et le compte rendu le dit.
+
+Dans un monde dont les ports datent d'avant la 0.16.0, `/naval port rebatir confirmer` les démonte et les
+rebâtit avec les ouvrages d'aujourd'hui. Le terrain redevient celui du générateur là où le port se tenait, et
+nulle part ailleurs : contrats, tableau, mât, caisses et constructions voisines restent. **Sauvegardez le monde
+avant**, il n'y a pas de retour en arrière. Un coffre qui n'est pas vide arrête tout, sans rien toucher.
 
 Clic droit sur le tableau : trois contrats y sont toujours affichés. On en prend un à la fois, rien
 n'expire, et y renoncer ne coûte rien.
@@ -246,6 +253,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval fire <de> <vers> <gargousses>` | Tire un boulet sans canon, d'une position à une autre |
 | `/naval port braise` ou `galet` | Fonde le port aux pieds du joueur, ou le déménage |
 | `/naval port batir` | Élève les deux villes, dans un monde Rise of Isles ouvert avant la 0.11.0 |
+| `/naval port rebatir confirmer` | Démonte les deux villes et les rebâtit dans leur dernière version |
 | `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
@@ -332,7 +340,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.15.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.16.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -393,6 +401,7 @@ n'est ouvert qu'à son équipe.
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
+| [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
 | [Publication du manifeste](infra/manifest/README.md) | Estampiller, signer, publier |
@@ -409,7 +418,7 @@ LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).
 Le relief des îles est adapté de [ReTerraForged](https://github.com/racoonman2/ReTerraForged), sous
 licence MIT : [texte](core/src/main/resources/META-INF/LICENSE-ReTerraForged.txt).
 
-Les deux voiliers amarrés dans les ports viennent de
+Les deux voiliers amarrés dans les ports et les épaves du Nid viennent de
 [Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par
 `scripts/batir_ports.py`.
