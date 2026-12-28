@@ -184,11 +184,12 @@ final class Seas {
         Random random = random(cx, cz, 2);
         List<Face> choices = faces.get(zone(wish.x, wish.z));
         if (isHome(cx, cz)) {
-            choices = choices.stream().filter(face -> SHELTERED.contains(face.kind) && face.flora != Flora.MYCELIUM).toList();
+            choices = choices.stream().filter(face -> SHELTERED.contains(face.kind) && face.flora != Flora.MYCELIUM
+                && face.flora != Flora.MARECAGES).toList();
         }
         // On déroule la liste d'une case à l'autre au lieu de tirer au sort : deux voisines diffèrent
         // toujours, et quelques traversées suffisent pour tout voir.
-        Face face = choices.get(Math.floorMod(2 * cx + rowStep(choices.size()) * cz, choices.size()));
+        Face face = choices.get(Math.floorMod(cx + rowStep(choices.size()) * cz, choices.size()));
         Flora flora = face.flora;
         IsleKind kind = face.kind;
         int salt = random.nextInt() >>> 8;
@@ -203,18 +204,18 @@ final class Seas {
     }
 
     /**
-     * De combien on avance dans une liste en changeant de rangée, quand on avance de deux en changeant de
-     * colonne : deux rangées suffisent alors pour tout voir. On garde le pas qui éloigne le plus deux
-     * îles pareilles.
+     * De combien on avance dans une liste en changeant de rangée, quand on avance d'un en changeant de
+     * colonne. On garde le pas qui éloigne le plus deux îles pareilles : elles se répartissent alors sur
+     * toute la mer, et chacune a la sienne à portée de voile.
      */
     private static int rowStep(int faces) {
         int best = 1;
         int farthest = 0;
-        for (int step = 1; step < faces; step += 2) {
+        for (int step = 1; step < faces; step++) {
             int nearest = Integer.MAX_VALUE;
             for (int dz = 0; dz <= 5; dz++) {
                 for (int dx = -5; dx <= 5; dx++) {
-                    if ((dx != 0 || dz != 0) && Math.floorMod(2 * dx + step * dz, faces) == 0) {
+                    if ((dx != 0 || dz != 0) && Math.floorMod(dx + step * dz, faces) == 0) {
                         nearest = Math.min(nearest, dx * dx + dz * dz);
                     }
                 }
