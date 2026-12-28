@@ -28,13 +28,13 @@ class DirectGameTest {
         JavaInfo(Runtime.version().feature(), listOf("-Xmx4G", "-XX:+UseG1GC")), emptyList())
     private val session = Session("Morvan", UUID(1, 2), "secret")
 
-    private fun command(dir: Path, settings: Settings, os: Os = Os.MACOS): List<String> {
+    private fun command(dir: Path, settings: Settings, os: Os = Os.MACOS, house: String? = null): List<String> {
         for (id in listOf("1.20.1" to "vanilla-1.20.1", "1.20.1-forge-47.4.2" to "forge-1.20.1-47.4.2")) {
             val target = dir.resolve("moteur/versions/${id.first}/${id.first}.json")
             Files.createDirectories(target.parent)
             Files.write(target, javaClass.getResourceAsStream("/profiles/${id.second}.json")!!.readBytes())
         }
-        return DirectGame(dir.resolve("moteur"), dir, Downloader(), Platform(os, "x86_64")).command(manifest, session, settings)
+        return DirectGame(dir.resolve("moteur"), dir, Downloader(), Platform(os, "x86_64")).command(manifest, session, settings, house)
     }
 
     private fun List<String>.after(flag: String) = get(indexOf(flag) + 1)
@@ -67,6 +67,15 @@ class DirectGameTest {
         assertEquals(listOf("-Xmx6G"), command.filter { it.startsWith("-Xmx") })
         assertTrue("-XX:+UseG1GC" in command)
         assertFalse("--quickPlayMultiplayer" in command)
+    }
+
+    @Test
+    fun `only a house session is sent to the harbour`(@TempDir dir: Path) {
+        assertFalse(command(dir, Settings()).any { it.startsWith("-javaagent") }, "une session Mojang reste chez Mojang")
+        val command = command(dir, Settings(), house = "https://capitainerie.example/")
+        val agent = command.single { it.startsWith("-javaagent") }
+        assertEquals("-javaagent:${HouseSignIn.file(dir.resolve("moteur"))}=https://capitainerie.example/yggdrasil", agent)
+        assertTrue(command.indexOf(agent) < command.indexOf("-cp"), "après la classe principale, Java l'ignorerait")
     }
 
     @Test

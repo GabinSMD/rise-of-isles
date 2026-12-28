@@ -189,14 +189,13 @@ fun createModel(
         }
     }
     val icon = "data:image/png;base64," + Base64.getEncoder().encodeToString(Picture.IconBytes)
+    val engine = OwnEngine(DirectGame(gameDir.resolve("moteur"), gameDir, downloader))
     val direct = microsoftClientId()?.let {
-        MicrosoftDirectPlay(
-            MicrosoftAccount(it, gameDir.resolve("compte-minecraft")),
-            DirectGame(gameDir.resolve("moteur"), gameDir, downloader))
+        MicrosoftDirectPlay(MicrosoftAccount(it, gameDir.resolve("compte-minecraft")), engine)
     }
     return LauncherModel(
         scope, gameDir, readPack, PackInstaller(gameDir, downloader), forge, official, icon, direct,
-        Skins(gameDir.resolve("launcher")), machineMemory()) { Desktop.getDesktop().browse(it) }
+        Skins(gameDir.resolve("launcher")), machineMemory(), engine) { Desktop.getDesktop().browse(it) }
 }
 
 /** La mémoire de la machine, en gigaoctets. */

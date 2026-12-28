@@ -52,6 +52,16 @@ class ManifestReaderTest {
     }
 
     @Test
+    fun `house accounts are off unless asked, and need the harbour`() {
+        val json = String(manifestWith(entry()))
+        assertEquals(false, ManifestReader.read(json.toByteArray()).server.houseAccounts)
+        val asked = json.replace("\"port\": 25565", "\"port\": 25565, \"houseAccounts\": true")
+        assertThrows(ManifestException::class.java) { ManifestReader.read(asked.toByteArray()) }
+        val whole = asked.replace("\"schema\": 1", "\"schema\": 1, \"links\": { \"harbour\": \"https://capitainerie.example\" }")
+        assertTrue(ManifestReader.read(whole.toByteArray()).server.houseAccounts)
+    }
+
+    @Test
     fun `rejects an unsupported schema`() {
         val json = String(manifestWith(entry())).replace("\"schema\": 1", "\"schema\": 2")
         val e = assertThrows(ManifestException::class.java) { ManifestReader.read(json.toByteArray()) }

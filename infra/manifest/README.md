@@ -84,6 +84,15 @@ Facultatif. Tant que ce champ manque, la fenêtre n'appelle rien et n'a que l'on
 **N'y mettre qu'une adresse déjà en ligne**, en `https`. Ajouter un onglet ne demande pas de nouveau
 launcher : il suffit d'incrémenter `pack.version` et de signer.
 
+## Passer le serveur aux comptes maison
+
+**Pas avant l'étape 3** (« Le compte maison », dans la spec de la capitainerie) : tant que le serveur interroge
+Mojang, un joueur envoyé avec un compte maison est refusé.
+
+Le même jour que le serveur, `"houseAccounts": true` dans `server`, avec `links.harbour` présent, et
+`requiresLauncher` à la première version du launcher qui connaît ce champ : une plus ancienne l'ignore, et son
+joueur serait refusé. Retirer le champ suffit à revenir en arrière.
+
 ## Comment les fichiers sont servis
 
 En HTTPS, depuis `/opt/waterline-files`, à une adresse ouverte à la seule équipe de test.

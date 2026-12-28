@@ -41,6 +41,7 @@ class WindowRenderTest {
         INSTALLE(Game.Working("Mods", 1, 3)),
         FORGE(Game.Working("Forge, une à trois minutes", 0, 0)),
         PARTI(Game.HandedOver, quiet = false, slim = true),
+        PREUVE(Game.Proving, quiet = false),
         CONNEXION(Game.SigningIn, quiet = false),
         EN_JEU(Game.Playing, slim = false, old = true),
         BLOQUE(Game.Blocked(Problem.of(DownloadException("x"), Step.PACK))),

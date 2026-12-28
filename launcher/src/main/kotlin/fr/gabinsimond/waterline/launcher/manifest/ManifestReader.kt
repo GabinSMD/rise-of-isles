@@ -58,6 +58,9 @@ object ManifestReader {
         }
 
         raw.links.harbour?.let { checkLink(it) }
+        if (raw.server.houseAccounts && raw.links.harbour == null) {
+            throw ManifestException("les comptes maison demandent l'adresse de la capitainerie")
+        }
         for (page in raw.links.pages) {
             if (page.title.isBlank()) {
                 throw ManifestException("onglet sans titre")
