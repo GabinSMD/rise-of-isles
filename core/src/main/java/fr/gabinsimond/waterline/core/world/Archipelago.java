@@ -1,17 +1,15 @@
 package fr.gabinsimond.waterline.core.world;
 
+import fr.gabinsimond.waterline.core.port.Harbour;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.EnumMap;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Random;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Le monde de jeu : au milieu, douze îles à prendre ; autour, un large sans fin semé d'îles sauvages
- * ({@link Wilds}). Tout vient de la graine, et chaque colonne se calcule seule : le générateur du jeu
+ * Le monde de jeu : une mer sans fin, semée d'îles à prendre ({@link Seas}). Tout vient de la graine, et chaque colonne se calcule seule : le générateur du jeu
  * et le dessinateur de cartes posent les mêmes questions et reçoivent les mêmes réponses.
  */
 public final class Archipelago {
@@ -22,11 +20,7 @@ public final class Archipelago {
     /** Le dernier bloc d'eau. */
     public static final int WATER_TOP = SEA_LEVEL - 1;
 
-    /**
-     * Du centre au bord des mers à conquérir, celles que montre la carte. À 3 blocs par
-     * seconde, la vitesse mesurée du navire d'essai, elles se traversent en quarante minutes et l'île
-     * voisine est à quelques minutes.
-     */
+    /** Ce que montre la carte, du centre au bord : les mers autour des deux premiers ports. */
     public static final int WORLD_RADIUS = 3300;
 
     /** Eau libre entre deux îles, au plus étroit. */
@@ -35,12 +29,8 @@ public final class Archipelago {
     /** Profondeur creusée devant les quais. Le navire d'essai cale trois blocs. */
     static final int PORT_DEPTH = 11;
 
-    private static final int CENTRES = 2680;
-    private static final int CROSSING_MIN = 1300;
-    private static final int CROSSING_MAX = 1750;
     /** Les fonds d'une île descendent encore sur cette distance après sa dernière terre. */
     private static final int SKIRT = 180;
-    private static final int ISLETS = 28;
 
     /** Le cratère d'un volcan, puis le pied de son bourrelet, en rayons d'île. */
     static final double CRATER = 0.12;
@@ -92,10 +82,8 @@ public final class Archipelago {
     private final Noise plants;
     private final Noise caveA;
     private final Noise caveB;
+    private final Seas seas;
     private final List<Isle> isles;
-    private final List<Islet> islets;
-    private final List<Spot> named;
-    private final Wilds wilds;
     private final ConcurrentHashMap<Long, Patch> patches = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Isle, Spot> found = new ConcurrentHashMap<>();
     private final ArrayDeque<Spot> raised = new ArrayDeque<>();
@@ -108,43 +96,34 @@ public final class Archipelago {
         plants = new Noise(seed, 5);
         caveA = new Noise(seed, 6);
         caveB = new Noise(seed, 7);
-        Random random = new Random(Noise.mix(seed));
-        isles = List.copyOf(place(random));
-        islets = List.copyOf(scatter(random));
-        named = isles.stream().map(Spot::new).toList();
-        wilds = new Wilds(seed, this);
+        seas = new Seas(seed, this);
+        isles = seas.isles(0, 0, 0, 0, WORLD_RADIUS).stream()
+            .filter(isle -> Math.max(Math.abs(isle.x()), Math.abs(isle.z())) + isle.reach() < WORLD_RADIUS)
+            .sorted(Comparator.comparingDouble(isle -> length(isle.x(), isle.z()))).toList();
     }
 
     public long seed() {
         return seed;
     }
 
-    /** Les douze îles à conquérir, dans l'ordre de {@link IsleName}. */
+    /** Les îles que montre la carte, de la plus proche du centre à la plus lointaine. */
     public List<Isle> isles() {
         return isles;
     }
 
-    public Isle isle(IsleName name) {
-        return isles.get(name.ordinal());
+    /** L'île où est fondé un des deux premiers ports. */
+    public Isle isle(Harbour harbour) {
+        return seas.home(harbour);
     }
 
-    List<Islet> islets() {
-        return islets;
+    /** Les îles dont le centre est à moins de {@code reach} blocs d'un point, à peu près. */
+    public List<Isle> isles(double x, double z, double reach) {
+        return seas.isles(x, z, x, z, reach);
     }
 
-    /** Les îles sauvages dont le centre est à moins de {@code reach} blocs d'un point, à peu près. */
-    public List<Isle> wildIsles(double x, double z, double reach) {
-        return wilds.isles(x, z, x, z, reach);
-    }
-
-    /** L'île dont ce point occupe les eaux ou les terres, sauvage ou non : voir {@link Isle#wild()}. */
+    /** L'île dont ce point occupe les eaux ou les terres. */
     public Optional<Isle> watersAt(double x, double z) {
-        for (Isle isle : isles) {
-            if (isle.holds(x, z)) {
-                return Optional.of(isle);
-            }
-        }
-        return wildIsles(x, z, Wilds.CELL).stream().filter(isle -> isle.holds(x, z)).findFirst();
+        return isles(x, z, Seas.CELL).stream().filter(isle -> isle.holds(x, z)).findFirst();
     }
 
     private Patch patch(int x, int z) {
@@ -168,18 +147,12 @@ public final class Archipelago {
         double z = north + PATCH / 2.0;
         double corner = PATCH * 0.71;
         List<Spot> spots = new ArrayList<>();
-        for (Spot spot : named) {
-            if (touches(spot.isle, x, z, corner)) {
-                spots.add(spot);
-            }
-        }
-        for (Isle isle : wilds.isles(x, z, x, z, Wilds.CELL)) {
+        for (Isle isle : seas.isles(x, z, x, z, Seas.CELL)) {
             if (touches(isle, x, z, corner)) {
                 spots.add(found.computeIfAbsent(isle, Spot::new));
             }
         }
-        List<Islet> near = new ArrayList<>(islets);
-        near.addAll(wilds.islets(x, z, x, z, 400));
+        List<Islet> near = new ArrayList<>(seas.islets(x, z, x, z, 400));
         near.removeIf(islet -> length(islet.x - x, islet.z - z) > islet.radius * 2 + 90 + corner);
         return new Patch(List.copyOf(spots), List.copyOf(near));
     }
@@ -189,65 +162,7 @@ public final class Archipelago {
         return length(x - isle.x(), z - isle.z()) <= isle.reach() + SKIRT + 60 + corner;
     }
 
-    // ------------------------------------------------------------------ placer
-
-    private List<Isle> place(Random random) {
-        while (true) {
-            Map<IsleName, Isle> placed = new EnumMap<>(IsleName.class);
-            for (IsleName name : IsleName.values()) {
-                Isle isle = tryPlace(random, name, placed);
-                if (isle == null) {
-                    break;
-                }
-                placed.put(name, isle);
-            }
-            if (placed.size() < IsleName.values().length) {
-                continue;
-            }
-            List<Isle> settled = new ArrayList<>();
-            for (Isle isle : placed.values()) {
-                PortSite port = harbour(isle);
-                if (port != null) {
-                    settled.add(isle.with(port));
-                }
-            }
-            if (settled.size() == placed.size()) {
-                return settled;
-            }
-        }
-    }
-
-    private static Isle tryPlace(Random random, IsleName name, Map<IsleName, Isle> placed) {
-        IsleRank rank = name.rank();
-        for (int attempt = 0; attempt < 400; attempt++) {
-            int radius = rank.smallest + random.nextInt(rank.largest - rank.smallest + 1);
-            double angle = random.nextDouble() * 2 * Math.PI;
-            double far = Math.sqrt(random.nextDouble()) * (CENTRES - radius);
-            // Les deux premiers ports restent au milieu : on y arrive, et on en part partout.
-            if (name == IsleName.BRAISE) {
-                far *= 0.35;
-            }
-            Isle isle = Isle.named(name, (int) Math.round(StrictMath.cos(angle) * far),
-                (int) Math.round(StrictMath.sin(angle) * far), radius);
-            if (fits(isle, placed)) {
-                return isle;
-            }
-        }
-        return null;
-    }
-
-    private static boolean fits(Isle isle, Map<IsleName, Isle> placed) {
-        for (Isle other : placed.values()) {
-            if (distance(isle, other) < isle.reach() + other.reach() + STRAIT) {
-                return false;
-            }
-        }
-        if (isle.name() == IsleName.GALET) {
-            double crossing = distance(isle, placed.get(IsleName.BRAISE));
-            return crossing >= CROSSING_MIN && crossing <= CROSSING_MAX;
-        }
-        return true;
-    }
+    // ------------------------------------------------------------------ accoster
 
     static double distance(Isle a, Isle b) {
         return length(a.x() - b.x(), a.z() - b.z());
@@ -255,9 +170,6 @@ public final class Archipelago {
 
     /**
      * La place du port, ou {@code null} si aucune des quatre côtes ne convient.
-     *
-     * <p>Celui d'une île à conquérir s'ouvre vers le milieu du monde quand la côte le permet : c'est là
-     * que sont les autres.
      */
     PortSite harbour(Isle isle) {
         PortSite best = null;
@@ -275,8 +187,7 @@ public final class Archipelago {
                     && board - PortSite.FLAG - 4 < CRATER_FOOT * isle.radius() + CRATER_MARGIN) {
                 continue;
             }
-            double inward = isle.wild() ? 0 : -(isle.x() * sea[0] + isle.z() * sea[1]) / (double) CENTRES;
-            double score = inward + 0.5 * edge / isle.radius()
+            double score = 0.5 * edge / isle.radius()
                 + 1.5 * landBehind(isle, isle.x() + sea[0] * (board - 100), isle.z() + sea[1] * (board - 100));
             if (score > bestScore) {
                 bestScore = score;
@@ -298,35 +209,6 @@ public final class Archipelago {
             }
         }
         return land / 49.0;
-    }
-
-    private List<Islet> scatter(Random random) {
-        List<Islet> found = new ArrayList<>();
-        for (int attempt = 0; attempt < 2000 && found.size() < ISLETS; attempt++) {
-            double angle = random.nextDouble() * 2 * Math.PI;
-            double far = Math.sqrt(random.nextDouble()) * (WORLD_RADIUS - 130);
-            Islet islet = new Islet((int) Math.round(StrictMath.cos(angle) * far),
-                (int) Math.round(StrictMath.sin(angle) * far), 16 + random.nextInt(28),
-                random.nextBoolean());
-            if (isolated(islet, found)) {
-                found.add(islet);
-            }
-        }
-        return found;
-    }
-
-    private boolean isolated(Islet islet, List<Islet> others) {
-        for (Isle isle : isles) {
-            if (crowds(islet, isle)) {
-                return false;
-            }
-        }
-        for (Islet other : others) {
-            if (length(islet.x - other.x, islet.z - other.z) < 360) {
-                return false;
-            }
-        }
-        return true;
     }
 
     /** Vrai si l'îlot gênerait l'île : trop près de sa côte, ou devant la sortie de son port. */
@@ -451,12 +333,10 @@ public final class Archipelago {
             known = new Upland(isle, Noise.mix(seed + 31L * isle.salt()), (x, z) -> coastline(isle, x, z));
             spot.upland = known;
         }
-        if (spot.isle.wild()) {
-            synchronized (raised) {
-                raised.add(spot);
-                if (raised.size() > UPLANDS) {
-                    raised.remove().upland = null;
-                }
+        synchronized (raised) {
+            raised.add(spot);
+            if (raised.size() > UPLANDS) {
+                raised.remove().upland = null;
             }
         }
         return known;
@@ -568,7 +448,7 @@ public final class Archipelago {
         }
         if (here.port()) {
             PortSite site = here.isle().port();
-            if (!here.isle().wild() && site.outward(x, z) >= -5 && site.aside(x, z) <= 10) {
+            if (site.outward(x, z) >= -5 && site.aside(x, z) <= 10) {
                 return Ground.QUAI;
             }
             return kind == IsleKind.MARAIS ? Ground.BOUE : here.isle().flora().baked() ? Ground.SABLE
@@ -660,7 +540,7 @@ public final class Archipelago {
         if (here.port() && here.height() < WATER_TOP) {
             return Clime.CHENAL;
         }
-        if (here.port() && !here.isle().wild()) {
+        if (here.port()) {
             // Aucun arbre ne pousse sur un rivage : le tableau et le mât restent dégagés.
             PortSite site = here.isle().port();
             if (length(x - site.x(), z - site.z()) <= 7 || length(x - site.flagX(), z - site.flagZ()) <= 7) {
@@ -679,7 +559,7 @@ public final class Archipelago {
         }
         if (kind == null) {
             return here.height() > SEA_LEVEL + 4 ? Clime.RIVAGE_ROCHEUX
-                : wilds.zone(x, z) == Zone.GLACE ? Clime.RIVAGE_ENNEIGE : Clime.RIVAGE;
+                : seas.zone(x, z) == Zone.GLACE ? Clime.RIVAGE_ENNEIGE : Clime.RIVAGE;
         }
         if (beach(here)) {
             return here.isle().flora().zone() == Zone.GLACE ? Clime.RIVAGE_ENNEIGE
@@ -691,12 +571,14 @@ public final class Archipelago {
 
     /** La mer selon son climat et sa profondeur. Les glaces laissent toujours des passes. */
     private Clime sea(int depth, int x, int z) {
-        return switch (wilds.zone(x, z)) {
+        return switch (seas.zone(x, z)) {
             case CHAUD -> depth <= 14 ? Clime.LAGON : depth <= 32 ? Clime.MER : Clime.LARGE;
             case TEMPERE -> depth <= 32 ? Clime.MER_TEMPEREE : Clime.LARGE_TEMPERE;
             case FROID -> depth <= 32 ? Clime.MER_FROIDE : Clime.LARGE_FROID;
             case GLACE -> {
-                boolean ice = plants.at(x / 210.0, z / 210.0) > 0.3;
+                // Quelques plaques au bord, puis de plus en plus serrées vers le cœur des glaces.
+                double cold = smooth(-0.5, -0.8, seas.warmth(x, z));
+                boolean ice = plants.at(x / 210.0, z / 210.0) > lerp(cold, 0.6, 0.25);
                 yield depth <= 32 ? ice ? Clime.BANQUISE : Clime.MER_FROIDE
                     : ice ? Clime.LARGE_GELE : Clime.LARGE_FROID;
             }
