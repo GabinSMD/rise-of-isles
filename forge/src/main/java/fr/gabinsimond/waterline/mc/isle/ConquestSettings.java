@@ -4,6 +4,7 @@ import fr.gabinsimond.waterline.core.conquest.Rules;
 import java.time.DateTimeException;
 import java.time.ZoneId;
 import net.minecraftforge.common.ForgeConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec.BooleanValue;
 import net.minecraftforge.common.ForgeConfigSpec.IntValue;
 
 /**
@@ -46,6 +47,15 @@ public final class ConquestSettings {
     private static final ForgeConfigSpec.ConfigValue<String> ZONE = B
         .comment("Fuseau horaire des batailles.")
         .define("fuseau", PLAN.zone().getId(), ConquestSettings::zone);
+
+    static final BooleanValue PROTECTED = B.pop().push("protection")
+        .comment("Sur une île tenue, seul son équipage bâtit, casse et ouvre les coffres.")
+        .define("ilesProtegees", true);
+    static final BooleanValue CANNONS = B
+        .comment("Pendant la bataille, les canons des deux camps cassent les bâtiments. Jamais le sol.")
+        .define("canonsSurBatiments", true);
+    static final IntValue JOURNAL = value("joursDeJournal", 14, 1, 90,
+        "Jours pendant lesquels on peut remettre une île comme avant.");
 
     public static final ForgeConfigSpec SPEC = B.pop().build();
 

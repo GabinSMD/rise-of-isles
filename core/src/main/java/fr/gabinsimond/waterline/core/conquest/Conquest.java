@@ -35,6 +35,8 @@ public final class Conquest {
 
     private static final long DAY = Duration.ofDays(1).toMillis();
     private static final long WEEK = 7 * DAY;
+    /** On ne revient pas sur un assaut plus vieux que cela. */
+    private static final long REMEMBERED = 30 * DAY;
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("H 'h' mm");
 
     /**
@@ -50,6 +52,21 @@ public final class Conquest {
         }
     }
 
+    /**
+     * Une bataille passée ou en cours, de quoi la défaire si elle n'aurait pas dû compter.
+     *
+     * @param before ce que l'île était pour son tenant avant la bataille
+     * @param end    zéro tant qu'on se bat
+     * @param won    vrai si l'assaillant a pris l'île
+     */
+    public record Assault(String isle, int attacker, Hold before, long start, long end,
+                          boolean won) {
+
+        public boolean over() {
+            return end != 0;
+        }
+    }
+
     /** Un nom gravé : le roi d'une saison finie. */
     public record Crown(int season, String crew, int isles) {}
 
@@ -58,6 +75,8 @@ public final class Conquest {
     private final Map<String, Isle> isles = new LinkedHashMap<>();
     private final Map<String, Hold> holds = new HashMap<>();
     private final Map<String, Siege> sieges = new HashMap<>();
+    /** Le dernier assaut de chaque île. */
+    private final Map<String, Assault> assaults = new HashMap<>();
     private final Map<Integer, Long> bountyPaid = new HashMap<>();
     private final List<Crown> crowns = new ArrayList<>();
     private final IntFunction<String> names;
@@ -92,6 +111,7 @@ public final class Conquest {
         isles.remove(id);
         holds.remove(id);
         sieges.remove(id);
+        assaults.remove(id);
     }
 
     public Collection<Isle> isles() {
@@ -105,6 +125,16 @@ public final class Conquest {
     public Optional<Isle> watersAt(double x, double z) {
         return isles.values().stream().filter(i -> i.watersHold(x, z))
             .min(Comparator.comparingDouble(i -> Math.hypot(x - i.x(), z - i.z())));
+    }
+
+    /** L'île dont les eaux couvrent ce bloc, ou {@code null}. Appelé à chaque bloc changé : ni tri ni copie. */
+    public Isle covering(int x, int z) {
+        for (Isle isle : isles.values()) {
+            if (isle.watersHold(x + 0.5, z + 0.5)) {
+                return isle;
+            }
+        }
+        return null;
     }
 
     public Optional<Hold> holdOf(String isle) {
@@ -133,6 +163,82 @@ public final class Conquest {
     public Optional<Integer> feared() {
         return ranking().stream().findFirst().filter(r -> r.isles() >= rules.crownFrom())
             .map(Rank::crew);
+    }
+
+    // ------------------------------------------------------------------ protéger
+
+    /** Vrai si cet équipage est chez lui sur l'île : elle est à lui, ou à personne. */
+    public boolean atHome(String isle, int crew) {
+        Hold hold = holds.get(isle);
+        return hold == null || hold.crew() == crew;
+    }
+
+    /** Vrai pendant la bataille, et seulement là : un blocus ou un rendez-vous n'ouvrent rien. */
+    public boolean embattled(String isle) {
+        Siege siege = sieges.get(isle);
+        return siege != null && siege.stage() == Stage.BATTLE;
+    }
+
+    /** Vrai si cet équipage prend part à la bataille en cours sur l'île, d'un côté ou de l'autre. */
+    public boolean fights(String isle, int crew) {
+        return embattled(isle) && (sieges.get(isle).side().contains(crew)
+            || holds.containsKey(isle) && holds.get(isle).crew() == crew);
+    }
+
+    public Optional<Assault> lastAssault(String isle) {
+        return Optional.ofNullable(assaults.get(isle));
+    }
+
+    /**
+     * Fait comme si le dernier assaut n'avait pas eu lieu : l'île revient à qui la tenait, avec une
+     * trêve. Une bataille en cours s'arrête là. Les blocs ne sont pas l'affaire de cette classe.
+     */
+    public Optional<String> annul(String id, long now, List<News> news) {
+        Assault assault = assaults.get(id);
+        if (assault == null) {
+            return Optional.of("Aucun assaut récent sur « " + title(id) + " ».");
+        }
+        if (!assault.over()) {
+            sieges.remove(id);
+            close(id, now, false);
+        }
+        Hold current = holds.get(id);
+        // Prise depuis par d'autres, ou libérée en fin de saison : on n'y touche plus.
+        boolean theirs = assault.won() && current != null && current.crew() == assault.attacker()
+            && current.since() == assault.end();
+        if (theirs) {
+            sieges.remove(id);
+            holds.put(id, assault.before());
+        }
+        Hold kept = holds.get(id);
+        if (kept != null && kept.crew() == assault.before().crew()) {
+            holds.put(id, kept.with(kept.collected(), truce(now), kept.delivered()));
+        }
+        assaults.put(id, new Assault(id, assault.attacker(), assault.before(), assault.start(),
+            assaults.get(id).end(), false));
+        news.add(new News(Kind.BATAILLE, "Assaut sur " + title(id) + " annulé"
+            + (theirs ? " : l'île revient à " + names.apply(assault.before().crew()) : "") + ".",
+            assault.before().crew()));
+        return Optional.empty();
+    }
+
+    private void open(String isle, int attacker, Hold before, long now) {
+        assaults.values().removeIf(a -> a.over() && now - a.end() > REMEMBERED);
+        assaults.put(isle, new Assault(isle, attacker, before, now, 0, false));
+    }
+
+    private void close(String isle, long now, boolean won) {
+        assaults.computeIfPresent(isle, (id, a) -> a.over() ? a
+            : new Assault(id, a.attacker(), a.before(), a.start(), now, won));
+    }
+
+    /** Une bataille peut finir autrement que par les armes : équipage dissous, île perdue, saison close. */
+    private void closeAbandoned(long now) {
+        for (String isle : List.copyOf(assaults.keySet())) {
+            if (!embattled(isle)) {
+                close(isle, now, false);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ prendre
@@ -230,6 +336,7 @@ public final class Conquest {
                 crown(now, news);
             }
         }
+        closeAbandoned(now);
         return news;
     }
 
@@ -269,6 +376,7 @@ public final class Conquest {
                 + names.apply(hold.crew()) + ".", hold.crew());
         } else if (here.online().contains(hold.crew())) {
             sieges.put(isle.id(), siege.battle(now));
+            open(isle.id(), siege.attacker(), hold, now);
             news.add(new News(Kind.BATAILLE, "Bataille pour " + isle.name()
                 + " : elle commence. Tenez le pied du mât !", siege.attacker()));
         } else if (!siege.delayed()) {
@@ -304,6 +412,10 @@ public final class Conquest {
     }
 
     private void win(Isle isle, Hold hold, Siege siege, long now, List<News> news) {
+        if (siege.stage() != Stage.BATTLE) {
+            open(isle.id(), siege.attacker(), hold, now); // gagnée sans combat, mais contestable aussi
+        }
+        close(isle.id(), now, true);
         take(isle, siege.attacker(), now, truce(now));
         news.add(new News(Kind.ILE_PRISE, isle.name() + " prise par "
             + names.apply(siege.attacker()) + ", perdue par " + names.apply(hold.crew()) + ".", siege.attacker()));
@@ -465,6 +577,7 @@ public final class Conquest {
         week = 0;
         holds.clear();
         sieges.clear();
+        closeAbandoned(now);
         bountyPaid.clear();
         law = "";
         lawWeek = -1;
@@ -506,18 +619,21 @@ public final class Conquest {
 
     /** Tout l'état, pour l'écrire et le relire. Les îles et les règles n'en font pas partie. */
     public record Memory(Map<String, Hold> holds, Map<String, Siege> sieges,
+                         List<Assault> assaults,
                          Map<Integer, Long> bountyPaid,
                          List<Crown> crowns, int season, long seasonStart, int week,
                          String law, int lawWeek) {}
 
     public Memory remember() {
         return new Memory(Map.copyOf(holds), Map.copyOf(sieges),
+            List.copyOf(assaults.values()),
             Map.copyOf(bountyPaid), List.copyOf(crowns), season, seasonStart, week, law, lawWeek);
     }
 
     public void restore(Memory memory) {
         holds.putAll(memory.holds());
         sieges.putAll(memory.sieges());
+        memory.assaults().forEach(a -> assaults.put(a.isle(), a));
         bountyPaid.putAll(memory.bountyPaid());
         crowns.addAll(memory.crowns());
         season = Math.max(1, memory.season());

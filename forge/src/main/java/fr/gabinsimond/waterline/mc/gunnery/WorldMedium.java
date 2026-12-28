@@ -13,16 +13,16 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Les blocs vus du boulet.
  *
- * <p>Un navire se perce, la terre non : aucun tir ne démolit une île, un quai ou une maison. Un
- * navire à quai non plus.
+ * <p>Un navire se perce, la terre non : aucun tir ne creuse une île ni ne démolit un quai. Un navire
+ * à quai non plus. Les bâtiments d'une île ne craignent le canon que pendant sa bataille.
  */
 final class WorldMedium implements BlockMedium {
 
     private final ServerLevel level;
-    private final boolean breakable;
+    private final Predicate<BlockPos> breakable;
     private final Predicate<BlockPos> dry;
 
-    private WorldMedium(ServerLevel level, boolean breakable, Predicate<BlockPos> dry) {
+    private WorldMedium(ServerLevel level, Predicate<BlockPos> breakable, Predicate<BlockPos> dry) {
         this.level = level;
         this.breakable = breakable;
         this.dry = dry;
@@ -30,7 +30,7 @@ final class WorldMedium implements BlockMedium {
 
     /** Les blocs d'un navire, en coordonnées de chantier. */
     static WorldMedium ship(ServerLevel level) {
-        return new WorldMedium(level, true, pos -> false);
+        return new WorldMedium(level, pos -> true, pos -> false);
     }
 
     /**
@@ -38,9 +38,11 @@ final class WorldMedium implements BlockMedium {
      *
      * @param dry les cases à l'intérieur d'un navire : la mer y est toujours dans les blocs du
      *            monde, mais pas pour le joueur, et elle ne doit pas freiner le boulet dans la cale
+     * @param breakable les blocs du monde que ce tir peut casser
      */
-    static WorldMedium land(ServerLevel level, Predicate<BlockPos> dry) {
-        return new WorldMedium(level, false, dry);
+    static WorldMedium land(ServerLevel level, Predicate<BlockPos> dry,
+                            Predicate<BlockPos> breakable) {
+        return new WorldMedium(level, breakable, dry);
     }
 
     @Override
@@ -58,7 +60,7 @@ final class WorldMedium implements BlockMedium {
                 ? Material.WATER : Material.AIR;
         }
         float hardness = state.getDestroySpeed(level, pos);
-        if (!breakable || hardness < 0 || HavenGuard.safe(level, pos)) {
+        if (hardness < 0 || !breakable.test(pos) || HavenGuard.safe(level, pos)) {
             return Material.UNBREAKABLE;
         }
         return state.is(WaterlineBlocks.MAST.get()) || state.is(WaterlineBlocks.YARD.get())

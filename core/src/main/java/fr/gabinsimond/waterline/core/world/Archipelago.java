@@ -238,6 +238,11 @@ public final class Archipelago {
         return Math.min(inland, Math.max(2.2 * (1.4 - away), -0.45));
     }
 
+    /** Vrai pour un bloc du sol naturel ou en dessous ; ce qui dépasse a poussé ou a été bâti. */
+    public boolean inGround(int x, int y, int z) {
+        return y <= at(x, z).height();
+    }
+
     /** La colonne en ce point. */
     public Terrain at(int x, int z) {
         double height = SEA_LEVEL - 40 + 8 * floor.fractal(x / 170.0, z / 170.0, 2)

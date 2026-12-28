@@ -129,8 +129,8 @@ travers, et vous donne de quoi tirer.
 3. **Clic gauche** : feu. On ne pointe que de 15° de chaque côté, de 20° vers le bas comme vers le haut : de près, visez la flottaison.
 4. Clic droit main vide pour nettoyer, puis on recharge sans se lever. Onze secondes entre deux coups.
 
-- Un boulet ne casse que des **navires**. Les îles, les quais et les navires à quai ne craignent rien,
-  et on ne tire pas depuis un port.
+- Un boulet casse les **navires**, et les bâtiments d'une île **pendant sa bataille**. Le sol, les quais
+  et les navires à quai ne craignent rien, et on ne tire pas depuis un port.
 - L'eau arrête les boulets : on coule un navire en le touchant **à la flottaison**.
 - La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt.
 - Quand toutes ses cales sont sous l'eau, le navire est perdu. Le naufrage est annoncé à tous, avec le
@@ -157,6 +157,16 @@ couronne. `/couronne` montre le classement et les îles connues les plus proches
   équipages peuvent s'allier contre lui en rejoignant un blocus.
 - Une **saison** dure huit semaines. À la fin, le roi est couronné, son nom est gardé, et toutes les îles
   se libèrent. Le meneur proclame une loi par semaine : `/couronne loi <texte>`.
+
+**Protection.** Sur une île tenue, seul son équipage bâtit, casse et ouvre coffres et portes. La limite
+est celle de ses eaux, au bloc près. Pendant la bataille, les deux camps peuvent casser ce qui est bâti
+et vider les coffres, mais personne ne creuse le sol ; l'équipage de l'île, lui, reste chez lui. Une île
+libre est à tout le monde.
+
+**Retour en arrière.** Le serveur note chaque bloc d'une île avant qu'il change, quelle qu'en soit la
+cause. Un opérateur peut donc annuler un assaut : les bâtiments et les coffres reviennent comme avant la
+bataille, et l'île à qui la tenait. Ce que les joueurs ont emporté reste sur eux. Les notes sont gardées
+quatorze jours.
 
 Toutes ces valeurs se règlent dans `serverconfig/waterline-server.toml`, dans le dossier du monde.
 
@@ -190,6 +200,8 @@ Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, 
 | `/naval port braise` ou `galet` | Fonde le port aux pieds du joueur, ou le déménage |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
+| `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
+| `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
@@ -271,7 +283,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.9.1.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.10.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

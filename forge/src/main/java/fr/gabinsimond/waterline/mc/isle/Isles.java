@@ -102,6 +102,75 @@ public final class Isles {
         return Ports.yes("La bataille commence.");
     }
 
+    /** Le dernier assaut n'a pas eu lieu : l'île et ses blocs redeviennent ce qu'ils étaient. */
+    public static Outcome annul(MinecraftServer server, String isle) {
+        IsleLedger ledger = IsleLedger.of(server);
+        Conquest conquest = ledger.conquest();
+        List<News> news = new ArrayList<>();
+        Optional<String> refusal = conquest.annul(isle, now(), news);
+        if (refusal.isPresent()) {
+            return Ports.no(refusal.get());
+        }
+        Conquest.Assault assault = conquest.lastAssault(isle).orElseThrow();
+        int blocks = IsleRestorer.restore(server, ledger, conquest.isle(isle).orElseThrow(),
+            new IsleJournal.Window(assault.start(), assault.end()));
+        changed(server, ledger, news);
+        return undoable(blocks, isle);
+    }
+
+    /** Défait tout ce qui a changé sur l'île depuis tant de minutes, sans toucher à qui la tient. */
+    public static Outcome rewind(MinecraftServer server, String isle, int minutes) {
+        long now = now();
+        return replay(server, isle, IsleJournal.Window.since(now - minutes * 60_000L, now));
+    }
+
+    /** Défait la dernière remise en état. La refaire ensuite marche aussi. */
+    public static Outcome undo(MinecraftServer server, String isle) {
+        IsleJournal.Window last = IsleLedger.of(server).lastRestored(isle).orElse(null);
+        return last == null ? Ports.no("Rien à défaire sur « " + isle + " ».")
+            : replay(server, isle, last);
+    }
+
+    private static Outcome replay(MinecraftServer server, String id, IsleJournal.Window window) {
+        IsleLedger ledger = IsleLedger.of(server);
+        Isle isle = ledger.conquest().isle(id).orElse(null);
+        if (isle == null) {
+            return Ports.no("Aucune île « " + id + " ».");
+        }
+        return undoable(IsleRestorer.restore(server, ledger, isle, window), id);
+    }
+
+    private static Outcome undoable(int blocks, String isle) {
+        return Ports.yes(blocks == 0 ? "Aucun bloc à remettre."
+            : blocks + " bloc(s) remis. Pour revenir en arrière : /naval restaurer defaire " + isle);
+    }
+
+    /** Ce qu'un opérateur doit savoir avant de remettre une île en état. */
+    public static Outcome history(MinecraftServer server, String id) {
+        Conquest conquest = IsleLedger.of(server).conquest();
+        Isle isle = conquest.isle(id).orElse(null);
+        if (isle == null) {
+            return Ports.no("Aucune île « " + id + " ».");
+        }
+        CrewRoster roster = CrewLedger.of(server).roster();
+        String holder = conquest.holdOf(id).map(h -> "tenue par " + name(roster, h.crew()))
+            .orElse("libre");
+        String last = conquest.lastAssault(id).map(a -> "dernier assaut par "
+            + name(roster, a.attacker()) + ", il y a " + (now() - a.start()) / 60_000L + " min, "
+            + (!a.over() ? "en cours" : a.won() ? "île prise" : "sans effet ou annulé"))
+            .orElse("aucun assaut récent");
+        return Ports.yes(isle.name() + " (" + id + "), " + holder + " ; " + last + ".");
+    }
+
+    public static List<String> ids(MinecraftServer server) {
+        return IsleLedger.of(server).conquest().isles().stream().map(Isle::id).toList();
+    }
+
+    /** L'île où se trouve ce point, pour les commandes qui la devinent. */
+    public static Optional<String> at(ServerLevel level, BlockPos pos) {
+        return Optional.ofNullable(IsleLedger.of(level.getServer()).isleAt(level, pos)).map(Isle::id);
+    }
+
     public static Outcome crown(MinecraftServer server) {
         IsleLedger ledger = IsleLedger.of(server);
         List<News> news = new ArrayList<>();
@@ -306,6 +375,7 @@ public final class Isles {
 
     private static void changed(MinecraftServer server, IsleLedger ledger, List<News> news) {
         ledger.setDirty();
+        IsleJournal.mark();
         for (Isle isle : ledger.conquest().isles()) {
             paint(server, ledger, isle);
         }

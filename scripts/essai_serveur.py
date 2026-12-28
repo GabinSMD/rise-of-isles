@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.9.1.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.10.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -17,7 +17,8 @@ canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la 
 celui de la barre.
 Avec --reveil, le serveur redémarre sur un monde où la boîte d'un navire est fausse : les navires doivent
 se réveiller à flot, avec leur eau.
-Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages. Hors de l'essai
+Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages, et une maison détruite
+puis rendue parce que l'assaut est annulé. Hors de l'essai
 automatique, car deux clients demandent une bonne machine.
 
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
@@ -733,6 +734,15 @@ def isles(rcon):
     time.sleep(2)
     picture("20-couronne")
     subprocess.run(["xdotool", "key", "Escape"], check=False)
+    # Sans second joueur : une maison vidée puis rendue par le journal, coffre compris.
+    chest = "data get block 507 120 4 Items"
+    rcon("setblock 507 120 4 minecraft:chest{Items:[{Slot:0b,id:\"minecraft:diamond\",Count:7b}]}")
+    rcon("summon minecraft:tnt 507.5 121 3.5 {Fuse:1}")
+    time.sleep(2)
+    check("une île tenue ne craint pas la poudre", "7b" in rcon(chest))
+    check("les dernières minutes se défont", "remis" in rcon("naval restaurer minutes 1 le-croc")
+          and "7b" not in rcon(chest))
+    check("et se refont, coffre plein", "remis" in rcon("naval restaurer defaire le-croc") and "7b" in rcon(chest))
     rcon("naval couronner")
     log = (HOME / "console.log").read_text(errors="replace")
     check("le roi est couronné", "Couronne de la saison 1 : Les Embruns, avec 6 îles" in log)
@@ -789,6 +799,114 @@ def battle(rcon):
     rcon("tp Essai 503.5 120 0.3 0 35")
     time.sleep(1)
     check("trêve après la bataille", "Trêve" in sailor(rcon, "ile hisser"))
+    rcon(f"naval scuttle {ship}")
+    assault(rcon)
+
+
+HOUSE = [(x, y, 14) for x in range(719, 724) for y in (120, 121, 122)]
+
+
+def standing(rcon):
+    """Combien de planches de la maison tiennent encore."""
+    return sum("passed" in rcon.quiet(f"execute if block {x} {y} {z} minecraft:oak_planks") for x, y, z in HOUSE)
+
+
+def assault(rcon):
+    """La maison d'un autre : intouchable en paix, prenable en bataille, rendue si l'assaut est annulé."""
+    rcon("forceload add 700 -130 820 40")
+    time.sleep(3)
+    rcon("fill 714 119 0 728 119 20 minecraft:stone")
+    rcon("execute positioned 720 120 2 run naval ile la-dent La Dent")
+    rcon("fill 719 120 14 723 122 14 minecraft:oak_planks")
+    rcon("setblock 721 120 15 minecraft:chest{Items:[{Slot:0b,id:\"minecraft:diamond\",Count:7b}]}")
+    rcon("setblock 720 121 13 minecraft:wall_torch[facing=north]")
+    rcon("tp Rival 720.5 120 0.5")
+    time.sleep(2)
+    check("les Cendreux tiennent La Dent", "flotte" in rival(rcon, "ile hisser"))
+    rcon("item replace entity Essai weapon.mainhand with minecraft:air")
+    rcon("tp Essai 721.5 120 11.5 0 10")
+    time.sleep(5)
+    click("1")
+    click("1")
+    picture("22-maison-protegee")
+    check("en paix, on ne casse rien chez les autres", standing(rcon) == 15, standing(rcon))
+    rcon("tp Essai 721.5 120 18.0 180 35")
+    time.sleep(2)
+    click()
+    check("ni n'ouvre leurs coffres", "7b" in rcon("data get block 721 120 15 Items"))
+    picture("23-coffre-ferme")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    time.sleep(1)
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    blast = "summon minecraft:tnt 721.5 120 12.5 {Fuse:1}"
+    rcon(blast)
+    time.sleep(2)
+    check("une explosion non plus", standing(rcon) == 15, standing(rcon))
+    # Un bloc hors des eaux de l'île, un bloc dedans : la limite est là, pas au bord d'un tronçon.
+    rcon("setblock 820 120 2 minecraft:oak_planks")
+    rcon("setblock 819 120 2 minecraft:oak_planks")
+    for x in (819, 820):
+        rcon(f"summon minecraft:tnt {x}.5 121 2.5 {{Fuse:1}}")
+    time.sleep(2)
+    check("la limite passe entre deux blocs", "passed" in rcon("execute if block 819 120 2 minecraft:oak_planks")
+          and "passed" not in rcon("execute if block 820 120 2 minecraft:oak_planks"))
+
+    rcon("setblock 780 119 0 minecraft:stone")
+    rcon("tp Essai 780.5 120 0.5 180 30")
+    time.sleep(3)
+    ship = re.search(r"navire gréé (\d+)", sailor(rcon, "naval testhull rigged")).group(1)
+    time.sleep(8)
+    rcon("tp Essai 721.5 120 1.5 0 10")
+    time.sleep(1)
+    check("l'assaut est lancé", "Blocus commencé" in sailor(rcon, "ile hisser"))
+    rcon("naval bataille la-dent")
+    rcon("tp Essai 721.5 120 11.5 0 10")
+    time.sleep(4)
+    sailor(rcon, "naval fire 719.5 120.5 -10 719.5 120.4 14 2")
+    time.sleep(3)
+    shelled = standing(rcon)
+    check("en bataille, le canon ouvre la maison", shelled < 15, shelled)
+    click("1")
+    axed = standing(rcon)
+    check("et la main aussi", axed == shelled - 1, axed)
+    rcon(blast)
+    time.sleep(2)
+    ruined = standing(rcon)
+    check("l'explosion fait le reste", ruined < axed and "passed" not in rcon(
+        "execute if block 720 121 13 minecraft:wall_torch"), ruined)
+    # On ouvre, on vide, puis on détruit : c'est le coffre plein qui doit revenir.
+    rcon("tp Essai 721.5 120 18.0 180 35")
+    time.sleep(2)
+    click()
+    picture("24-coffre-pille")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    rcon("item replace block 721 120 15 container.0 with minecraft:air")
+    rcon(blast.replace("12.5", "16.5"))
+    time.sleep(2)
+    check("le coffre est vidé et détruit", "passed" not in rcon("execute if block 721 120 15 minecraft:chest"))
+    picture("24-maison-en-ruine")
+    rcon("tp Rival 700.5 125 30.5")
+    rcon("tp Essai 721.5 120 1.5 0 10")
+    time.sleep(20)
+    flag = "execute if block 720 120 2 waterline:flag_mast[flag={}]"
+    check("l'île est prise", "passed" in rcon(flag.format("red")))
+
+    print(rcon("execute positioned 721 120 10 run naval restaurer"))
+    rcon("tp Essai 721.5 120 9.5 0 10")
+    answer = rcon("naval restaurer assaut la-dent")
+    check("l'assaut est annulé", "bloc(s) remis" in answer, answer)
+    whole = lambda: (standing(rcon) == 15 and "7b" in rcon("data get block 721 120 15 Items")
+                     and "passed" in rcon("execute if block 720 121 13 minecraft:wall_torch"))
+    check("la maison, la torche et le coffre plein sont revenus", whole())
+    check("l'île aussi", "passed" in rcon(flag.format("blue")))
+    time.sleep(2)
+    picture("25-maison-rendue")
+    check("le navire de l'assaillant n'a pas bougé", "gîte" in rcon(f"naval debug {ship}"))
+    rcon("naval restaurer defaire la-dent")
+    check("on peut défaire", standing(rcon) == ruined, standing(rcon))
+    rcon("execute positioned 721 120 10 run naval restaurer defaire")
+    check("et refaire", whole())
+    rcon("kill @e[type=minecraft:item]")
     rcon(f"naval scuttle {ship}")
 
 
@@ -853,7 +971,8 @@ def join(rcon, name="Essai"):
     rcon(f"gamemode creative {name}")
     rcon("time set noon")
     time.sleep(15)
-    subprocess.run("xdotool search --name Minecraft windowfocus", shell=True, check=False)
+    # La dernière fenêtre ouverte : avec deux clients, l'autre garderait la souris.
+    subprocess.run("xdotool windowfocus $(xdotool search --name Minecraft | tail -1)", shell=True, check=False)
     return client
 
 
