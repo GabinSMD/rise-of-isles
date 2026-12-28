@@ -28,6 +28,10 @@ Il faut Minecraft Java **1.20.1** et le lanceur officiel.
 
 Ne pas installer Eureka : il redresse les navires, et empêcherait Waterline de les faire gîter.
 
+**Sur un Mac à écran Retina**, le jeu calcule l'image à la taille de la fenêtre, pour chauffer moins
+et rester fluide. Pour une image plus fine, mettre `pleine_definition = true` sous `[affichage]` dans
+`config/waterline-client.toml`, puis relancer le jeu.
+
 ### Bâtir et mener son navire
 
 Une coque qui flotte est un **volume d'air fermé** : il lui faut un pont, et des cloisons pour ne
@@ -267,7 +271,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.9.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.9.1.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
