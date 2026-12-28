@@ -107,11 +107,13 @@ def trial(rcon):
     homes = {isle["id"]: isle for isle in isles if isle["nom"] in raised}
     check("les îles des deux ports sont à prendre aussi", len(raised) == 2 and len(homes) == 2, raised)
     look(rcon, isles, homes)
-    wild = roam(rcon, chart["rayon"])
-    if PLAYER:
-        visit(rcon, isles, homes)
-        for name, (x, z) in wild.items():
-            photograph(rcon, name, x, z, -60, 60, 125)
+    return isles, homes, roam(rcon, chart["rayon"])
+
+
+def sail(rcon, isles, homes, wild):
+    visit(rcon, isles, homes)
+    for name, (x, z) in wild.items():
+        photograph(rcon, name, x, z, -60, 60, 125)
 
 
 # Des climats de partout, des glaces aux terres rouges.
@@ -191,9 +193,11 @@ def main():
             time.sleep(1)
         time.sleep(2)
         rcon = essai.Rcon()
+        found = trial(rcon)
         if PLAYER:
+            # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
-        trial(rcon)
+            sail(rcon, *found)
         check("le serveur tourne toujours", server.poll() is None)
     finally:
         if client:
