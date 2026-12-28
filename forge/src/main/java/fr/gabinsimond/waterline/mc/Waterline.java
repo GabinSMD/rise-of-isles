@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc;
 
 import com.mojang.logging.LogUtils;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import fr.gabinsimond.waterline.mc.client.RetinaWindow;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
@@ -14,8 +15,10 @@ import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
+import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
@@ -45,6 +48,8 @@ public final class Waterline {
         CrewReport.register();
         IsleReport.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
+            ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
         bus.addListener(Waterline::setup);
         LOGGER.info("Waterline : cœur naval chargé");
     }
@@ -63,6 +68,7 @@ public final class Waterline {
     @SubscribeEvent
     public static void setup(FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
+            CalmWatcher.install();
             ValkyrienSkiesMod.getVsCore().registerAttachment(NavalDamageAttachment.class);
             ValkyrienSkiesMod.getVsCore().registerAttachment(RigAttachment.class);
             LOGGER.info("Waterline : attachments naval et gréement enregistrés auprès de VS2");
