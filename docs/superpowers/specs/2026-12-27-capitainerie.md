@@ -196,6 +196,7 @@ base64url d'un secret à lui. Il reçoit `?billet=…`, valable une minute, et l
 | `GET /v1/moi` | `{ "nom", "capitaine" }` ; `capitaine` est null sans Minecraft relié |
 | `POST /v1/moi` `{ "code" }` | relie le Minecraft de ce code, puis comme `GET` |
 | `POST /v1/moi/passe` | launcher seulement : `{ "passe" }`, valable deux heures et une fois, ou null si déjà relié |
+| `POST /v1/moi/partie` | launcher seulement : de quoi jouer, voir « Le compte maison » |
 | `DELETE /v1/moi` | ferme la session |
 
 **Relier Minecraft.** Le compte Discord suffit partout, sauf pour entrer sur le serveur : il faut alors un
@@ -208,6 +209,45 @@ dans le dossier du jeu : l'adresse du serveur, puis le laissez-passer. Le mod l'
 
 Sans le launcher, `/lier` donne un code de 8 lettres, valable 10 minutes et une
 seule fois (`POST /v1/jeu/lien`). Le joueur le donne au site, au launcher ou au bot.
+
+## Le compte maison
+
+**Étape 1 sur 3 : le service seul.** Rien ne s'en sert encore. Le launcher (étape 2) puis le serveur (étape 3) s'y
+brancheront avec [authlib-injector](https://github.com/yushijinhun/authlib-injector).
+
+Le jeu et le serveur interrogent la capitainerie à la place de Mojang, pour les seuls joueurs dont **Mojang a
+confirmé l'achat**. L'identifiant Minecraft reste le même : inventaires, équipages, îles et sanctions aussi.
+
+1. Le launcher demande `POST /v1/moi/partie`. Joueur jamais vérifié : il reçoit `{ "preuve" }`, valable deux heures.
+2. Le jeu, ouvert par le lanceur officiel, appelle `joinServer` chez Mojang avec, comme identifiant de serveur, les 40
+   premiers caractères du SHA-256 (en hexadécimal) de la preuve. Il envoie ensuite `POST /v1/preuve`
+   `{ "preuve", "nom" }`. La capitainerie demande elle-même à Mojang qui s'est annoncé, et rend `{ "nom" }`.
+3. Dès lors, `POST /v1/moi/partie` rend `{ "partie": { "jeton", "uuid", "nom" } }`. Le jeton vaut 24 heures, c'est
+   l'`accessToken` du jeu.
+
+- **Un code `/lier` ne suffit pas.** Seul le compte Discord qui a fait la preuve joue avec ce Minecraft.
+- **Une partie à la fois.** En ouvrir une ferme la précédente. Quitter le launcher ou délier Minecraft la ferme aussi.
+- **Pseudo et skin restent ceux de Mojang**, relus au lancement, une fois par heure au plus. Le skin garde la signature
+  de Mojang, qu'authlib-injector accepte : ni image à héberger, ni clé à garder.
+- **Mojang en panne** : qui est déjà vérifié joue quand même. **Capitainerie en panne** : personne n'entre.
+- **Un banni** reste arrêté par le serveur Minecraft, qui fait foi : son identifiant n'a pas changé.
+- **Pour revenir à Mojang**, retirer authlib-injector suffit. Rien n'est à convertir.
+
+| Adresse, sous `/yggdrasil` | Rend |
+|---|---|
+| `GET /` | la fiche du service, que lit authlib-injector |
+| `POST /sessionserver/session/minecraft/join` | 204 si le jeton est bon ; le joueur a 30 secondes pour entrer |
+| `GET /sessionserver/session/minecraft/hasJoined` | le joueur et son skin signé, ou 204 |
+| `GET /sessionserver/session/minecraft/profile/{uuid}` | un joueur vérifié, ou 204 |
+| `POST /api/profiles/minecraft` | les identifiants des pseudos vérifiés, 100 au plus |
+
+À savoir pour la suite :
+
+- **Étape 2** : le mod ne lit la preuve que dans le fichier écrit par le launcher, jamais dans un message d'un serveur.
+  Faire annoncer *sa* preuve par le jeu d'un autre donnerait le compte de celui-ci.
+- **Étape 3** : `/whitelist add` et « inviter » ne trouveront pas un joueur jamais vérifié.
+- **Une preuve n'expire pas.** Un compte Minecraft revendu reste à l'ancien Discord jusqu'à ce que le nouveau
+  propriétaire fasse la sienne.
 
 ## L'équipe
 
