@@ -467,7 +467,7 @@ def main():
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
                           .replace("generate-structures=false", "generate-structures=true")
                           + f"view-distance={os.environ.get('VUE', '10')}\n")
-    if CONQUEST:
+    if PLAYER:
         threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
                          daemon=True).start()
     client = None
