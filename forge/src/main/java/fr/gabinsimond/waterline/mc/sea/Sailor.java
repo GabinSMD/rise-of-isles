@@ -111,7 +111,8 @@ public class Sailor extends PathfinderMob {
     @Override
     protected void customServerAiStep() {
         LivingEntity target = getTarget();
-        if (target != null && distanceToSqr(target) < BRAWL * BRAWL && isPassenger()) {
+        if (target != null && distanceToSqr(target) < BRAWL * BRAWL && isPassenger() && tickCount % 10 == 0
+                && brawling() < SeaSettings.PIRATE_BOARDERS.get()) {
             stopRiding();
         }
         // Sur un pont encombré, le jeu ne trouve pas toujours de chemin : il va alors droit sur l'ennemi.
@@ -127,6 +128,18 @@ public class Sailor extends PathfinderMob {
         if (overboard > DROWNED || orphan) {
             discard();
         }
+    }
+
+    /** Combien, du même bord, ont déjà quitté leur poste. Tous à la fois, ils tueraient un homme seul en cinq secondes. */
+    private long brawling() {
+        return level().getEntitiesOfClass(Sailor.class, getBoundingBox().inflate(24),
+            other -> other.ship == ship && other.isAlive() && !other.isPassenger()).size();
+    }
+
+    /** Le même coup quelle que soit l'arme : elle est là pour l'allure. */
+    @Override
+    public boolean doHurtTarget(net.minecraft.world.entity.Entity victim) {
+        return victim.hurt(damageSources().mobAttack(this), SeaSettings.PIRATE_BLOW.get());
     }
 
     /** Tué, noyé ou emporté : son navire compte un marin de moins. Un tronçon qui se décharge ne compte pas. */

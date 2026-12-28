@@ -91,7 +91,11 @@ l'eau. Seulement sur un navire à soi, à son équipage ou à personne.
 Sur un serveur : `level-type=waterline\:archipel` dans
 `server.properties`, avant le premier démarrage.
 
-La carte est écrite dans le dossier `carte` de la sauvegarde. Pour voir celle d'une graine sans lancer
+**La carte des mers** s'ouvre avec la touche **N**, ou par le bouton **Carte** du menu pause et de l'inventaire.
+Elle montre les îles et qui les tient, les ports, ses navires et soi, jamais les autres joueurs. Une île que
+personne n'a découverte n'y a que sa côte et un « ? ».
+
+L'archipel est aussi dessiné dans le dossier `carte` de la sauvegarde. Pour voir celle d'une graine sans lancer
 le jeu :
 
 ```bash
@@ -123,8 +127,8 @@ n'expire, et y renoncer ne coûte rien.
 | **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
 | **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
 
-`/contrat`, ouverte à tous, redit le contrat en cours et le cap à suivre. `/contrat abandonner` y
-renonce depuis la mer. Les doublons sont des objets : ils se transportent et se perdent.
+`/contrat`, ouverte à tous, montre le contrat en cours, avec une boussole vers la prochaine caisse ou le port
+d'arrivée. On y livre à quai, ou on y renonce depuis la mer. `/contrat cap` dit la même chose en une ligne. Les doublons sont des objets : ils se transportent et se perdent.
 
 ### Comptoir
 
@@ -202,9 +206,34 @@ quatorze jours.
 
 Toutes ces valeurs se règlent dans `serverconfig/waterline-server.toml`, dans le dossier du monde.
 
+### Les événements en mer
+
+Seul ou à plusieurs, il se passe quelque chose toutes les cinq à dix minutes **passées en mer**. Rien n'arrive à
+quai, à terre, ni autour des ports.
+
+| Événement | Ce qui arrive | Ce qu'on y gagne |
+|---|---|---|
+| **Pirate** | Un trois-mâts à voiles noires prend le navire en chasse et tire par le travers | 40 doublons de prime, le coffre du capitaine, et son navire |
+| **Convoi** | Deux marchands passent, en route vers un port. Ils ne tirent pas | Les caisses sur leurs ponts, à revendre au comptoir |
+| **Tempête** | 45 secondes pour affaler, puis quatre minutes de vent et de houle. Une voile hissée se déchire peu à peu | On va plus vite, et des caisses dérivent ensuite |
+| **Trésor** | Une bouteille à la mer, avec une carte | Un coffre enterré sous la croix, sur une île que personne ne tient. Deux pirates le gardent |
+
+Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**aborder** et vaincre ses marins, puis
+**prendre la barre** d'un clic droit. Il est alors à vous. La prime est la même.
+
+`/mer`, ouverte à tous, dit ce qui est en vue et ce que montre la carte au trésor qu'on tient. La carte des mers
+montre les pirates en rouge, les marchands en brun, et la croix des trésors.
+
+Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
+`/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans
+`serverconfig/waterline-mer.toml`, dans le dossier du monde, sans redémarrer. `actifs = false` éteint tout.
+
 ### Équipages
 
-`/equipage fonder <nom>`, puis `inviter`, `rejoindre`, `quitter`, `debarquer`. Huit marins au plus. Le
+`/equipage` ouvre l'écran de l'équipage : marins, pavillon, îles tenues et doublons à y toucher. On y fonde,
+invite, rejoint et débarque ; les mêmes gestes se tapent (`/equipage fonder <nom>`, puis `inviter`, `rejoindre`,
+`quitter`, `debarquer`). Contrat, couronne et équipage passent de l'un à l'autre par leurs onglets, et s'ouvrent
+aussi depuis la pause et l'inventaire. Huit marins au plus. Le
 nom s'affiche devant celui du joueur, et deux membres d'un même bord ne se blessent pas.
 
 Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À quai, personne d'autre que
@@ -242,7 +271,7 @@ et les commandes, à dire aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -259,6 +288,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
+| `/naval evenement pirate\|convoi\|tempete\|tresor [joueur]` | Lance un événement de mer autour d'un joueur |
+| `/naval evenement calme` | Arrête la tempête |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
@@ -340,7 +371,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.16.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.19.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -351,6 +382,8 @@ lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit êtr
 mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
+Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
+Avec `--joueur --carte`, il ouvre la carte des mers, la déplace et y retrouve ses îles et son navire.
 
 ### Ouvrir la fenêtre du launcher
 
@@ -406,6 +439,7 @@ n'est ouvert qu'à son équipe.
 | [Spec du launcher](docs/superpowers/specs/2026-08-09-launcher-design.md) | Manifeste, réconciliation, authentification |
 | [Spec serveur RP](docs/superpowers/specs/2026-08-08-serveur-rp-pirate-design.md) | Factions, îles, blocus |
 | [L'archipel](docs/superpowers/specs/2026-12-27-archipel.md) | Le monde de jeu, ses règles, la carte pour les autres outils |
+| [La carte des mers](docs/superpowers/specs/2026-12-28-carte-en-jeu.md) | La carte en jeu : ce qu'elle montre et ce qu'elle tait |
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
@@ -426,7 +460,8 @@ LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).
 Le relief des îles est adapté de [ReTerraForged](https://github.com/racoonman2/ReTerraForged), sous
 licence MIT : [texte](core/src/main/resources/META-INF/LICENSE-ReTerraForged.txt).
 
-Les deux voiliers amarrés dans les ports et les épaves du Nid viennent de
+Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates et marchands et l'habit de leurs
+marins viennent de
 [Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par
 `scripts/batir_ports.py`.

@@ -180,6 +180,9 @@ def merchant(archive):
     cells = deepen(cells, 3, 1)
     careen(cells, "spruce_planks", 6, [(7, 1, z) for z in range(20, 30)], (17, 24, 31), range(2, 6))
     rig(cells, False, 16)
+    for at, (kind, _) in list(cells.items()):
+        if kind == "black_wool":
+            cells[at] = "blue_wool", {}  # ses flammes étaient noires : on l'aurait pris pour l'autre
     return cells, marks
 
 

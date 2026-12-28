@@ -4,7 +4,6 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
@@ -39,12 +38,9 @@ final class DressedScreens {
     @SubscribeEvent
     static void inventory(ScreenEvent.Init.Post event) {
         if (event.getScreen() instanceof InventoryScreen screen) {
-            event.addListener(new Tab(screen, 0, "Contrat", "contrat",
-                "Votre contrat en cours et le cap à suivre"));
-            event.addListener(new Tab(screen, 1, "Couronne", "couronne",
-                "La carte des îles et qui les tient"));
-            event.addListener(new Tab(screen, 2, "Équipage", "equipage",
-                "Votre équipage et vos compagnons"));
+            for (Tabs tab : Tabs.values()) {
+                event.addListener(new Tab(screen, tab));
+            }
         }
     }
 
@@ -70,32 +66,23 @@ final class DressedScreens {
     }
 
     /** Un onglet au-dessus de l'inventaire. Il suit le panneau quand le livre de recettes le pousse. */
-    private static final class Tab extends Button {
-
-        private static final int WIDTH = 56;
-        private static final int HEIGHT = 16;
+    private static final class Tab extends BoardButton {
 
         private final InventoryScreen screen;
-        private final int rank;
+        private final int offset;
 
-        Tab(InventoryScreen screen, int rank, String label, String command, String help) {
-            super(0, 0, WIDTH, HEIGHT, Component.literal(label), b -> Orders.give(command),
-                DEFAULT_NARRATION);
+        Tab(InventoryScreen screen, Tabs tab) {
+            super(0, 0, tab.width, Tabs.HEIGHT, tab.label, () -> Orders.give(tab.command));
             this.screen = screen;
-            this.rank = rank;
-            active = Orders.known(command);
-            setTooltip(Tooltip.create(Component.literal(help)));
+            this.offset = tab.offset(Tabs.GAP);
+            active = Orders.known(tab.command);
+            setTooltip(Tooltip.create(Component.literal(tab.help)));
             follow();
         }
 
         private void follow() {
-            setPosition(screen.getGuiLeft() + 2 + rank * (WIDTH + 2), screen.getGuiTop() - HEIGHT - 1);
-        }
-
-        @Override
-        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-            Dress.board(graphics, getX(), getY(), width, height, active && isHoveredOrFocused());
-            Dress.label(graphics, Minecraft.getInstance().font, this, 0xFF000000);
+            setPosition(Tabs.start(screen.getGuiLeft(), screen.getXSize()) + offset,
+                screen.getGuiTop() - Tabs.HEIGHT - 1);
         }
 
         @Override

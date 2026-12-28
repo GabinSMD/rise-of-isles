@@ -12,6 +12,7 @@ import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -54,8 +55,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
 final class Treasure {
 
-    /** Deux blocs par point : une île tient dans la feuille. */
-    private static final byte SCALE = 2;
+    /** Le côté d'une feuille, en points. */
     private static final int SIDE = 128;
 
     /** Le coffre est mis en terre quand on arrive là, avant qu'on puisse le voir. */
@@ -92,19 +92,29 @@ final class Treasure {
     }
 
     private static ItemStack draw(ServerLevel level, Archipelago world, Isle isle, BlockPos chest) {
-        ItemStack map = MapItem.create(level, chest.getX(), chest.getZ(), SCALE, true, true);
-        MapItemSavedData sheet = MapItem.getSavedData(map, level);
-        if (sheet != null) {
-            int step = 1 << SCALE;
-            int west = sheet.centerX - SIDE / 2 * step;
-            int north = sheet.centerZ - SIDE / 2 * step;
-            for (int px = 0; px < SIDE; px++) {
-                for (int pz = 0; pz < SIDE; pz++) {
-                    sheet.setColor(px, pz, ink(world, west + px * step, north + pz * step, px, pz));
-                }
+        // Minecraft range ses cartes sur une grille : l'île y serait coupée. La nôtre est centrée sur elle, et
+        // verrouillée, sinon la feuille se redessinerait sous les yeux du joueur.
+        int scale = isle.reach() > SIDE * 2 ? 3 : 2;
+        CompoundTag paper = new CompoundTag();
+        paper.putString("dimension", level.dimension().location().toString());
+        paper.putInt("xCenter", isle.x());
+        paper.putInt("zCenter", isle.z());
+        paper.putByte("scale", (byte) scale);
+        paper.putBoolean("trackingPosition", true);
+        paper.putBoolean("unlimitedTracking", true);
+        paper.putBoolean("locked", true);
+        MapItemSavedData sheet = MapItemSavedData.load(paper);
+        int step = 1 << scale;
+        for (int px = 0; px < SIDE; px++) {
+            for (int pz = 0; pz < SIDE; pz++) {
+                sheet.setColor(px, pz, ink(world, isle.x() + (px - SIDE / 2) * step, isle.z() + (pz - SIDE / 2) * step,
+                    px, pz));
             }
-            MapItem.lockMap(level, map); // sinon la feuille se redessinerait sous les yeux du joueur
         }
+        int number = level.getFreeMapId();
+        level.setMapData(MapItem.makeKey(number), sheet);
+        ItemStack map = new ItemStack(Items.FILLED_MAP);
+        map.getOrCreateTag().putInt("map", number);
         MapItemSavedData.addTargetDecoration(map, chest, "+", MapDecoration.Type.RED_X);
         map.setHoverName(Component.literal("Carte au trésor").withStyle(style -> style.withItalic(false)
             .withColor(ChatFormatting.GOLD)));
@@ -152,6 +162,21 @@ final class Treasure {
         Voyages.hail(level, player.getX(), player.getZ(), "Une bouteille flotte " + Voyages.where(player, at)
             + ". Il y a un papier dedans.", ChatFormatting.GOLD);
         return true;
+    }
+
+    /** Les croix de toutes les cartes qu'un joueur porte et dont le trésor est encore là. */
+    static List<ChartView.Sight> crosses(ServerPlayer player) {
+        List<ChartView.Sight> crosses = new ArrayList<>();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            CompoundTag tag = player.getInventory().getItem(slot).getTag();
+            if (tag != null && tag.contains("Tresor")) {
+                BlockPos chest = BlockPos.of(tag.getLong("Tresor"));
+                SeaLedger.of(player.server).hoards().stream().filter(one -> one.pos.equals(chest)).findFirst()
+                    .ifPresent(one -> crosses.add(new ChartView.Sight("Trésor de " + one.isle, chest.getX(), chest.getZ(),
+                        -1, false)));
+            }
+        }
+        return crosses;
     }
 
     /** Ce que dit une carte tenue en main : l'île et le cap. */

@@ -39,6 +39,8 @@ public final class SeaSettings {
 
     static final IntValue PIRATE_SPEED;
     static final IntValue PIRATE_CREW;
+    static final IntValue PIRATE_BOARDERS;
+    static final IntValue PIRATE_BLOW;
     static final IntValue PIRATE_RANGE;
     static final IntValue PIRATE_RELOAD;
     static final IntValue PIRATE_CHARGES;
@@ -71,6 +73,9 @@ public final class SeaSettings {
         B.pop().push("pirate");
         PIRATE_SPEED = value("vitesse", 40, 5, 150, "En dixièmes de bloc par seconde.");
         PIRATE_CREW = value("marins", 7, 1, 11, "Marins à bord.");
+        PIRATE_BOARDERS = value("assaillants", 2, 1, 11,
+            "À l'abordage, combien quittent leur poste en même temps. Les autres attendent leur tour.");
+        PIRATE_BLOW = value("degats", 3, 0, 40, "Dégâts d'un coup de sabre, en demi-cœurs, avant l'armure.");
         PIRATE_RANGE = value("distanceDeCombat", 38, 15, 90, "La distance où il se met par le travers, en blocs.");
         PIRATE_RELOAD = value("secondesParCoup", 14, 2, 300, "Temps de rechargement de chaque pièce. Il en a trois par bord.");
         PIRATE_CHARGES = value("gargousses", 1, 1, 3, "Gargousses par coup : avec trois, il perce tout.");

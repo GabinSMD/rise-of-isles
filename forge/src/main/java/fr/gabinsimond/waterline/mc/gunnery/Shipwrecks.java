@@ -39,6 +39,11 @@ public final class Shipwrecks {
     /** Après dix minutes sans coup au but, un naufrage n'est plus une victoire de personne. */
     private static final long CREDIT_TICKS = 10 * 60 * 20;
 
+    /** Abordé ou couché par une lame, un navire peut plonger un instant : on attend de voir s'il remonte. */
+    private static final long DROWNED_TICKS = 80;
+
+    private static final Map<Long, Long> UNDER = new ConcurrentHashMap<>();
+
     private record Hit(UUID gunner, long tick) {}
 
     private static final Map<Long, Hit> HITS = new ConcurrentHashMap<>();
@@ -52,6 +57,7 @@ public final class Shipwrecks {
     /** En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant. */
     public static void clear() {
         HITS.clear();
+        UNDER.clear();
     }
 
     /** À appeler de temps en temps pour chaque navire chargé. */
@@ -59,8 +65,14 @@ public final class Shipwrecks {
                              NavalDamageAttachment hull) {
         CrewLedger ledger = CrewLedger.of(level.getServer());
         if (ledger.isWreck(ship.getId()) || !sunk(hull.model(), hull.seaPlane())) {
+            UNDER.remove(ship.getId());
             return;
         }
+        long now = level.getGameTime();
+        if (now - UNDER.computeIfAbsent(ship.getId(), id -> now) < DROWNED_TICKS) {
+            return;
+        }
+        UNDER.remove(ship.getId());
         UUID owner = ledger.masterOf(ship.getId()).orElse(null);
         ledger.wreck(ship.getId());
         Hit hit = HITS.remove(ship.getId());

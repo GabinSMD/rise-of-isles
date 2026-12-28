@@ -4,11 +4,13 @@ import fr.gabinsimond.waterline.core.sea.Pilot;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -47,6 +49,9 @@ final class Shipwright {
 
     /** De la quille au fond, au moins. */
     private static final int CLEARANCE = 4;
+
+    /** Mer libre autour, sans un autre navire : il met du temps à virer. */
+    private static final int BERTH = 14;
 
     /** @param posts où se tiennent ses marins, dans son chantier */
     record Launched(ServerShip ship, List<BlockPos> posts) {}
@@ -94,7 +99,8 @@ final class Shipwright {
                 }
             }
         }
-        AABBd space = new AABBd(box.minX() - 8, box.minY(), box.minZ() - 8, box.maxX() + 9, box.maxY(), box.maxZ() + 9);
+        AABBd space = new AABBd(box.minX() - BERTH, box.minY(), box.minZ() - BERTH,
+            box.maxX() + BERTH, box.maxY(), box.maxZ() + BERTH);
         return !VSGameUtilsKt.getShipsIntersecting(level, space).iterator().hasNext();
     }
 
@@ -122,6 +128,11 @@ final class Shipwright {
                 hull.add(pos.immutable());
             }
         }
+        // Le timonier d'abord : un navire mené par personne ferait rire.
+        List<BlockPos> posts = new ArrayList<>(marks.getOrDefault("marin", List.of()));
+        hull.stream().filter(pos -> level.getBlockState(pos).getBlock() instanceof HelmBlock).findFirst()
+            .ifPresent(helm -> posts.sort(Comparator.comparing(post -> post.distManhattan(helm) > 1)));
+
         ShipAssembler.AssembleContext done = ShipAssembler.assembleToShipFull(level, hull, 1.0);
         // Le navire est parti dans son chantier et laisse un trou dans la mer.
         fill(level, new BoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), Archipelago.WATER_TOP, box.maxZ()),
@@ -143,7 +154,7 @@ final class Shipwright {
             yard.minZ() - hull.stream().mapToInt(BlockPos::getZ).min().orElseThrow());
         Waterline.LOGGER.debug("mer : coque glissée de {}", moved);
         return Optional.of(new Launched(done.getShip(),
-            marks.getOrDefault("marin", List.of()).stream().map(pos -> pos.offset(moved)).toList()));
+            posts.stream().map(pos -> pos.offset(moved)).toList()));
     }
 
     private static void fill(ServerLevel level, BoundingBox box, BlockState state) {
@@ -216,8 +227,8 @@ final class Shipwright {
         Random dice = new Random(level.getRandom().nextLong());
         // Plus loin, le navire existerait mais ne bougerait pas : la physique veut aussi les tronçons d'à côté.
         int sight = 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
-            level.getServer().getPlayerList().getSimulationDistance()) - 56;
-        for (int far = sight; far >= 60; far -= 10) {
+            level.getServer().getPlayerList().getSimulationDistance()) - 76;
+        for (int far = Math.max(60, sight); far >= 60; far -= 8) {
             for (int tries = 0; tries < 8; tries++) {
                 double toward = ahead + Math.toRadians(140) * (dice.nextDouble() - 0.5);
                 double px = x + far * Math.sin(toward);

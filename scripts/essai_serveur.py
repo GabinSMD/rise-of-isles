@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.16.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.19.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -372,7 +372,7 @@ def screen_click(x, y):
 
 def wreck_crate(rcon):
     """Va chercher la caisse que le contrat désigne, comme un plongeur qui la casse."""
-    found = re.search(r"\((-?\d+), (-?\d+)\)", sailor(rcon, "contrat"))
+    found = re.search(r"\((-?\d+), (-?\d+)\)", sailor(rcon, "contrat cap"))
     x, z = found.groups()
     if "passed" not in rcon(f"execute if block {x} 110 {z} waterline:crate"):
         return False
@@ -442,11 +442,15 @@ def ports(rcon):
     screen_click(213, 171)
     time.sleep(1)
     picture("8-contrat-accepte")
-    check("le bouton accepte la cargaison", "0 sur 6" in sailor(rcon, "contrat"))
+    check("le bouton accepte la cargaison", "0 sur 6" in sailor(rcon, "contrat cap"))
     subprocess.run(["xdotool", "key", "Escape"], check=False)
     check("six caisses remises", held(rcon, "waterline:crate") == 6)
     check("un seul contrat à la fois", "en cours" in sailor(rcon, "contrat accepter courrier"))
     check("pas de livraison au port de départ", "Fort-Galet" in sailor(rcon, "contrat livrer"))
+    sailor(rcon, "contrat")
+    time.sleep(2)
+    picture("8-contrat-en-cours")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
 
     # Posée à la main, une caisse garde son contrat ; cassée, elle le rend.
     rcon("setblock 304 119 1 minecraft:stone")
@@ -505,13 +509,19 @@ def ports(rcon):
     check("l'épave est payée", held(rcon, "waterline:doubloon") == before + 60)
     sailor(rcon, "contrat accepter courrier")
     check("des lettres remises", held(rcon, "waterline:letter") == 5)
-    sailor(rcon, "contrat abandonner")
+    sailor(rcon, "contrat")
+    time.sleep(2)
+    screen_click(326, 202)
+    check("un seul clic n'abandonne rien", held(rcon, "waterline:letter") == 5)
+    screen_click(326, 202)
     check("abandonner reprend les lettres", held(rcon, "waterline:letter") == 0)
+    picture("14-sans-contrat")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
     sailor(rcon, "contrat accepter courrier")
     rcon("tp Essai 308.5 120 0.0 0 25")
     time.sleep(2)
     check("le courrier est payé", "honoré" in sailor(rcon, "contrat livrer"))
-    check("plus rien en cours", "Aucun contrat" in sailor(rcon, "contrat"))
+    check("plus rien en cours", "Aucun contrat" in sailor(rcon, "contrat cap"))
 
 
 def harbour(rcon):
@@ -774,7 +784,14 @@ def isles(rcon):
         rcon(f"execute positioned {x} 120 {z} run naval ile {key} {name}")
         rcon(f"fill {x - 1} 119 {z - 2} {x + 1} 119 {z - 1} minecraft:stone")
     check("un mât se dresse", "passed" in rcon("execute if block 503 120 2 waterline:flag_mast[flag=none]"))
-    sailor(rcon, "equipage fonder Les Embruns")
+    sailor(rcon, "equipage")
+    time.sleep(1)
+    subprocess.run(["xdotool", "type", "--delay", "60", "Les Embruns"], check=False)
+    picture("18-fonder-un-equipage")
+    subprocess.run(["xdotool", "key", "Return"], check=False)
+    time.sleep(2)
+    check("un équipage se fonde à l'écran", "passed" in rcon("execute if entity @a[name=Essai,team=waterline_1]"))
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
     rcon("item replace entity Essai weapon.mainhand with minecraft:air")
     rcon("tp Essai 503.5 120 0.3 0 35")
     time.sleep(2)
@@ -806,6 +823,11 @@ def isles(rcon):
     sailor(rcon, "couronne")
     time.sleep(2)
     picture("20-couronne")
+    screen_click(213, 10)
+    time.sleep(1)
+    picture("20-equipage")
+    screen_click(326, 202)
+    check("un seul clic ne dissout rien", "passed" in rcon("execute if entity @a[name=Essai,team=waterline_1]"))
     subprocess.run(["xdotool", "key", "Escape"], check=False)
     # Sans second joueur : une maison vidée puis rendue par le journal, coffre compris.
     chest = "data get block 507 120 4 Items"
@@ -833,6 +855,28 @@ def rival(rcon, command):
     return rcon(f"execute as Rival at Rival run {command}")
 
 
+def enlist(rcon):
+    """Le capitaine invite, puis débarque, depuis son écran. Rival répond à la commande."""
+    aboard = "execute if entity @a[name=Rival,team=waterline_1]"
+    sailor(rcon, "equipage")
+    time.sleep(1)
+    screen_click(240, 202)
+    time.sleep(1)
+    picture("20-inviter")
+    screen_click(199, 85)
+    check("l'invitation part de l'écran", "Bienvenue" in rival(rcon, "equipage rejoindre Les Embruns"))
+    time.sleep(1)
+    screen_click(240, 202)
+    time.sleep(1)
+    picture("20-deux-marins")
+    screen_click(216, 98)
+    check("un seul clic ne débarque personne", "passed" in rcon(aboard))
+    screen_click(216, 98)
+    time.sleep(1)
+    check("deux clics débarquent", "passed" not in rcon(aboard))
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+
+
 def battle(rcon):
     """Deux vrais joueurs, deux équipages : blocus, défenseur au mât, puis prise."""
     rcon("forceload add 460 -130 600 10")
@@ -843,6 +887,7 @@ def battle(rcon):
     rcon("tp Rival 560.5 120 0.5 180 30")
     time.sleep(6)
     sailor(rcon, "equipage fonder Les Embruns")
+    enlist(rcon)
     rival(rcon, "equipage fonder Les Cendreux")
     check("les Embruns tiennent Le Croc", "flotte" in sailor(rcon, "ile hisser"))
     rcon("tp Rival 505.5 120 1.5")

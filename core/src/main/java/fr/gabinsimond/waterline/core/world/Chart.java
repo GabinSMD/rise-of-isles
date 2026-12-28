@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.core.world;
 
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /** La carte de l'archipel : un dessin vu du ciel, et la liste des îles pour les autres outils. */
 public final class Chart {
@@ -8,6 +9,8 @@ public final class Chart {
     private static final int DEEP = 0x14324A;
     private static final int ICE = 0xB9D3DC;
     private static final int OUTLINE = 0x3B2A20;
+    /** Une terre où personne n'a débarqué : sa côte se voit du large, le reste est du parchemin nu. */
+    static final int BLANK = 0xC9B483;
     private static final int[] SEA = {0x3F8791, 0x2F7181, 0x24596E, 0x1B4560, 0x173B54};
     private static final int[] SEA_DEPTHS = {4, 10, 18, 27, 34};
 
@@ -28,6 +31,12 @@ public final class Chart {
 
     /** Dessine un carré du monde, depuis son coin nord-ouest. */
     public static int[] paint(Archipelago world, int size, int west, int north, int span) {
+        return paint(world, size, west, north, span, isle -> true);
+    }
+
+    /** @param known les îles déjà découvertes ; des autres, on ne dessine que la côte */
+    static int[] paint(Archipelago world, int size, int west, int north, int span,
+                       Predicate<Isle> known) {
         double step = (double) span / size;
         Terrain[] cells = new Terrain[(size + 2) * (size + 2)];
         for (int row = -1; row <= size; row++) {
@@ -41,7 +50,7 @@ public final class Chart {
             for (int column = 0; column < size; column++) {
                 int i = (row + 1) * (size + 2) + column + 1;
                 pixels[row * size + column] = colour(world, cells, i, size + 2, step,
-                    at(west, column, step), at(north, row, step));
+                    at(west, column, step), at(north, row, step), known);
             }
         }
         return pixels;
@@ -52,9 +61,10 @@ public final class Chart {
     }
 
     private static int colour(Archipelago world, Terrain[] cells, int i, int width, double step,
-                              int x, int z) {
+                              int x, int z, Predicate<Isle> known) {
         Terrain here = cells[i];
-        if (here.height() < Archipelago.WATER_TOP && !here.lava()) {
+        boolean secret = secret(here, known);
+        if (!secret && here.height() < Archipelago.WATER_TOP && !here.lava()) {
             Clime sea = world.clime(here, x, z);
             if (sea == Clime.BANQUISE || sea == Clime.LARGE_GELE) {
                 return ICE;
@@ -67,9 +77,12 @@ public final class Chart {
             return DEEP;
         }
         for (int next : new int[] {i - 1, i + 1, i - width, i + width}) {
-            if (cells[next].height() < Archipelago.WATER_TOP && !cells[next].lava()) {
+            if (cells[next].height() < Archipelago.WATER_TOP && !cells[next].lava() && !secret(cells[next], known)) {
                 return OUTLINE;
             }
+        }
+        if (secret) {
+            return BLANK;
         }
         int rise = 0;
         for (int next : new int[] {i - 1, i + 1, i - width, i + width}) {
@@ -123,6 +136,12 @@ public final class Chart {
         double slope = (cells[i + 1].height() - cells[i - 1].height()
             + cells[i + width].height() - cells[i - width].height()) / (2 * step);
         return shade(base, 1 + Math.max(-0.32, Math.min(0.26, 0.3 * slope)));
+    }
+
+    /** Dans les terres d'une île inconnue, lacs et lagons compris : ils diraient déjà ce qu'elle est. */
+    private static boolean secret(Terrain cell, Predicate<Isle> known) {
+        return cell.isle() != null && !known.test(cell.isle())
+            && (cell.shore() > 0 || cell.height() >= Archipelago.WATER_TOP || cell.lava());
     }
 
     private static int shade(int rgb, double light) {

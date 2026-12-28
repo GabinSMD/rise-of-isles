@@ -78,7 +78,7 @@ public final class Voyages {
     private static final int WATCH = 10;
 
     /** Le chasseur voit jusque-là, et perd sa proie au-delà. */
-    private static final double SIGHT = 280;
+    static final double SIGHT = 280;
 
     /** Une proie tombée à l'eau ou montée au mât ne met pas fin à la chasse tout de suite. En tours de jeu. */
     private static final long PATIENCE = 600;
@@ -103,9 +103,10 @@ public final class Voyages {
     /** Ce qui se recalcule après un redémarrage. */
     private static final class Watch {
         final Map<BlockPos, Long> guns = new HashMap<>();
-        long surveyed = Long.MIN_VALUE;
+        long surveyed = -1000; // pas Long.MIN_VALUE : la soustraction déborderait
         /** Quand la proie a été vue pour la dernière fois. Zéro : jamais. */
         long seen;
+        boolean fired;
         ServerPlayer prey;
     }
 
@@ -196,10 +197,9 @@ public final class Voyages {
             Pilot.bearing(goal[0] - at[0], goal[1] - at[1]), 0);
         List<Voyager> convoy = new ArrayList<>();
         for (int rank = 0; rank < SeaSettings.CONVOY_SHIPS.get(); rank++) {
-            // En file, le premier devant : les suivants arrivent de derrière lui.
-            double back = 62 * rank;
-            sail(level, Voyager.Kind.MARCHAND, at[0] - back * Math.sin(heading), at[1] + back * Math.cos(heading),
-                heading, goal[0], goal[1]).ifPresent(convoy::add);
+            double[] shift = abreast(at, heading, rank, player);
+            sail(level, Voyager.Kind.MARCHAND, at[0] + shift[0], at[1] + shift[1], heading,
+                goal[0] + shift[0], goal[1] + shift[1]).ifPresent(convoy::add);
         }
         if (convoy.isEmpty()) {
             return false;
@@ -210,6 +210,26 @@ public final class Voyages {
     }
 
     /** Devant le port d'une île lointaine : un marchand a toujours l'air d'aller quelque part. */
+    /**
+     * La place d'un navire dans le convoi, par rapport au premier : en file ou de front, celle qui l'amène le plus près
+     * du joueur. Trop loin de lui, il existerait sans avancer.
+     */
+    private static double[] abreast(double[] first, double heading, int rank, ServerPlayer player) {
+        double[] best = {0, 0};
+        double nearest = Double.MAX_VALUE;
+        for (int quarter = 0; rank > 0 && quarter < 4; quarter++) {
+            double way = heading + quarter * Math.PI / 2;
+            double gap = (quarter % 2 == 0 ? 60 : 36) * rank;
+            double[] shift = {gap * Math.sin(way), -gap * Math.cos(way)};
+            double away = Math.hypot(first[0] + shift[0] - player.getX(), first[1] + shift[1] - player.getZ());
+            if (away > 40 && away < nearest) {
+                nearest = away;
+                best = shift;
+            }
+        }
+        return best;
+    }
+
     private static double[] destination(Archipelago world, ServerPlayer player, long seed) {
         List<Isle> isles = world.isles(player.getX(), player.getZ(), 4000).stream()
             .filter(isle -> Math.hypot(isle.x() - player.getX(), isle.z() - player.getZ()) > 1500).toList();
@@ -246,7 +266,7 @@ public final class Voyages {
         return under(player).map(Voyages::heading).orElse(Math.toRadians(player.getYRot() + 180));
     }
 
-    private static double heading(LoadedServerShip ship) {
+    static double heading(LoadedServerShip ship) {
         Vector3d ahead = forward(ship);
         return Pilot.bearing(ahead.x, ahead.z);
     }
@@ -427,7 +447,11 @@ public final class Voyages {
                 .plus(axis.scale(CannonFiring.MUZZLE));
             Gunlayer.lay(muzzle, axis, up, speed, target, Vectors.core(prey.getVelocity()).minus(drift))
                 .ifPresent(shot -> {
-                    Waterline.LOGGER.info("mer : {} tire, à {} blocs", one.title(), (int) target.minus(muzzle).length());
+                    if (!watch.fired) {
+                        watch.fired = true;
+                        Waterline.LOGGER.info("mer : {} (navire {}) ouvre le feu à {} blocs", one.title(), one.ship,
+                            (int) target.minus(muzzle).length());
+                    }
                     CannonFiring.volley(level, muzzle, shot, SeaSettings.PIRATE_CHARGES.get(),
                         Math.toRadians(SeaSettings.PIRATE_ERROR.get() / 10.0), drift);
                     watch.guns.put(pos, now + SeaSettings.PIRATE_RELOAD.get() * 20L + level.getRandom().nextInt(60));
@@ -435,10 +459,10 @@ public final class Voyages {
         }
     }
 
-    /** Un peu au-dessus de l'eau, au milieu de la coque : de quoi faire peur, trouer, parfois démâter. */
+    /** À la flottaison, au milieu de la coque : de quoi faire peur, trouer, parfois démâter. */
     private static Vector3d aim(ServerLevel level, LoadedServerShip prey) {
         var box = prey.getWorldAABB();
-        return new Vector3d((box.minX() + box.maxX()) / 2, level.getSeaLevel() + 1.0 + 2 * level.getRandom().nextDouble(),
+        return new Vector3d((box.minX() + box.maxX()) / 2, level.getSeaLevel() - 0.3 + 2 * level.getRandom().nextDouble(),
             (box.minZ() + box.maxZ()) / 2);
     }
 
@@ -479,7 +503,12 @@ public final class Voyages {
             hail(level, at.x(), at.z(), one.name + " n'a plus d'équipage."
                 + (SeaSettings.PRIZES.get() ? " Prenez la barre, et il est à vous." : ""), ChatFormatting.GOLD);
         });
-        if (winner instanceof ServerPlayer player) {
+        // Le dernier est tombé à l'eau : la victoire est à qui se battait contre lui.
+        LivingEntity credited = winner != null ? winner
+            : loaded(level, ship).flatMap(deck -> nearest(level.players().stream().filter(player -> !player.isSpectator()
+                && under(player).filter(there -> there.getId() == ship).isPresent()).toList(),
+                deck.getTransform().getPositionInWorld())).orElse(null);
+        if (credited instanceof ServerPlayer player) {
             int bounty = one.bounty();
             if (bounty > 0) {
                 Goods.pay(player, bounty);

@@ -280,7 +280,7 @@ public final class NavalCommands {
             source.sendFailure(Component.literal("aucun navire " + shipId + " dans ce monde"));
             return 0;
         }
-        int removed = ShipAssembler.INSTANCE.deleteShip(level, ship, true, true);
+        int removed = ShipAssembler.INSTANCE.deleteShip(level, ship, true, false); // sans rien lâcher : mille objets figeaient le serveur
         source.sendSuccess(() -> Component.literal(
             "navire " + shipId + " sabordé — " + removed + " bloc(s) retiré(s)"), true);
         return 1;

@@ -7,6 +7,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import fr.gabinsimond.waterline.mc.chart.Charts;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
@@ -19,7 +20,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 
-/** {@code /couronne} et {@code /ile}, ouvertes à tous, et {@code /naval restaurer} pour les opérateurs. */
+/** {@code /couronne}, {@code /carte} et {@code /ile}, ouvertes à tous, et {@code /naval restaurer} pour les opérateurs. */
 public final class IsleCommands {
 
     private IsleCommands() {}
@@ -35,6 +36,11 @@ public final class IsleCommands {
                     .executes(ctx -> ContractCommands.run(ctx.getSource(),
                         player -> Isles.proclaim(player,
                             StringArgumentType.getString(ctx, "texte")))))));
+        dispatcher.register(Commands.literal("carte")
+            .executes(ctx -> {
+                Charts.show(ctx.getSource().getPlayerOrException(), true);
+                return 1;
+            }));
         dispatcher.register(Commands.literal("ile")
             .then(Commands.literal("hisser")
                 .executes(ctx -> ContractCommands.run(ctx.getSource(), Isles::hoist)))

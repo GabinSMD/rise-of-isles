@@ -1,0 +1,505 @@
+package fr.gabinsimond.waterline.mc.client.chart;
+
+import com.mojang.math.Axis;
+import fr.gabinsimond.waterline.core.port.WreckSite;
+import fr.gabinsimond.waterline.core.world.ChartTile;
+import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.client.dress.Dress;
+import fr.gabinsimond.waterline.mc.net.ChartAsk;
+import fr.gabinsimond.waterline.mc.net.ChartSheet;
+import fr.gabinsimond.waterline.mc.net.ChartView;
+import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
+
+/** La carte des mers : les îles et leurs maîtres, les ports, ses navires, et soi. Le nord est en haut. */
+public final class ChartScreen extends Screen {
+
+    private static final ResourceLocation SHEET =
+        new ResourceLocation(Waterline.MOD_ID, "textures/gui/carte.png");
+
+    /** Le grand fond, tel qu'il sort d'un carreau. */
+    private static final int DEEP = 0xFF10304A;
+    private static final int PLATE = 0xD70D1B26;
+    private static final int BAD = 0xFFF08F6A;
+
+    /** Blocs par pixel d'interface, du plus près au plus loin. */
+    private static final double[] ZOOMS = {1, 1.5, 2, 3, 4, 6, 8, 12, 16};
+    private static final int USUAL = 4;
+    /** Le monde s'arrête à trente millions de blocs. */
+    private static final double EDGE = 29_000_000;
+
+    private static final int NEWS_EVERY = 40;
+    private static final int TILES_EVERY = 5;
+
+    /** D'une ouverture à l'autre, on retrouve la carte comme on l'a laissée. */
+    private static ChartView view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
+    private static int zoom = USUAL;
+
+    private int left;
+    private int top;
+    private int right;
+    private int bottom;
+    private double x;
+    private double z;
+    private boolean following = true;
+    private boolean grabbed;
+    private List<ChartSheet.Stranger> unknown = List.of();
+    private boolean unrolling;
+    private int ticks;
+    private final List<ScreenRectangle> plates = new ArrayList<>();
+    private Button closer;
+    private Button farther;
+
+    public ChartScreen() {
+        super(Component.literal("La carte des mers"));
+    }
+
+    public static void receive(ChartView fresh) {
+        Minecraft minecraft = Minecraft.getInstance();
+        view = fresh;
+        ChartTable.discovered(fresh.isles().stream().map(isle -> new ChunkPos(isle.x(), isle.z()))
+            .collect(Collectors.toSet()));
+        if (fresh.open() && !(minecraft.screen instanceof ChartScreen)) {
+            minecraft.setScreen(new ChartScreen());
+        }
+    }
+
+    static void forget() {
+        view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
+        zoom = USUAL;
+    }
+
+    @Override
+    protected void init() {
+        left = 22;
+        top = 40;
+        right = width - 22;
+        bottom = height - 34;
+        zoom = Math.min(zoom, farthest());
+        int y = 16;
+        int at = width - 20 - 86;
+        addRenderableWidget(Button.builder(Component.literal("Me retrouver"), b -> following = true)
+            .bounds(at, y, 86, 20).build());
+        closer = addRenderableWidget(Button.builder(Component.literal("+"), b -> zoom(-1, middleX(), middleY()))
+            .tooltip(Tooltip.create(Component.literal("Voir de plus près"))).bounds(at - 24, y, 20, 20).build());
+        farther = addRenderableWidget(Button.builder(Component.literal("-"), b -> zoom(1, middleX(), middleY()))
+            .tooltip(Tooltip.create(Component.literal("Voir de plus loin"))).bounds(at - 48, y, 20, 20).build());
+        steps();
+    }
+
+    private void steps() {
+        closer.active = zoom > 0;
+        farther.active = zoom < farthest();
+    }
+
+    /** Sur un très grand écran, tout reculer demanderait plus de carreaux qu'on n'en garde. */
+    private int farthest() {
+        int steps = ZOOMS.length - 1;
+        while (steps > 0 && ((right - left) * ZOOMS[steps] / ChartTile.BLOCKS + 2)
+                * ((bottom - top) * ZOOMS[steps] / ChartTile.BLOCKS + 2) > ChartTable.KEPT * 0.8) {
+            steps--;
+        }
+        return steps;
+    }
+
+    // ------------------------------------------------------------------ demander au serveur
+
+    @Override
+    public void tick() {
+        boolean news = ticks % NEWS_EVERY == 0;
+        List<Long> tiles = view.drawn() && ticks % TILES_EVERY == 0
+            ? ChartTable.want(inSight(), ChartAsk.MOST) : List.of();
+        if (news || !tiles.isEmpty()) {
+            WaterlineNetwork.ask(new ChartAsk(news, tiles));
+        }
+        ticks++;
+        unknown = ChartTable.strangers().stream().filter(isle -> view.isles().stream()
+            .noneMatch(land -> land.x() == isle.x() && land.z() == isle.z())).toList();
+    }
+
+    /** Les carreaux à l'écran, du milieu vers les bords. */
+    private List<Long> inSight() {
+        List<long[]> seen = new ArrayList<>();
+        for (int row = ChartTile.of(blockZ(top)); row <= ChartTile.of(blockZ(bottom)); row++) {
+            for (int column = ChartTile.of(blockX(left)); column <= ChartTile.of(blockX(right)); column++) {
+                double dx = (column + 0.5) * ChartTile.BLOCKS - x;
+                double dz = (row + 0.5) * ChartTile.BLOCKS - z;
+                seen.add(new long[] {ChunkPos.asLong(column, row), Math.round(Math.hypot(dx, dz))});
+            }
+        }
+        return seen.stream().sorted(Comparator.comparingLong(tile -> tile[1])).map(tile -> tile[0]).toList();
+    }
+
+    // ------------------------------------------------------------------ du monde à l'écran
+
+    private double middleX() {
+        return (left + right) / 2.0;
+    }
+
+    private double middleY() {
+        return (top + bottom) / 2.0;
+    }
+
+    private double blockX(double screenX) {
+        return x + (screenX - middleX()) * ZOOMS[zoom];
+    }
+
+    private double blockZ(double screenY) {
+        return z + (screenY - middleY()) * ZOOMS[zoom];
+    }
+
+    private double screenX(double blockX) {
+        return middleX() + (blockX - x) / ZOOMS[zoom];
+    }
+
+    private double screenY(double blockZ) {
+        return middleY() + (blockZ - z) / ZOOMS[zoom];
+    }
+
+    /** L'œil du joueur, toujours dans le monde : assis à la barre, ses pieds comptent dans le navire. */
+    private Optional<Vec3> here() {
+        return minecraft.level != null && minecraft.level.dimension() == Level.OVERWORLD
+            ? Optional.of(minecraft.gameRenderer.getMainCamera().getPosition()) : Optional.empty();
+    }
+
+    // ------------------------------------------------------------------ la souris et le clavier
+
+    private void zoom(int steps, double atX, double atY) {
+        double blockX = blockX(atX);
+        double blockZ = blockZ(atY);
+        zoom = Mth.clamp(zoom + steps, 0, farthest());
+        if (!following) {
+            // Ce qui est sous la souris y reste.
+            move(blockX - (atX - middleX()) * ZOOMS[zoom], blockZ - (atY - middleY()) * ZOOMS[zoom]);
+        }
+        steps();
+    }
+
+    private void move(double toX, double toZ) {
+        x = Mth.clamp(toX, -EDGE, EDGE);
+        z = Mth.clamp(toZ, -EDGE, EDGE);
+    }
+
+    private boolean overMap(double mouseX, double mouseY) {
+        return mouseX >= left && mouseX < right && mouseY >= top && mouseY < bottom;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (!overMap(mouseX, mouseY) || delta == 0) {
+            return false;
+        }
+        zoom(delta > 0 ? -1 : 1, mouseX, mouseY);
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        grabbed = button == 0 && overMap(mouseX, mouseY);
+        return grabbed || super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    /** Prise sur la mer, la carte suit la souris même hors du cadre. */
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button != 0 || !grabbed) {
+            return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        }
+        following = false;
+        move(x - dragX * ZOOMS[zoom], z - dragY * ZOOMS[zoom]);
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (ChartKey.KEY.matches(key, scan)) {
+            onClose();
+            return true;
+        }
+        int dx = key == GLFW.GLFW_KEY_RIGHT ? 1 : key == GLFW.GLFW_KEY_LEFT ? -1 : 0;
+        int dz = key == GLFW.GLFW_KEY_DOWN ? 1 : key == GLFW.GLFW_KEY_UP ? -1 : 0;
+        if (dx != 0 || dz != 0) {
+            following = false;
+            move(x + 40 * dx * ZOOMS[zoom], z + 40 * dz * ZOOMS[zoom]);
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
+    }
+
+    // ------------------------------------------------------------------ dessiner
+
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+        if (following) {
+            // Dans une autre dimension, on regarde le port d'où l'on est parti.
+            Vec3 eye = here().orElseGet(() -> view.ports().isEmpty() ? Vec3.ZERO
+                : new Vec3(view.ports().get(0).x(), 0, view.ports().get(0).z()));
+            move(eye.x, eye.z);
+        }
+        renderBackground(graphics);
+        Dress.panel(graphics, 6, 6, width - 12, height - 12);
+        graphics.drawString(font, Component.literal("La carte des mers").withStyle(Dress.TITLE), 22, 17, Dress.GOLD);
+        graphics.fill(left - 1, top - 1, right + 1, bottom + 1, 0xFF0C1A13);
+        graphics.enableScissor(left, top, right, bottom);
+        sea(graphics);
+        lines(graphics);
+        marks(graphics);
+        rose(graphics);
+        graphics.disableScissor();
+        footer(graphics);
+        super.render(graphics, mouseX, mouseY, partial);
+        if (overMap(mouseX, mouseY)) {
+            List<Component> words = describe(mouseX, mouseY);
+            if (!words.isEmpty()) {
+                graphics.renderComponentTooltip(font, words, mouseX, mouseY);
+            }
+        }
+    }
+
+    private void sea(GuiGraphics graphics) {
+        graphics.fill(left, top, right, bottom, DEEP);
+        unrolling = false;
+        if (!view.drawn()) {
+            return;
+        }
+        // En pixels de l'écran, pour que deux carreaux voisins se touchent sans fil entre eux.
+        float scale = (float) minecraft.getWindow().getGuiScale();
+        graphics.pose().pushPose();
+        graphics.pose().scale(1 / scale, 1 / scale, 1);
+        for (int row = ChartTile.of(blockZ(top)); row <= ChartTile.of(blockZ(bottom)); row++) {
+            for (int column = ChartTile.of(blockX(left)); column <= ChartTile.of(blockX(right)); column++) {
+                unrolling |= !ChartTable.draw(graphics, column, row,
+                    (int) Math.round(screenX((double) column * ChartTile.BLOCKS) * scale),
+                    (int) Math.round(screenY((double) row * ChartTile.BLOCKS) * scale),
+                    (int) Math.round(screenX((column + 1.0) * ChartTile.BLOCKS) * scale),
+                    (int) Math.round(screenY((row + 1.0) * ChartTile.BLOCKS) * scale));
+            }
+        }
+        graphics.pose().popPose();
+    }
+
+    /** Un trait tous les mille blocs. */
+    private void lines(GuiGraphics graphics) {
+        for (double at = Math.ceil(blockX(left) / 1000) * 1000; at < blockX(right); at += 1000) {
+            int line = (int) Math.round(screenX(at));
+            graphics.fill(line, top, line + 1, bottom, 0x14FFFFFF);
+        }
+        for (double at = Math.ceil(blockZ(top) / 1000) * 1000; at < blockZ(bottom); at += 1000) {
+            int line = (int) Math.round(screenY(at));
+            graphics.fill(left, line, right, line + 1, 0x14FFFFFF);
+        }
+    }
+
+    private void marks(GuiGraphics graphics) {
+        plates.clear();
+        plates.add(new ScreenRectangle(right - 80, bottom - 68, 80, 68)); // la rose et l'échelle
+        // Le premier nom posé garde sa place : les ports, puis les îles tenues, puis les plus proches.
+        for (ChartView.Port port : view.ports()) {
+            int px = (int) Math.round(screenX(port.x()));
+            int py = (int) Math.round(screenY(port.z()));
+            graphics.blit(SHEET, px - 6, py - 7, 0, 0, 13, 15, 128, 64);
+            plates.add(new ScreenRectangle(px - 6, py - 7, 13, 15));
+        }
+        for (ChartView.Port port : view.ports()) {
+            plate(graphics, port.name(), "", screenX(port.x()), 0xFF7FD0C0, screenY(port.z()) + 10,
+                screenY(port.z()) - 22);
+        }
+        for (ChartSheet.Stranger isle : unknown) {
+            graphics.drawString(font, "?", (int) Math.round(screenX(isle.x())) - 2,
+                (int) Math.round(screenY(isle.z())) - 4, Dress.INK, false);
+        }
+        for (ChartView.Land isle : view.isles().stream()
+                .sorted(Comparator.comparing(isle -> isle.crew().isEmpty())).toList()) {
+            double px = screenX(isle.x());
+            double py = screenY(isle.z());
+            if (!isle.crew().isEmpty()) {
+                pennant(graphics, (int) Math.round(px), (int) Math.round(py), isle);
+            }
+            // Sous l'île, sinon au-dessus, sinon sous son pavillon : un port occupe souvent une des places.
+            double shore = Math.max(10, isle.radius() * 1.2 / ZOOMS[zoom]);
+            plate(graphics, isle.name(), isle.crew(), px, isle.crew().isEmpty() ? Dress.BRASS : isle.colour(),
+                py + shore, py - shore - (isle.crew().isEmpty() ? 14 : 24), py + 6);
+        }
+        for (ChartView.Vessel ship : view.ships()) {
+            turned(graphics, screenX(ship.x()), screenY(ship.z()), Math.max(0, ship.heading()), 16, 0, 11, 19);
+        }
+        for (ChartView.Sight sight : view.sights()) {
+            if (sight.treasure()) {
+                cross(graphics, screenX(sight.x()), screenY(sight.z()));
+            } else {
+                // Le même navire, à l'encre rouge ou brune : on ne le prend pas pour le sien.
+                graphics.setColor(sight.hostile() ? 0.85f : 0.75f, sight.hostile() ? 0.2f : 0.55f, 0.2f, 1);
+                turned(graphics, screenX(sight.x()), screenY(sight.z()), sight.heading(), 16, 0, 11, 19);
+                graphics.setColor(1, 1, 1, 1);
+            }
+        }
+        // À bord, ou presque, le navire dit déjà où l'on est : la flèche le cacherait.
+        here().filter(eye -> view.ships().stream().noneMatch(ship -> Math.hypot(screenX(ship.x()) - screenX(eye.x),
+                screenY(ship.z()) - screenY(eye.z)) < 8))
+            .ifPresent(eye -> turned(graphics, screenX(eye.x), screenY(eye.z), gaze(), 32, 0, 11, 13));
+    }
+
+    /** Une croix de trois pixels de large, à l'encre rouge. */
+    private static void cross(GuiGraphics graphics, double px, double py) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(px, py, 0);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(45));
+        graphics.fill(-7, -2, 7, 2, Dress.INK);
+        graphics.fill(-2, -7, 2, 7, Dress.INK);
+        graphics.fill(-6, -1, 6, 1, 0xFFC03A2B);
+        graphics.fill(-1, -6, 1, 6, 0xFFC03A2B);
+        graphics.pose().popPose();
+    }
+
+    /** Vers où l'on regarde. Assis sur un navire, l'angle du joueur compte dans le navire : pas ce vecteur. */
+    private float gaze() {
+        Vector3f look = minecraft.gameRenderer.getMainCamera().getLookVector();
+        return (float) Math.toDegrees(Math.atan2(look.x, -look.z));
+    }
+
+    /** Le pavillon de qui tient l'île ; deux sabres clignotent devant pendant un siège. */
+    private void pennant(GuiGraphics graphics, int px, int py, ChartView.Land isle) {
+        int argb = isle.colour();
+        graphics.setColor((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, 1);
+        graphics.blit(SHEET, px - 1, py - 14, 112, 0, 13, 17, 128, 64);
+        graphics.setColor(1, 1, 1, 1);
+        graphics.blit(SHEET, px - 1, py - 14, 96, 0, 13, 17, 128, 64);
+        if (isle.contested() && System.currentTimeMillis() / 500 % 2 == 0) {
+            graphics.blit(SHEET, px - 14, py - 9, 80, 16, 11, 11, 128, 64);
+        }
+    }
+
+    /**
+     * Un nom sur sa plaque sombre, à la première de ces hauteurs où il tient dans le cadre sans en
+     * couvrir un autre. Sinon il se tait : la souris le dira.
+     */
+    private void plate(GuiGraphics graphics, String name, String crew, double middle, int rule, double... tops) {
+        int wide = Math.max(font.width(name), font.width(crew)) + 8;
+        int tall = crew.isEmpty() ? 12 : 22;
+        int px = (int) Math.round(middle) - wide / 2;
+        for (double y : tops) {
+            int py = (int) Math.round(y);
+            ScreenRectangle place = new ScreenRectangle(px, py, wide, tall + 1);
+            if (px > right || px + wide < left || py < top || py + tall >= bottom
+                    || plates.stream().anyMatch(other -> other.intersection(place) != null)) {
+                continue;
+            }
+            plates.add(place);
+            graphics.fill(px, py, px + wide, py + tall, PLATE);
+            graphics.fill(px, py + tall, px + wide, py + tall + 1, rule);
+            graphics.drawString(font, name, px + (wide - font.width(name)) / 2, py + 2, Dress.GOLD);
+            if (!crew.isEmpty()) {
+                graphics.drawString(font, crew, px + (wide - font.width(crew)) / 2, py + 12, Dress.CREAM);
+            }
+            return;
+        }
+    }
+
+    /** Une image qui pointe vers le haut, tournée dans le sens des aiguilles d'une montre. */
+    private static void turned(GuiGraphics graphics, double px, double py, float degrees,
+                               int u, int v, int wide, int tall) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(px, py, 0);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(degrees));
+        graphics.pose().translate(-wide / 2f, -tall / 2f, 0);
+        graphics.blit(SHEET, 0, 0, u, v, wide, tall, 128, 64);
+        graphics.pose().popPose();
+    }
+
+    /** La rose des vents et l'échelle, dans le coin sud-est. */
+    private void rose(GuiGraphics graphics) {
+        graphics.blit(SHEET, right - 39, bottom - 56, 48, 0, 31, 31, 128, 64);
+        graphics.drawString(font, "N", right - 26, bottom - 66, Dress.GOLD);
+        int blocks = ZOOMS[zoom] < 3 ? 100 : ZOOMS[zoom] < 8 ? 250 : 1000;
+        int length = (int) Math.round(blocks / ZOOMS[zoom]);
+        String words = blocks == 1000 ? "1 000 blocs" : blocks + " blocs";
+        graphics.fill(right - 12 - Math.max(length, font.width(words)), bottom - 22, right - 4, bottom - 2, PLATE);
+        graphics.drawString(font, words, right - 8 - font.width(words), bottom - 19, Dress.GOLD);
+        graphics.fill(right - 9 - length, bottom - 8, right - 7, bottom - 4, 0xFF0D1B26);
+        graphics.fill(right - 8 - length, bottom - 7, right - 8, bottom - 5, Dress.GOLD);
+    }
+
+    private void footer(GuiGraphics graphics) {
+        String words = unrolling ? "On déroule la carte…"
+            : "Glisser : se déplacer. Molette : zoom. « ? » : une terre à découvrir.";
+        graphics.drawString(font, font.plainSubstrByWidth(words, right - left), left, bottom + 6, Dress.CREAM);
+    }
+
+    // ------------------------------------------------------------------ sous la souris
+
+    private List<Component> describe(int mouseX, int mouseY) {
+        for (ChartView.Vessel ship : view.ships()) {
+            if (near(mouseX, mouseY, ship.x(), ship.z(), 9)) {
+                return words("Votre navire", ship.x(), ship.z());
+            }
+        }
+        for (ChartView.Sight sight : view.sights()) {
+            if (near(mouseX, mouseY, sight.x(), sight.z(), 9)) {
+                return words(sight.name(), sight.x(), sight.z(), sight.treasure()
+                    ? line("Creusez sous la croix de terre", Dress.CREAM)
+                    : sight.hostile() ? line("Pirate", BAD) : line("Marchand", Dress.CREAM));
+            }
+        }
+        for (ChartView.Port port : view.ports()) {
+            if (near(mouseX, mouseY, port.x(), port.z(), 9)) {
+                return words(port.name(), port.x(), port.z(), line("Port, ouvert à tous", Dress.CREAM));
+            }
+        }
+        for (ChartView.Land isle : view.isles()) {
+            if (near(mouseX, mouseY, isle.x(), isle.z(), Math.max(10, isle.radius() / ZOOMS[zoom]))) {
+                Component held = isle.crew().isEmpty() ? line("Libre, à prendre", Dress.CREAM)
+                    : line("Tenue par " + isle.crew(), Dress.CREAM);
+                return isle.contested()
+                    ? words(isle.name(), isle.x(), isle.z(), held, line("On se bat pour elle", BAD))
+                    : words(isle.name(), isle.x(), isle.z(), held);
+            }
+        }
+        for (ChartSheet.Stranger isle : unknown) {
+            if (near(mouseX, mouseY, isle.x(), isle.z(), Math.max(8, isle.radius() / ZOOMS[zoom]))) {
+                return words("Terre inconnue", isle.x(), isle.z(),
+                    line("Approchez pour la découvrir", Dress.CREAM));
+            }
+        }
+        return List.of();
+    }
+
+    private boolean near(int mouseX, int mouseY, int blockX, int blockZ, double reach) {
+        return Math.hypot(mouseX - screenX(blockX), mouseY - screenY(blockZ)) <= reach;
+    }
+
+    private List<Component> words(String name, int toX, int toZ, Component... more) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(line(name, Dress.GOLD));
+        lines.addAll(List.of(more));
+        here().ifPresent(eye -> lines.add(line(
+            WreckSite.direction((int) (toX - eye.x), (int) (toZ - eye.z)), Dress.PALE)));
+        return lines;
+    }
+
+    private static Component line(String text, int argb) {
+        return Component.literal(text).withStyle(style -> style.withColor(argb & 0xFFFFFF));
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

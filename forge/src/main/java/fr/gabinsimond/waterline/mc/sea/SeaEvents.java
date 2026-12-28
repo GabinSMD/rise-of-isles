@@ -5,6 +5,7 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.sea.SeaEvent;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
@@ -126,6 +127,27 @@ public final class SeaEvents {
         }
         source.sendSuccess(() -> Component.literal("événement lancé : " + event.id()), true);
         return 1;
+    }
+
+    /** Ce que la carte en jeu montre à ce joueur : les navires à portée de vue, et les croix des cartes qu'il porte. */
+    public static List<ChartView.Sight> sights(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        List<ChartView.Sight> sights = new ArrayList<>();
+        if (level.dimension() != Level.OVERWORLD) {
+            return sights;
+        }
+        for (Voyager one : SeaLedger.of(player.server).voyagers()) {
+            Voyages.loaded(level, one.ship).filter(ship -> !one.sunk).ifPresent(ship -> {
+                var at = ship.getTransform().getPositionInWorld();
+                if (Math.hypot(at.x() - player.getX(), at.z() - player.getZ()) < Voyages.SIGHT) {
+                    sights.add(new ChartView.Sight(one.name, (int) at.x(), (int) at.z(),
+                        Math.floorMod((int) Math.toDegrees(Voyages.heading(ship)), 360),
+                        one.kind == Voyager.Kind.PIRATE));
+                }
+            });
+        }
+        sights.addAll(Treasure.crosses(player));
+        return sights;
     }
 
     /** {@code /mer} : ce qu'on voit à l'horizon, et ce que dit la carte qu'on tient. */
