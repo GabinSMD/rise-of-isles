@@ -9,24 +9,30 @@ import java.util.Locale;
  */
 public enum TownPiece {
 
-    TAVERNE(13, 17),
-    ENTREPOT(13, 13),
-    FORGE(10, 9),
-    MAISON_A(9, 9),
-    MAISON_B(11, 9),
-    MAISON_C(8, 10),
-    ETAL_A(4, 6),
-    ETAL_B(4, 6),
-    PUITS(5, 5),
-    GRUE(9, 3),
-    PHARE(9, 9),
-    /** À Port-Braise seulement. */
-    CHANTIER(19, 11),
+    TAVERNE(23, 25),
+    ENTREPOT(23, 19),
+    FORGE(15, 13),
+    MAISON_A(15, 13),
+    MAISON_B(17, 15),
+    MAISON_C(13, 13),
+    MAISON_D(15, 13),
+    MAISON_E(13, 13),
+    MAISON_F(17, 13),
+    ETAL_A(6, 8),
+    ETAL_B(6, 8),
+    PUITS(9, 9),
+    GIBET(9, 11),
+    GRUE(9, 7),
+    PHARE(15, 15),
+    /** À Port-Braise seulement : une coque en chantier, et des épaves empilées sur un rocher. */
+    CHANTIER(31, 17),
+    NID(47, 47),
     /** À Fort-Galet seulement. */
-    BATTERIE(11, 11),
+    EGLISE(29, 17),
+    FORT(57, 57),
     /** Le grand voilier amarré, un par port. */
-    NAVIRE_BRAISE(50, 11),
-    NAVIRE_GALET(37, 15);
+    NAVIRE_BRAISE(47, 19),
+    NAVIRE_GALET(54, 19);
 
     private final int depth;
     private final int width;
@@ -46,12 +52,22 @@ public enum TownPiece {
         return width;
     }
 
-    /** Le nom de sa structure. Les quatre dernières n'existent que dans un des deux ports. */
+    /** Vrai pour ce qui se bâtit à moitié dans la mer, sur ses propres fondations. */
+    public boolean seaborne() {
+        return this == NID || this == FORT;
+    }
+
+    /** Vrai pour ce qui se pose sur la terre ferme ou sur un rocher, et non sur le quai ou sur l'eau. */
+    public boolean ashore() {
+        return this != GRUE && this != NAVIRE_BRAISE && this != NAVIRE_GALET;
+    }
+
+    /** Le nom de sa structure. Certaines n'existent que dans un des deux ports. */
     public String file(Harbour harbour) {
         String name = name().toLowerCase(Locale.ROOT);
         return "port/" + switch (this) {
-            case CHANTIER -> "chantier_braise";
-            case BATTERIE -> "batterie_galet";
+            case CHANTIER, NID -> name + "_braise";
+            case EGLISE, FORT -> name + "_galet";
             case NAVIRE_BRAISE, NAVIRE_GALET -> name;
             default -> name + "_" + harbour.id();
         };

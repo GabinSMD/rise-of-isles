@@ -32,8 +32,8 @@ class TownPlanTest {
 
             Set<TownPiece> wanted = EnumSet.copyOf(BOTH);
             wanted.addAll(harbour == Harbour.BRAISE
-                ? Set.of(TownPiece.CHANTIER, TownPiece.NAVIRE_BRAISE)
-                : Set.of(TownPiece.BATTERIE, TownPiece.NAVIRE_GALET));
+                ? Set.of(TownPiece.CHANTIER, TownPiece.NID, TownPiece.NAVIRE_BRAISE)
+                : Set.of(TownPiece.EGLISE, TownPiece.FORT, TownPiece.NAVIRE_GALET));
             wanted.removeIf(piece -> plan.find(piece).isPresent());
             assertEquals(Set.of(), wanted, where);
             assertTrue(plan.street().size() > 200, where);
@@ -50,6 +50,9 @@ class TownPlanTest {
                         int height = world.at(x, z).height();
                         if (afloat) {
                             assertTrue(height < one.y(), where + " : un navire échoué, " + one);
+                        } else if (one.piece().seaborne()) {
+                            assertTrue(height >= TownPlan.DECK - TownPlan.DEEPEST
+                                && height <= one.y() + TownPlan.CUT, where + " : " + one);
                         } else if (one.piece() != TownPiece.GRUE) {
                             assertTrue(height >= Archipelago.SEA_LEVEL
                                 && Math.abs(height - one.y()) <= TownPlan.STEEPEST, where + " : " + one);
@@ -61,6 +64,7 @@ class TownPlanTest {
                         || one.maxZ() < other.minZ() || other.maxZ() < one.minZ(), where + " : " + one + other);
                 }
             }
+            everyDoorIsOnAStreet(plan, where);
             aShipCanDock(world, plan, site, where);
         }
     }
@@ -68,6 +72,14 @@ class TownPlanTest {
     private static boolean near(TownPlan.Placed piece, int x, int z, int gap) {
         return x >= piece.minX() - gap && x <= piece.maxX() + gap
             && z >= piece.minZ() - gap && z <= piece.maxZ() + gap;
+    }
+
+    /** Aucune maison sans rue : devant chaque façade, il y a des pavés. */
+    private static void everyDoorIsOnAStreet(TownPlan plan, String where) {
+        for (TownPlan.Placed one : plan.pieces()) {
+            assertTrue(!one.piece().ashore() || plan.street().stream().anyMatch(cell -> near(one, cell.x(), cell.z(), 1)),
+                where + " : pas de rue devant " + one);
+        }
     }
 
     /** Du large jusqu'au bout du ponton, un couloir de neuf blocs reste libre et profond. */
