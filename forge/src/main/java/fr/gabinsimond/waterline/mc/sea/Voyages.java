@@ -209,7 +209,6 @@ public final class Voyages {
         return true;
     }
 
-    /** Devant le port d'une île lointaine : un marchand a toujours l'air d'aller quelque part. */
     /**
      * La place d'un navire dans le convoi, par rapport au premier : en file ou de front, celle qui l'amène le plus près
      * du joueur. Trop loin de lui, il existerait sans avancer.
@@ -230,6 +229,7 @@ public final class Voyages {
         return best;
     }
 
+    /** Devant le port d'une île lointaine : un marchand a toujours l'air d'aller quelque part. */
     private static double[] destination(Archipelago world, ServerPlayer player, long seed) {
         List<Isle> isles = world.isles(player.getX(), player.getZ(), 4000).stream()
             .filter(isle -> Math.hypot(isle.x() - player.getX(), isle.z() - player.getZ()) > 1500).toList();
