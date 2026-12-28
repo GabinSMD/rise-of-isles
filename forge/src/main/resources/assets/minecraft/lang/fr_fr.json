@@ -1,0 +1,9 @@
+{
+  "connect.connecting": "Cap sur le serveur…",
+  "connect.joining": "Montée à bord…",
+  "container.inventory": "Sac",
+  "deathScreen.respawn": "Reprendre la mer",
+  "deathScreen.title": "Vous avez péri",
+  "menu.savingLevel": "On referme le journal de bord…",
+  "multiplayer.downloadingTerrain": "Les îles se lèvent à l'horizon…"
+}

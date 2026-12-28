@@ -32,6 +32,21 @@ Ne pas installer Eureka : il redresse les navires, et empêcherait Waterline de 
 et rester fluide. Pour une image plus fine, mettre `pleine_definition = true` sous `[affichage]` dans
 `config/waterline-client.toml`, puis relancer le jeu.
 
+### Les écrans du jeu
+
+Accueil, menu pause, inventaire, coffres, fours, établis, options : tout Minecraft prend le bois, le drap
+et le parchemin du serveur. Rien à installer ni à régler.
+
+- À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
+  joueurs y sont.
+- Le menu pause et l'inventaire ouvrent le **contrat**, la **couronne** et l'**équipage**. L'inventaire
+  montre aussi la bourse.
+- Un pack de ressources du joueur peut passer devant : le placer au-dessus de « Rise of Isles » dans
+  *Options, Packs de ressources*.
+
+Aucune image de Minecraft n'est dans ce dépôt, même recolorée : le mod repeint celles du jeu installé,
+au chargement.
+
 ### Bâtir et mener son navire
 
 Une coque qui flotte est un **volume d'air fermé** : il lui faut un pont, et des cloisons pour ne
@@ -305,7 +320,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.12.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.14.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
