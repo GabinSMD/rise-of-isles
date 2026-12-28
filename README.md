@@ -226,7 +226,8 @@ montre les pirates en rouge, les marchands en brun, et la croix des trésors.
 
 Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
 `/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans
-`serverconfig/waterline-mer.toml`, dans le dossier du monde, sans redémarrer. `actifs = false` éteint tout.
+`serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
+à ses valeurs d'origine. `actifs = false` éteint tout.
 
 ### Équipages
 
