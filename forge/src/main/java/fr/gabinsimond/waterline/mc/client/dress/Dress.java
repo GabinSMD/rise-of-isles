@@ -153,6 +153,12 @@ public final class Dress {
         graphics.blitNineSliced(SHEET, x, y, width, height, 14, 64, 64, 0, 110);
     }
 
+    /** Une feuille de parchemin, à n'importe quelle taille. */
+    public static void paper(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x + 2, y + 3, x + width + 2, y + height + 3, 0x5A000000);
+        graphics.blitNineSliced(SHEET, x, y, width, height, 4, 64, 64, 0, 174);
+    }
+
     /** Une planche claire, clouée aux quatre coins. */
     static void plaque(GuiGraphics graphics, int x, int y, int width, int height, boolean lit) {
         board(graphics, x, y, width, height, lit);

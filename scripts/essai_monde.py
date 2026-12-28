@@ -502,6 +502,17 @@ def charting(rcon, chart):
     essai.picture("carte-4-fermee")
     check("la même touche la referme", colours("carte-4-fermee").get(sea, 0) < 2000)
 
+    key("e", 2)
+    essai.picture("carte-4-inventaire")
+    key("Escape")
+    key("Escape", 2)
+    essai.picture("carte-4-pause")
+    essai.screen_click(129, 111)
+    time.sleep(3)
+    essai.picture("carte-4-par-le-menu")
+    check("le bouton Carte du menu pause l'ouvre", colours("carte-4-par-le-menu").get(sea, 0) > 20_000)
+    key("n")
+
     # Une île découverte, prise, et un navire au large.
     essai.sailor(rcon, "equipage fonder Les Embruns")
     isles = chart["iles"][:4]

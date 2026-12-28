@@ -127,8 +127,8 @@ n'expire, et y renoncer ne coûte rien.
 | **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
 | **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
 
-`/contrat`, ouverte à tous, redit le contrat en cours et le cap à suivre. `/contrat abandonner` y
-renonce depuis la mer. Les doublons sont des objets : ils se transportent et se perdent.
+`/contrat`, ouverte à tous, montre le contrat en cours, avec une boussole vers la prochaine caisse ou le port
+d'arrivée. On y livre à quai, ou on y renonce depuis la mer. `/contrat cap` dit la même chose en une ligne. Les doublons sont des objets : ils se transportent et se perdent.
 
 ### Comptoir
 
@@ -208,7 +208,10 @@ Toutes ces valeurs se règlent dans `serverconfig/waterline-server.toml`, dans l
 
 ### Équipages
 
-`/equipage fonder <nom>`, puis `inviter`, `rejoindre`, `quitter`, `debarquer`. Huit marins au plus. Le
+`/equipage` ouvre l'écran de l'équipage : marins, pavillon, îles tenues et doublons à y toucher. On y fonde,
+invite, rejoint et débarque ; les mêmes gestes se tapent (`/equipage fonder <nom>`, puis `inviter`, `rejoindre`,
+`quitter`, `debarquer`). Contrat, couronne et équipage passent de l'un à l'autre par leurs onglets, et s'ouvrent
+aussi depuis la pause et l'inventaire. Huit marins au plus. Le
 nom s'affiche devant celui du joueur, et deux membres d'un même bord ne se blessent pas.
 
 Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À quai, personne d'autre que

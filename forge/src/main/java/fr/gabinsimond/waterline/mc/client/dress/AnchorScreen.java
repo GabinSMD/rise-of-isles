@@ -40,9 +40,9 @@ final class AnchorScreen extends PauseScreen {
             b -> resume()));
 
         int y = top + 78;
-        order(0, 3, y, "Contrat", "contrat", "Votre contrat en cours et le cap à suivre");
-        order(1, 3, y, "Couronne", "couronne", "La carte des îles et qui les tient");
-        order(2, 3, y, "Équipage", "equipage", "Votre équipage et vos compagnons");
+        for (Tabs tab : Tabs.values()) {
+            order(tab, y);
+        }
         y += ROW + 5;
         open(0, y, "Progrès", () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements()));
         open(1, y, "Statistiques", () -> new StatsScreen(this, minecraft.player.getStats()));
@@ -78,10 +78,11 @@ final class AnchorScreen extends PauseScreen {
         place(column, 2, y, label, () -> minecraft.setScreen(next.get()));
     }
 
-    private void order(int column, int columns, int y, String label, String command, String help) {
-        Button button = place(column, columns, y, label, () -> Orders.give(command));
-        button.active = Orders.known(command);
-        button.setTooltip(Tooltip.create(Component.literal(help)));
+    private void order(Tabs tab, int y) {
+        Button button = addRenderableWidget(Button.builder(Component.literal(tab.label), b -> Orders.give(tab.command))
+            .bounds(left + MARGIN + tab.offset(GAP), y, tab.width, 20).build());
+        button.active = Orders.known(tab.command);
+        button.setTooltip(Tooltip.create(Component.literal(tab.help)));
     }
 
     private void leave() {
