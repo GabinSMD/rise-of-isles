@@ -132,6 +132,7 @@ public final class NavalTicker {
                 RigAttachment.class, RigAttachment::new);
             if (tick % RIG_INTERVAL == 0) {
                 rigging.acceptRig(RigScanner.scan(level, ship, tick));
+                attachment.acceptBow(rigging.rig().bow());
             }
 
             HullModel model = attachment.model();

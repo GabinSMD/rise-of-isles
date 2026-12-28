@@ -1,13 +1,16 @@
 package fr.gabinsimond.waterline.mc.rig;
 
+import fr.gabinsimond.waterline.core.Bow;
 import fr.gabinsimond.waterline.core.Rig;
 import fr.gabinsimond.waterline.core.SailPanel;
+import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.ship.ShipBlocks;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,6 +46,7 @@ public final class RigScanner {
         }
 
         List<SailPanel> panels = new ArrayList<>();
+        Bow bow = null;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int x = box.minX(); x <= box.maxX(); x++) {
@@ -62,11 +66,14 @@ public final class RigScanner {
                     } else if (state.is(BlockTags.WOOL) && hangsFromAYard(level, cursor)) {
                         // Voile de fortune : pas d'état à porter, donc toujours déployée.
                         panels.add(new SailPanel(1.0, 1.0, SailPanel.WOOL, true));
+                    } else if (bow == null && state.is(WaterlineBlocks.HELM.get())) {
+                        Direction ahead = HelmBlock.ahead(state);
+                        bow = new Bow(ahead.getStepX(), ahead.getStepZ());
                     }
                 }
             }
         }
-        return Rig.of(panels, generation);
+        return Rig.of(panels, generation, bow == null ? Bow.NORTH : bow);
     }
 
     private static boolean hangsFromAYard(ServerLevel level, BlockPos sail) {

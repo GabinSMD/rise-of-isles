@@ -16,22 +16,27 @@ import java.util.List;
  * @param panels       les toiles, dans un ordre sans signification
  * @param deployedArea surface effective totale, en m²
  * @param generation   numéro d'ordre du balayage qui l'a produit
+ * @param bow          le sens de l'étrave, donné par la barre
  */
-public record Rig(List<SailPanel> panels, double deployedArea, long generation) {
+public record Rig(List<SailPanel> panels, double deployedArea, long generation, Bow bow) {
 
     /** Un navire sans une once de toile. */
-    public static final Rig BARE = new Rig(List.of(), 0.0, 0L);
+    public static final Rig BARE = new Rig(List.of(), 0.0, 0L, Bow.NORTH);
 
     public Rig {
         panels = List.copyOf(panels);
     }
 
     public static Rig of(List<SailPanel> panels, long generation) {
+        return of(panels, generation, Bow.NORTH);
+    }
+
+    public static Rig of(List<SailPanel> panels, long generation, Bow bow) {
         double area = 0.0;
         for (SailPanel panel : panels) {
             area += panel.effectiveArea();
         }
-        return new Rig(panels, area, generation);
+        return new Rig(panels, area, generation, bow);
     }
 
     public int hoistedCount() {
