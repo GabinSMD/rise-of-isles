@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.core.crew.CrewRoster;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.FlagMastBlock.Flag;
+import fr.gabinsimond.waterline.mc.net.CrewView;
 import fr.gabinsimond.waterline.mc.net.CrownView;
 import fr.gabinsimond.waterline.mc.net.CrownView.Line;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
@@ -489,6 +490,24 @@ public final class Isles {
             here == null ? "Porter la couronne" : here.name(),
             here == null ? burden(conquest, roster) : details(conquest, roster, here, now),
             footer, here != null, held, yield, owed, open));
+    }
+
+    /** La couleur d'un équipage, la même partout. Zéro : celle d'une île libre. */
+    public static int colour(int crew) {
+        return Flag.of(crew).argb();
+    }
+
+    /** Les îles d'un équipage : celles qu'on lui dispute d'abord, puis celles qui rapportent. */
+    public static List<CrewView.Holding> holdings(MinecraftServer server, int crew) {
+        Conquest conquest = IsleLedger.of(server).conquest();
+        long now = now();
+        return conquest.isles().stream()
+            .filter(isle -> conquest.holdOf(isle.id()).filter(h -> h.crew() == crew).isPresent())
+            .map(isle -> new CrewView.Holding(isle.name(), conquest.yieldOf(isle.id(), now),
+                conquest.owed(isle.id()), conquest.siegeOf(isle.id()).isPresent()))
+            .sorted(Comparator.comparing(CrewView.Holding::contested)
+                .thenComparingInt(CrewView.Holding::yield).reversed())
+            .toList();
     }
 
     /** La mer est sans fin : la carte montre les îles connues les plus proches. */

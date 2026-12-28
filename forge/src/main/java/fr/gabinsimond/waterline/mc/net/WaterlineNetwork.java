@@ -2,7 +2,9 @@ package fr.gabinsimond.waterline.mc.net;
 
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.client.BoardScreen;
+import fr.gabinsimond.waterline.mc.client.ContractScreen;
 import fr.gabinsimond.waterline.mc.client.CounterScreen;
+import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
@@ -20,7 +22,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "4";
+    private static final String PROTOCOL = "5";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -101,6 +103,54 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(8, ContractView.class, ContractView::write, ContractView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ContractScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(9, ContractAction.class, ContractAction::write, ContractAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(10, CrewView.class, CrewView::write, CrewView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> CrewScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(11, CrewAction.class, CrewAction::write, CrewAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    public static void show(ServerPlayer player, ContractView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, CrewView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void ask(ContractAction action) {
+        CHANNEL.sendToServer(action);
+    }
+
+    public static void ask(CrewAction action) {
+        CHANNEL.sendToServer(action);
     }
 
     /** Le laissez-passer que le launcher a laissé au jeu, pour relier ce joueur à son compte Discord. */

@@ -13,13 +13,21 @@ final class Orders {
         return player != null && player.connection.getCommands().getRoot().getChild(command) != null;
     }
 
-    /** Referme l'écran : la réponse arrive dans la discussion, ou ouvre le sien. */
+    /** Garde l'écran affiché jusqu'à ce que celui du serveur le remplace : la souris ne saute pas. */
+    static void ask(String command) {
+        var player = Minecraft.getInstance().player;
+        if (player != null) {
+            player.connection.sendUnsignedCommand(command);
+        }
+    }
+
+    /** Referme l'écran d'abord : une pause ou un inventaire ouvert retiendrait la réponse. */
     static void give(String command) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player != null) {
             minecraft.player.closeContainer();
             minecraft.setScreen(null);
-            minecraft.player.connection.sendUnsignedCommand(command);
+            ask(command);
         }
     }
 }

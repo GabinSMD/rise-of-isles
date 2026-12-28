@@ -9,8 +9,12 @@ import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.net.BoardView;
+import fr.gabinsimond.waterline.mc.net.ContractView;
+import fr.gabinsimond.waterline.mc.net.ContractView.Target;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
@@ -310,25 +314,28 @@ public final class Ports {
 
     /** Ce qu'il reste à faire, avec le cap à suivre depuis l'endroit où se tient le joueur. */
     private static String goal(ServerPlayer player, PortLedger.Entry entry) {
-        Contract contract = entry.contract();
-        ServerLevel level = player.serverLevel();
-        PortLedger ledger = PortLedger.of(player.server);
-        if (contract.kind() == ContractKind.EPAVE) {
-            for (BlockPos pos : entry.wreck()) {
-                if (level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof CrateBlockEntity)) {
-                    continue; // déjà repêchée
-                }
-                return "Caisse au fond : " + heading(player, pos) + ".";
-            }
-        }
-        return contract.to().title() + ledger.where(contract.to())
-            .filter(place -> place.dimension().equals(level.dimension()))
-            .map(place -> " : " + heading(player, place.pos()) + ".").orElse(" n'a plus de quai.");
+        return target(player, entry).map(to -> to.name() + " : "
+            + WreckSite.direction(to.x() - player.getBlockX(), to.z() - player.getBlockZ())
+            + " (" + to.x() + ", " + to.z() + ").")
+            .orElseGet(() -> entry.contract().to().title() + " n'a plus de quai.");
     }
 
-    private static String heading(ServerPlayer player, BlockPos to) {
-        return WreckSite.direction(to.getX() - player.getBlockX(), to.getZ() - player.getBlockZ())
-            + " (" + to.getX() + ", " + to.getZ() + ")";
+    /** Où aller maintenant pour ce contrat : la prochaine caisse au fond, sinon le port d'arrivée. */
+    private static Optional<Target> target(ServerPlayer player, PortLedger.Entry entry) {
+        return sunken(player, entry).map(pos -> new Target("Caisse au fond", pos.getX(), pos.getZ()))
+            .or(() -> quay(player, entry.contract().to()));
+    }
+
+    private static Optional<BlockPos> sunken(ServerPlayer player, PortLedger.Entry entry) {
+        ServerLevel level = player.serverLevel();
+        return entry.wreck().stream().filter(pos -> !level.isLoaded(pos)
+            || level.getBlockEntity(pos) instanceof CrateBlockEntity).findFirst();
+    }
+
+    private static Optional<Target> quay(ServerPlayer player, Harbour harbour) {
+        return PortLedger.of(player.server).where(harbour)
+            .filter(place -> place.dimension().equals(player.level().dimension()))
+            .map(place -> new Target(harbour.title(), place.pos().getX(), place.pos().getZ()));
     }
 
     // ------------------------------------------------------------------ montrer
@@ -377,11 +384,7 @@ public final class Ports {
                                            PortLedger.Entry entry) {
         Contract c = entry.contract();
         boolean arrived = here == c.to();
-        int ready = c.kind() == ContractKind.COURRIER || c.kind() == ContractKind.EPAVE
-            ? Goods.carried(player, c) : 0;
-        if (arrived && c.kind() != ContractKind.COURRIER) {
-            ready += Goods.aboard(player.serverLevel(), board, c).size();
-        }
+        int ready = ready(player, board, arrived, c);
         String text = arrived && ready == 0 && c.kind() == ContractKind.CARGAISON
             ? "Amenez le navire à moins de " + (int) Goods.DOCKSIDE + " blocs du tableau."
             : arrived
@@ -389,6 +392,57 @@ public final class Ports {
             : "À livrer à " + c.to().title() + ".";
         return new BoardView.Sheet(c.title(), text, "Livré " + c.delivered() + "/" + c.quantity(),
             c.reward(), "", "Livrer", arrived && ready > 0);
+    }
+
+    /** Ce que le joueur livrerait maintenant : sur lui, et à bord des navires à quai s'il est arrivé. */
+    private static int ready(ServerPlayer player, BlockPos board, boolean arrived, Contract c) {
+        int ready = c.kind() == ContractKind.CARGAISON ? 0 : Goods.carried(player, c);
+        return arrived && c.kind() != ContractKind.COURRIER
+            ? ready + Goods.aboard(player.serverLevel(), board, c).size() : ready;
+    }
+
+    /** L'écran du contrat, où que soit le joueur. */
+    public static void showContract(ServerPlayer player, String message, boolean open) {
+        PortLedger ledger = PortLedger.of(player.server);
+        int honoured = ledger.honouredBy(player.getUUID());
+        PortLedger.Entry entry = ledger.contractOf(player.getUUID()).orElse(null);
+        if (entry == null) {
+            Optional<Target> nearest = Arrays.stream(Harbour.values())
+                .flatMap(harbour -> quay(player, harbour).stream())
+                .min(Comparator.comparingDouble(to ->
+                    Math.hypot(to.x() - player.getX(), to.z() - player.getZ())));
+            WaterlineNetwork.show(player, new ContractView(Optional.empty(), "Aucun contrat",
+                "Chaque port en affiche toujours trois sur son tableau : du courrier, une "
+                    + "cargaison et une épave.", 0, 0, 0, honoured, nearest, false,
+                !message.isEmpty() ? message : "Prenez-en un, rien n'expire.", open));
+            return;
+        }
+        Contract c = entry.contract();
+        boolean arrived = nearby(player).filter(here -> here == c.to()).isPresent();
+        int ready = arrived ? Math.min(c.missing(),
+            ready(player, ledger.where(c.to()).orElseThrow().pos(), true, c)) : 0;
+        WaterlineNetwork.show(player, new ContractView(Optional.of(c.kind()), c.title(),
+            advice(player, entry, arrived, ready), c.delivered(), c.quantity(), c.reward(),
+            honoured, target(player, entry), ready > 0,
+            !message.isEmpty() ? message : "Rien n'expire : prenez votre temps.", open));
+    }
+
+    private static String advice(ServerPlayer player, PortLedger.Entry entry, boolean arrived,
+                                 int ready) {
+        Contract c = entry.contract();
+        if (ready > 0) {
+            return "Prêt à livrer : " + ready + " sur " + c.missing() + ".";
+        }
+        return switch (c.kind()) {
+            case COURRIER -> "Portez les lettres au tableau de " + c.to().title() + ".";
+            case CARGAISON -> arrived
+                ? "Amenez le navire à moins de " + (int) Goods.DOCKSIDE + " blocs du tableau."
+                : "Posez les caisses à bord d'un navire et menez-le à " + c.to().title() + ".";
+            case EPAVE -> sunken(player, entry).isPresent()
+                ? "Repêchez les caisses au fond, repérables à leurs bulles, puis rapportez-les à "
+                    + c.to().title() + "."
+                : "Rapportez les caisses à " + c.to().title() + ".";
+        };
     }
 
     private static String describe(Offer offer) {

@@ -38,7 +38,7 @@ public final class Dress {
     public static final int PALE = 0xFF9DB3A6;
     public static final int BRASS = 0xFFC08F3C;
     public static final int DARK_CLOTH = 0xFF10271D;
-    static final Style TITLE = Style.EMPTY.withFont(new ResourceLocation(Waterline.MOD_ID, "title"));
+    public static final Style TITLE = Style.EMPTY.withFont(new ResourceLocation(Waterline.MOD_ID, "title"));
 
     /** Le gris des titres de coffre, et le vert de l'expérience, dans le code du jeu. */
     private static final int GAME_LABEL = 0x404040;
@@ -148,9 +148,15 @@ public final class Dress {
     }
 
     /** Le cadre de bois et de drap de nos écrans, à n'importe quelle taille. */
-    static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
+    public static void panel(GuiGraphics graphics, int x, int y, int width, int height) {
         graphics.fill(x + 3, y + 3, x + width + 3, y + height + 3, 0x60000000);
         graphics.blitNineSliced(SHEET, x, y, width, height, 14, 64, 64, 0, 110);
+    }
+
+    /** Une feuille de parchemin, à n'importe quelle taille. */
+    public static void paper(GuiGraphics graphics, int x, int y, int width, int height) {
+        graphics.fill(x + 2, y + 3, x + width + 2, y + height + 3, 0x5A000000);
+        graphics.blitNineSliced(SHEET, x, y, width, height, 4, 64, 64, 0, 174);
     }
 
     /** Une planche claire, clouée aux quatre coins. */
@@ -164,7 +170,7 @@ public final class Dress {
     }
 
     /** La même sans clous, pour les petits noms. */
-    static void board(GuiGraphics graphics, int x, int y, int width, int height, boolean lit) {
+    public static void board(GuiGraphics graphics, int x, int y, int width, int height, boolean lit) {
         graphics.fill(x, y, x + width, y + height, 0xFF1A1008);
         if (!lit) {
             graphics.setColor(0.88f, 0.86f, 0.84f, 1);

@@ -168,6 +168,54 @@ def crown_screen():
     s.save("gui/couronne.png")
 
 
+def logbook():
+    """La rose des vents du contrat et le pavillon de l'équipage. Les cotes sont celles de leurs écrans."""
+    s = Sheet(256, 128)
+    yy, xx = np.mgrid[0:66, 0:66] - 32.5
+    d, angle = np.hypot(xx, yy), np.arctan2(xx, -yy)
+    r = np.random.default_rng(220)
+    s.grain(0, 0, 66, 66, "#e6d4a8", 1 + r.normal(0, .02, (66, 66)))
+    dial = s.a[0:66, 0:66]
+    dial[d > 27] = rgb("#7c5c36")
+    # Le cercle de laiton, éclairé d'en haut à gauche.
+    ring = (d > 28) & (d < 32)
+    light = 1 + .35 * np.cos(angle + np.pi / 4)
+    dial[ring, :3] = (np.array(rgb(BRASS)[:3]) * light[..., None])[ring].clip(0, 255)
+    dial[d >= 32] = rgb(INK)
+    dial[d > 33] = 0
+    # Huit pointes, les quatre grandes par-dessus : une face claire, une face sombre.
+    for start, reach, wide, pale, dark in ((np.pi / 4, 15, 4.5, "#c9b27c", "#a88a55"), (0, 20, 6, "#b98d55", "#5b3b1a")):
+        for k in range(4):
+            a = start + k * np.pi / 2
+            along, across = xx * np.sin(a) - yy * np.cos(a), xx * np.cos(a) + yy * np.sin(a)
+            tip = (along > 0) & (np.abs(across) < wide * np.minimum(along / 5, 1 - along / reach))
+            dial[tip & (across < 0)] = rgb(pale)
+            dial[tip & (across >= 0)] = rgb(dark)
+    s.art(30, 7, ["r...r", "rr..r", "r.r.r", "r..rr", "r...r"], {"r": "#a8321f"})
+    # L'aiguille : rouge vers le but, acier de l'autre côté.
+    yy, xx = np.mgrid[0:51, 0:9]
+    half = 3.6 * (1 - np.abs(yy - 25) / 25.5)
+    needle = np.abs(xx - 4) <= half + .5
+    s.a[0:51, 70:79][needle] = rgb(INK)
+    core = np.abs(xx - 4) <= half - .6
+    for part, left, right in ((yy < 25, "#d8442f", "#a02a1c"), (yy > 25, "#dfe4e6", "#98a2a8")):
+        s.a[0:51, 70:79][core & part & (xx <= 4)] = rgb(left)
+        s.a[0:51, 70:79][core & part & (xx > 4)] = rgb(right)
+    s.rect(72, 23, 5, 5, INK)
+    s.rect(73, 24, 3, 3, BRASS, 1.2)
+    # Le pavillon, blanc : l'écran le teint. Ses plis restent, son emblème n'est pas teint.
+    for x in range(34):
+        lift = round(1.6 * np.sin(x / 5.2) * min(1, x / 8))
+        fold = .86 + .14 * np.cos(x / 5.2 + .6)
+        s.rect(84 + x, 2 + lift, 1, 22, INK)
+        s.rect(84 + x, 3 + lift, 1, 20, "#ffffff", .5 if x == 33 else fold)
+    skull = ["...kkkkkkk...", "..kwwwwwwwk..", ".kwwwwwwwwwk.", ".kwkkwwwkkwk.", ".kwkkwwwkkwk.", ".kwwwwkwwwwk.",
+             "..kwwwwwwwk..", "kk.kwkwkwk.kk", "kwkkkkkkkkkwk", ".kwwkkwkkwwk.", "..kkwwwwwkk..", ".kwwkkkkkwwk.",
+             "kwkk.....kkwk", "kk.........kk"]
+    s.art(130, 6, skull, {"k": INK, "w": "#f1e8d5"})
+    s.save("gui/journal.png")
+
+
 def crate():
     side = Sheet(16, 16)
     for i in range(4):
@@ -327,6 +375,7 @@ def dressing():
 board_screen()
 counter_screen()
 crown_screen()
+logbook()
 crate()
 port_board()
 items()
