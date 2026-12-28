@@ -1,6 +1,6 @@
 # Habiller les écrans de Minecraft
 
-**Date** : 2026-12-28 · **Version** : 0.14.0
+**Date** : 2026-12-28 · **Version** : 0.15.0
 **Demande** : revoir toutes les interfaces de base du jeu (accueil, pause, inventaire…) pour qu'elles
 appartiennent au même ensemble que le site, le launcher et nos écrans de port.
 

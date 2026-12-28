@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.14.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.15.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -41,6 +41,7 @@ ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 JAR = pathlib.Path(ARGS[0]).resolve()
 HOME = pathlib.Path(ARGS[1] if len(ARGS) > 1 else "essai-serveur").resolve()
 MANIFEST = json.loads((ROOT / "infra/manifest/manifest.json").read_text())
+PASS = "5a" * 32
 failures = []
 
 
@@ -69,7 +70,7 @@ def fetch(url, target, sha256=None):
 
 class Harbour(http.server.BaseHTTPRequestHandler):
     """Une fausse capitainerie : garde les rapports du jeu et lui donne les ordres en attente."""
-    reports, orders, links = [], [], []
+    reports, orders, links, passes = [], [], [], []
     team = None  # ce que Discord dit de l'équipe ; None, il n'est pas branché
 
     def do_POST(self):
@@ -78,6 +79,9 @@ class Harbour(http.server.BaseHTTPRequestHandler):
         if self.path == "/v1/jeu/lien":
             self.links.append(body)
             answer = {"code": "ABCD2345", "limite": 0}
+        elif self.path == "/v1/jeu/passe":
+            self.passes.append(body)
+            answer = {"compte": "Anne"}
         else:
             for result in body.get("resultats", []):
                 self.orders[:] = [o for o in self.orders if o["id"] != result["ordre"]]
@@ -537,10 +541,14 @@ def harbour(rcon):
         picture("13-lier")
 
 
+def offline_id(name):
+    """Sans compte vérifié, Minecraft tire l'identifiant du pseudo."""
+    return str(uuid.UUID(bytes=hashlib.md5(f"OfflinePlayer:{name}".encode()).digest(), version=3))
+
+
 def team(rcon):
     """Les droits en jeu suivent les rôles Discord : le joueur tape ses commandes lui-même."""
-    # Sans compte vérifié, Minecraft tire l'identifiant du pseudo.
-    essai = str(uuid.UUID(bytes=hashlib.md5(b"OfflinePlayer:Essai").digest(), version=3))
+    essai = offline_id("Essai")
 
     def types(command):
         subprocess.run(["xdotool", "key", "t"], check=True)
@@ -1004,6 +1012,8 @@ def join(rcon, name="Essai"):
     (run / "options.txt").write_text(
         "onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\n"
         "tutorialStep:none\nrenderDistance:8\nmaxFps:30\ngraphicsMode:0\nguiScale:2\n")
+    if name == "Essai":  # ce que laisse le launcher à un joueur connecté à Discord
+        (run / "waterline-passe").write_text(f"127.0.0.1:25565\n{PASS}\n")
     client = subprocess.Popen(
         ["./gradlew", ":forge:runClient", "-Prejoindre=127.0.0.1:25565",
          f"-Pmarin={name}"], cwd=ROOT,
@@ -1025,6 +1035,10 @@ def join(rcon, name="Essai"):
     time.sleep(15)
     # La dernière fenêtre ouverte : avec deux clients, l'autre garderait la souris.
     subprocess.run("xdotool windowfocus $(xdotool search --name Minecraft | tail -1)", shell=True, check=False)
+    if name == "Essai":
+        check("le laissez-passer du launcher part au serveur, une fois",
+              Harbour.passes[-1:] == [{"uuid": offline_id(name), "nom": name, "passe": PASS}]
+              and not (run / "waterline-passe").exists())
     return client
 
 

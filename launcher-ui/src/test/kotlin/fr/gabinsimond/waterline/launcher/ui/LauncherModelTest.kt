@@ -180,11 +180,13 @@ class LauncherModelTest {
 
     @Test
     fun `signs in through the browser, a second click replacing the first`(@TempDir dir: Path) = runBlocking {
+        var pass: String? = "abc"
         val harbour = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         harbour.createContext("/") { ex ->
             val body = when (ex.requestURI.path) {
                 "/v1/billet" -> """{"jeton":"j"}"""
                 "/v1/moi" -> """{"nom":"Anne","capitaine":null}"""
+                "/v1/moi/passe" -> """{"passe":${pass?.let { "\"$it\"" }}}"""
                 else -> "{}"
             }.toByteArray()
             ex.sendResponseHeaders(200, body.size.toLong())
@@ -206,6 +208,13 @@ class LauncherModelTest {
             }
             settle()
             assertEquals("Anne", (model.identity as Identity.In).member.nom)
+            val left = dir.resolve("jeu/waterline-passe")
+            model.act(); settle()
+            assertEquals(listOf("127.0.0.1:1", "abc"), Files.readAllLines(left))
+            pass = null // relié entre-temps : l'ancien ne doit pas rester
+            model.act(); settle()
+            assertEquals(Game.HandedOver, model.game)
+            assertFalse(Files.exists(left))
             model.signOut(); settle()
             assertEquals(Identity.Out(), model.identity)
             assertFalse(Files.exists(dir.resolve("jeu/compte")))

@@ -165,10 +165,18 @@ base64url d'un secret à lui. Il reçoit `?billet=…`, valable une minute, et l
 |---|---|
 | `GET /v1/moi` | `{ "nom", "capitaine" }` ; `capitaine` est null sans Minecraft relié |
 | `POST /v1/moi` `{ "code" }` | relie le Minecraft de ce code, puis comme `GET` |
+| `POST /v1/moi/passe` | launcher seulement : `{ "passe" }`, valable deux heures et une fois, ou null si déjà relié |
 | `DELETE /v1/moi` | ferme la session |
 
 **Relier Minecraft.** Le compte Discord suffit partout, sauf pour entrer sur le serveur : il faut alors un
-compte Minecraft vérifié par Microsoft. En jeu, `/lier` donne un code de 8 lettres, valable 10 minutes et une
+compte Minecraft vérifié par Microsoft.
+
+Avec le launcher, rien à taper. Au moment de jouer, il demande un laissez-passer et l'écrit dans `waterline-passe`,
+dans le dossier du jeu : l'adresse du serveur, puis le laissez-passer. Le mod l'efface et l'envoie à ce serveur-là,
+à aucun autre. Le serveur, qui a vérifié le compte Minecraft, le présente : `POST /v1/jeu/passe`
+`{ "uuid", "nom", "passe" }` rend `{ "compte" }`, le nom du compte Discord relié.
+
+Sans le launcher, `/lier` donne un code de 8 lettres, valable 10 minutes et une
 seule fois (`POST /v1/jeu/lien`). Le joueur le donne au site, au launcher ou au bot.
 
 ## L'équipe
