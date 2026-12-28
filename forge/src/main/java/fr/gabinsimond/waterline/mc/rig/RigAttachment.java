@@ -23,12 +23,24 @@ import org.valkyrienskies.core.api.world.PhysLevel;
  */
 public final class RigAttachment implements ShipPhysicsListener {
 
+    private static final double GRAVITY = 9.81;
+
     @JsonIgnore private volatile Rig rig = Rig.BARE;
     @JsonIgnore private volatile String forceTrace = "aucun tick physique";
     @JsonIgnore private volatile SailingReading sailing;
 
+    /** Au-delà de cette erre, en m/s, la toile ne pousse plus : le capitaine d'un navire autonome la règle. */
+    @JsonIgnore private volatile double speedLimit = Double.POSITIVE_INFINITY;
+
+    /** Ce que le temps fait à tous les navires : la force du vent, 1 par beau temps, et le bras de la houle, en mètres. */
+    private static volatile double wind = 1.0;
+    private static volatile double swell;
+
     /** Persisté : la barre reste où le timonier l'a laissée. */
     private volatile double rudderAngle;
+
+    /** Persisté : la taille du gouvernail, 1 pour un navire de joueur. */
+    private volatile double rudderSize = 1.0;
 
     public void acceptRig(Rig newRig) {
         this.rig = newRig;
@@ -46,6 +58,23 @@ public final class RigAttachment implements ShipPhysicsListener {
     public void setRudderAngle(double radians) {
         this.rudderAngle = Math.max(-Propulsion.MAX_RUDDER_ANGLE,
             Math.min(Propulsion.MAX_RUDDER_ANGLE, radians));
+    }
+
+    public double getRudderSize() {
+        return rudderSize;
+    }
+
+    public void setRudderSize(double size) {
+        rudderSize = size;
+    }
+
+    public void limitSpeed(double metresPerSecond) {
+        speedLimit = metresPerSecond;
+    }
+
+    public static void weather(double wind, double swell) {
+        RigAttachment.wind = wind;
+        RigAttachment.swell = swell;
     }
 
     @JsonIgnore
@@ -72,25 +101,28 @@ public final class RigAttachment implements ShipPhysicsListener {
     private void step(PhysShip physShip) {
         Rig current = rig;
         double area = current.deployedArea();
-        double thrust = Propulsion.thrust(area, Propulsion.DEFAULT_THRUST_PER_M2);
-
         Bow bow = current.bow();
+        Vector3d forward = worldForward(physShip, bow);
+        double speed = physShip.getVelocity().dot(forward);
+        double trim = Math.max(0.0, Math.min(1.0, speedLimit - speed));
+        double thrust = Propulsion.thrust(area, Propulsion.DEFAULT_THRUST_PER_M2) * wind * trim;
+
         if (thrust > 0.0) {
             physShip.applyModelForce(new Vector3d(bow.x() * thrust, 0.0, bow.z() * thrust), physShip.getCenterOfMass());
         }
 
-        Vector3d forward = worldForward(physShip, bow);
         sailing = SailingReading.of(physShip.getVelocity().x(), physShip.getVelocity().z(),
             forward.x, forward.z, physShip.getOmega().y());
 
-        double speed = physShip.getVelocity().dot(forward);
         double torque = Propulsion.rudderTorque(
-            rudderAngle, speed, Propulsion.DEFAULT_RUDDER_COEFFICIENT);
+            rudderAngle, speed, Propulsion.DEFAULT_RUDDER_COEFFICIENT * rudderSize);
         if (torque != 0.0) {
             // Le cœur compte positif vers tribord ; autour de +y, une rotation positive porte
             // l'avant du nord vers l'ouest, donc sur bâbord. D'où le signe.
             physShip.applyModelTorque(new Vector3d(0.0, -torque, 0.0));
         }
+
+        rock(physShip);
 
         // La masse et l'état de sommeil disent d'un coup d'œil pourquoi un navire ne bouge
         // pas : un corps endormi ne reçoit rien, et 2 700 N sur vingt tonnes ne se voient
@@ -103,6 +135,15 @@ public final class RigAttachment implements ShipPhysicsListener {
             physShip.getMass() > 0 ? thrust / physShip.getMass() : 0.0,
             speed, Math.toDegrees(rudderAngle), torque,
             physShip.isSleeping() ? " — CORPS ENDORMI" : "");
+    }
+
+    /** La houle : un balancement lent, qui ne tombe pas au même moment pour tous les navires. */
+    private static void rock(PhysShip ship) {
+        if (swell > 0.0) {
+            double lever = swell * ship.getMass() * GRAVITY;
+            double time = System.nanoTime() * 1e-9 + ship.getId();
+            ship.applyInvariantTorque(new Vector3d(lever * Math.sin(time * 0.9), 0.0, lever * Math.sin(time * 0.7)));
+        }
     }
 
     /**

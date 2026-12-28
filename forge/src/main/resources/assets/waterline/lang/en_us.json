@@ -18,5 +18,6 @@
   "item.waterline.round_shot": "Round shot",
   "entity.waterline.cannonball": "Cannonball",
   "block.waterline.flag_mast": "Flag mast",
-  "generator.waterline.archipel": "Rise of Isles"
+  "generator.waterline.archipel": "Rise of Isles",
+  "entity.waterline.sailor": "Sailor"
 }

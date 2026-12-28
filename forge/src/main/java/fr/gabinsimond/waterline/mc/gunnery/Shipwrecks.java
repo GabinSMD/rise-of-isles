@@ -12,6 +12,8 @@ import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.sea.Voyager;
+import fr.gabinsimond.waterline.mc.sea.Voyages;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -65,13 +67,14 @@ public final class Shipwrecks {
         boolean credited = hit != null && level.getGameTime() - hit.tick() < CREDIT_TICKS
             && (owner == null || !ledger.roster().together(owner, hit.gunner()));
         MinecraftServer server = level.getServer();
-        String ofWhom = owner == null ? "un navire sans maître" : "le navire de "
-            + Names.sailor(server, owner);
+        Voyager voyager = Voyages.sunk(level, ship).orElse(null);
+        String ofWhom = voyager != null ? voyager.title() : owner == null ? "un navire sans maître"
+            : "le navire de " + Names.sailor(server, owner);
         String news = credited
             ? Names.sailor(server, hit.gunner()) + " a coulé " + ofWhom + "."
             : Character.toUpperCase(ofWhom.charAt(0)) + ofWhom.substring(1) + " a sombré.";
-        if (credited && owner != null) {
-            int bounty = Isles.bounty(server, owner);
+        if (credited && (owner != null || voyager != null)) {
+            int bounty = voyager != null ? voyager.bounty() : Isles.bounty(server, owner);
             ServerPlayer winner = server.getPlayerList().getPlayer(hit.gunner());
             if (bounty > 0 && winner != null) {
                 Goods.pay(winner, bounty);

@@ -18,5 +18,6 @@
   "item.waterline.round_shot": "Boulet",
   "entity.waterline.cannonball": "Boulet",
   "block.waterline.flag_mast": "Mât de pavillon",
-  "generator.waterline.archipel": "Rise of Isles"
+  "generator.waterline.archipel": "Rise of Isles",
+  "entity.waterline.sailor": "Marin"
 }

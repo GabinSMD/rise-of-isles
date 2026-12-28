@@ -12,7 +12,10 @@ import fr.gabinsimond.waterline.mc.isle.IsleReport;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
+import fr.gabinsimond.waterline.mc.sea.SeaSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import net.minecraftforge.api.distmarker.Dist;
@@ -40,6 +43,7 @@ public final class Waterline {
         PortRegistry.register(bus);
         GunneryRegistry.register(bus);
         IsleRegistry.register();
+        SeaRegistry.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
         WaterlineNetwork.register();
@@ -48,6 +52,7 @@ public final class Waterline {
         CrewReport.register();
         IsleReport.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeaSettings.SPEC, "waterline-mer.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
         bus.addListener(Waterline::setup);
@@ -71,6 +76,7 @@ public final class Waterline {
             CalmWatcher.install();
             ValkyrienSkiesMod.getVsCore().registerAttachment(NavalDamageAttachment.class);
             ValkyrienSkiesMod.getVsCore().registerAttachment(RigAttachment.class);
+            ValkyrienSkiesMod.getVsCore().registerAttachment(KeelAttachment.class);
             LOGGER.info("Waterline : attachments naval et gréement enregistrés auprès de VS2");
         });
     }

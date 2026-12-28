@@ -153,7 +153,7 @@ class Piece:
         self.cells = {at: cell for at, cell in self.cells.items() if (at[0], at[2]) in near}
         return self
 
-    def save(self, name):
+    def save(self, name, folder="port"):
         # La hauteur demandée est large : on s'arrête au dernier vrai bloc.
         sx, _, sz = self.size
         top = max(y for (_, y, _), (kind, _) in self.cells.items() if kind != "minecraft:air")
@@ -168,8 +168,9 @@ class Piece:
             blocks.append(block)
         root = {"DataVersion": DATA_VERSION, "size": list(self.size), "entities": [], "blocks": blocks,
                 "palette": [{"Name": n, "Properties": dict(p)} if p else {"Name": n} for n, p in palette]}
-        OUT.mkdir(parents=True, exist_ok=True)
-        (OUT / f"{name}.nbt").write_bytes(write_nbt(root))
+        out = OUT.with_name(folder)
+        out.mkdir(parents=True, exist_ok=True)
+        (out / f"{name}.nbt").write_bytes(write_nbt(root))
         print(f"{name} : {' × '.join(map(str, self.size))}, {len(blocks)} cases")
 
 

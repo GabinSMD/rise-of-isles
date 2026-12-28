@@ -1,10 +1,16 @@
 {
   "variants": {
-    "hoisted=true": {
+    "black=false,hoisted=false": {
+      "model": "waterline:block/sail_furled"
+    },
+    "black=false,hoisted=true": {
       "model": "waterline:block/sail_hoisted"
     },
-    "hoisted=false": {
-      "model": "waterline:block/sail_furled"
+    "black=true,hoisted=false": {
+      "model": "waterline:block/black_sail_furled"
+    },
+    "black=true,hoisted=true": {
+      "model": "waterline:block/black_sail_hoisted"
     }
   }
 }
