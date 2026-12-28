@@ -184,14 +184,14 @@ def logbook():
     dial[d >= 32] = rgb(INK)
     dial[d > 33] = 0
     # Huit pointes, les quatre grandes par-dessus : une face claire, une face sombre.
-    for start, reach, wide, pale, dark in ((np.pi / 4, 17, 4.5, "#c9b27c", "#a88a55"), (0, 24, 6, "#b98d55", "#5b3b1a")):
+    for start, reach, wide, pale, dark in ((np.pi / 4, 15, 4.5, "#c9b27c", "#a88a55"), (0, 20, 6, "#b98d55", "#5b3b1a")):
         for k in range(4):
             a = start + k * np.pi / 2
             along, across = xx * np.sin(a) - yy * np.cos(a), xx * np.cos(a) + yy * np.sin(a)
             tip = (along > 0) & (np.abs(across) < wide * np.minimum(along / 5, 1 - along / reach))
             dial[tip & (across < 0)] = rgb(pale)
             dial[tip & (across >= 0)] = rgb(dark)
-    s.art(30, 1, ["r...r", "rr..r", "r.r.r", "r..rr", "r...r"], {"r": INK})
+    s.art(30, 7, ["r...r", "rr..r", "r.r.r", "r..rr", "r...r"], {"r": "#a8321f"})
     # L'aiguille : rouge vers le but, acier de l'autre côté.
     yy, xx = np.mgrid[0:51, 0:9]
     half = 3.6 * (1 - np.abs(yy - 25) / 25.5)

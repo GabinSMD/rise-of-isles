@@ -238,7 +238,9 @@ public final class CrewScreen extends Screen {
         if (!view.footer().isEmpty()) {
             return view.footer();
         }
-        return alone() ? "Un équipage partage ses navires et tient des îles."
+        return alone() && !view.invitations().isEmpty()
+                ? "Cliquez sur un équipage qui vous invite pour le rejoindre."
+            : alone() ? "Un équipage partage ses navires et tient des îles."
             : view.captain() ? "Vous êtes le capitaine." : "Vous êtes à bord comme marin.";
     }
 

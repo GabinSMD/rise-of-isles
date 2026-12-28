@@ -447,6 +447,10 @@ def ports(rcon):
     check("six caisses remises", held(rcon, "waterline:crate") == 6)
     check("un seul contrat à la fois", "en cours" in sailor(rcon, "contrat accepter courrier"))
     check("pas de livraison au port de départ", "Fort-Galet" in sailor(rcon, "contrat livrer"))
+    sailor(rcon, "contrat")
+    time.sleep(2)
+    picture("8-contrat-en-cours")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
 
     # Posée à la main, une caisse garde son contrat ; cassée, elle le rend.
     rcon("setblock 304 119 1 minecraft:stone")
@@ -506,8 +510,7 @@ def ports(rcon):
     sailor(rcon, "contrat accepter courrier")
     check("des lettres remises", held(rcon, "waterline:letter") == 5)
     sailor(rcon, "contrat")
-    time.sleep(1)
-    picture("13-contrat-en-cours")
+    time.sleep(2)
     screen_click(326, 202)
     check("un seul clic n'abandonne rien", held(rcon, "waterline:letter") == 5)
     screen_click(326, 202)
