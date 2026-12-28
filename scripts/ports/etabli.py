@@ -90,9 +90,16 @@ class Piece:
         if air:
             self.fill(0, 1, 0, sx - 1, sy - 1, sz - 1, "air")
 
-    def set(self, x, y, z, block):
+    def holds(self, x, y, z):
         sx, sy, sz = self.size
-        if not (0 <= x < sx and 0 <= y < sy and 0 <= z < sz):
+        return 0 <= x < sx and 0 <= y < sy and 0 <= z < sz
+
+    def span(self):
+        """Où l'on peut poser : (x1, x2, z1, z2), bornes comprises."""
+        return 0, self.size[0] - 1, 0, self.size[2] - 1
+
+    def set(self, x, y, z, block):
+        if not self.holds(x, y, z):
             raise ValueError(f"{block} hors de la pièce : {x}, {y}, {z}")
         self.data.pop((x, y, z), None)
         if block is None:
@@ -151,6 +158,58 @@ class Piece:
         print(f"{name} : {' × '.join(map(str, self.size))}, {len(blocks)} cases")
 
 
+class Draft(Piece):
+    """
+    Un brouillon : on y pose sans compter la place, débords et palmiers compris. « finish » en fait une pièce
+    à la bonne taille, et laisse le terrain de l'île comme il est là où rien n'est bâti.
+    """
+    ROOM = 40
+
+    def __init__(self):
+        super().__init__(0, 80, 0, air=False)
+        self.gate = None
+
+    def holds(self, x, y, z):
+        return -self.ROOM <= x <= self.ROOM and 0 <= y < self.size[1] and -self.ROOM <= z <= self.ROOM
+
+    def span(self):
+        return -self.ROOM, self.ROOM, -self.ROOM, self.ROOM
+
+    def finish(self, path):
+        """« path » : la matière de l'allée, du bord de la pièce à la porte (« gate »)."""
+        solid = [at for at, (kind, _) in self.cells.items() if kind != "minecraft:air"]
+        x1, x2 = min(x for x, _, _ in solid), max(x for x, _, _ in solid)
+        z1, z2 = min(z for _, _, z in solid), max(z for _, _, z in solid)
+        if (z2 - z1) % 2:
+            z2 += 1
+        if (x2 - x1) % 2:
+            x1 -= 1
+        gx, gz = self.gate
+        middle, bend = (z1 + z2) // 2, (gx + x2 + 1) // 2
+        lane = {(x, gz + w) for x in range(gx, bend + 1) for w in (0, 1)}
+        lane |= {(bend + w, z) for z in range(min(gz, middle), max(gz, middle) + 1) for w in (0, 1)}
+        lane |= {(x, middle + w) for x in range(bend, x2 + 1) for w in (0, 1)}
+        for x, z in lane:
+            if (x, 0, z) not in self.cells and x1 <= x <= x2:
+                paint(self, x, 0, z, path)
+                solid.append((x, 0, z))
+                for y in (1, 2, 3):
+                    if y == 1 or has(self, x, y, z) and self.cells[x, y, z][0].endswith("leaves"):
+                        self.set(x, y, z, "air")
+        whole = Piece(x2 - x1 + 1, max(y for _, y, _ in solid) + 1, z2 - z1 + 1, air=False)
+        foot = {(x + a, z + b) for x, y, z in solid if y <= 4 for a in (-1, 0, 1) for b in (-1, 0, 1)}
+        foot |= {(x, z) for x, _, z in solid}
+        for x, z in foot:
+            if x1 <= x <= x2 and z1 <= z <= z2:
+                whole.fill(x - x1, 1, z - z1, x - x1, whole.size[1] - 1, z - z1, "air")
+        for (x, y, z), cell in self.cells.items():
+            if x1 <= x <= x2 and z1 <= z <= z2 and y < whole.size[1]:
+                whole.cells[x - x1, y, z - z1] = cell
+                if (x, y, z) in self.data:
+                    whole.data[x - x1, y, z - z1] = self.data[x, y, z]
+        return whole
+
+
 # ---------------------------------------------------------------------- la matière
 
 def grain(x, y, z, salt=0):
@@ -207,8 +266,7 @@ def has(p, x, y, z):
 
 def soft(p, x, y, z, block):
     """Pose seulement dans le vide, et seulement dans la pièce."""
-    sx, sy, sz = p.size
-    if 0 <= x < sx and 0 <= y < sy and 0 <= z < sz and not has(p, x, y, z):
+    if p.holds(x, y, z) and not has(p, x, y, z):
         paint(p, x, y, z, block)
 
 

@@ -58,7 +58,6 @@ class Roofs:
 
     def lay(self, p, tiles, body, rim, infill=None):
         """Pose les tuiles : un escalier par marche, une dalle par demi-marche, du plein dans les raides."""
-        sx, sy, sz = p.size
         for (x, z), h in self.top.items():
             around = {side: self.top.get((x + dx, z + dz)) for side, (dx, dz) in OUT_OF.items()}
             present = {s: v for s, v in around.items() if v is not None}
@@ -110,8 +109,7 @@ class Face:
 
     def put(self, u, y, d, block, gently=False):
         x, z = self.spot(u, d)
-        sx, sy, sz = self.p.size
-        if 0 <= x < sx and 0 <= y < sy and 0 <= z < sz:
+        if self.p.holds(x, y, z):
             (soft if gently else paint)(self.p, x, y, z, block)
 
     def wall(self, a, b, y1, y2, block, d=0):
@@ -218,9 +216,9 @@ def palm(p, x, y, z, tall, lean, salt=0):
 
 def crag(p, cx, cz, rx, rz, tall, stuff, salt=0):
     """Un rocher : une bosse déchiquetée, plus haute au milieu."""
-    sx, sy, sz = p.size
-    for x in range(max(0, int(cx - rx - 1)), min(sx, int(cx + rx + 2))):
-        for z in range(max(0, int(cz - rz - 1)), min(sz, int(cz + rz + 2))):
+    x1, x2, z1, z2 = p.span()
+    for x in range(max(x1, int(cx - rx - 1)), min(x2 + 1, int(cx + rx + 2))):
+        for z in range(max(z1, int(cz - rz - 1)), min(z2 + 1, int(cz + rz + 2))):
             r = math.hypot((x - cx) / rx, (z - cz) / rz)
             h = tall * (1 - r ** 2.4) + 2.4 * (cloud(x, salt, z, 3, salt) - .5)
             for y in range(0, int(h) + 1):
@@ -230,10 +228,10 @@ def crag(p, cx, cz, rx, rz, tall, stuff, salt=0):
 
 def yard(p, wide, stuff, salt=0):
     """Le sol foulé autour des murs, et l'herbe qui pousse au pied."""
-    sx, _, sz = p.size
-    solid = {(x, z) for x in range(sx) for z in range(sz) if has(p, x, 0, z)}
-    for x in range(sx):
-        for z in range(sz):
+    x1, x2, z1, z2 = p.span()
+    solid = {(x, z) for x in range(x1, x2 + 1) for z in range(z1, z2 + 1) if has(p, x, 0, z)}
+    for x in range(x1, x2 + 1):
+        for z in range(z1, z2 + 1):
             if (x, z) in solid:
                 continue
             near = min((max(abs(a), abs(b)) for a in range(-wide, wide + 1) for b in range(-wide, wide + 1)
