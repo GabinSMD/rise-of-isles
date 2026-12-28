@@ -1,5 +1,5 @@
 /** La capitainerie. Le contrat d'échange est dans docs/superpowers/specs/2026-12-27-capitainerie.md. */
-import { moi } from './comptes.js';
+import { moi, passe, relierParPasse } from './comptes.js';
 import { echangerBillet, entrer, revenir } from './connexion.js';
 import { interaction } from './discord/index.js';
 import { suivre } from './discord/suivi.js';
@@ -28,6 +28,13 @@ async function v1(requete, env, ctx, chemin, maintenant) {
     case 'POST jeu/lien':
       await exiger(requete, env.CLE_JEU);
       return json(await codeDeLien(base, await corps(requete), maintenant));
+    case 'POST jeu/passe': {
+      await exiger(requete, env.CLE_JEU);
+      const relie = await relierParPasse(base, await corps(requete), maintenant);
+      ctx.waitUntil(suivre(env, maintenant)); // son rang arrive sur Discord
+      return json(relie);
+    }
+    case 'POST moi/passe': return json(await passe(requete, base, maintenant));
     case 'POST billet': return json(await echangerBillet(base, await corps(requete), maintenant));
     case 'GET moi': case 'POST moi': case 'DELETE moi': {
       const [lu, entetes] = await moi(requete, env, maintenant);

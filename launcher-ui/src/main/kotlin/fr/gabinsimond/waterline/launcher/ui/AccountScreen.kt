@@ -67,11 +67,11 @@ private fun Minecraft(member: Member, onLink: () -> Unit) {
                 style = text(20, Ink.Brown))
         } else {
             BasicText("Ton Minecraft n'est pas relié", style = text(24, Ink.Brown, bold = true))
-            BasicText("En jeu, tape /lier, puis donne ton code sur le site.", style = text(20, Ink.Brown))
+            BasicText("Entre sur le serveur depuis ce launcher : il se relie tout seul.", style = text(20, Ink.Brown))
         }
     }
     if (captain == null) {
         Spacer(Modifier.size(12.dp))
-        Link("Ouvrir le site", onLink)
+        Link("J'ai un code /lier", onLink)
     }
 }

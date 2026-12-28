@@ -37,6 +37,11 @@ export async function capitaine(base, qui) {
   return fiche;
 }
 
+/** Un joueur tout neuf a sa fiche avant le prochain rapport. */
+export const inscrire = (base, uuid, nom, maintenant) =>
+  base.prepare('INSERT OR IGNORE INTO capitaines VALUES (?1, ?2, NULL, ?3, ?4)')
+    .bind(uuid, nom, JSON.stringify({ uuid, nom }), maintenant);
+
 export async function equipage(base, id) {
   const trouve = (await equipages(base)).find(e => e.id === id);
   if (!trouve) throw new Refus(404, "Cet équipage n'existe pas.");

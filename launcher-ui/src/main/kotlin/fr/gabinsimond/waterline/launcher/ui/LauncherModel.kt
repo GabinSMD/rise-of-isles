@@ -17,8 +17,10 @@ import fr.gabinsimond.waterline.launcher.server.HarbourState
 import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.ServerPing
 import fr.gabinsimond.waterline.launcher.server.SignInFailed
+import fr.gabinsimond.waterline.launcher.server.writePrivately
 import java.io.IOException
 import java.net.URI
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -127,6 +129,7 @@ class LauncherModel(
                 GameProfile(
                     SERVER_NAME, "${manifest.minecraft.version}-forge-${manifest.minecraft.forge}",
                     gameDir, manifest.java.args, profileIcon))
+            leavePass(manifest)
             official.open()
         }
         game = Game.HandedOver
@@ -174,6 +177,17 @@ class LauncherModel(
 
     private val account: Account?
         get() = pack?.links?.harbour?.let { Account(it, gameDir.resolve("compte")) }
+
+    /** Laisse au jeu de quoi relier Minecraft à ce compte. Rien de tout cela n'empêche de jouer. */
+    private fun leavePass(manifest: PackManifest) {
+        val file = gameDir.resolve("waterline-passe")
+        try {
+            Files.deleteIfExists(file)
+            account?.pass()?.let { writePrivately(file, "${manifest.server.host}:${manifest.server.port}\n$it\n") }
+        } catch (e: IOException) {
+            // Capitainerie muette : il restera /lier, ou la prochaine fois.
+        }
+    }
 
     /** À appeler de temps en temps : le compte a pu être relié à Minecraft sur le site. */
     suspend fun lookAtAccount() {

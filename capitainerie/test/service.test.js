@@ -172,6 +172,31 @@ test('un code relie une fois, un joueur jamais vu y compris', async () => {
   assert.equal((await appel('GET', '/v1/moi', undefined, MIEN)).code, 401);
 });
 
+test('un laissez-passer du launcher relie une fois, sans code', async () => {
+  const passe = (entetes = MIEN) => appel('POST', '/v1/moi/passe', {}, entetes);
+  const presenter = (p, qui = { uuid: MORVAN, nom: 'Morvan' }, cle = 'jeu') =>
+    appel('POST', '/v1/jeu/passe', { ...qui, passe: p }, { authorization: `Bearer ${cle}` });
+  assert.equal((await passe()).code, 401);
+  await connecte();
+  const ancien = (await passe()).lu.passe, bon = (await passe()).lu.passe;
+  assert.equal((await presenter(ancien)).code, 404, 'le dernier demandé annule les autres');
+  assert.equal((await presenter(bon, undefined, 'autre')).code, 401);
+  assert.equal((await presenter(bon, { uuid: 'x', nom: 'Morvan' })).code, 400);
+  assert.equal((await presenter('jeton')).code, 404, 'une session n’est pas un laissez-passer');
+  assert.equal((await appel('GET', '/v1/moi', undefined, { authorization: `Bearer ${bon}` })).code, 401);
+  assert.deepEqual((await presenter(bon)).lu, { compte: 'Anne' });
+  assert.equal((await presenter(bon)).code, 404);
+  assert.equal((await appel('GET', '/v1/moi', undefined, MIEN)).lu.capitaine.nom, 'Morvan');
+  assert.equal((await passe()).lu.passe, null, 'déjà relié : plus rien ne change tout seul');
+});
+
+test('un laissez-passer vaut deux heures', async () => {
+  await connecte();
+  const { passe } = (await appel('POST', '/v1/moi/passe', {}, MIEN)).lu;
+  attendre(2 * 3_600_000);
+  assert.equal((await appel('POST', '/v1/jeu/passe', { uuid: MORVAN, nom: 'Morvan', passe }, { authorization: 'Bearer jeu' })).code, 404);
+});
+
 test('un code périmé ou remplacé ne vaut plus rien', async () => {
   await connecte();
   const ancien = await lien(), nouveau = await lien();

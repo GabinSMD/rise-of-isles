@@ -8,9 +8,9 @@ import { reglages } from './discord/suivi.js';
 import { JOUR, Refus, defier, empreinte, estDefi, hexa, lireCookie, pareil, poserCookie } from './outils.js';
 
 const PASSAGE = '__Host-passage';
-const DIX_MINUTES = 600_000, UNE_MINUTE = 60_000;
+const DIX_MINUTES = 600_000, UNE_MINUTE = 60_000, HEURE = 3_600_000;
 export const COOKIES = { panel: '__Host-panel', site: '__Host-compte' };
-const DUREES = { panel: JOUR / 2, site: 90 * JOUR, launcher: 90 * JOUR, billet: UNE_MINUTE };
+const DUREES = { panel: JOUR / 2, site: 90 * JOUR, launcher: 90 * JOUR, billet: UNE_MINUTE, passe: 2 * HEURE };
 
 const hasard = () => hexa(crypto.getRandomValues(new Uint8Array(32)));
 
@@ -94,12 +94,16 @@ export async function revenir(requete, env, maintenant) {
   return finir({}, poserCookie(COOKIES[p.pour], jeton, DUREES[p.pour], p.pour === 'panel' ? 'Strict' : 'Lax'));
 }
 
+/** Le compte d'un jeton qui ne sert qu'une fois, ou null : la suppression le rend. */
+export const consommerJeton = async (base, jeton, usage, maintenant) => base.prepare(
+  'DELETE FROM sessions WHERE empreinte = ? AND usage = ? AND limite > ? RETURNING compte, defi')
+  .bind(await empreinte(jeton), usage, maintenant).first();
+
 /** Le launcher échange son billet, passé par le navigateur, contre une session. Une seule fois. */
 export async function echangerBillet(base, { billet, secret }, maintenant) {
   const perdu = () => new Refus(404, 'Connexion périmée. Recommence.');
   if (typeof billet !== 'string' || typeof secret !== 'string') throw perdu();
-  const b = await base.prepare(`DELETE FROM sessions WHERE empreinte = ? AND usage = 'billet' AND limite > ?
-    RETURNING compte, defi`).bind(await empreinte(billet), maintenant).first();
+  const b = await consommerJeton(base, billet, 'billet', maintenant);
   if (!b || !(await pareil(b.defi, await defier(secret)))) throw perdu();
   return { jeton: await ouvrir(base, b.compte, 'launcher', maintenant) };
 }

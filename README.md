@@ -193,8 +193,10 @@ opérateur n'est jamais arrêté par ces protections.
 
 Un petit service, la [capitainerie](capitainerie/README.md), relie les outils et porte le panel
 d'administration. Le serveur s'y branche par `config/waterline-common.toml` ; sans réglage, la
-liaison est éteinte et rien ne change en jeu. `/lier`, ouverte à tous, donne le code qui relie son
-compte Minecraft au site ou à Discord.
+liaison est éteinte et rien ne change en jeu.
+
+Un joueur connecté à Discord dans le launcher voit son Minecraft se relier en entrant sur le serveur. Sinon,
+`/lier`, ouverte à tous, donne le code à recopier sur le site ou Discord.
 
 ### Les droits de l'équipe
 
@@ -305,7 +307,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.12.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.13.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
