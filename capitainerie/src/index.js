@@ -4,6 +4,7 @@ import { echangerBillet, entrer, revenir } from './connexion.js';
 import { interaction } from './discord/index.js';
 import { suivre } from './discord/suivi.js';
 import { codeDeLien, rapport } from './jeu.js';
+import { partie, prouver, yggdrasil } from './maison.js';
 import { Refus, corps, exiger, json } from './outils.js';
 import { panel } from './panel.js';
 import { lecture } from './public.js';
@@ -35,6 +36,12 @@ async function v1(requete, env, ctx, chemin, maintenant) {
       return json(relie);
     }
     case 'POST moi/passe': return json(await passe(requete, base, maintenant));
+    case 'POST moi/partie': return json(await partie(requete, base, maintenant));
+    case 'POST preuve': {
+      const prouve = await prouver(base, await corps(requete), maintenant);
+      ctx.waitUntil(suivre(env, maintenant)); // son rang arrive sur Discord
+      return json(prouve);
+    }
     case 'POST billet': return json(await echangerBillet(base, await corps(requete), maintenant));
     case 'GET moi': case 'POST moi': case 'DELETE moi': {
       const [lu, entetes] = await moi(requete, env, maintenant);
@@ -66,6 +73,7 @@ export default {
     try {
       if (publique && requete.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...PREALABLE, ...ouverture } });
       if (publique) return await v1(requete, env, ctx, chemin, Date.now());
+      if (racine === 'yggdrasil') return await yggdrasil(requete, env.BASE, chemin, Date.now());
       if (racine === 'panel') return await panel(requete, env, ctx, chemin, Date.now());
       if (requete.method === 'GET' && !chemin.length && racine === 'entrer') return await entrer(requete, env);
       if (requete.method === 'GET' && !chemin.length && racine === 'retour') return await revenir(requete, env, Date.now());

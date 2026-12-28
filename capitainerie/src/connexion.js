@@ -10,7 +10,8 @@ import { JOUR, Refus, defier, empreinte, estDefi, hexa, lireCookie, pareil, pose
 const PASSAGE = '__Host-passage';
 const DIX_MINUTES = 600_000, UNE_MINUTE = 60_000, HEURE = 3_600_000;
 export const COOKIES = { panel: '__Host-panel', site: '__Host-compte' };
-const DUREES = { panel: JOUR / 2, site: 90 * JOUR, launcher: 90 * JOUR, billet: UNE_MINUTE, passe: 2 * HEURE };
+const DUREES = { panel: JOUR / 2, site: 90 * JOUR, launcher: 90 * JOUR, billet: UNE_MINUTE, passe: 2 * HEURE,
+  preuve: 2 * HEURE, partie: JOUR };
 
 const hasard = () => hexa(crypto.getRandomValues(new Uint8Array(32)));
 
@@ -21,14 +22,37 @@ export async function ouvrir(base, compte, usage, maintenant, defi = null) {
   return jeton;
 }
 
+/**
+ * Comme `ouvrir`, mais ferme d'abord celle du même usage, et seulement si le launcher est encore connecté. D'un
+ * bloc : deux demandes à la fois ne laissent qu'une session, et se déconnecter entre-temps n'en laisse aucune.
+ */
+export async function ouvrirSeule(base, launcher, compte, usage, maintenant) {
+  const jeton = hasard();
+  const [, { results }] = await base.batch([
+    base.prepare('DELETE FROM sessions WHERE compte = ? AND usage = ?').bind(compte, usage),
+    base.prepare(`INSERT INTO sessions SELECT ?1, ?2, ?3, ?4, NULL WHERE EXISTS
+      (SELECT 1 FROM sessions WHERE empreinte = ?5 AND usage = 'launcher' AND compte = ?2) RETURNING usage`)
+      .bind(await empreinte(jeton), compte, usage, maintenant + DUREES[usage], await empreinte(launcher)),
+  ]);
+  if (!results.length) throw new Refus(401, 'Connecte-toi avec Discord.');
+  return jeton;
+}
+
 /** Le compte d'une session, ou null. */
 export async function session(base, jeton, usage, maintenant) {
   return jeton ? base.prepare(`SELECT c.compte, c.nom, c.rang, c.protege FROM sessions s JOIN comptes c ON c.compte = s.compte
     WHERE s.empreinte = ? AND s.usage = ? AND s.limite > ?`).bind(await empreinte(jeton), usage, maintenant).first() : null;
 }
 
-export const fermer = async (base, jeton) => base.prepare('DELETE FROM sessions WHERE empreinte = ?')
-  .bind(await empreinte(jeton)).run();
+/** Ferme une session. Quitter le launcher ferme aussi la partie qu'il a ouverte. */
+export async function fermer(base, jeton) {
+  const marque = await empreinte(jeton);
+  await base.batch([
+    base.prepare(`DELETE FROM sessions WHERE usage IN ('partie', 'preuve')
+      AND compte = (SELECT compte FROM sessions WHERE empreinte = ? AND usage = 'launcher')`).bind(marque),
+    base.prepare('DELETE FROM sessions WHERE empreinte = ?').bind(marque),
+  ]);
+}
 
 function aller(adresse, ...cookies) {
   const entetes = new Headers({ location: adresse, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' });

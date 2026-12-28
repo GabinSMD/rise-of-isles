@@ -88,7 +88,8 @@ export async function rapport(base, r, maintenant) {
     lot.push(
       base.prepare('DELETE FROM mesures WHERE minute < ?').bind(minute - 30 * 1440),
       base.prepare('DELETE FROM liens WHERE limite < ?').bind(maintenant),
-      base.prepare('DELETE FROM sessions WHERE limite < ?').bind(maintenant));
+      base.prepare('DELETE FROM sessions WHERE limite < ?').bind(maintenant),
+      base.prepare('DELETE FROM entrees WHERE limite < ?').bind(maintenant));
   }
   lot.push(base.prepare(
     "SELECT id, genre, details, par FROM ordres WHERE etat = 'attente' AND limite > ? ORDER BY id LIMIT 20")
