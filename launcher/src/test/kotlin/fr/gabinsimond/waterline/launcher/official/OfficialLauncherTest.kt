@@ -106,14 +106,14 @@ class OfficialLauncherTest {
         assertTrue(launcher.isPlaying())
         launcher.open() // le nôtre : on le ramène devant, sans en ouvrir un second
 
-        val game = ProcessHandle.current().descendants().filter { it.info().command().orElse("").endsWith("sleep") }.toList()
+        val game = grandchildren()
         assertEquals(1, game.size)
-        ProcessHandle.current().children().filter { it.pid() != game.single().pid() }.forEach { it.destroy() }
+        ProcessHandle.current().children().forEach { it.destroy() }
         Thread.sleep(500)
         assertTrue(launcher.isPlaying(), "le jeu survit à son lanceur")
 
         launcher.open()
-        val games = ProcessHandle.current().descendants().filter { it.info().command().orElse("").endsWith("sleep") }.toList()
+        val games = grandchildren()
         assertEquals(1, games.size, "le lanceur suivant descend de nous, lui aussi")
         ProcessHandle.current().descendants().forEach { it.destroy() }
         games.single().onExit().get(5, TimeUnit.SECONDS)
@@ -125,9 +125,10 @@ class OfficialLauncherTest {
     @Test
     fun `refuses a launcher someone else opened`(@TempDir dir: Path) {
         val updated = Files.createDirectories(dir.resolve("launcher")).resolve("launcher")
-        Files.copy(Path.of("/bin/sleep").toRealPath(), updated, StandardCopyOption.COPY_ATTRIBUTES)
+        // Un interpréteur, et non `sleep` : selon le système, celui-ci refuse de changer de nom.
+        Files.copy(Path.of("/bin/sh").toRealPath(), updated, StandardCopyOption.COPY_ATTRIBUTES)
         val program = fakeProgram(dir)
-        val other = ProcessBuilder(updated.toString(), "30").start()
+        val other = ProcessBuilder(updated.toString(), "-c", "read attente").start()
         try {
             val launcher = OfficialLauncher(dir, listOf(listOf("true")), program)
             assertThrows(OfficialLauncherAlreadyOpen::class.java) { launcher.open() }
@@ -137,6 +138,9 @@ class OfficialLauncherTest {
             other.destroy()
         }
     }
+
+    private fun grandchildren(): List<ProcessHandle> =
+        ProcessHandle.current().children().flatMap { it.children() }.toList()
 
     /** Un lanceur qui, comme le vrai, ouvre le jeu et reste derrière lui. */
     private fun fakeProgram(dir: Path): Path {
