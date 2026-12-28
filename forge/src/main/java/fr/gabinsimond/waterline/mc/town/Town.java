@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.core.world.TownPlan;
 import fr.gabinsimond.waterline.core.world.TownPlan.Cell;
 import fr.gabinsimond.waterline.core.world.TownPlan.Placed;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
@@ -92,7 +93,8 @@ public final class Town {
         }
         long started = System.currentTimeMillis();
         Town town = new Town(level, world, harbour, TownPlan.of(world, harbour), virgin);
-        int skipped = town.raise();
+        // Hors du journal des îles : remettre une île en état ne doit pas effacer son port.
+        int skipped = IsleJournal.unrecorded(town::raise);
         ledger.built(harbour, town.works);
         if (harbour == Harbour.BRAISE) {
             welcome(level, site);

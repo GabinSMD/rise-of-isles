@@ -521,4 +521,12 @@ class ArchipelagoTest {
         return new int[] {Math.round((port.x() + port.seaX() * 14f) / cell),
             Math.round((port.z() + port.seaZ() * 14f) / cell)};
     }
+
+    @Test
+    void theGroundEndsWhereBuildingBegins() {
+        Archipelago world = new Archipelago(2017);
+        PortSite port = world.isles().get(0).port();
+        assertTrue(world.inGround(port.flagX(), PortSite.Y - 1, port.flagZ()));
+        assertFalse(world.inGround(port.flagX(), PortSite.Y, port.flagZ()));
+    }
 }

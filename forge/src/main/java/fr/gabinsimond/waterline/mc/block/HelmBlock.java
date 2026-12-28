@@ -1,6 +1,8 @@
 package fr.gabinsimond.waterline.mc.block;
 
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.isle.IsleGuard;
+import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.rig.HelmAssembler;
 import fr.gabinsimond.waterline.mc.rig.Helmsman;
 import java.util.Optional;
@@ -79,7 +81,11 @@ public class HelmBlock extends HorizontalDirectionalBlock {
                 Helmsman.sit((ServerPlayer) player, pos, !mine);
                 return InteractionResult.CONSUME;
             }
-            String refusal = HelmAssembler.disassemble(server, existing).orElse(null);
+            // Sinon une coque rendue au monde chez l'ennemi y ferait un mur que lui seul pourrait bâtir.
+            String refusal = IsleGuard.atHome((ServerPlayer) player,
+                    BlockPos.containing(VSGameUtilsKt.toWorldCoordinates(server, pos.getCenter())))
+                ? IsleJournal.unrecorded(() -> HelmAssembler.disassemble(server, existing)).orElse(null)
+                : "Impossible : cette île est à un autre équipage.";
             player.displayClientMessage(Component.literal(
                 refusal == null ? "Navire désassemblé." : refusal), true);
             return InteractionResult.CONSUME;
@@ -93,7 +99,15 @@ public class HelmBlock extends HorizontalDirectionalBlock {
             return InteractionResult.CONSUME;
         }
 
-        ServerShip ship = ShipAssembler.assembleToShip(server, structure.get(), 1.0);
+        if (!structure.get().stream().allMatch(part -> IsleGuard.atHome((ServerPlayer) player, part))) {
+            player.displayClientMessage(Component.literal(
+                "Cette île est à un autre équipage : on n'y prend pas la mer avec ses murs."), true);
+            return InteractionResult.CONSUME;
+        }
+
+        // Un navire lancé n'est pas un dégât : remettre l'île en état ne doit pas le bâtir en double.
+        ServerShip ship = IsleJournal.unrecorded(
+            () -> ShipAssembler.assembleToShip(server, structure.get(), 1.0));
         CrewLedger.of(server.getServer()).take(ship.getId(), player.getUUID());
         player.displayClientMessage(Component.literal(
             "Navire " + ship.getId() + " assemblé — " + structure.get().size() + " blocs"), true);

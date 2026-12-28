@@ -96,11 +96,11 @@ public final class CannonFiring {
         shoot(level, muzzle, direction, charges, velocity, spin, arm, gunner);
     }
 
-    /** Un coup au but, sans pièce ni canonnier : l'essai automatique s'en sert. */
+    /** Un coup au but, sans pièce : l'essai automatique s'en sert. {@code gunner} peut être nul. */
     public static void fire(ServerLevel level, net.minecraft.world.phys.Vec3 from,
-                            net.minecraft.world.phys.Vec3 direction, int charges) {
+                            net.minecraft.world.phys.Vec3 direction, int charges, Entity gunner) {
         shoot(level, Vectors.core(from), Vectors.core(direction), charges,
-            Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, null);
+            Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, gunner);
     }
 
     private static void shoot(ServerLevel level, Vec3 muzzle, Vec3 direction, int charges,

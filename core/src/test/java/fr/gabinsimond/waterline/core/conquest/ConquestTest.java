@@ -335,4 +335,101 @@ class ConquestTest {
         assertTrue(conquest.ranking().isEmpty());
         assertFalse(conquest.retainCrews(Set.of(BLUES)));
     }
+
+    // ------------------------------------------------------------------ protéger et revenir en arrière
+
+    private static final Presence BOTH_AT_SEA =
+        there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 1));
+
+    /** Les Rouges tiennent l'île 1, les Bleus l'attaquent et la bataille commence. */
+    private void redsUnderAttack() {
+        hoist(REDS, 1, NOBODY);
+        now += HOUR;
+        assertEquals(Optional.empty(), hoist(BLUES, 1, BOTH_AT_SEA));
+        conquest.hasten("ile-1", now);
+        run(1, BOTH_AT_SEA);
+        assertEquals(Stage.BATTLE, conquest.siegeOf("ile-1").orElseThrow().stage());
+    }
+
+    @Test
+    void onlyABattleOpensAnIsleToItsAttackers() {
+        assertTrue(conquest.atHome("ile-1", 0), "une île libre est à tout le monde");
+        hoist(REDS, 1, NOBODY);
+        assertTrue(conquest.atHome("ile-1", REDS));
+        assertFalse(conquest.atHome("ile-1", BLUES));
+        now += HOUR;
+        hoist(BLUES, 1, BOTH_AT_SEA);
+        assertFalse(conquest.fights("ile-1", BLUES), "un blocus n'ouvre rien");
+        conquest.hasten("ile-1", now);
+        assertFalse(conquest.fights("ile-1", BLUES), "un rendez-vous non plus");
+        run(1, BOTH_AT_SEA);
+        assertTrue(conquest.fights("ile-1", BLUES));
+        assertTrue(conquest.fights("ile-1", REDS));
+        assertFalse(conquest.fights("ile-1", GREENS));
+        assertFalse(conquest.fights("ile-1", 0));
+    }
+
+    @Test
+    void watersStopAtTheBlock() {
+        assertEquals("ile-1", conquest.covering(1099, 0).id());
+        assertEquals(null, conquest.covering(1100, 0));
+    }
+
+    @Test
+    void annullingAnAssaultGivesTheIsleBack() {
+        redsUnderAttack();
+        long began = now;
+        Conquest.Hold before = conquest.holdOf("ile-1").orElseThrow();
+        run(Rules.defaults().holdSeconds(), BOTH_AT_SEA);
+        assertEquals(BLUES, conquest.holdOf("ile-1").orElseThrow().crew());
+        Conquest.Assault assault = conquest.lastAssault("ile-1").orElseThrow();
+        assertTrue(assault.won());
+        assertEquals(began, assault.start());
+        assertEquals(now, assault.end());
+
+        now += HOUR;
+        assertEquals(Optional.empty(), conquest.annul("ile-1", now, news));
+        Conquest.Hold after = conquest.holdOf("ile-1").orElseThrow();
+        assertEquals(REDS, after.crew());
+        assertEquals(before.since(), after.since(), "son ancienneté compte pour le ravitaillement");
+        assertTrue(after.truce() > now);
+        assertTrue(news.get(news.size() - 1).text().contains("revient à Les Rouges"));
+    }
+
+    @Test
+    void annullingARunningBattleStopsIt() {
+        redsUnderAttack();
+        assertEquals(Optional.empty(), conquest.annul("ile-1", now, news));
+        assertTrue(conquest.siegeOf("ile-1").isEmpty());
+        assertTrue(conquest.lastAssault("ile-1").orElseThrow().over());
+        assertEquals(REDS, conquest.holdOf("ile-1").orElseThrow().crew());
+    }
+
+    @Test
+    void annullingLeavesAlonePeopleWhoCameAfter() {
+        redsUnderAttack();
+        run(Rules.defaults().holdSeconds(), BOTH_AT_SEA);
+        conquest.crown(now, news);
+        now += HOUR;
+        hoist(GREENS, 1, NOBODY);
+        assertEquals(Optional.empty(), conquest.annul("ile-1", now, news));
+        assertEquals(GREENS, conquest.holdOf("ile-1").orElseThrow().crew());
+        assertTrue(conquest.annul("ile-2", now, news).isPresent(), "rien à annuler là-bas");
+    }
+
+    @Test
+    void anAssaultSurvivesARestart() {
+        redsUnderAttack();
+        Conquest again = new Conquest(id -> "");
+        again.restore(conquest.remember());
+        assertEquals(conquest.lastAssault("ile-1"), again.lastAssault("ile-1"));
+    }
+
+    @Test
+    void aBattleCutShortStillEnds() {
+        redsUnderAttack();
+        conquest.retainCrews(Set.of(REDS));
+        run(1, NOBODY);
+        assertTrue(conquest.lastAssault("ile-1").orElseThrow().over());
+    }
 }

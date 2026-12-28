@@ -88,7 +88,7 @@ public final class NavalCommands {
         port.then(Commands.literal("batir").executes(ctx -> {
             int built = 0;
             for (Harbour harbour : Harbour.values()) {
-                built += report(ctx.getSource(), Town.build(ctx.getSource().getServer(), harbour, false));
+                built += IsleCommands.report(ctx.getSource(), Town.build(ctx.getSource().getServer(), harbour, false));
             }
             return built;
         }));
@@ -113,16 +113,16 @@ public final class NavalCommands {
             .then(Commands.literal("ile")
                 .then(Commands.argument("id", StringArgumentType.word())
                     .then(Commands.argument("nom", StringArgumentType.greedyString())
-                        .executes(ctx -> report(ctx.getSource(), Isles.found(
+                        .executes(ctx -> IsleCommands.report(ctx.getSource(), Isles.found(
                             ctx.getSource().getLevel(), StringArgumentType.getString(ctx, "id"),
                             StringArgumentType.getString(ctx, "nom"),
                             BlockPos.containing(ctx.getSource().getPosition())))))))
             .then(Commands.literal("bataille")
                 .then(Commands.argument("id", StringArgumentType.word())
-                    .executes(ctx -> report(ctx.getSource(), Isles.hasten(
+                    .executes(ctx -> IsleCommands.report(ctx.getSource(), Isles.hasten(
                         ctx.getSource().getServer(), StringArgumentType.getString(ctx, "id"))))))
             .then(Commands.literal("couronner")
-                .executes(ctx -> report(ctx.getSource(),
+                .executes(ctx -> IsleCommands.report(ctx.getSource(),
                     Isles.crown(ctx.getSource().getServer()))))
             .then(Commands.literal("fire")
                 .then(Commands.argument("from", Vec3Argument.vec3(false))
@@ -567,7 +567,8 @@ public final class NavalCommands {
             source.sendFailure(Component.literal("visez ailleurs que la bouche"));
             return 0;
         }
-        CannonFiring.fire(source.getLevel(), from, to.subtract(from).normalize(), charges);
+        CannonFiring.fire(source.getLevel(), from, to.subtract(from).normalize(), charges,
+            source.getEntity());
         source.sendSuccess(() -> Component.literal("feu, " + charges + " gargousse(s)"), true);
         return 1;
     }
@@ -580,9 +581,9 @@ public final class NavalCommands {
         ServerLevel level = source.getLevel();
         BlockPos at = BlockPos.containing(source.getPosition());
         SeaTrial.Box stone = SeaTrial.at(at.getX(), at.getY(), at.getZ()).stone();
-        report(source, Ports.found(level, Harbour.BRAISE,
+        IsleCommands.report(source, Ports.found(level, Harbour.BRAISE,
             new BlockPos(at.getX() + 8, at.getY(), stone.maxZ() + 3), Direction.NORTH));
-        return report(source, Ports.found(level, Harbour.GALET,
+        return IsleCommands.report(source, Ports.found(level, Harbour.GALET,
             new BlockPos(at.getX(), at.getY(), stone.minZ() - 3), Direction.SOUTH));
     }
 
@@ -590,18 +591,9 @@ public final class NavalCommands {
 
     /** Fonde un port aux pieds du joueur, le quai tourné du côté où il regarde. */
     private static int foundPort(CommandSourceStack source, Harbour harbour) {
-        return report(source, Ports.found(source.getLevel(), harbour,
+        return IsleCommands.report(source, Ports.found(source.getLevel(), harbour,
             BlockPos.containing(source.getPosition()),
             Direction.fromYRot(source.getRotation().y)));
-    }
-
-    private static int report(CommandSourceStack source, Ports.Outcome outcome) {
-        if (!outcome.done()) {
-            source.sendFailure(Component.literal(outcome.message()));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.literal(outcome.message()), true);
-        return 1;
     }
 
     private static BlockState stateOf(SeaTrial.Part part) {
