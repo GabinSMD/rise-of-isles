@@ -308,7 +308,7 @@ def warehouse():
     clutter(p, [(9, 5, 2), (9, 6, 3), (9, 9, 1), (14, 1, 2), (14, 2, 1), (13, 1, 1), (15, -8, 2), (14, -8, 1), (8, 13, 2), (6, 13, 1)], s, 8)
     clutter(p, [(x, z, 1 + int(3 * grain(x, 1, z))) for x in range(-6, 8, 3) for z in (-8, -7, 0)], s, 9)
     # le travail en cours
-    p.dweller(5, 1, -4, "marchand"), p.dweller(12, 1, 8, "matelot")
+    p.dweller(5, 1, -4, "marchand"), p.dweller(2, 1, -4, "maitre-du-port"), p.dweller(12, 1, 8, "matelot")
     for m in (nave, aisle, lift):
         glow(p, m, 5)
     p.gate = 14, -4
