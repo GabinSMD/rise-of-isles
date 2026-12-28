@@ -131,6 +131,7 @@ class OfficialLauncher(
         if (program != null && Files.isExecutable(program) && started?.isAlive != true) {
             refuseIfOpenElsewhere()
             if (opens(listOf(program.toString()))) return
+            System.err.println("$program ne démarre pas : ouvert autrement, il laissera le vocal muet")
         }
         // Le nôtre tourne déjà : ces commandes le ramènent devant.
         if (openCommands.none { opens(it) }) {

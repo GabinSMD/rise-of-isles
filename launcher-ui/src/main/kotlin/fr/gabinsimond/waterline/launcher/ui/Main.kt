@@ -80,6 +80,8 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     }
     LaunchedEffect(Unit) {
         onForeground {
+            // Le jeu se ferme, macOS nous ramène devant : ce n'est pas le joueur qui revient.
+            if (closing && !launcher.isPlaying()) exitProcess(0)
             window.isMinimized = false
             closing = false
         }
