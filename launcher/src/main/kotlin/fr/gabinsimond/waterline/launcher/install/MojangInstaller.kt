@@ -12,6 +12,9 @@ import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -36,6 +39,7 @@ class MojangInstaller(
     companion object {
         const val VERSION_MANIFEST =
             "https://launchermeta.mojang.com/mc/game/version_manifest_v2.json"
+        private const val PARALLEL = 12
     }
 
     private val json = Json { ignoreUnknownKeys = true }
@@ -70,6 +74,16 @@ class MojangInstaller(
         }
 
     /**
+     * Les bibliothèques à charger, déjà posées. Un même module demandé deux fois n'y figure qu'une,
+     * la première : après fusion, c'est celle de Forge.
+     */
+    fun libraryPaths(profile: VersionProfile): List<Path> =
+        profile.librariesFor(platform)
+            .distinctBy { it.name.split(':').let { (group, module) -> group to module } to it.name.split(':').getOrNull(3) }
+            .mapNotNull { it.downloads?.artifact?.path }
+            .map { root.resolve("libraries").resolve(it) }
+
+    /**
      * Pose et déballe les natives — les bibliothèques compilées propres au système, que la JVM
      * charge depuis un répertoire et non depuis le classpath.
      */
@@ -94,15 +108,24 @@ class MojangInstaller(
         downloader.download(ref.url, indexFile, expectedSha1 = ref.sha1.ifBlank { null })
 
         val index = AssetIndexReader.read(Files.readAllBytes(indexFile))
-        val total = index.objects.size
-        var done = 0
-        for (obj in index.objects.values) {
-            downloader.download(
-                obj.url(resourcesBase),
-                root.resolve("assets/objects").resolve(obj.relativePath()),
-                expectedSha1 = obj.hash)
-            done++
-            onProgress(done, total)
+        // Trois mille petits fichiers : l'un après l'autre, l'attente se compte en dizaines de minutes.
+        val objects = index.objects.values.distinctBy { it.hash }
+        val done = AtomicInteger()
+        val pool = Executors.newFixedThreadPool(PARALLEL)
+        try {
+            objects.map { obj ->
+                pool.submit {
+                    downloader.download(
+                        obj.url(resourcesBase),
+                        root.resolve("assets/objects").resolve(obj.relativePath()),
+                        expectedSha1 = obj.hash)
+                    onProgress(done.incrementAndGet(), objects.size)
+                }
+            }.forEach { it.get() }
+        } catch (e: ExecutionException) {
+            throw e.cause ?: e
+        } finally {
+            pool.shutdownNow()
         }
     }
 }

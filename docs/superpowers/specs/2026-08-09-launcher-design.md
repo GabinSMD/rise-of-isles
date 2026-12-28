@@ -131,7 +131,21 @@ juste, il est d'avoir rendu l'erreur peu coûteuse.
 - **L'identité visuelle** (§14) est celle du site et du jeu : bois, corde, parchemin, titres dorés en
   pixels, textes courts. Elle remplace la piste « Amirauté ».
 
-Restent de L3 : la session Microsoft, l'installeur par système et la mise à jour du launcher.
+### Mise à jour du 28/12/2026 : le jeu s'ouvre d'ici
+
+- **Un clic mène au serveur.** `DirectGame` pose Minecraft et Forge dans `moteur/`, à côté des mods, puis
+  démarre le jeu avec `--quickPlayMultiplayer`. Le jeu descend du launcher, ce qui garde le micro sur Mac.
+- **La session Microsoft (§9) passe par [MinecraftAuth](https://github.com/RaphiMC/MinecraftAuth)**
+  (LGPL 3.0) au lieu de notre propre chaîne. Seule la page de connexion est à nous : retour du navigateur
+  sur `127.0.0.1` avec PKCE, sans code à recopier. Les refus gardent leur phrase claire.
+- **Avec notre propre application**, et non les identifiants de Minecraft : son numéro se donne à la
+  construction, par `-PmicrosoftClientId`. Mojang doit l'admettre ([formulaire](https://aka.ms/mce-reviewappid)).
+  **Sans ce numéro, rien ne change** : `OfficialLauncher` garde la main, et le dernier clic.
+- Il n'y a pas de jeu sans compte Minecraft : ni ici, ni en option.
+- **L'identité visuelle** quitte le bois et le parchemin : la flotte en grand, le personnage du joueur, un
+  seul bouton doré. Restent du site la nuit, la toile, l'or et la gothique.
+
+Restent de L3 : l'installeur par système et la mise à jour du launcher.
 
 ---
 

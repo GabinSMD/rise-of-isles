@@ -12,9 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 
-/** Une latte qui passe, tant qu'on ignore combien de temps il reste. */
+/** Un trait qui passe, tant qu'on ignore combien de temps il reste. */
 @Composable
 fun Waiting(modifier: Modifier) {
     val progress by rememberInfiniteTransition().animateFloat(
@@ -22,6 +21,6 @@ fun Waiting(modifier: Modifier) {
     Canvas(modifier.clipToBounds()) {
         val width = size.width * .3f
         drawRect(
-            Color(0xFFC08F3C), Offset((size.width + width) * progress - width, 0f), Size(width, size.height))
+            Ink.Gold, Offset((size.width + width) * progress - width, 0f), Size(width, size.height))
     }
 }

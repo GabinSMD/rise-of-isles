@@ -1,5 +1,7 @@
 package fr.gabinsimond.waterline.launcher.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,24 +12,27 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -36,68 +41,108 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 
-/** Ce qui se clique partagé par tous : main au survol, cadre doré au clavier. */
+private val Corner = RoundedCornerShape(6.dp)
+
+/** Ce qui se clique partagé par tous : main au survol, cadre clair au clavier. */
 @Composable
-private fun Modifier.pressable(
-    source: MutableInteractionSource, enabled: Boolean, role: Role, onClick: () -> Unit,
+fun Modifier.pressable(
+    source: MutableInteractionSource, enabled: Boolean, role: Role, shape: Shape = Corner, onClick: () -> Unit,
 ): Modifier {
     val focused by source.collectIsFocusedAsState()
     return this
         .then(if (enabled) Modifier.pointerHoverIcon(PointerIcon.Hand) else Modifier)
+        .then(if (focused) Modifier.border(2.dp, Ink.Sail, shape) else Modifier)
+        .clip(shape)
         .clickable(source, indication = null, enabled = enabled, role = role, onClick = onClick)
-        .then(if (focused) Modifier.border(3.dp, Ink.Gold) else Modifier)
 }
 
-/** La grande planche clouée. Il n'y en a qu'une dans la fenêtre. */
+/** Le grand bouton. Il n'y en a qu'un dans la fenêtre, et c'est la seule grande surface dorée. */
 @Composable
-fun Plank(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun BigButton(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     val pressed by source.collectIsPressedAsState()
-    val tint = when {
-        !enabled -> Ink.Brown.copy(alpha = .45f)
-        hovered -> Color.White.copy(alpha = .14f)
-        else -> null
-    }
+    val fill by animateColorAsState(if (!enabled) Ink.Veil else if (hovered) Ink.Glow else Ink.Gold)
     Box(
-        modifier.height(88.dp)
-            .offset(y = if (pressed) 3.dp else 0.dp)
-            .pressable(source, enabled, Role.Button, onClick)
-            .semantics { contentDescription = label }
-            .material(Material.LightWood, border = true, tint = tint)
-            .nails(),
+        modifier.height(72.dp)
+            .offset(y = if (pressed) 2.dp else 0.dp)
+            .pressable(source, enabled, Role.Button, onClick = onClick)
+            .background(fill, Corner),
         Alignment.Center,
-    ) { Title(label, 22, Engraving.BURNT) }
+    ) { BasicText(label, style = gothic(36, if (enabled) Ink.Bark else Ink.Mist)) }
 }
 
-/** Un onglet sur la planche du haut. */
+/** Une action ordinaire. */
+@Composable
+fun SmallButton(label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    Box(
+        Modifier.height(40.dp)
+            .pressable(source, enabled, Role.Button, onClick = onClick)
+            .background(if (hovered && enabled) Ink.Line else Ink.Veil, Corner)
+            .padding(horizontal = 16.dp),
+        Alignment.Center,
+    ) { BasicText(label, style = text(16, if (enabled) Ink.Sail else Ink.Mist.copy(alpha = .5f), bold = true)) }
+}
+
 @Composable
 fun Tab(label: String, current: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Box(
         Modifier.height(44.dp)
-            .pressable(source, true, Role.Tab, onClick)
+            .pressable(source, true, Role.Tab, onClick = onClick)
             .semantics { selected = current }
-            .background(if (current) Ink.Cloth else if (hovered) Ink.Brown.copy(alpha = .15f) else Color.Transparent)
-            .padding(horizontal = 18.dp),
+            .drawBehind {
+                if (current) drawRect(Ink.Gold, Offset(14.dp.toPx(), size.height - 5.dp.toPx()), Size(size.width - 28.dp.toPx(), 3.dp.toPx()))
+            }
+            .padding(horizontal = 14.dp),
         Alignment.Center,
-    ) { BasicText(label, style = text(20, if (current) Ink.Gold else Ink.Brown, bold = true)) }
+    ) { BasicText(label, style = text(18, if (current || hovered) Ink.Sail else Ink.Mist, bold = true)) }
 }
 
-/** Une action secondaire : un mot souligné, jamais un second gros bouton. */
+/** Une action secondaire : un mot, jamais un second gros bouton. */
 @Composable
 fun Link(label: String, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
-    Box(Modifier.pressable(source, true, Role.Button, onClick).padding(vertical = 8.dp)) {
-        BasicText(
-            label,
-            style = text(18, if (hovered) Ink.Gold else Ink.Sail, bold = true)
-                .copy(textDecoration = TextDecoration.Underline))
+    Box(Modifier.pressable(source, true, Role.Button, onClick = onClick).padding(vertical = 6.dp)) {
+        BasicText(label, style = text(16, if (hovered) Ink.Glow else Ink.Gold, bold = true))
+    }
+}
+
+/** Oui ou non, avec ce que ça change écrit à côté. */
+@Composable
+fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val slide by animateFloatAsState(if (on) 1f else 0f)
+    Row(
+        Modifier.height(40.dp).pressable(source, true, Role.Switch) { onChange(!on) }
+            .semantics { toggleableState = ToggleableState(on) },
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        Canvas(Modifier.size(46.dp, 26.dp)) {
+            drawRoundRect(if (on) Ink.Gold else Ink.Line, cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2))
+            val radius = size.height / 2 - 4.dp.toPx()
+            val from = size.height / 2
+            drawCircle(if (on) Ink.Bark else Ink.Sail, radius, Offset(from + (size.width - 2 * from) * slide, from))
+        }
+        BasicText(label, style = text(18))
+    }
+}
+
+/** Un nombre que l'on change d'un cran. */
+@Composable
+fun Stepper(value: Int, range: IntRange, unit: String, onChange: (Int) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SmallButton("−", value > range.first) { onChange(value - 1) }
+        Box(Modifier.width(76.dp), Alignment.Center) { BasicText("$value $unit", style = text(18, bold = true)) }
+        SmallButton("+", value < range.last) { onChange(value + 1) }
     }
 }
 
@@ -108,45 +153,21 @@ fun WindowButton(glyph: Glyph, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Box(
-        Modifier.size(44.dp).pressable(source, true, Role.Button, onClick)
+        Modifier.size(40.dp).pressable(source, true, Role.Button, CircleShape, onClick)
             .semantics { contentDescription = glyph.label }
-            .background(
-                when {
-                    !hovered -> Color.Transparent
-                    glyph == Glyph.CLOSE -> Ink.Red
-                    else -> Ink.Brown.copy(alpha = .15f)
-                }),
+            .background(if (hovered) Ink.Line else Color.Transparent, CircleShape),
         Alignment.Center,
     ) {
-        val color = if (hovered && glyph == Glyph.CLOSE) Ink.Sail else Ink.Brown
-        Canvas(Modifier.size(15.dp)) {
-            val unit = size.width / 5
+        Canvas(Modifier.size(12.dp)) {
+            val stroke = 2.dp.toPx()
+            val (w, h) = size.width to size.height
             when (glyph) {
-                Glyph.MINIMIZE -> drawRect(color, Offset(0f, 3 * unit), Size(5 * unit, unit))
-                Glyph.CLOSE -> for (i in 0..4) {
-                    drawRect(color, Offset(i * unit, i * unit), Size(unit, unit))
-                    drawRect(color, Offset((4 - i) * unit, i * unit), Size(unit, unit))
+                Glyph.MINIMIZE -> drawLine(Ink.Sail, Offset(0f, h / 2), Offset(w, h / 2), stroke, StrokeCap.Round)
+                Glyph.CLOSE -> {
+                    drawLine(Ink.Sail, Offset.Zero, Offset(w, h), stroke, StrokeCap.Round)
+                    drawLine(Ink.Sail, Offset(w, 0f), Offset(0f, h), stroke, StrokeCap.Round)
                 }
             }
-        }
-    }
-}
-
-/** Une feuille de parchemin pendue par deux bouts de corde. */
-@Composable
-fun Sheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Box(modifier) {
-        Column(
-            Modifier.fillMaxWidth()
-                .drawBehind { drawRect(Color.Black.copy(alpha = .35f), Offset(6.dp.toPx(), 8.dp.toPx())) }
-                .material(Material.Parchment)
-                .border(3.dp, Ink.Faded.copy(alpha = .45f))
-                .padding(PaddingValues(24.dp, 22.dp)),
-            Arrangement.spacedBy(10.dp), content = content)
-        for (side in listOf(Alignment.TopStart, Alignment.TopEnd)) {
-            Box(
-                Modifier.align(side).padding(horizontal = 44.dp).offset(y = (-6).dp)
-                    .size(40.dp, 12.dp).material(Material.Rope))
         }
     }
 }
@@ -156,15 +177,13 @@ fun Sheet(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
 fun Progress(done: Int, total: Int, modifier: Modifier = Modifier) {
     val share = if (total > 0) done / total.toFloat() else null
     Box(
-        modifier.height(16.dp).semantics {
+        modifier.height(6.dp).semantics {
             progressBarRangeInfo = share?.let { ProgressBarRangeInfo(it, 0f..1f) }
                 ?: ProgressBarRangeInfo.Indeterminate
-        }.background(Ink.Edge).padding(3.dp)
+        }.clip(CircleShape).background(Ink.Line)
     ) {
         if (share != null) {
-            Canvas(Modifier.matchParentSize()) {
-                drawRect(Color(0xFFC08F3C), size = Size(size.width * share, size.height))
-            }
+            Canvas(Modifier.matchParentSize()) { drawRect(Ink.Gold, size = Size(size.width * share, size.height)) }
         } else {
             Waiting(Modifier.matchParentSize())
         }

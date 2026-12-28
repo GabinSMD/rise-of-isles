@@ -43,7 +43,7 @@ fun SitePageView(page: SitePage) {
     Box(Modifier.fillMaxSize().background(Ink.Night), Alignment.Center) {
         if (failed) {
             Column(Modifier.width(520.dp), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-                Title("Page hors de vue", 26)
+                Title("Page hors de vue", 44)
                 BasicText("Le site ne répond pas. Tu peux jouer quand même.", style = text(20))
                 Link("Réessayer") { failed = false; attempt++ }
             }

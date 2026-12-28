@@ -3,7 +3,10 @@ package fr.gabinsimond.waterline.launcher.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import fr.gabinsimond.waterline.launcher.LauncherVersion
 import fr.gabinsimond.waterline.launcher.install.PackInstaller
+import fr.gabinsimond.waterline.launcher.launch.GameCrashed
+import fr.gabinsimond.waterline.launcher.launch.memoryGigabytes
 import fr.gabinsimond.waterline.launcher.manifest.PackManifest
 import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.official.GameProfile
@@ -17,7 +20,10 @@ import fr.gabinsimond.waterline.launcher.server.HarbourState
 import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.ServerPing
 import fr.gabinsimond.waterline.launcher.server.SignInFailed
+import fr.gabinsimond.waterline.launcher.server.Skin
+import fr.gabinsimond.waterline.launcher.server.Skins
 import fr.gabinsimond.waterline.launcher.server.writePrivately
+import fr.gabinsimond.waterline.launcher.state.Settings
 import java.io.IOException
 import java.net.URI
 import java.nio.file.Files
@@ -38,6 +44,10 @@ sealed interface Game {
     data object UpdateReady : Game
     data object NotInstalled : Game
     data class Working(val label: String, val done: Int, val total: Int) : Game
+    /** Le navigateur est ouvert sur la page de Microsoft. */
+    data object SigningIn : Game
+    /** Le jeu tourne, ouvert par nous. */
+    data object Playing : Game
     /** Le lanceur Minecraft a la main. */
     data object HandedOver : Game
     data class Blocked(val problem: Problem) : Game
@@ -58,6 +68,21 @@ interface Forge {
     fun install(manifest: PackManifest)
 }
 
+/** Les dossiers que le joueur peut avoir envie d'ouvrir. */
+enum class Folder(val label: String, val path: String) {
+    SCREENSHOTS("Captures d'écran", "screenshots"), GAME("Dossier du jeu", "."), LOGS("Journaux", "logs"),
+}
+
+/** Ce que montre l'écran des réglages. [direct] : le launcher ouvre lui-même le jeu. */
+data class Options(
+    val settings: Settings,
+    val advised: Int,
+    val most: Int,
+    val direct: Boolean = false,
+    val microsoft: String? = null,
+    val versions: String = "",
+)
+
 /**
  * Tout ce que la fenêtre sait faire, sans rien dessiner.
  *
@@ -72,6 +97,9 @@ class LauncherModel(
     private val forge: Forge,
     private val official: OfficialLauncher,
     private val profileIcon: String,
+    private val direct: DirectPlay? = null,
+    private val skins: Skins? = null,
+    private val machineMemory: Int = 8,
     private val browse: (URI) -> Unit,
 ) {
     var game: Game by mutableStateOf(Game.Checking)
@@ -84,19 +112,39 @@ class LauncherModel(
     var identity: Identity by mutableStateOf(Identity.Unknown)
         private set
 
+    var skin: Skin? by mutableStateOf(null)
+        private set
+
+    private val settingsFile = gameDir.resolve("reglages.json")
+    var settings: Settings by mutableStateOf(Settings.read(settingsFile))
+        private set
+
+    private var microsoft: String? by mutableStateOf(direct?.lastName)
+
+    val options: Options
+        get() {
+            val most = Settings.mostMemory(machineMemory)
+            return Options(
+                settings, (pack?.java?.args?.memoryGigabytes() ?: 4).coerceAtMost(most), most, direct != null, microsoft,
+                "Launcher ${LauncherVersion.CURRENT}" + (pack?.let { ", pack ${it.pack.version}" } ?: ""))
+        }
+
     private var job: Job? = null
+    @Volatile
+    private var running: Process? = null
     private var signIn: Account.SignIn? = null
 
     fun check() = work { game = freshness(refreshPack()) }
 
     fun act() = when (game) {
-        is Game.Checking, is Game.Working -> Unit
+        is Game.Checking, is Game.Working, Game.Playing -> Unit
+        Game.SigningIn -> direct?.giveUp() ?: Unit
         is Game.Blocked -> if (pack == null) check() else play()
         else -> play()
     }
 
     /** Vrai tant que Minecraft descend de nous : finir alors lui couperait le micro. */
-    fun isPlaying(): Boolean = official.isPlaying()
+    fun isPlaying(): Boolean = official.isPlaying() || running?.isAlive == true
 
     private fun play() = work {
         // Le launcher a pu rester ouvert pendant qu'un pack sortait. Si le serveur ne répond
@@ -107,15 +155,64 @@ class LauncherModel(
             pack ?: throw e
         }
 
-        step = Step.LAUNCH
-        if (!io { official.isPresent() }) throw OfficialLauncherMissing()
-        io { official.refuseIfOpenElsewhere() }
+        if (direct != null) playDirectly(direct, manifest) else handOver(manifest)
+    }
 
+    /** Tout se passe ici : la session, le jeu entier, puis son démarrage. */
+    private suspend fun playDirectly(direct: DirectPlay, manifest: PackManifest) {
+        // D'abord le compte : inutile de télécharger un jeu que l'on ne pourra pas ouvrir.
+        step = Step.SIGN_IN
+        game = Game.Working("On vérifie ton compte", 0, 0)
+        val session = io { direct.session() } ?: run {
+            game = Game.SigningIn
+            io { direct.signIn(browse) } ?: run {
+                game = freshness(manifest)
+                return
+            }
+        }
+        microsoft = session.name
+
+        installMods(manifest)
+        step = Step.GAME
+        if (!engineReady(manifest)) {
+            io {
+                direct.install(manifest) { label, done, total -> game = Game.Working(label, done, total) }
+                installer.rememberEngine(manifest.forgeVersion)
+            }
+        }
+
+        step = Step.LAUNCH
+        val process = io {
+            ServerList.ensure(gameDir, SERVER_NAME, "${manifest.server.host}:${manifest.server.port}")
+            leavePass(manifest)
+            direct.start(manifest, session, settings)
+        }
+        running = process
+        game = Game.Playing
+        val code = io { process.waitFor() }
+        running = null
+        // 130, 143 : quelqu'un l'a fermé de l'extérieur. Ce n'est pas une panne.
+        if (code != 0 && code != 130 && code != 143) {
+            throw GameCrashed(code, io { direct.lastWords() }.replace(session.token, "***"))
+        }
+        game = freshness(manifest)
+    }
+
+    private suspend fun installMods(manifest: PackManifest) {
         step = Step.MODS
         game = Game.Working("Mods", 0, 1)
         io {
             installer.installMods(manifest) { _, done, total -> game = Game.Working("Mods", done, total) }
         }
+    }
+
+    /** Sans application admise par Mojang, le lanceur officiel garde le dernier clic. */
+    private suspend fun handOver(manifest: PackManifest) {
+        step = Step.LAUNCH
+        if (!io { official.isPresent() }) throw OfficialLauncherMissing()
+        io { official.refuseIfOpenElsewhere() }
+
+        installMods(manifest)
 
         step = Step.FORGE
         if (io { !forgeReady(manifest) }) {
@@ -132,7 +229,7 @@ class LauncherModel(
             official.writeProfile(
                 GameProfile(
                     SERVER_NAME, "${manifest.minecraft.version}-forge-${manifest.minecraft.forge}",
-                    gameDir, manifest.java.args, profileIcon))
+                    gameDir, manifest.java.args, profileIcon, settings.memory?.let { "${it}G" }))
             leavePass(manifest)
             official.open()
         }
@@ -148,10 +245,15 @@ class LauncherModel(
     private suspend fun freshness(manifest: PackManifest): Game = io {
         when {
             installer.state.packVersion == 0 -> Game.NotInstalled
-            installer.plan(manifest).hasWork() || !forgeReady(manifest) -> Game.UpdateReady
+            installer.plan(manifest).hasWork() || !gameReady(manifest) -> Game.UpdateReady
             else -> Game.UpToDate
         }
     }
+
+    private fun gameReady(manifest: PackManifest) =
+        if (direct != null) engineReady(manifest) else forgeReady(manifest)
+
+    private fun engineReady(manifest: PackManifest) = installer.state.engine == manifest.forgeVersion
 
     private fun forgeReady(manifest: PackManifest) =
         installer.state.forge == manifest.forgeVersion && forge.isInstalled(manifest)
@@ -175,6 +277,64 @@ class LauncherModel(
                 announcement = state.annonce?.texte,
                 log = harbour?.log().orEmpty())
         }
+    }
+
+    // ---- le personnage et les réglages
+
+    private var asked: String? = null
+    private var tries = 0
+
+    /** À appeler de temps en temps. Mojang n'est interrogé qu'une fois par nom, trois s'il se tait. */
+    suspend fun lookAtPlayer() {
+        val skins = skins ?: return
+        val name = microsoft ?: (identity as? Identity.In)?.member?.capitaine?.nom
+            ?: io { Skins.lastPlayer(gameDir) } ?: return
+        if (name != asked) {
+            asked = name
+            tries = 0
+            skin = io { skins.remembered(name) }
+        }
+        if (tries >= 3) return
+        val seen = io { skins.ask(name) }
+        if (seen == null) tries++ else {
+            tries = 3
+            skin = seen
+        }
+    }
+
+    fun change(chosen: Settings) {
+        settings = chosen
+        scope.launch { io { runCatching { Settings.write(settingsFile, chosen) } } }
+    }
+
+    fun folder(folder: Folder): Path = gameDir.resolve(folder.path).normalize().also { Files.createDirectories(it) }
+
+    /** Revérifie chaque fichier au lieu de se fier à ce qu'on a noté. Rien du joueur n'est touché. */
+    fun repair() = work {
+        val manifest = refreshPack()
+        io {
+            installer.rememberEngine(null)
+            installer.rememberForge(null)
+        }
+        installMods(manifest)
+        step = if (direct != null) Step.GAME else Step.FORGE
+        io {
+            if (direct != null) {
+                direct.install(manifest) { label, done, total -> game = Game.Working(label, done, total) }
+                installer.rememberEngine(manifest.forgeVersion)
+            } else {
+                if (!official.isPresent()) throw OfficialLauncherMissing()
+                game = Game.Working("Forge, une à trois minutes", 0, 0)
+                forge.install(manifest)
+                installer.rememberForge(manifest.forgeVersion)
+            }
+        }
+        game = freshness(manifest)
+    }
+
+    fun leaveMicrosoft() {
+        microsoft = null
+        scope.launch { io { direct?.signOut() } }
     }
 
     // ---- le compte Discord, jamais nécessaire pour jouer

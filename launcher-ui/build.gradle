@@ -48,11 +48,14 @@ test {
     testLogging { events 'passed', 'failed', 'skipped' }
 }
 
-// L'adresse du pack n'est pas dans le dépôt : elle vient de `-PpackUrl` ou de ~/.gradle/gradle.properties.
+// Ni l'adresse du pack ni notre numéro d'application Microsoft ne sont dans le dépôt : ils viennent de
+// `-PpackUrl`, `-PmicrosoftClientId` ou de ~/.gradle/gradle.properties.
 processResources {
-    def adresse = (findProperty('packUrl') ?: '').toString()
-    inputs.property('packUrl', adresse)
-    doLast { new File(destinationDir, 'pack-url.txt').text = adresse }
+    ['packUrl': 'pack-url.txt', 'microsoftClientId': 'microsoft-client-id.txt'].each { nom, fichier ->
+        def valeur = (findProperty(nom) ?: '').toString()
+        inputs.property(nom, valeur)
+        doLast { new File(destinationDir, fichier).text = valeur }
+    }
 }
 
 compose.desktop {

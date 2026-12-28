@@ -286,7 +286,7 @@ horizontalité, et la navigation à la voile.
 | **3 — `bilge_water`** | ✅ 13 tests. Blocs d'eau réels dans la cale, peinture différentielle |
 | **Launcher L1 — cœur pur** | ✅ 65 tests. Manifeste signé, réconciliation, ligne de commande |
 | **Launcher L2 — installation** | ✅ 61 tests. Produit un `.minecraft` complet et jouable |
-| **Launcher L3 — fenêtre** | 🚧 installe, met à jour et passe la main au lanceur Minecraft. Session Microsoft et installeurs `.dmg`, `.msi`, `.deb` à faire |
+| **Launcher L3 — fenêtre** | 🚧 installe, met à jour et ouvre le jeu. La session Microsoft attend l'accord de Mojang ; d'ici là, le lanceur Minecraft prend le relais. Installeurs `.dmg`, `.msi`, `.deb` à faire |
 | **4 — Navigation** | 🚧 11 tâches sur 12. Voilure, barre, gouvernail, ancre. **Essai en jeu à faire**, avec `/naval testhull rigged` |
 | **5 — Artillerie** | 🚧 cœur pur : 69 tests. Pièce, cycle, pointage, balistique, pénétration. **En jeu** : canon, pompe et naufrage, essayés par un vrai client. Un seul calibre |
 | 6 — contre-jeu | à venir |
@@ -360,6 +360,14 @@ lanceur Minecraft, déjà ouvert une fois. « Prendre la mer » pose Forge et le
 l'installation **Rise of Isles** au lanceur Minecraft et l'ouvre ; il reste à cliquer sur Jouer. Le jeu
 vit dans son propre dossier, les mondes et les mods habituels n'y sont pas mêlés. Ce que dit la
 fenêtre dans chaque cas : `./gradlew :launcher-ui:test`, puis `launcher-ui/build/apercus/`.
+
+Avec `-PmicrosoftClientId=…`, le numéro d'une application enregistrée chez Microsoft et
+[admise par Mojang](https://aka.ms/mce-reviewappid), le lanceur Minecraft n'est plus nécessaire : le
+joueur se connecte une fois dans son navigateur, puis « Prendre la mer » ouvre le jeu sur le serveur.
+Il faut toujours un compte qui possède Minecraft : Java Edition.
+
+L'onglet **Réglages** change la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
+personnage de l'accueil est celui du joueur connecté, sinon du dernier qui a joué sur cette machine.
 
 Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».
 C'est elle qu'il faut ouvrir pour le vocal : macOS accorde le micro à l'application dont descend le

@@ -9,6 +9,8 @@ java {
 
 dependencies {
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.2'
+    // La session Microsoft (LGPL 3.0) : Xbox Live et Minecraft, avec nos propres identifiants.
+    implementation 'net.raphimc:MinecraftAuth:5.0.2'
 
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
