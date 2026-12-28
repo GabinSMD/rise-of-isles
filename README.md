@@ -243,7 +243,7 @@ C'est le trou que Waterline remplit, et c'est son seul argument d'existence.
 
 ## État — 2026-12-27
 
-**682 tests verts** (644 pour le cœur et le launcher, 12 pour la couche Minecraft, 26 pour la
+**684 tests verts** (646 pour le cœur et le launcher, 12 pour la couche Minecraft, 26 pour la
 capitainerie), et
 l'inondation fonctionne pour de bon sur le serveur. Une coque percée sous la flottaison se
 remplit, sa cloison étanche tient, la poussée tombe de 26 % et le centre de carène se déporte
@@ -295,7 +295,7 @@ Quatre modules Gradle, séparés par des frontières strictes, et la capitaineri
 
 ```bash
 export JAVA_HOME=/usr/local/opt/openjdk@17   # macOS avec Homebrew
-./gradlew test                                # les 646 tests du cœur et du launcher
+./gradlew test                                # les 648 tests du cœur et du launcher
 ```
 
 Le module `core` ne demande qu'un JDK 17 — ni Minecraft, ni Forge. Le module `forge` télécharge
