@@ -181,7 +181,8 @@ public final class Town {
                 box.maxX(), box.maxY(), box.maxZ())) {
             BlockState state = level.getBlockState(pos);
             if (!natural(state) && !bedded(state, pos) && !works.stream().anyMatch(work -> work.isInside(pos))
-                    && !(state.is(Blocks.SPRUCE_PLANKS) || state.is(Blocks.SPRUCE_LOG))) { // notre quai
+                    // Le plancher de notre quai. Plus haut, ces planches sont à quelqu'un.
+                    && !(state.is(Blocks.SPRUCE_PLANKS) && pos.getY() <= TownPlan.DECK)) {
                 Waterline.LOGGER.info("port : {} en {}, on n'y touche pas", state, pos.toShortString());
                 return false;
             }
