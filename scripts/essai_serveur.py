@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.8.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.8.1.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -15,12 +15,14 @@ posées dans le dossier.
 Avec --ports, seul l'essai des ports, des contrats et de la capitainerie est déroulé ; avec --canons, seul celui des
 canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la couronne. Avec --barre, seul
 celui de la barre.
+Avec --reveil, le serveur redémarre sur un monde où la boîte d'un navire est fausse : les navires doivent
+se réveiller à flot, avec leur eau.
 Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages. Hors de l'essai
 automatique, car deux clients demandent une bonne machine.
 
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
 """
-import base64, hashlib, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
+import base64, gzip, hashlib, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAYER = "--joueur" in sys.argv
@@ -29,6 +31,7 @@ GUNS_ONLY = "--canons" in sys.argv
 ISLES_ONLY = "--iles" in sys.argv
 HELM_ONLY = "--barre" in sys.argv
 BATTLE = "--bataille" in sys.argv
+WAKE_ONLY = PLAYER and "--reveil" in sys.argv
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 JAR = pathlib.Path(ARGS[0]).resolve()
 HOME = pathlib.Path(ARGS[1] if len(ARGS) > 1 else "essai-serveur").resolve()
@@ -838,25 +841,89 @@ def join(rcon, name="Essai"):
     return client
 
 
+def start():
+    """Démarre le serveur et rend la main quand il répond."""
+    server = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=HOME, stdout=open(HOME / "console.log", "w"),
+                              stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
+    for _ in range(300):
+        if server.poll() is not None or "Done (" in (HOME / "console.log").read_text(errors="replace"):
+            break
+        time.sleep(1)
+    if server.poll() is not None:
+        sys.exit("le serveur s'est arrêté au démarrage")
+    time.sleep(2)
+    return server
+
+
+def shrink_box(ship):
+    """Donne au navire, dans la sauvegarde, la boîte d'un seul bloc vue sur un vrai serveur."""
+    path = HOME / "world/data/vs_ship_data.dat"
+    raw = gzip.decompress(path.read_bytes())
+    box = re.compile(rb'("id":%s,"name".*?"shipAABB":)(\{"minX":(-?\d+),"minY":(-?\d+),"minZ":(-?\d+),.*?\})'
+                     % ship.encode(), re.S)
+
+    def one_block(found):
+        x, y, z = (int(v) for v in found.groups()[2:])
+        small = json.dumps({"minX": x, "minY": y, "minZ": z, "maxX": x + 1, "maxY": y + 1, "maxZ": z + 1})
+        # Des espaces gardent la longueur, que le fichier annonce en tête.
+        return found[1] + small.replace(" ", "").encode().ljust(len(found[2]))
+
+    changed, count = box.subn(one_block, raw)
+    path.write_bytes(gzip.compress(changed))
+    return count == 1 and len(changed) == len(raw)
+
+
+def awakening(rcon, restart):
+    """Un navire sauvegardé avec une boîte fausse se réveille à flot, et garde l'eau de ses cales."""
+    whole = launch(rcon, 0, 0)
+    leaking = launch(rcon, 100, 0)
+    hole = re.search(r"brèche ouverte en \((-?\d+),(-?\d+),(-?\d+)\)", rcon(f"naval breach {leaking}"))
+    time.sleep(10)
+    rcon(f"setblock {' '.join(hole.groups())} minecraft:oak_planks")
+    time.sleep(3)
+    before = water(rcon(f"naval debug {leaking}"))
+    check("la cale a pris l'eau avant l'arrêt", before > 2, f"{before} m³")
+    rcon = restart(lambda: check("la boîte est faussée", shrink_box(whole)))
+    for ship, x in ((whole, 0), (leaking, 100)):
+        rcon(f"tp Essai {x}.5 120 0.5 180 30")
+        time.sleep(12)
+        debug = rcon(f"naval debug {ship}")
+        heel = number(r"gîte ([\d.,]+)", debug)
+        check(f"le navire {ship} se réveille avec ses deux cales", debug.count("— 70 m³") == 2)
+        check("il flotte droit", "force(s)" in debug and heel is not None and heel < 12, f"{heel}°")
+    after = water(rcon(f"naval debug {leaking}"))
+    check("il a gardé son eau", abs(after - before) < 0.5, f"{before} puis {after} m³")
+    check("aucun naufrage", "naufrage" not in (HOME / "console.log").read_text(errors="replace"))
+
+
 def main():
     install()
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), Harbour).serve_forever,
                      daemon=True).start()
     clients = []
-    log = open(HOME / "console.log", "w")
-    server = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=HOME, stdout=log,
-                              stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
+    server = None
     try:
-        for _ in range(300):
-            if server.poll() is not None or "Done (" in (HOME / "console.log").read_text(errors="replace"):
-                break
-            time.sleep(1)
-        if server.poll() is not None:
-            sys.exit("le serveur s'est arrêté au démarrage")
-        time.sleep(2)
+        server = start()
         rcon = Rcon()
-        asleep(rcon)
-        if PLAYER:
+        if WAKE_ONLY:
+            for x in (0, 100):
+                rcon(f"forceload add {x - 40} -130 {x + 40} 10")
+            clients.append(join(rcon))
+
+            def restart(meanwhile):
+                nonlocal server
+                os.killpg(clients.pop().pid, signal.SIGTERM)
+                server.communicate("stop\n", timeout=90)
+                meanwhile()
+                server = start()
+                again = Rcon()
+                clients.append(join(again))
+                return again
+
+            awakening(rcon, restart)
+        else:
+            asleep(rcon)
+        if PLAYER and not WAKE_ONLY:
             if BATTLE:
                 clients.append(join(rcon, "Rival"))
             clients.append(join(rcon))
@@ -865,7 +932,7 @@ def main():
     finally:
         for client in clients:
             os.killpg(client.pid, signal.SIGTERM)
-        if server.poll() is None:
+        if server and server.poll() is None:
             server.communicate("stop\n", timeout=90)
         text = (HOME / "console.log").read_text(errors="replace")
         errors = [l for l in text.splitlines() if "ERROR" in l or "aterline" in l and "xception" in l]

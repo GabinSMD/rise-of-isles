@@ -113,6 +113,13 @@ jobs:
           Xvfb :99 -screen 0 1280x720x24 +extension GLX >/dev/null 2>&1 &
           python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-*.jar "$RUNNER_TEMP/essai" --joueur
 
+      # Un redémarrage a coulé des navires sains : rien d'autre ici n'arrête puis relance un monde.
+      - name: Essai du réveil après un redémarrage
+        env:
+          DISPLAY: ':99'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-*.jar "$RUNNER_TEMP/reveil" --joueur --reveil
+
       # Le monde de jeu, sans joueur : un type de monde mal enregistré ne se voit qu'au démarrage.
       - name: Essai du monde Rise of Isles
         run: python3 scripts/essai_monde.py forge/build/libs/waterline-forge-*.jar "$RUNNER_TEMP/monde"
@@ -125,5 +132,6 @@ jobs:
           path: |
             ${{ runner.temp }}/essai/*.log
             ${{ runner.temp }}/essai/*.png
+            ${{ runner.temp }}/reveil/*.log
             ${{ runner.temp }}/monde/*.log
             ${{ runner.temp }}/monde/world/carte/*
