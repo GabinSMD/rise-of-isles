@@ -219,16 +219,51 @@ class ConquestTest {
     @Test
     void auDelaDeQuatreIlesIlFautRavitailler() {
         redsHold(6);
-        assertEquals(8, conquest.owed(REDS));
-        conquest.deliver(REDS, 8);
+        assertEquals(0, conquest.owed("ile-4"));
+        assertEquals(4, conquest.owed("ile-5"));
+        assertEquals(5, conquest.owed("ile-6"));
+        assertEquals(9, conquest.owed(REDS));
+        conquest.deliver("ile-5", 4);
+        conquest.deliver("ile-6", 5);
         assertEquals(0, conquest.owed(REDS));
         now = START + WEEK + 2000;
         run(1, NOBODY);
         assertEquals(6, conquest.held(REDS));
-        now += WEEK;
+        assertEquals(9, conquest.owed(REDS));
+    }
+
+    @Test
+    void chaqueIleEnPlusSeRavitailleSurPlace() {
+        redsHold(6);
+        conquest.deliver("ile-6", 30);
+        now = START + WEEK + 2000;
         run(1, NOBODY);
-        assertEquals(5, conquest.held(REDS));
-        assertTrue(conquest.holdOf("ile-6").isEmpty());
+        assertTrue(conquest.holdOf("ile-5").isEmpty());
+        assertEquals(REDS, conquest.holdOf("ile-6").orElseThrow().crew());
+        assertEquals("Île 5, mal ravitaillée, perdue par Les Rouges.", news.get(news.size() - 1).text());
+    }
+
+    /** La mer est sans fin : ramasser cent îles vides ne donne pas la couronne. */
+    @Test
+    void uneRafleDeDerniereHeureNeCouronnePersonne() {
+        for (int i = 1; i <= 6; i++) {
+            hoist(BLUES, i, NOBODY);
+            now += 1000;
+        }
+        now = conquest.seasonStart() + 8 * WEEK - HOUR;
+        conquest.deliver("ile-5", 4);
+        conquest.deliver("ile-6", 5);
+        // La semaine passe avant : les Bleus doivent livrer pour garder leurs six îles.
+        for (int i = 100; i < 200; i++) {
+            conquest.declare(new Isle("ile-" + i, "Île " + i, i * 1000, 0, 100));
+            hoist(REDS, i, NOBODY);
+        }
+        assertEquals(REDS, conquest.ranking().get(0).crew());
+        now += HOUR;
+        run(1, NOBODY);
+        assertEquals(List.of(new Conquest.Crown(1, "Les Bleus", 6)), conquest.crowns());
+        assertTrue(news.stream().anyMatch(n -> n.text()
+            .equals("96 îles mal ravitaillées, perdues par Les Rouges.")));
     }
 
     @Test
@@ -286,7 +321,7 @@ class ConquestTest {
     @Test
     void lEtatSeRelitTelQuel() {
         announced();
-        conquest.deliver(REDS, 3);
+        conquest.deliver("ile-1", 3);
         Conquest again = new Conquest(id -> "x");
         again.restore(conquest.remember());
         assertEquals(conquest.remember(), again.remember());
