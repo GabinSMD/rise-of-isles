@@ -1,6 +1,6 @@
 /** Ce que le bot fait de lui-même, après chaque rapport du jeu : la gazette et les rôles. */
 import { discord } from './api.js';
-import { nouvelle } from './cartes.js';
+import { nouvelle, sanction } from './cartes.js';
 import { veiller } from './equipe.js';
 
 /** Trop fréquent pour déranger un salon. Le site et le launcher le montrent. */
@@ -41,6 +41,22 @@ async function gazette(env, reglage, curseur, maintenant) {
   if (n !== curseur.n || souci !== curseur.souci) {
     await base.prepare(`UPDATE etat SET valeur = ?1, quand = ?2 WHERE cle = 'gazette' AND valeur ->> 'n' <= ?3`)
       .bind(JSON.stringify({ n, souci }), maintenant, n).run();
+  }
+}
+
+/** Le salon de l'équipe : signalements et sanctions, une fois chacun. Une vieille ligne ne ressort pas. */
+async function dossier(env, reglage, maintenant) {
+  if (!reglage.salons.moderation) return;
+  const { results } = await env.BASE.prepare('SELECT * FROM dossier WHERE dit = 0 AND quand > ? ORDER BY n LIMIT 5')
+    .bind(maintenant - 86_400_000).all();
+  for (const d of results) {
+    try {
+      await discord(env, 'POST', `/channels/${reglage.salons.moderation}/messages`,
+        { ...sanction(reglage.origine, d), nonce: `dossier-${d.n}`, enforce_nonce: true });
+    } catch (x) {
+      if (x.passager !== false) return;
+    }
+    await env.BASE.prepare('UPDATE dossier SET dit = 1 WHERE n = ?').bind(d.n).run();
   }
 }
 
@@ -89,6 +105,7 @@ export async function suivre(env, maintenant) {
   const { discord: reglage, gazette: curseur } = await reglages(env.BASE);
   if (!reglage?.serveur || !curseur) return;
   await gazette(env, reglage, curseur, maintenant);
+  await dossier(env, reglage, maintenant);
   await roles(env, reglage);
   await veiller(env, maintenant);
 }

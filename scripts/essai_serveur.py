@@ -15,7 +15,8 @@ posées dans le dossier.
 Avec --ports, seul l'essai des ports, des contrats et de la capitainerie est déroulé ; avec --canons, seul celui des
 canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la couronne. Avec --barre, seul
 celui de la barre.
-Avec --equipe, LuckPerms est ajouté, et seuls les droits tirés des rôles Discord sont essayés.
+Avec --equipe, LuckPerms est ajouté, et seuls les droits tirés des rôles Discord et la modération sont
+essayés.
 Avec --reveil, le serveur redémarre sur un monde où la boîte d'un navire est fausse : les navires doivent
 se réveiller à flot, avec leur eau.
 Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages, et une maison détruite
@@ -572,6 +573,18 @@ def team(rcon):
     check("un simple joueur ne peut inviter personne", not invites("Avant"))
     says("moderateur")
     check("un modérateur invite", invites("Morvan"))
+    types("/avertir Essai au port")
+    types("/muet Essai 1h essai")
+    types("chut")
+    types("/me chuchote")
+    types("/parole Essai")
+    types("enfin")
+    said = (HOME / "console.log").read_text(errors="replace")
+    check("muet, il ne parle plus", "<Essai> chut" not in said and "chuchote" not in said)
+    check("la parole rendue, il parle", "<Essai> enfin" in said)
+    time.sleep(11)
+    kinds = [line["genre"] for line in Harbour.told("dossier")]
+    check("tout est au dossier", kinds == ["avertir", "muet", "parole"], kinds)
     types("/time set midnight")
     check("un modérateur ne change pas l'heure", hour() < 17000)
     says("admin")

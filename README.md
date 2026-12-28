@@ -220,12 +220,22 @@ donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, 
 
 - Waterline crée deux groupes, `admin` et `moderateur`, et y tient l'équipe : un joueur ajouté à la main en
   sort dans la minute. Leurs commandes se règlent ensuite dans LuckPerms.
-- **Modérateur** : `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
+- **Modérateur** : `muet`, `parole`, `avertir`, `dossier`, la recherche de GriefLogger, `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
   `clear`, `effect`, `time`, `weather`, `save-all`. Jamais `op`, `stop` ni `execute`.
+
+### La modération
+
+`/signaler <joueur> <raison>` est ouverte à tous. L'équipe a `/avertir`, `/muet <joueur> <30m, 2h, 7j ou toujours>
+[raison]`, `/parole` et `/dossier`, en jeu comme au panel.
+
+Pour savoir qui a cassé un bloc ou vidé un coffre, à terre ou à bord, ajouter
+[GriefLogger 2.0.1](https://modrinth.com/mod/grieflogger) côté serveur seulement, avec ses deux bibliothèques Knot 2.1.2 et YAML
+Config 2.1.0 : `/grieflogger inspect` puis cliquer, ou `/grieflogger lookup user.Rival time.1h`. Il note aussi le chat
+et les commandes, à dire aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |

@@ -60,6 +60,11 @@
     <details id="heures"><summary>Voir les chiffres heure par heure</summary><div class="defile"></div></details>
   </section>
 
+  <section class="large" aria-labelledby="t-signalements">
+    <h2 id="t-signalements" class="or">Signalements</h2>
+    <ul id="signalements" class="lignes"></ul>
+  </section>
+
   <section aria-labelledby="t-joueurs">
     <h2 id="t-joueurs" class="or">À bord</h2>
     <ul id="presents" class="lignes"></ul>
@@ -73,11 +78,16 @@
       <div class="actions">
         <button class="bouton" value="inviter">Inviter</button>
         <button class="bouton second" value="retirer">Désinviter</button>
+        <button class="bouton second" value="avertir">Avertir</button>
+        <button class="bouton second" value="muet">Rendre muet</button>
+        <button class="bouton second" value="parole">Rendre la parole</button>
         <button class="bouton second" value="bannir">Bannir</button>
         <button class="bouton second" value="gracier">Gracier</button>
       </div>
     </form>
     <ul id="fiches" class="lignes"></ul>
+    <h3 id="t-dossier">Dossier</h3>
+    <ol id="dossier" class="lignes longue" aria-labelledby="t-dossier"></ol>
   </section>
 
   <section class="admin" aria-labelledby="t-discord">
@@ -115,6 +125,9 @@
   <form method="dialog">
     <h2 id="question"></h2>
     <div id="bloc-raison"><label for="raison">Raison, montrée au joueur</label><input id="raison" maxlength="200"></div>
+    <div id="bloc-duree"><label for="duree">Durée</label><select id="duree">
+      <option value="10m">10 minutes</option><option value="1h" selected>1 heure</option><option value="1j">1 jour</option>
+      <option value="7j">7 jours</option><option value="toujours">Toujours</option></select></div>
     <div class="actions">
       <button class="bouton" value="oui" id="oui"></button>
       <button class="bouton second" value="non" formnovalidate>Annuler</button>

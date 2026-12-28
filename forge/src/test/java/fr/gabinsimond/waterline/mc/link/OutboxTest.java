@@ -43,6 +43,17 @@ class OutboxTest {
     }
 
     @Test
+    void keepsAPlayersFileOutOfThePublicEvents() {
+        outbox.file(json("{'id':'a'}"));
+        assertTrue(outbox.waiting());
+        Outbox.Report report = report();
+        assertFalse(report.body().has("evenements"));
+        assertEquals(1, report.body().getAsJsonArray("dossier").size());
+        outbox.received(report, new JsonObject());
+        assertFalse(outbox.waiting());
+    }
+
+    @Test
     void forgetsTheOldestEventsOfALongOutage() {
         for (int i = 0; i < Outbox.MAX_EVENTS + 3; i++) {
             outbox.tell(json("{'id':'" + i + "'}"));

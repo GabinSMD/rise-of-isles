@@ -20,6 +20,14 @@ function evenement(e, maintenant) {
     joueur: estUuid(e.joueur) ? e.joueur : null, equipage: identifiant(e.equipage), rendezvous: nombre(e.rendezvous) };
 }
 
+const DOSSIER = ['signaler', 'avertir', 'muet', 'parole', 'expulser', 'bannir', 'gracier'];
+function ligne(d, maintenant) {
+  const par = texte(d.par, 64);
+  if (!identifiant(d.id) || !DOSSIER.includes(d.genre) || !estUuid(d.joueur) || !estNom(d.nom) || !par) return null;
+  return { id: d.id, quand: nombre(d.quand) ?? maintenant, genre: d.genre, joueur: d.joueur, nom: d.nom, par,
+    raison: texte(d.raison, 200), fin: nombre(d.fin), lieu: texte(d.lieu, 80) };
+}
+
 /**
  * Le rapport du jeu. Tout s'écrit d'un bloc : soit le rapport compte en entier, soit le jeu le
  * renvoie. Les listes passent par json_each, pour ne faire qu'une requête quelle que soit leur taille.
@@ -63,6 +71,12 @@ export async function rapport(base, r, maintenant) {
       lot.push(base.prepare('UPDATE discord SET a_revoir = ?').bind(maintenant));
     }
   }
+  const dossier = liste(r.dossier, 500)?.map(d => ligne(d, maintenant)).filter(Boolean);
+  if (dossier?.length) {
+    lot.push(base.prepare(`INSERT OR IGNORE INTO dossier (id, quand, genre, joueur, nom, par, raison, fin, lieu)
+      SELECT value ->> 'id', value ->> 'quand', value ->> 'genre', value ->> 'joueur', value ->> 'nom', value ->> 'par',
+        value ->> 'raison', value ->> 'fin', value ->> 'lieu' FROM json_each(?)`).bind(JSON.stringify(dossier)));
+  }
   for (const { ordre, reussi, message } of liste(r.resultats, 50) ?? []) {
     if (Number.isInteger(ordre)) {
       lot.push(base.prepare(
@@ -77,7 +91,7 @@ export async function rapport(base, r, maintenant) {
       base.prepare('DELETE FROM sessions WHERE limite < ?').bind(maintenant));
   }
   lot.push(base.prepare(
-    "SELECT id, genre, details FROM ordres WHERE etat = 'attente' AND limite > ? ORDER BY id LIMIT 20")
+    "SELECT id, genre, details, par FROM ordres WHERE etat = 'attente' AND limite > ? ORDER BY id LIMIT 20")
     .bind(maintenant));
 
   // L'équipe telle que Discord la voit, pour les droits en jeu. Sans double authentification, aucun droit.
@@ -86,7 +100,8 @@ export async function rapport(base, r, maintenant) {
       WHERE c.rang IS NOT NULL AND c.protege = 1 AND d.uuid IS NOT NULL`));
 
   const [{ results: ordres }, { results: suivie }, { results: equipe }] = (await base.batch(lot)).slice(-3);
-  return { ...(suivie.length && { equipe }), ordres: ordres.map(o => ({ ...JSON.parse(o.details), id: o.id, genre: o.genre })), complet: neuf };
+  return { ...(suivie.length && { equipe }), ordres: ordres.map(o => ({ ...JSON.parse(o.details), id: o.id, genre: o.genre,
+    par: o.par ?? 'Panel' })), complet: neuf };
 }
 
 // Ni 0 ni O, ni 1 ni I ni L : le code se recopie à la main.

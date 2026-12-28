@@ -76,9 +76,18 @@ const GENRES = {
   annonce: d => `Annonce : ${d.texte}`, expulser: d => `Expulser ${d.joueur}`, bannir: d => `Bannir ${d.joueur}`,
   gracier: d => `Gracier ${d.joueur}`, inviter: d => `Inviter ${d.joueur}`, retirer: d => `Désinviter ${d.joueur}`,
   sauvegarder: () => 'Sauvegarder le monde', 'retirer-annonce': () => "Retirer l'annonce",
+  avertir: d => `Avertir ${d.joueur}`, muet: d => `Rendre ${d.joueur} muet (${d.duree})`, parole: d => `Rendre la parole à ${d.joueur}`,
+  regler: d => `Régler le signalement de ${d.joueur}`,
   maintenance: d => (d.actif ? 'Fermer pour maintenance' : 'Rouvrir après maintenance'),
 };
 const SORTS = { attente: 'En route', fait: 'Fait', echec: 'Refusé', oublie: 'Jamais reçu' };
+
+const FAITS = { signaler: 'Signalé', avertir: 'Averti', muet: 'Rendu muet', parole: 'Parole rendue',
+  expulser: 'Expulsé', bannir: 'Banni', gracier: 'Gracié' };
+const jusqua = d => (d.genre !== 'muet' ? '' : d.fin
+  ? ` jusqu’au ${new Date(d.fin).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ' pour toujours');
+const trace = d => h('small', {}, age(d.quand), ` · par ${d.par}`, d.lieu ? ` · ${d.lieu}` : '',
+  d.regle ? ` · réglé par ${d.regle}` : '');
 
 const bouton = (mot, action, joueur) => h('button', { type: 'button', className: 'bouton second petit',
   onclick: () => sevir(action, joueur) }, mot);
@@ -108,8 +117,13 @@ function dessiner(t) {
   $('brancher').disabled = !jeton;
   $('brancher').textContent = serveur ? 'Rebrancher' : 'Brancher';
 
+  lister('signalements', t.signalements, d => h('li', {},
+    h('span', {}, h('b', {}, d.nom), d.raison ? ` : ${d.raison}` : '', trace(d)),
+    h('button', { type: 'button', className: 'bouton second petit', onclick: () => ouvrir(d.nom) }, 'Voir le dossier'),
+    h('button', { type: 'button', className: 'bouton petit',
+      onclick: () => ordonner({ genre: 'regler', n: d.n }, 'Signalement réglé.') }, 'Réglé')), 'Aucun signalement en attente.');
   lister('presents', t.presents, j => h('li', {}, h('b', {}, j.nom),
-    bouton('Expulser', 'expulser', j.nom), bouton('Bannir', 'bannir', j.nom)), 'Personne en mer.');
+    bouton('Avertir', 'avertir', j.nom), bouton('Muet', 'muet', j.nom), bouton('Expulser', 'expulser', j.nom), bouton('Bannir', 'bannir', j.nom)), 'Personne en mer.');
   const nomDe = id => t.equipages.find(x => x.id === id)?.nom;
   lister('equipages', t.equipages, x => h('li', {}, h('b', {}, x.nom),
     x.membres === undefined ? null : h('span', {}, `${x.membres} à bord`)), 'Aucun équipage fondé.');
@@ -211,7 +225,8 @@ function tracer(minutes) {
 
 const PHRASES = {
   expulser: ['Expulser', 'Il pourra revenir tout de suite.'], bannir: ['Bannir', 'Il ne pourra plus entrer.'],
-  retirer: ['Désinviter', ''],
+  retirer: ['Désinviter', ''], avertir: ['Avertir', 'Il lira la raison en grand, tout de suite ou à son retour.'],
+  muet: ['Rendre muet', 'Ni chat, ni messages privés, ni panneaux, ni vocal.'],
 };
 function sevir(genre, joueur) {
   const boite = $('confirmer'), raison = genre !== 'retirer';
@@ -219,9 +234,12 @@ function sevir(genre, joueur) {
   $('oui').textContent = PHRASES[genre][0];
   $('bloc-raison').hidden = !raison;
   $('raison').value = '';
+  $('raison').required = genre === 'avertir';
+  $('bloc-duree').hidden = genre !== 'muet';
   boite.returnValue = '';
   boite.onclose = () => {
-    if (boite.returnValue === 'oui') ordonner({ genre, joueur, raison: $('raison').value }, 'Ordre envoyé au serveur.');
+    if (boite.returnValue === 'oui') ordonner({ genre, joueur, raison: $('raison').value,
+      ...(genre === 'muet' && { duree: $('duree').value }) }, 'Ordre envoyé au serveur.');
   };
   boite.showModal();
 }
@@ -254,7 +272,7 @@ $('sauvegarder').onclick = () => ordonner({ genre: 'sauvegarder' }, 'Ordre envoy
 $('joueur').onsubmit = e => {
   e.preventDefault();
   const genre = e.submitter.value, joueur = $('pseudo').value;
-  if (genre === 'bannir' || genre === 'retirer') sevir(genre, joueur);
+  if (Object.hasOwn(PHRASES, genre)) sevir(genre, joueur);
   else ordonner({ genre, joueur }, 'Ordre envoyé au serveur.');
 };
 
@@ -263,13 +281,21 @@ $('pseudo').oninput = () => { clearTimeout(recherche); recherche = setTimeout(ch
 async function chercher() {
   const nom = $('pseudo').value;
   try {
-    const fiches = await appel('GET', `capitaines?nom=${encodeURIComponent(nom)}`);
+    const [fiches, dossier] = await Promise.all(['capitaines', 'dossier'].map(quoi => appel('GET', `${quoi}?nom=${encodeURIComponent(nom)}`)));
     if (nom !== $('pseudo').value) return;
     lister('fiches', fiches, c => h('li', {}, h('span', {}, h('b', {}, c.nom),
       h('small', {}, [c.contratsHonores === undefined ? null : `${c.contratsHonores} contrats honorés`,
         c.contrat ? `en cours : ${c.contrat.titre}` : null].filter(Boolean).join(' · ') || 'Pas encore de contrat'))),
     nom ? 'Aucun joueur connu à ce nom.' : 'Aucun joueur vu pour l’instant.');
+    lister('dossier', dossier, d => h('li', {}, h('span', {}, h('b', {}, d.nom), `, ${FAITS[d.genre]}${jusqua(d)}`,
+      d.raison ? ` : ${d.raison}` : '', trace(d))), nom ? 'Rien au dossier. Écris le pseudo en entier.' : 'Aucune sanction pour l’instant.');
   } catch (e) { dire(e.message); }
+}
+
+function ouvrir(nom) {
+  $('pseudo').value = nom;
+  chercher();
+  $('joueur').scrollIntoView({ block: 'center' });
 }
 
 /* ---------- Entrer, veiller, sortir ---------- */
@@ -285,7 +311,8 @@ async function rafraichir() {
   clearTimeout(tour);
   try {
     dessiner(await appel('GET', 'tout'));
-    if ($('pont').hidden) { montrer(true); chercher(); window.graverTitres(); }
+    if ($('pont').hidden) { montrer(true); window.graverTitres(); }
+    chercher(); // sans attendre : une sanction arrive au dossier avec le rapport suivant
     // La journée entière pèse 1440 lignes : toutes les cinq minutes suffisent.
     if (Date.now() - mesuresLe > 300_000) { mesuresLe = Date.now(); tracer(await appel('GET', 'mesures')); }
     if (enPanne) { enPanne = false; dire(''); }

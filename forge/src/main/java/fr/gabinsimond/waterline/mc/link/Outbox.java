@@ -29,6 +29,8 @@ final class Outbox {
     private static final int REMEMBERED = 1000;
 
     private final Deque<JsonObject> events = new ArrayDeque<>();
+    /** Les lignes de dossier, à part : les événements sont publics, elles non. */
+    private final Deque<JsonObject> files = new ArrayDeque<>();
     private final Map<String, JsonObject> knownCaptains = new HashMap<>();
     private final Map<String, JsonArray> knownLists = new HashMap<>();
     /** Résultats que la capitainerie n'a pas encore reçus. */
@@ -42,14 +44,23 @@ final class Outbox {
     };
 
     /** Un rapport prêt à partir, avec de quoi le rayer de la liste une fois reçu. */
-    record Report(JsonObject body, List<JsonObject> events, Map<String, JsonObject> captains,
+    record Report(JsonObject body, List<JsonObject> events, List<JsonObject> files, Map<String, JsonObject> captains,
                   Map<String, JsonArray> lists, List<Integer> results) {}
 
     void tell(JsonObject event) {
-        if (events.size() == MAX_EVENTS) {
-            events.removeFirst();
+        push(events, event);
+    }
+
+    /** Une ligne au dossier d'un joueur, pour l'équipe seulement. */
+    void file(JsonObject entry) {
+        push(files, entry);
+    }
+
+    private static void push(Deque<JsonObject> queue, JsonObject one) {
+        if (queue.size() == MAX_EVENTS) {
+            queue.removeFirst();
         }
-        events.addLast(event);
+        queue.addLast(one);
     }
 
     /**
@@ -75,9 +86,11 @@ final class Outbox {
 
         List<JsonObject> told = List.copyOf(events);
         put(body, "evenements", told);
+        List<JsonObject> filed = List.copyOf(files);
+        put(body, "dossier", filed);
         List<Integer> answered = results.keySet().stream().limit(MAX_RESULTS).toList();
         put(body, "resultats", answered.stream().map(results::get).toList());
-        return new Report(body, told, changed, newLists, answered);
+        return new Report(body, told, filed, changed, newLists, answered);
     }
 
     private static void put(JsonObject body, String name, Iterable<JsonObject> all) {
@@ -91,6 +104,7 @@ final class Outbox {
     /** Le rapport est arrivé. Rend les ordres à exécuter, sans ceux qui l'ont déjà été. */
     List<JsonObject> received(Report report, JsonObject answer) {
         report.events().forEach(events::remove);
+        report.files().forEach(files::remove);
         knownCaptains.putAll(report.captains());
         knownLists.putAll(report.lists());
         report.results().forEach(results::remove);
@@ -124,6 +138,6 @@ final class Outbox {
     }
 
     boolean waiting() {
-        return !events.isEmpty() || !results.isEmpty();
+        return !events.isEmpty() || !files.isEmpty() || !results.isEmpty();
     }
 }
