@@ -34,6 +34,15 @@ def load(rcon, x, z, reach):
     return (2 * reach // 16 + 1) ** 2 / (time.time() - started)
 
 
+# À 3 blocs par seconde et 10 tronçons de vue, un navire en découvre 4 par seconde. On veut le double.
+ENOUGH = 8
+
+
+def overall(rates):
+    """Le débit d'ensemble de carrés de même taille : l'un d'eux déjà prêt ne gonfle pas le résultat."""
+    return len(rates) / sum(1 / rate for rate in rates) if rates else 0
+
+
 def look(rcon, isles, homes):
     rates = []
     for isle in isles:
@@ -53,9 +62,9 @@ def look(rcon, isles, homes):
                and passed(rcon, f"block {x + 12 * dx} 55 {z + 12 * dz} minecraft:water")]
         check(f"{isle['nom']} : de l'eau profonde à quai", len(sea) >= 1, sea)
         rcon.quiet("forceload remove all")
-    rate = sum(rates) / len(rates)
-    print(f"MESURE génération : {rate:.0f} tronçons par seconde en moyenne, {min(rates):.0f} au pire")
-    check("génération assez rapide pour naviguer", rate > 10, f"{rate:.0f}/s")
+    rate = overall(rates)
+    print(f"MESURE génération : {rate:.0f} tronçons par seconde en tout, {min(rates):.0f} au pire")
+    check("génération assez rapide pour naviguer", rate > ENOUGH, f"{rate:.0f}/s")
 
 
 def masts():
@@ -129,8 +138,8 @@ def roam(rcon, radius):
                 for dx in (-4, 0, 4) for dz in (-4, 0, 4)))
             rcon.quiet("forceload remove all")
             found[name] = (x, z)
-    rate = sum(rates) / max(1, len(rates))
-    check("au large : génération assez rapide pour naviguer", rate > 10, f"{rate:.0f}/s")
+    rate = overall(rates)
+    check("au large : génération assez rapide pour naviguer", rate > ENOUGH, f"{rate:.0f}/s")
     return found
 
 

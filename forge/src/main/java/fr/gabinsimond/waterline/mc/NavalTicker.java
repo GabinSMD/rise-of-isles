@@ -115,6 +115,9 @@ public final class NavalTicker {
             if (Double.isNaN(waterY)) {
                 continue; // hors de l'eau : inutile de balayer
             }
+            if (attachment.boxChanged(ship.getShipAABB())) {
+                attachment.gate().markDirty(); // corrigée après le réveil, elle montre enfin la coque
+            }
             if (attachment.model() == null || attachment.gate().shouldRescan(tick)) {
                 HullSnapshot snapshot = HullScanner.scan(level, ship, waterY);
                 if (snapshot != null) {

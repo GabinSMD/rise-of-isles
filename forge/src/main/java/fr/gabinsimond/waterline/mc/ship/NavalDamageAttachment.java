@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.ship;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import fr.gabinsimond.waterline.core.BuoyancySolver;
 import fr.gabinsimond.waterline.core.BuoyantForce;
 import fr.gabinsimond.waterline.core.Compartment;
@@ -14,11 +15,14 @@ import fr.gabinsimond.waterline.core.RescanGate;
 import fr.gabinsimond.waterline.core.SeaPlane;
 import fr.gabinsimond.waterline.core.WaterLedger;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
+import org.joml.primitives.AABBi;
+import org.joml.primitives.AABBic;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipPhysicsListener;
 import org.valkyrienskies.core.api.world.PhysLevel;
@@ -137,6 +141,17 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
         }
     }
 
+    /** Boîte du dernier passage. Thread serveur uniquement. */
+    @JsonIgnore private AABBi lastBox;
+
+    /** Vrai si la boîte du navire n'est plus celle du passage précédent. */
+    public boolean boxChanged(AABBic box) {
+        AABBi now = box == null ? lastBox : new AABBi(box);
+        boolean changed = now != null && !now.equals(lastBox);
+        lastBox = now;
+        return changed;
+    }
+
     @JsonIgnore
     public RescanGate gate() {
         return gate;
@@ -196,10 +211,26 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
      * seconde au chargement. Le sauvegarder reviendrait à figer une géométrie qui a peut-être
      * changé pendant que le monde était fermé.
      *
-     * <p>Ce sont les deux seules méthodes de la classe sans {@code @JsonIgnore} : elles
-     * définissent à elles seules ce qui traverse la sauvegarde.
+     * <p>Valkyrien Skies n'écrit que les champs, jamais les accesseurs : sans
+     * {@code @JsonProperty}, rien n'était sauvegardé et les cales se vidaient à chaque redémarrage.
+     *
+     * @return quatre nombres par cale : point bas x, y, z, puis volume
      */
-    public List<WaterLedger.Entry> getStoredWater() {
+    @JsonProperty("storedWater")
+    public double[] getStoredWater() {
+        List<WaterLedger.Entry> entries = embarked();
+        double[] flat = new double[entries.size() * 4];
+        for (int i = 0; i < entries.size(); i++) {
+            WaterLedger.Entry entry = entries.get(i);
+            flat[4 * i] = entry.sumpX();
+            flat[4 * i + 1] = entry.sumpY();
+            flat[4 * i + 2] = entry.sumpZ();
+            flat[4 * i + 3] = entry.volume();
+        }
+        return flat;
+    }
+
+    private List<WaterLedger.Entry> embarked() {
         HullModel snap = model;
         double[] w = waterSnapshot;
         if (snap != null && w.length == snap.compartments().size()) {
@@ -208,8 +239,14 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
         return pendingWater; // rien de calculé encore : on repropose ce qu'on avait reçu
     }
 
-    public void setStoredWater(List<WaterLedger.Entry> entries) {
-        restoreWater(entries == null ? List.of() : entries);
+    @JsonProperty("storedWater")
+    public void setStoredWater(double[] flat) {
+        List<WaterLedger.Entry> entries = new ArrayList<>();
+        for (int i = 0; flat != null && i + 3 < flat.length; i += 4) {
+            entries.add(new WaterLedger.Entry(
+                (int) flat[i], (int) flat[i + 1], (int) flat[i + 2], flat[i + 3]));
+        }
+        restoreWater(entries);
     }
 
     // ---------------------------------------------------------------- thread physique

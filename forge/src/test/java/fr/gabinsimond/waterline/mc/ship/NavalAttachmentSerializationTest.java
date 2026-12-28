@@ -1,11 +1,12 @@
 package fr.gabinsimond.waterline.mc.ship;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
+import com.fasterxml.jackson.annotation.JsonAutoDetect.Visibility;
+import com.fasterxml.jackson.annotation.PropertyAccessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import fr.gabinsimond.waterline.core.WaterLedger;
-import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -14,26 +15,30 @@ import org.junit.jupiter.api.Test;
  */
 class NavalAttachmentSerializationTest {
 
+    /** Comme Valkyrien Skies : les champs seulement. Un accesseur sans annotation y est ignoré. */
+    private static ObjectMapper shipMapper() {
+        return new ObjectMapper()
+            .setVisibility(PropertyAccessor.ALL, Visibility.NONE)
+            .setVisibility(PropertyAccessor.FIELD, Visibility.ANY);
+    }
+
     @Test
     void roundTripsStoredWaterAndNothingElse() throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = shipMapper();
 
         NavalDamageAttachment before = new NavalDamageAttachment();
-        before.setStoredWater(List.of(
-            new WaterLedger.Entry(12, 4, 7, 2.5),
-            new WaterLedger.Entry(20, 4, 7, 1.0)));
+        before.setStoredWater(new double[] {-28665853, 124, 12290049, 2.5, 20, 4, 7, 1.0});
 
         String json = mapper.writeValueAsString(before);
         NavalDamageAttachment after = mapper.readValue(json, NavalDamageAttachment.class);
 
-        assertEquals(2, after.getStoredWater().size());
-        assertEquals(12, after.getStoredWater().get(0).sumpX());
-        assertEquals(2.5, after.getStoredWater().get(0).volume(), 1e-9);
+        assertArrayEquals(before.getStoredWater(), after.getStoredWater(), 1e-9);
+        assertEquals(8, after.getStoredWater().length);
     }
 
     @Test
     void serialisedFormCarriesNoRuntimeState() throws Exception {
-        String json = new ObjectMapper().writeValueAsString(new NavalDamageAttachment());
+        String json = shipMapper().writeValueAsString(new NavalDamageAttachment());
         // grid, compartments, plan d'eau : tout cela se recalcule au chargement
         assertFalse(json.contains("model"));
         assertFalse(json.contains("seaPlane"));
@@ -43,8 +48,8 @@ class NavalAttachmentSerializationTest {
 
     @Test
     void survivesAnAbsentOrEmptyWaterList() throws Exception {
-        ObjectMapper mapper = new ObjectMapper();
+        ObjectMapper mapper = shipMapper();
         NavalDamageAttachment loaded = mapper.readValue("{}", NavalDamageAttachment.class);
-        assertEquals(0, loaded.getStoredWater().size(), "un navire neuf démarre à sec");
+        assertEquals(0, loaded.getStoredWater().length, "un navire neuf démarre à sec");
     }
 }
