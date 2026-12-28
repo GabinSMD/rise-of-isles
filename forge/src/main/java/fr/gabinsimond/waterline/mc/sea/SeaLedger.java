@@ -1,0 +1,108 @@
+package fr.gabinsimond.waterline.mc.sea;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** Les navires sans joueur et les coffres enterrés, dans la sauvegarde du monde. */
+public final class SeaLedger extends SavedData {
+
+    private static final String FILE = "waterline_mer";
+
+    /** Une carte perdue ne doit pas laisser un coffre à surveiller pour toujours. */
+    private static final int TREASURES = 200;
+
+    /** Un coffre promis par une carte. Il n'est mis en terre que quand quelqu'un approche. */
+    static final class Hoard {
+        final BlockPos pos;
+        final String isle;
+        boolean buried;
+
+        Hoard(BlockPos pos, String isle, boolean buried) {
+            this.pos = pos;
+            this.isle = isle;
+            this.buried = buried;
+        }
+    }
+
+    private final Map<Long, Voyager> voyagers = new LinkedHashMap<>();
+    private final List<Hoard> hoards = new ArrayList<>();
+
+    static SeaLedger of(MinecraftServer server) {
+        return server.overworld().getDataStorage().computeIfAbsent(SeaLedger::load, SeaLedger::new, FILE);
+    }
+
+    Optional<Voyager> voyager(long ship) {
+        return Optional.ofNullable(voyagers.get(ship));
+    }
+
+    List<Voyager> voyagers() {
+        return List.copyOf(voyagers.values());
+    }
+
+    void launch(Voyager one) {
+        voyagers.put(one.ship, one);
+        setDirty();
+    }
+
+    void forget(long ship) {
+        voyagers.remove(ship);
+        setDirty();
+    }
+
+    List<Hoard> hoards() {
+        return List.copyOf(hoards);
+    }
+
+    void promise(BlockPos pos, String isle) {
+        hoards.add(new Hoard(pos, isle, false));
+        if (hoards.size() > TREASURES) {
+            hoards.remove(0);
+        }
+        setDirty();
+    }
+
+    void found(Hoard hoard) {
+        hoards.remove(hoard);
+        setDirty();
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag) {
+        ListTag ships = new ListTag();
+        voyagers.values().forEach(one -> ships.add(one.save()));
+        tag.put("ships", ships);
+        ListTag chests = new ListTag();
+        for (Hoard hoard : hoards) {
+            CompoundTag one = new CompoundTag();
+            one.putLong("pos", hoard.pos.asLong());
+            one.putString("isle", hoard.isle);
+            one.putBoolean("buried", hoard.buried);
+            chests.add(one);
+        }
+        tag.put("hoards", chests);
+        return tag;
+    }
+
+    private static SeaLedger load(CompoundTag tag) {
+        SeaLedger ledger = new SeaLedger();
+        for (Tag raw : tag.getList("ships", Tag.TAG_COMPOUND)) {
+            Voyager one = Voyager.load((CompoundTag) raw);
+            ledger.voyagers.put(one.ship, one);
+        }
+        for (Tag raw : tag.getList("hoards", Tag.TAG_COMPOUND)) {
+            CompoundTag one = (CompoundTag) raw;
+            ledger.hoards.add(new Hoard(BlockPos.of(one.getLong("pos")), one.getString("isle"),
+                one.getBoolean("buried")));
+        }
+        return ledger;
+    }
+}

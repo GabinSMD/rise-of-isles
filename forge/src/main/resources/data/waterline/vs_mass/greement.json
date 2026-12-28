@@ -1,0 +1,17 @@
+[
+  {
+    "block": "waterline:mast",
+    "mass": 300.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:yard",
+    "mass": 200.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:sail",
+    "mass": 60.0,
+    "friction": 0.5
+  }
+]

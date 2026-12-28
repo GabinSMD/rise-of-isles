@@ -26,6 +26,12 @@ public final class ArchipelBiomes extends BiomeSource {
         instance.group(RegistryOps.retrieveGetter(Registries.BIOME))
             .apply(instance, instance.stable(ArchipelBiomes::new)));
 
+    /**
+     * Au-delà, en quarts de bloc, personne ne navigue : c'est là que Valkyrien Skies range les blocs des navires.
+     * Y calculer le relief d'une île qui n'existera jamais figeait le serveur à chaque navire neuf.
+     */
+    private static final int EDGE = 10_000_000 >> 2;
+
     private final Map<Clime, Holder<Biome>> biomes = new EnumMap<>(Clime.class);
     private volatile Archipelago world;
 
@@ -124,8 +130,8 @@ public final class ArchipelBiomes extends BiomeSource {
     @Override
     public Holder<Biome> getNoiseBiome(int quartX, int quartY, int quartZ, Climate.Sampler sampler) {
         Archipelago current = world;
-        if (current == null) {
-            return biomes.get(Clime.LARGE); // pas encore de monde : écran de création
+        if (current == null || Math.abs(quartX) > EDGE || Math.abs(quartZ) > EDGE) {
+            return biomes.get(Clime.LARGE); // pas encore de monde (écran de création), ou hors du monde
         }
         Recent cache = recent.get();
         if (cache.world != current) {

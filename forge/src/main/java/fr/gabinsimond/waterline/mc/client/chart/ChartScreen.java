@@ -50,7 +50,7 @@ public final class ChartScreen extends Screen {
     private static final int TILES_EVERY = 5;
 
     /** D'une ouverture à l'autre, on retrouve la carte comme on l'a laissée. */
-    private static ChartView view = new ChartView(false, List.of(), List.of(), List.of(), false);
+    private static ChartView view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
     private static int zoom = USUAL;
 
     private int left;
@@ -83,7 +83,7 @@ public final class ChartScreen extends Screen {
     }
 
     static void forget() {
-        view = new ChartView(false, List.of(), List.of(), List.of(), false);
+        view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
         zoom = USUAL;
     }
 
@@ -341,10 +341,32 @@ public final class ChartScreen extends Screen {
         for (ChartView.Vessel ship : view.ships()) {
             turned(graphics, screenX(ship.x()), screenY(ship.z()), Math.max(0, ship.heading()), 16, 0, 11, 19);
         }
+        for (ChartView.Sight sight : view.sights()) {
+            if (sight.treasure()) {
+                cross(graphics, screenX(sight.x()), screenY(sight.z()));
+            } else {
+                // Le même navire, à l'encre rouge ou brune : on ne le prend pas pour le sien.
+                graphics.setColor(sight.hostile() ? 0.85f : 0.75f, sight.hostile() ? 0.2f : 0.55f, 0.2f, 1);
+                turned(graphics, screenX(sight.x()), screenY(sight.z()), sight.heading(), 16, 0, 11, 19);
+                graphics.setColor(1, 1, 1, 1);
+            }
+        }
         // À bord, ou presque, le navire dit déjà où l'on est : la flèche le cacherait.
         here().filter(eye -> view.ships().stream().noneMatch(ship -> Math.hypot(screenX(ship.x()) - screenX(eye.x),
                 screenY(ship.z()) - screenY(eye.z)) < 8))
             .ifPresent(eye -> turned(graphics, screenX(eye.x), screenY(eye.z), gaze(), 32, 0, 11, 13));
+    }
+
+    /** Une croix de trois pixels de large, à l'encre rouge. */
+    private static void cross(GuiGraphics graphics, double px, double py) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(px, py, 0);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(45));
+        graphics.fill(-7, -2, 7, 2, Dress.INK);
+        graphics.fill(-2, -7, 2, 7, Dress.INK);
+        graphics.fill(-6, -1, 6, 1, 0xFFC03A2B);
+        graphics.fill(-1, -6, 1, 6, 0xFFC03A2B);
+        graphics.pose().popPose();
     }
 
     /** Vers où l'on regarde. Assis sur un navire, l'angle du joueur compte dans le navire : pas ce vecteur. */
@@ -427,6 +449,13 @@ public final class ChartScreen extends Screen {
         for (ChartView.Vessel ship : view.ships()) {
             if (near(mouseX, mouseY, ship.x(), ship.z(), 9)) {
                 return words("Votre navire", ship.x(), ship.z());
+            }
+        }
+        for (ChartView.Sight sight : view.sights()) {
+            if (near(mouseX, mouseY, sight.x(), sight.z(), 9)) {
+                return words(sight.name(), sight.x(), sight.z(), sight.treasure()
+                    ? line("Creusez sous la croix de terre", Dress.CREAM)
+                    : sight.hostile() ? line("Pirate", BAD) : line("Marchand", Dress.CREAM));
             }
         }
         for (ChartView.Port port : view.ports()) {

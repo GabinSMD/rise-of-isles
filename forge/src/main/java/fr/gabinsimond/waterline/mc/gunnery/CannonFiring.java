@@ -32,7 +32,7 @@ public final class CannonFiring {
     public static final GunSpec PIECE = new GunSpec(Calibre.MEDIUM, 2);
 
     /** Du centre du bloc à la bouche. */
-    private static final double MUZZLE = 1.3;
+    public static final double MUZZLE = 1.3;
 
     private CannonFiring() {}
 
@@ -101,6 +101,12 @@ public final class CannonFiring {
                             net.minecraft.world.phys.Vec3 direction, int charges, Entity gunner) {
         shoot(level, Vectors.core(from), Vectors.core(direction), charges,
             Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, gunner);
+    }
+
+    /** Le coup d'une pièce de navire autonome, pointée par {@code Gunlayer} : son canonnier vise moins bien qu'un tube. */
+    public static void volley(ServerLevel level, Vec3 muzzle, Vec3 direction, int charges, double error, Vec3 drift) {
+        shoot(level, muzzle, Muzzle.scatter(direction, error, ThreadLocalRandom.current()), charges, drift,
+            Vec3.ZERO, Vec3.ZERO, null);
     }
 
     private static void shoot(ServerLevel level, Vec3 muzzle, Vec3 direction, int charges,

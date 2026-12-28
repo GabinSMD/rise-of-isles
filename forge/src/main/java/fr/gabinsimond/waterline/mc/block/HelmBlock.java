@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.isle.IsleGuard;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.rig.HelmAssembler;
 import fr.gabinsimond.waterline.mc.rig.Helmsman;
+import fr.gabinsimond.waterline.mc.sea.Voyages;
 import java.util.Optional;
 import java.util.Set;
 import net.minecraft.core.BlockPos;
@@ -74,6 +75,12 @@ public class HelmBlock extends HorizontalDirectionalBlock {
                         "Cette épave ne répond plus à la barre."), true);
                     return InteractionResult.CONSUME;
                 }
+                String held = Voyages.refusesHelm(server, existing.getId()).orElse(null);
+                if (held != null) {
+                    player.displayClientMessage(Component.literal(held), true);
+                    return InteractionResult.CONSUME;
+                }
+                Voyages.taken((ServerPlayer) player, existing.getId());
                 boolean mine = ledger.masterOf(existing.getId())
                     .filter(master -> ledger.roster().together(master, player.getUUID()))
                     .isPresent();

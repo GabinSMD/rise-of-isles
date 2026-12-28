@@ -206,6 +206,29 @@ quatorze jours.
 
 Toutes ces valeurs se règlent dans `serverconfig/waterline-server.toml`, dans le dossier du monde.
 
+### Les événements en mer
+
+Seul ou à plusieurs, il se passe quelque chose toutes les cinq à dix minutes **passées en mer**. Rien n'arrive à
+quai, à terre, ni autour des ports.
+
+| Événement | Ce qui arrive | Ce qu'on y gagne |
+|---|---|---|
+| **Pirate** | Un trois-mâts à voiles noires prend le navire en chasse et tire par le travers | 40 doublons de prime, le coffre du capitaine, et son navire |
+| **Convoi** | Deux marchands passent, en route vers un port. Ils ne tirent pas | Les caisses sur leurs ponts, à revendre au comptoir |
+| **Tempête** | 45 secondes pour affaler, puis quatre minutes de vent et de houle. Une voile hissée se déchire peu à peu | On va plus vite, et des caisses dérivent ensuite |
+| **Trésor** | Une bouteille à la mer, avec une carte | Un coffre enterré sous la croix, sur une île que personne ne tient. Deux pirates le gardent |
+
+Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**aborder** et vaincre ses marins, puis
+**prendre la barre** d'un clic droit. Il est alors à vous. La prime est la même.
+
+`/mer`, ouverte à tous, dit ce qui est en vue et ce que montre la carte au trésor qu'on tient. La carte des mers
+montre les pirates en rouge, les marchands en brun, et la croix des trésors.
+
+Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
+`/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans
+`serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
+à ses valeurs d'origine. `actifs = false` éteint tout.
+
 ### Équipages
 
 `/equipage` ouvre l'écran de l'équipage : marins, pavillon, îles tenues et doublons à y toucher. On y fonde,
@@ -249,7 +272,7 @@ et les commandes, à dire aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -266,6 +289,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
+| `/naval evenement pirate\|convoi\|tempete\|tresor [joueur]` | Lance un événement de mer autour d'un joueur |
+| `/naval evenement calme` | Arrête la tempête |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
@@ -347,7 +372,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.18.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.19.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -358,6 +383,7 @@ lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit êtr
 mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
+Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
 Avec `--joueur --carte`, il ouvre la carte des mers, la déplace et y retrouve ses îles et son navire.
 
 ### Ouvrir la fenêtre du launcher
@@ -435,7 +461,8 @@ LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).
 Le relief des îles est adapté de [ReTerraForged](https://github.com/racoonman2/ReTerraForged), sous
 licence MIT : [texte](core/src/main/resources/META-INF/LICENSE-ReTerraForged.txt).
 
-Les deux voiliers amarrés dans les ports et les épaves du Nid viennent de
+Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates et marchands et l'habit de leurs
+marins viennent de
 [Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par
 `scripts/batir_ports.py`.

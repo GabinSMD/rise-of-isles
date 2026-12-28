@@ -77,6 +77,10 @@ public final class NavalCommands {
     /** Au-delà, on considère que le joueur ne visait pas ce navire. */
     private static final double SEARCH_RADIUS = 64.0;
 
+    /** Au-delà de tant de compartiments, {@code debug} tait les plus petits, en m³. */
+    private static final int CROWDED = 20;
+    private static final double SMALL = 5;
+
     private NavalCommands() {}
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -227,6 +231,9 @@ public final class NavalCommands {
 
         for (int i = 0; i < comps.size(); i++) {
             Compartment c = comps.get(i);
+            if (comps.size() > CROWDED && c.volume() < SMALL) {
+                continue; // des recoins sous le gréement : cent lignes cacheraient les cales
+            }
             double filled = i < water.length ? water[i] : 0.0;
             int percent = (int) Math.round(100.0 * filled / Math.max(1.0, c.volume()));
             String line = String.format(
@@ -273,7 +280,7 @@ public final class NavalCommands {
             source.sendFailure(Component.literal("aucun navire " + shipId + " dans ce monde"));
             return 0;
         }
-        int removed = ShipAssembler.INSTANCE.deleteShip(level, ship, true, true);
+        int removed = ShipAssembler.INSTANCE.deleteShip(level, ship, true, false); // sans rien lâcher : mille objets figeaient le serveur
         source.sendSuccess(() -> Component.literal(
             "navire " + shipId + " sabordé — " + removed + " bloc(s) retiré(s)"), true);
         return 1;

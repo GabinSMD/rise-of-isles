@@ -9,7 +9,8 @@ import net.minecraft.network.FriendlyByteBuf;
  * @param drawn vrai si ce monde a une carte : sans elle, on ne montre que les îles et les ports fondés
  * @param open  vrai pour ouvrir l'écran s'il ne l'est pas
  */
-public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<Vessel> ships, boolean open) {
+public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<Vessel> ships, List<Sight> sights,
+                        boolean open) {
 
     /**
      * Une île découverte.
@@ -54,16 +55,37 @@ public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<
         }
     }
 
+    /**
+     * Un événement de mer : un navire sans joueur, en vue, ou la croix d'une carte au trésor que ce joueur porte.
+     *
+     * @param heading le cap du navire, ou −1 pour un trésor
+     */
+    public record Sight(String name, int x, int z, int heading, boolean hostile) {
+
+        public boolean treasure() {
+            return heading < 0;
+        }
+
+        void write(FriendlyByteBuf buf) {
+            buf.writeUtf(name).writeVarInt(x).writeVarInt(z).writeVarInt(heading).writeBoolean(hostile);
+        }
+
+        static Sight read(FriendlyByteBuf buf) {
+            return new Sight(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean());
+        }
+    }
+
     void write(FriendlyByteBuf buf) {
         buf.writeBoolean(drawn);
         buf.writeCollection(isles, (out, isle) -> isle.write(out));
         buf.writeCollection(ports, (out, port) -> port.write(out));
         buf.writeCollection(ships, (out, ship) -> ship.write(out));
+        buf.writeCollection(sights, (out, sight) -> sight.write(out));
         buf.writeBoolean(open);
     }
 
     static ChartView read(FriendlyByteBuf buf) {
         return new ChartView(buf.readBoolean(), buf.readList(Land::read), buf.readList(Port::read),
-            buf.readList(Vessel::read), buf.readBoolean());
+            buf.readList(Vessel::read), buf.readList(Sight::read), buf.readBoolean());
     }
 }

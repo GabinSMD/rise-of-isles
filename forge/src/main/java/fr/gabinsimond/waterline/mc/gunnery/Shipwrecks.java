@@ -12,6 +12,8 @@ import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.sea.Voyager;
+import fr.gabinsimond.waterline.mc.sea.Voyages;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,6 +39,11 @@ public final class Shipwrecks {
     /** Après dix minutes sans coup au but, un naufrage n'est plus une victoire de personne. */
     private static final long CREDIT_TICKS = 10 * 60 * 20;
 
+    /** Abordé ou couché par une lame, un navire peut plonger un instant : on attend de voir s'il remonte. */
+    private static final long DROWNED_TICKS = 80;
+
+    private static final Map<Long, Long> UNDER = new ConcurrentHashMap<>();
+
     private record Hit(UUID gunner, long tick) {}
 
     private static final Map<Long, Hit> HITS = new ConcurrentHashMap<>();
@@ -50,6 +57,7 @@ public final class Shipwrecks {
     /** En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant. */
     public static void clear() {
         HITS.clear();
+        UNDER.clear();
     }
 
     /** À appeler de temps en temps pour chaque navire chargé. */
@@ -57,21 +65,28 @@ public final class Shipwrecks {
                              NavalDamageAttachment hull) {
         CrewLedger ledger = CrewLedger.of(level.getServer());
         if (ledger.isWreck(ship.getId()) || !sunk(hull.model(), hull.seaPlane())) {
+            UNDER.remove(ship.getId());
             return;
         }
+        long now = level.getGameTime();
+        if (now - UNDER.computeIfAbsent(ship.getId(), id -> now) < DROWNED_TICKS) {
+            return;
+        }
+        UNDER.remove(ship.getId());
         UUID owner = ledger.masterOf(ship.getId()).orElse(null);
         ledger.wreck(ship.getId());
         Hit hit = HITS.remove(ship.getId());
         boolean credited = hit != null && level.getGameTime() - hit.tick() < CREDIT_TICKS
             && (owner == null || !ledger.roster().together(owner, hit.gunner()));
         MinecraftServer server = level.getServer();
-        String ofWhom = owner == null ? "un navire sans maître" : "le navire de "
-            + Names.sailor(server, owner);
+        Voyager voyager = Voyages.sunk(level, ship).orElse(null);
+        String ofWhom = voyager != null ? voyager.title() : owner == null ? "un navire sans maître"
+            : "le navire de " + Names.sailor(server, owner);
         String news = credited
             ? Names.sailor(server, hit.gunner()) + " a coulé " + ofWhom + "."
             : Character.toUpperCase(ofWhom.charAt(0)) + ofWhom.substring(1) + " a sombré.";
-        if (credited && owner != null) {
-            int bounty = Isles.bounty(server, owner);
+        if (credited && (owner != null || voyager != null)) {
+            int bounty = voyager != null ? voyager.bounty() : Isles.bounty(server, owner);
             ServerPlayer winner = server.getPlayerList().getPlayer(hit.gunner());
             if (bounty > 0 && winner != null) {
                 Goods.pay(winner, bounty);

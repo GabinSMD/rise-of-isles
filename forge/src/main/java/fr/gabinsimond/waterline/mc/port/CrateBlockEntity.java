@@ -2,6 +2,8 @@ package fr.gabinsimond.waterline.mc.port;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -24,6 +26,13 @@ public class CrateBlockEntity extends BlockEntity {
     /** Vide : rien à revendre. */
     public String cargo() {
         return cargo;
+    }
+
+    /** La caisse telle qu'on la ramasse, étiquette comprise. */
+    public static ItemStack packed(BlockEntity crate) {
+        ItemStack stack = new ItemStack(PortRegistry.CRATE_ITEM.get());
+        BlockItem.setBlockEntityData(stack, PortRegistry.CRATE_ENTITY.get(), crate.saveWithoutMetadata());
+        return stack;
     }
 
     void assign(int contract, String mark) {

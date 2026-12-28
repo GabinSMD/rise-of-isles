@@ -321,6 +321,20 @@ public final class Archipelago {
         return new Terrain(top, owner, shore, port, lava, lava ? (int) crater : WATER_TOP);
     }
 
+    /**
+     * La profondeur pour un pilote, en blocs : nulle dès qu'on touche au trait de côte. Contrairement à {@link #at},
+     * elle ne calcule jamais le relief d'une île, qui prend une fraction de seconde.
+     */
+    public int sounding(int x, int z) {
+        for (Spot spot : patch(x, z).spots) {
+            if (length(x - spot.isle.x(), z - spot.isle.z()) <= spot.isle.reach() + SKIRT
+                    && coastline(spot.isle, x, z) >= 0) {
+                return 0;
+            }
+        }
+        return at(x, z).depth();
+    }
+
     static double rim(Isle isle) {
         return SEA_LEVEL + 0.27 * isle.radius();
     }
