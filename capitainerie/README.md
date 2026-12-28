@@ -45,8 +45,8 @@ Changer une clé suffit à couper celui qui l'avait. Changer `CLE_PANEL` ferme a
 3. Dans le panel, ouvert avec la clé de secours : **Brancher**, puis **Inviter le bot**, puis **Brancher** encore.
 4. Pour la connexion : dans **OAuth2**, **Redirects**, ajouter `https://capitainerie.gabin-simond.fr/retour`
    et enregistrer. Aucun « Client Secret » à copier.
-5. Donner les rôles **Admin** et **Modérateur** à l'équipe. Créés sans aucun droit sur Discord même : à toi d'en
+5. Donner les rôles **Admin** et **Modérateur** à l'équipe. Le propriétaire du Discord reçoit Admin tout seul. Créés sans aucun droit sur Discord même : à toi d'en
    ajouter si l'équipe doit aussi modérer les salons.
 
-Le reste se fait seul : adresse d'appel, commandes, rôles, salons, avatar. **Rebrancher** répare un
-salon ou un rôle supprimé. Les images de `public/discord/` viennent de `site/public/img/`.
+Le reste se fait seul : adresse d'appel, commandes, rôles, salons, avatar. Une version qui ajoute un
+rôle ou un salon le crée elle-même, au rapport suivant du jeu. **Rebrancher** répare un salon ou un rôle supprimé. Les images de `public/discord/` viennent de `site/public/img/`.
