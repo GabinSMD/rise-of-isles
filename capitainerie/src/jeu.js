@@ -1,3 +1,4 @@
+import { inscrire } from './public.js';
 import { Refus, ecrire, estNom, estUuid, nombre, texte } from './outils.js';
 
 const liste = (v, max) => {
@@ -105,9 +106,7 @@ export async function codeDeLien(base, { uuid, nom }, maintenant) {
   await base.batch([
     base.prepare('DELETE FROM liens WHERE uuid = ?').bind(uuid),
     base.prepare('INSERT INTO liens VALUES (?, ?, ?)').bind(code, uuid, limite),
-    // Un joueur tout neuf a sa fiche avant le prochain rapport.
-    base.prepare('INSERT OR IGNORE INTO capitaines VALUES (?1, ?2, NULL, ?3, ?4)')
-      .bind(uuid, nom, JSON.stringify({ uuid, nom }), maintenant),
+    inscrire(base, uuid, nom, maintenant),
   ]);
   return { code, limite };
 }

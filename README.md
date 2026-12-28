@@ -200,8 +200,10 @@ opérateur n'est jamais arrêté par ces protections.
 
 Un petit service, la [capitainerie](capitainerie/README.md), relie les outils et porte le panel
 d'administration. Le serveur s'y branche par `config/waterline-common.toml` ; sans réglage, la
-liaison est éteinte et rien ne change en jeu. `/lier`, ouverte à tous, donne le code qui relie son
-compte Minecraft au site ou à Discord.
+liaison est éteinte et rien ne change en jeu.
+
+Un joueur connecté à Discord dans le launcher voit son Minecraft se relier en entrant sur le serveur. Sinon,
+`/lier`, ouverte à tous, donne le code à recopier sur le site ou Discord.
 
 ### Les droits de l'équipe
 

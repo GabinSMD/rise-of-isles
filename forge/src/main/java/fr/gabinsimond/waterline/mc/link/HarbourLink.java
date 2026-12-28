@@ -80,6 +80,7 @@ public final class HarbourLink {
 
     private static Outbox outbox = new Outbox();
     private static final Map<UUID, Long> LAST_CODE = new HashMap<>();
+    private static final Map<UUID, Long> LAST_PASS = new HashMap<>();
     private static long lastReport = System.nanoTime() - PERIOD;
     private static boolean busy;
     private static boolean silent;
@@ -289,10 +290,7 @@ public final class HarbourLink {
             return 0;
         }
         LAST_CODE.put(player.getUUID(), now);
-        JsonObject who = new JsonObject();
-        who.addProperty("uuid", player.getUUID().toString());
-        who.addProperty("nom", player.getGameProfile().getName());
-        post(address, "/v1/jeu/lien", who, 8).whenComplete((answer, error) -> player.server.execute(() -> {
+        post(address, "/v1/jeu/lien", who(player), 8).whenComplete((answer, error) -> player.server.execute(() -> {
             if (error != null || !answer.has("code")) {
                 player.sendSystemMessage(Component.literal("Le code n'est pas venu. Réessaie dans un instant."));
                 return;
@@ -306,6 +304,33 @@ public final class HarbourLink {
                     + "Ne le donne à personne d'autre.").withStyle(ChatFormatting.GRAY));
         }));
         return 1;
+    }
+
+    /** Le jeu du joueur apporte le laissez-passer du launcher : son compte Discord se relie sans code. */
+    public static void present(ServerPlayer player, String pass) {
+        String address = address();
+        long now = System.nanoTime();
+        Long last = LAST_PASS.get(player.getUUID());
+        if (address == null || last != null && now - last < PERIOD) {
+            return;
+        }
+        LAST_PASS.put(player.getUUID(), now);
+        JsonObject who = who(player);
+        who.addProperty("passe", pass);
+        post(address, "/v1/jeu/passe", who, 8).whenComplete((answer, error) -> player.server.execute(() -> {
+            boolean linked = error == null && answer.has("compte");
+            player.sendSystemMessage(Component.literal(linked
+                ? "Ton Minecraft est relié à ton compte Discord " + answer.get("compte").getAsString() + "."
+                : "Ton compte Discord n'a pas pu être relié. Relance le jeu depuis le launcher, ou tape /lier.")
+                .withStyle(linked ? ChatFormatting.GOLD : ChatFormatting.GRAY));
+        }));
+    }
+
+    private static JsonObject who(ServerPlayer player) {
+        JsonObject who = new JsonObject();
+        who.addProperty("uuid", player.getUUID().toString());
+        who.addProperty("nom", player.getGameProfile().getName());
+        return who;
     }
 
     // ------------------------------------------------------------------ l'arrêt
@@ -331,6 +356,7 @@ public final class HarbourLink {
         // En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant.
         outbox = new Outbox();
         LAST_CODE.clear();
+        LAST_PASS.clear();
         TeamRights.forget();
         busy = false;
         silent = false;
