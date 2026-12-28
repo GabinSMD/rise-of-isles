@@ -183,6 +183,7 @@ public final class HarbourLink {
             Waterline.LOGGER.info("capitainerie : de nouveau joignable");
         }
         silent = false;
+        TeamRights.follow(server, answer);
         try {
             for (JsonObject order : outbox.received(report, answer)) {
                 PanelOrders.Result result;
@@ -330,6 +331,7 @@ public final class HarbourLink {
         // En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant.
         outbox = new Outbox();
         LAST_CODE.clear();
+        TeamRights.forget();
         busy = false;
         silent = false;
     }

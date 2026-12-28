@@ -186,6 +186,16 @@ d'administration. Le serveur s'y branche par `config/waterline-common.toml` ; sa
 liaison est éteinte et rien ne change en jeu. `/lier`, ouverte à tous, donne le code qui relie son
 compte Minecraft au site ou à Discord.
 
+### Les droits de l'équipe
+
+Avec [LuckPerms 5.4.102](https://modrinth.com/plugin/luckperms) sur le serveur, les rôles Discord Admin et Modérateur
+donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, rien ne change.
+
+- Waterline crée deux groupes, `admin` et `moderateur`, et y tient l'équipe : un joueur ajouté à la main en
+  sort. Leurs commandes se règlent ensuite dans LuckPerms.
+- **Modérateur** : `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
+  `clear`, `effect`, `time`, `weather`, `save-all`. Jamais `op`, `stop` ni `execute`.
+
 ### Commandes
 
 Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
