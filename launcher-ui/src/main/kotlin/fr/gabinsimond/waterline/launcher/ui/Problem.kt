@@ -3,6 +3,7 @@ package fr.gabinsimond.waterline.launcher.ui
 import fr.gabinsimond.waterline.launcher.install.DiskFull
 import fr.gabinsimond.waterline.launcher.install.PackRefused
 import fr.gabinsimond.waterline.launcher.net.DownloadException
+import fr.gabinsimond.waterline.launcher.official.OfficialLauncherAlreadyOpen
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncherMissing
 import fr.gabinsimond.waterline.launcher.official.OfficialProfilesUnreadable
 import java.nio.file.FileSystemException
@@ -26,6 +27,8 @@ data class Problem(
                     "Disque plein" to "Libère ${error.missingBytes / 1_000_000 + 1} Mo."
                 is OfficialLauncherMissing ->
                     "Minecraft introuvable" to "Installe le lanceur Minecraft et ouvre-le une fois."
+                is OfficialLauncherAlreadyOpen ->
+                    "Minecraft est déjà ouvert" to "Quitte son lanceur, puis réessaie."
                 is OfficialProfilesUnreadable ->
                     "Profils illisibles" to "Ouvre le lanceur Minecraft, puis ferme-le."
                 is FileSystemException ->

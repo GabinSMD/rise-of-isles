@@ -95,6 +95,9 @@ class LauncherModel(
         else -> play()
     }
 
+    /** Vrai tant que Minecraft descend de nous : finir alors lui couperait le micro. */
+    fun isPlaying(): Boolean = official.isPlaying()
+
     private fun play() = work {
         // Le launcher a pu rester ouvert pendant qu'un pack sortait. Si le serveur ne répond
         // plus, celui qu'on connaît déjà suffit pour partir.
@@ -106,6 +109,7 @@ class LauncherModel(
 
         step = Step.LAUNCH
         if (!io { official.isPresent() }) throw OfficialLauncherMissing()
+        io { official.refuseIfOpenElsewhere() }
 
         step = Step.MODS
         game = Game.Working("Mods", 0, 1)

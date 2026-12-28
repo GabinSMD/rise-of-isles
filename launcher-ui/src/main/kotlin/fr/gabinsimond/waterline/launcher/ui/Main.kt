@@ -2,8 +2,11 @@ package fr.gabinsimond.waterline.launcher.ui
 
 import androidx.compose.foundation.window.WindowDraggableArea
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -22,12 +25,16 @@ import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.desktop.AppForegroundEvent
+import java.awt.desktop.AppForegroundListener
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Base64
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Le pack choisi à la construction (`-PpackUrl=…`). `-Dwaterline.manifeste=…` en désigne un autre ;
@@ -39,6 +46,7 @@ private fun packUrl(): String =
         ?: error("aucune adresse de pack : construire avec -PpackUrl=… ou lancer avec -Dwaterline.manifeste=…")
 
 private const val LOOK_EVERY_MILLIS = 30_000L
+private const val FOLLOW_EVERY_MILLIS = 2_000L
 
 fun main() = run { scope ->
     val downloader = Downloader()
@@ -57,10 +65,32 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     val scope = rememberCoroutineScope()
     val launcher = remember { model(scope) }
     val clipboard = LocalClipboardManager.current
+    var closing by remember { mutableStateOf(false) }
+    // JavaFX garde un fil en vie : fermer la fenêtre ne suffirait pas à finir le programme.
+    // Pendant une partie sur Mac, elle se range seulement et finit avec le jeu.
+    val close = {
+        if (!launcher.isPlaying()) exitProcess(0)
+        closing = true
+        window.isMinimized = true
+    }
 
     LaunchedEffect(Unit) {
         window.minimumSize = Dimension(960, 540)
         launcher.check()
+    }
+    LaunchedEffect(Unit) {
+        onForeground {
+            // Le jeu se ferme, macOS nous ramène devant : ce n'est pas le joueur qui revient.
+            if (closing && !launcher.isPlaying()) exitProcess(0)
+            window.isMinimized = false
+            closing = false
+        }
+        onQuit(close)
+        while (true) {
+            val playing = withContext(Dispatchers.IO) { launcher.isPlaying() }
+            if (closing && !playing) exitProcess(0)
+            delay(FOLLOW_EVERY_MILLIS)
+        }
     }
     LaunchedEffect(launcher.pack?.pack?.version) {
         while (launcher.pack != null) {
@@ -74,13 +104,34 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
         onPlay = { launcher.act() },
         onCopy = { clipboard.setText(AnnotatedString(it.details)) },
         onMinimize = { window.isMinimized = true },
-        // JavaFX garde un fil en vie : fermer la fenêtre ne suffirait pas à finir le programme.
-        onClose = { exitProcess(0) },
+        onClose = close,
         identity = launcher.identity,
         onSignIn = { launcher.signIn() },
         onSignOut = { launcher.signOut() },
         onLink = { launcher.openSite() },
         titleBar = { bar -> WindowDraggableArea { bar() } })
+}
+
+/** Sur Mac, rouvrir l'application ne fait que la ramener devant : la fenêtre rangée doit suivre. */
+private fun onForeground(action: () -> Unit) {
+    if (!Desktop.isDesktopSupported()) return
+    val desktop = Desktop.getDesktop()
+    if (!desktop.isSupported(Desktop.Action.APP_EVENT_FOREGROUND)) return
+    desktop.addAppEventListener(object : AppForegroundListener {
+        override fun appRaisedToForeground(event: AppForegroundEvent) = action()
+        override fun appMovedToBackground(event: AppForegroundEvent) = Unit
+    })
+}
+
+/** Cmd+Q et « Quitter » du Dock passent par le même chemin que la croix. */
+private fun onQuit(close: () -> Unit) {
+    if (!Desktop.isDesktopSupported()) return
+    val desktop = Desktop.getDesktop()
+    if (!desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) return
+    desktop.setQuitHandler { _, response ->
+        close()
+        response.cancelQuit()
+    }
 }
 
 fun createModel(
