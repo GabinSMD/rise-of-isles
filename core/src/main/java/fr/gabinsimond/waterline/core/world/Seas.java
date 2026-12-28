@@ -159,7 +159,7 @@ final class Seas {
         int z = (int) Math.round((cz + drift * (2 * random.nextDouble() - 1)) * CELL);
         double size = random.nextDouble();
         // Les deux premières prennent plus que leur part : tout le monde y passe, et y bâtira.
-        int radius = isHome(cx, cz) ? 560 : size < 0.4 ? 170 + random.nextInt(70)
+        int radius = isHome(cx, cz) ? 560 : size < 0.4 ? 200 + random.nextInt(50)
             : size < 0.75 ? 240 + random.nextInt(90)
             : size < 0.94 ? 330 + random.nextInt(90)
             : 420 + random.nextInt(100);
@@ -188,7 +188,7 @@ final class Seas {
         }
         // On déroule la liste d'une case à l'autre au lieu de tirer au sort : deux voisines diffèrent
         // toujours, et quelques traversées suffisent pour tout voir.
-        Face face = choices.get(Math.floorMod(5 * cx + 8 * cz, choices.size()));
+        Face face = choices.get(Math.floorMod(2 * cx + rowStep(choices.size()) * cz, choices.size()));
         Flora flora = face.flora;
         IsleKind kind = face.kind;
         int salt = random.nextInt() >>> 8;
@@ -200,6 +200,31 @@ final class Seas {
             cove = world.harbour(isle);
         }
         return isle.with(cove);
+    }
+
+    /**
+     * De combien on avance dans une liste en changeant de rangée, quand on avance de deux en changeant de
+     * colonne : deux rangées suffisent alors pour tout voir. On garde le pas qui éloigne le plus deux
+     * îles pareilles.
+     */
+    private static int rowStep(int faces) {
+        int best = 1;
+        int farthest = 0;
+        for (int step = 1; step < faces; step += 2) {
+            int nearest = Integer.MAX_VALUE;
+            for (int dz = 0; dz <= 5; dz++) {
+                for (int dx = -5; dx <= 5; dx++) {
+                    if ((dx != 0 || dz != 0) && Math.floorMod(2 * dx + step * dz, faces) == 0) {
+                        nearest = Math.min(nearest, dx * dx + dz * dz);
+                    }
+                }
+            }
+            if (nearest > farthest) {
+                farthest = nearest;
+                best = step;
+            }
+        }
+        return best;
     }
 
     private Isle make(int cx, int cz, IsleKind kind, Flora flora, int salt, Wish wish, int radius) {

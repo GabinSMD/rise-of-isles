@@ -65,6 +65,15 @@ def masts():
         r"archipel : (.+) est à prendre : mât en (-?\d+, -?\d+, -?\d+)", log)}
 
 
+def raised(name):
+    """Attend le mât d'une île : il vient quand son terrain est chargé, plus tard sur une machine chargée."""
+    start = time.time()
+    while name not in masts() and time.time() - start < 60:
+        time.sleep(1)
+    print(f"MESURE mât de {name} : {time.time() - start:.0f} s après la pose")
+    return name in masts()
+
+
 def free(rcon, mast):
     return passed(rcon, f"block {mast} waterline:flag_mast[flag=none]")
 
@@ -150,7 +159,7 @@ def visit(rcon, isles, homes):
         time.sleep(int(os.environ.get("POSE", "12")))
         essai.picture(f"monde-{isle['id']}")
         check(f"{isle['nom']} : son mât se dresse quand on arrive",
-              isle["nom"] in masts() and free(rcon, masts()[isle["nom"]]))
+              raised(isle["nom"]) and free(rcon, masts()[isle["nom"]]))
 
 
 def main():
