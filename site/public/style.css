@@ -49,6 +49,17 @@ section::before,footer::before{content:"";position:absolute;z-index:2;left:0;rig
 .tete nav{display:flex;gap:.3rem}
 .tete nav a{text-decoration:none;font-weight:700;font-size:1.125rem;padding:.45rem .8rem}
 .tete nav a:hover,.tete nav a[aria-current]{background:#1d3f2e;color:#fbeec2}
+.entrer{font-weight:750;font-size:1.125rem;white-space:nowrap;text-decoration:none;padding:.45rem .9rem;color:#fff3d6;background:#1d3f2e;box-shadow:0 0 0 var(--u) var(--bord)}
+.entrer:hover{background:#2a5a41}
+.souci{max-width:none;padding:.8rem var(--marge);font-weight:700;color:#fff3d6;background:#7c2413}
+[hidden]{display:none!important}
+
+/* Le compte : la feuille du capitaine, ou le code à donner */
+#compte .bouton{margin-top:1.3rem}
+#compte .feuille p{margin-top:.6rem}
+#compte label{display:block;margin-top:1rem;font-weight:700}
+#compte input{width:100%;margin-top:.35rem;font:700 1.5rem/1.3 Texte,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--encre);background:#fbf4e0;border:var(--u) solid var(--bord);border-radius:0;padding:.5rem .7rem}
+#compte .refus{font-weight:700;color:var(--rouge)}
 
 .ouverture{position:relative;height:calc(100svh - 4rem);min-height:600px;max-height:1050px;overflow:hidden;background:#5f7f92}
 .ouverture picture,.ouverture img,.ouverture video{position:absolute;inset:0;width:100%;height:100%}
@@ -133,7 +144,7 @@ footer .marque{color:var(--or);font-size:2.4rem}
 @media(max-width:900px){
   :root{--u:2px}
   .or{--case:2}h1.or{--case:4}
-  .tete{justify-content:center}.tete nav{display:none}
+  .tete{justify-content:space-between;gap:1rem}.tete nav{display:none}
   .essai,.carte,.preuve,.deux,.cases.trois,footer .cadre{grid-template-columns:minmax(0,1fr)}
   .drapeaux{grid-template-columns:repeat(2,minmax(0,1fr))}
   .drapeaux{row-gap:2rem}

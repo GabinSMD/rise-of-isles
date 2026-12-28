@@ -14,7 +14,7 @@ raconte ce qui se passe ; elle le garde et le redit au site, au launcher, à Dis
              rapport toutes les 10 s                lecture publique
   Jeu  ───────────────────────────►  Capitainerie  ◄──────────────── Site, launcher
        ◄───────────────────────────       │        ◄───────────────► Discord (signé)
-             ordres du panel              └────────◄──────────────── Panel (clé de Gabin)
+             ordres du panel              └────────◄──────────────── Panel (rôles Discord)
 ```
 
 ## Les règles qui comptent
@@ -43,10 +43,11 @@ Le site reste un Worker à part : mettre l'un en ligne ne met pas l'autre en lig
 |---|---|---|
 | `CLE_JEU` | le serveur Minecraft | envoyer les rapports, créer un code de liaison |
 | `DISCORD_JETON` | la capitainerie | parler au nom du bot Discord |
-| `CLE_PANEL` | Gabin | ouvrir le panel |
+| `CLE_PANEL` | Gabin | ouvrir le panel si Discord est en panne : la clé de secours |
 
 Trois secrets du Worker, jamais dans le dépôt. Envoyées en `Authorization: Bearer …`. Le panel
-échange la sienne contre un cookie de 12 heures. Côté jeu, la clé est dans
+échange la sienne contre un cookie de 12 heures.
+La connexion avec Discord n'ajoute aucun secret (PKCE). Côté jeu, la clé est dans
 `config/waterline-common.toml` (`capitainerie.adresse`, `capitainerie.cle`), un fichier que Forge
 n'envoie pas aux joueurs. Sans adresse ni clé, la liaison est éteinte.
 
@@ -141,17 +142,54 @@ Une annonce s'affiche aussi sur le site et dans le launcher, jusqu'à ce qu'on l
 maintenance prévient les outils que le serveur est fermé ; elle n'expulse personne. Chaque action du
 panel est notée dans un registre.
 
-## Relier un compte
+## Un seul compte : Discord
 
-1. En jeu, le joueur tape `/lier`. Le jeu demande un code (`POST /v1/jeu/lien`, `uuid` et `nom`) et
-   l'affiche : 8 lettres, valables 10 minutes, une seule fois.
-2. Il donne ce code au site, au launcher ou au bot.
-   - Site et launcher : `POST /v1/lien` `{ "code" }` rend `{ "jeton", "capitaine" }`. Le jeton vaut
-     90 jours, dans `Authorization: Bearer …` sur `GET /v1/moi`. `DELETE /v1/moi` le jette.
-   - Discord : `/lier` suivi du code, ou le bouton du salon `#embarquer`. Les rôles suivent.
+« Se connecter avec Discord » ouvre le site, le launcher et le panel. Même parcours qu'Arctic (MIT) : code
+d'autorisation et PKCE. Seul le droit `identify` est demandé, et le jeton d'accès de Discord n'est pas gardé.
 
-Aucun mot de passe et aucun compte à créer : le compte Minecraft suffit. Le launcher, qui connaît
-déjà l'UUID du joueur, peut lire sa fiche publique sans liaison.
+1. L'outil envoie le navigateur sur `GET /entrer?pour=panel`, `site` ou `launcher`.
+2. Discord le ramène sur `GET /retour`, qui ouvre la session et rend la main à l'outil.
+
+| Outil | Session | Durée |
+|---|---|---|
+| Panel | cookie `__Host-panel`, `SameSite=Strict` | 12 h |
+| Site | cookie `__Host-compte`, lu par `/v1/moi` seulement pour l'adresse `SITE` | 90 jours |
+| Launcher | `Authorization: Bearer …` | 90 jours |
+
+Le launcher écoute sur `127.0.0.1` (RFC 8252) et part avec `port` et `defi`, l'empreinte SHA-256 en
+base64url d'un secret à lui. Il reçoit `?billet=…`, valable une minute, et l'échange une fois :
+`POST /v1/billet` `{ "billet", "secret" }` rend `{ "jeton" }`. Un échec revient en `souci=` :
+`annule`, `perdu`, `panne`, `absent`, `role`, `double`.
+
+| Adresse | Rend |
+|---|---|
+| `GET /v1/moi` | `{ "nom", "capitaine" }` ; `capitaine` est null sans Minecraft relié |
+| `POST /v1/moi` `{ "code" }` | relie le Minecraft de ce code, puis comme `GET` |
+| `DELETE /v1/moi` | ferme la session |
+
+**Relier Minecraft.** Le compte Discord suffit partout, sauf pour entrer sur le serveur : il faut alors un
+compte Minecraft vérifié par Microsoft. En jeu, `/lier` donne un code de 8 lettres, valable 10 minutes et une
+seule fois (`POST /v1/jeu/lien`). Le joueur le donne au site, au launcher ou au bot.
+
+## L'équipe
+
+Les rôles Discord **Admin** et **Modérateur** font foi. Le propriétaire du Discord est toujours admin.
+
+| Rang | Au panel |
+|---|---|
+| Modérateur | annoncer, expulser, bannir, gracier, inviter, désinviter |
+| Admin | tout, dont la maintenance, la sauvegarde et le branchement de Discord |
+
+- **Un rôle retiré ne vaut plus rien après une minute**, au panel comme dans la réponse au jeu.
+- **Double authentification obligatoire**, lue à chaque connexion. L'éteindre ensuite ne se voit qu'à la
+  connexion suivante, au plus tard 12 heures après pour le panel.
+- **Un nouveau membre de l'équipe se connecte une fois** : c'est là que son rang est lu.
+- **Le bot ne donne jamais ces rôles.** Qui peut gérer les rôles sur Discord peut donc nommer l'équipe :
+  réserver ce droit aux admins.
+- **Discord en panne** : l'équipe attend, la clé de secours ouvre. Le registre dit qui a donné chaque ordre.
+
+La réponse au rapport du jeu porte `"equipe": [ { "uuid", "rang" } ]` : les membres reliés et protégés, `rang`
+valant `admin` ou `moderateur`. Champ absent : Discord n'est pas branché, le jeu ne change rien.
 
 ## Discord
 
@@ -168,7 +206,8 @@ attendent et partent au retour.
 | Commandes | `/lier`, `/delier`, `/serveur`, `/capitaine`, `/equipage`, `/iles` |
 | Rôles | **Marin** : compte relié. **Capitaine** : chef d'équipage. **Roi des mers** : chef de l'équipage couronné en dernier |
 
-- **Aucun rôle ne donne de droit.** Un rôle du même nom qui en donnerait n'est jamais distribué.
+- **Aucun rôle que le bot distribue ne donne de droit.** Un rôle du même nom qui en donnerait n'est jamais
+  distribué. Les rôles de l'équipe sont à part, voir plus haut.
 - **Personne n'est notifié.** Un nom d'équipage ne peut ni mentionner, ni mettre un lien.
 - **« J'en suis » est ouvert à tous**, relié ou non ; relié, on compte pour son équipage. L'inscription
   n'engage à rien et le jeu ne la lit pas encore.
@@ -183,4 +222,3 @@ attendent et partent au retour.
 | « Voir la carte » et « Choisir son poste » depuis Discord | Le site n'est pas en ligne, le jeu n'a pas de postes |
 | Un salon par équipage | À voir quand il y aura des équipages |
 | Le pavillon sur Discord | Il n'existe pas en jeu |
-| Plusieurs modérateurs | Une seule clé suffit tant que Gabin est seul |

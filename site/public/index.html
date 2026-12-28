@@ -27,7 +27,9 @@
   <nav aria-label="Sections">
     <a href="#jeu">Le jeu</a><a href="#naufrage">Le naufrage</a><a href="#pavillons">Les pavillons</a><a href="#couronne">La couronne</a><a href="#avancee">L’avancée</a>
   </nav>
+  <a class="entrer" id="entrer" href="https://capitainerie.gabin-simond.fr/entrer?pour=site">Se connecter</a>
 </header>
+<p class="souci" id="souci" role="status" hidden></p>
 
 <main id="haut">
   <section class="ouverture">
@@ -43,6 +45,32 @@
     </div>
     <div class="mouettes" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="credit"><p>Images de présentation, pas des captures du jeu.</p><button type="button" id="pause" aria-pressed="false" hidden>Pause</button></div>
+  </section>
+
+  <section class="tissu" id="compte" hidden>
+    <div class="cadre deux">
+      <div>
+        <h2 class="or">Ton compte</h2>
+        <p class="chapeau" id="nom"></p>
+        <p class="note">On garde ton pseudo et ton identifiant Discord, et le lien avec ton Minecraft.</p>
+        <p><button type="button" class="bouton second" id="sortir">Se déconnecter</button></p>
+      </div>
+      <div class="feuille">
+        <div id="capitaine" hidden>
+          <h3 id="pseudo"></h3>
+          <p id="rang"></p>
+          <p id="contrats"></p>
+        </div>
+        <form id="lier" hidden>
+          <h3>Relie ton Minecraft</h3>
+          <p>En jeu, tape <b>/lier</b>, puis donne ton code ici.</p>
+          <label for="code">Ton code</label>
+          <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="8" maxlength="20" required>
+          <p class="refus" id="refus" role="alert" hidden></p>
+          <button class="bouton">Relier</button>
+        </form>
+      </div>
+    </div>
   </section>
 
   <section class="tissu" id="jeu">
@@ -189,11 +217,12 @@
       <p>Serveur non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux.</p>
       <p lang="en">NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
       <p>Écrire à Gabin Simond&nbsp;: <a href="https://gabin-simond.fr">gabin-simond.fr</a></p>
-      <p>Hébergé par Cloudflare, sans cookie ni mesure d’audience. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
+      <p>Hébergé par Cloudflare, sans mesure d’audience. Un seul cookie, si tu te connectes. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
     </div>
   </div>
 </footer>
 <script src="navire.js"></script>
 <script src="page.js"></script>
+<script src="compte.js"></script>
 </body>
 </html>

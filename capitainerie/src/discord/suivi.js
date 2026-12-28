@@ -1,6 +1,7 @@
 /** Ce que le bot fait de lui-même, après chaque rapport du jeu : la gazette et les rôles. */
 import { discord } from './api.js';
 import { nouvelle } from './cartes.js';
+import { veiller } from './equipe.js';
 
 /** Trop fréquent pour déranger un salon. Le site et le launcher le montrent. */
 const TUS = ['contrat-honore'];
@@ -89,4 +90,5 @@ export async function suivre(env, maintenant) {
   if (!reglage?.serveur || !curseur) return;
   await gazette(env, reglage, curseur, maintenant);
   await roles(env, reglage);
+  await veiller(env, maintenant);
 }
