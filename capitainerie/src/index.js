@@ -1,5 +1,6 @@
 /** La capitainerie. Le contrat d'échange est dans docs/superpowers/specs/2026-12-27-capitainerie.md. */
-import { moi, oublier, relier } from './comptes.js';
+import { moi } from './comptes.js';
+import { echangerBillet, entrer, revenir } from './connexion.js';
 import { interaction } from './discord/index.js';
 import { suivre } from './discord/suivi.js';
 import { codeDeLien, rapport } from './jeu.js';
@@ -10,6 +11,9 @@ import { lecture } from './public.js';
 const OUVERT = { 'access-control-allow-origin': '*' };
 const PREALABLE = { ...OUVERT, 'access-control-allow-methods': 'GET, POST, DELETE',
   'access-control-allow-headers': 'authorization, content-type', 'access-control-max-age': '86400' };
+
+/** Le compte voyage par cookie : ces réponses-là ne s'ouvrent qu'au site, et à lui seul. */
+const duSite = env => ({ 'access-control-allow-origin': env.SITE, 'access-control-allow-credentials': 'true' });
 
 async function v1(requete, env, ctx, chemin, maintenant) {
   const adresse = `${requete.method} ${chemin.join('/')}`;
@@ -24,9 +28,12 @@ async function v1(requete, env, ctx, chemin, maintenant) {
     case 'POST jeu/lien':
       await exiger(requete, env.CLE_JEU);
       return json(await codeDeLien(base, await corps(requete), maintenant));
-    case 'POST lien': return json(await relier(base, await corps(requete), maintenant), 200, OUVERT);
-    case 'GET moi': return json(await moi(base, requete, maintenant), 200, OUVERT);
-    case 'DELETE moi': return json(await oublier(base, requete), 200, OUVERT);
+    case 'POST billet': return json(await echangerBillet(base, await corps(requete), maintenant));
+    case 'GET moi': case 'POST moi': case 'DELETE moi': {
+      const [lu, entetes] = await moi(requete, env, maintenant);
+      if (requete.method === 'POST') ctx.waitUntil(suivre(env, maintenant)); // relié : son rang arrive sur Discord
+      return json(lu, 200, { ...duSite(env), ...entetes });
+    }
   }
   if (requete.method !== 'GET') throw new Refus(404, 'Adresse inconnue.');
 
@@ -48,11 +55,13 @@ async function v1(requete, env, ctx, chemin, maintenant) {
 export default {
   async fetch(requete, env, ctx) {
     const [racine, ...chemin] = new URL(requete.url).pathname.split('/').slice(1);
-    const publique = racine === 'v1';
+    const publique = racine === 'v1', ouverture = chemin[0] === 'moi' ? duSite(env) : OUVERT;
     try {
-      if (publique && requete.method === 'OPTIONS') return new Response(null, { status: 204, headers: PREALABLE });
+      if (publique && requete.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...PREALABLE, ...ouverture } });
       if (publique) return await v1(requete, env, ctx, chemin, Date.now());
       if (racine === 'panel') return await panel(requete, env, ctx, chemin, Date.now());
+      if (requete.method === 'GET' && !chemin.length && racine === 'entrer') return await entrer(requete, env);
+      if (requete.method === 'GET' && !chemin.length && racine === 'retour') return await revenir(requete, env, Date.now());
       if (racine === 'discord' && !chemin.length && requete.method === 'POST') {
         return await interaction(requete, env, ctx, Date.now());
       }
@@ -60,7 +69,7 @@ export default {
     } catch (e) {
       if (!(e instanceof Refus)) console.error(e);
       return json({ erreur: e instanceof Refus ? e.message : 'La capitainerie a un souci. Réessaie dans un instant.' },
-        e instanceof Refus ? e.code : 500, publique ? OUVERT : {});
+        e instanceof Refus ? e.code : 500, publique ? ouverture : {});
     }
   },
 };

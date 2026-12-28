@@ -1,7 +1,7 @@
 /** Branche le bot sur le serveur Discord de Gabin. On peut recommencer : rien n'est créé deux fois. */
 import { Refus, ecrire } from '../outils.js';
 import { discord } from './api.js';
-import { OR, VERT, accueil } from './cartes.js';
+import { OR, ROUGE, VERT, accueil } from './cartes.js';
 import { reglages } from './suivi.js';
 
 const nom = { type: 3, name: 'nom', description: 'Pseudo Minecraft. Sans rien : toi', max_length: 16 };
@@ -20,6 +20,11 @@ const ROLES = {
   marin: { name: 'Marin', color: VERT },
   capitaine: { name: 'Capitaine', color: OR, hoist: true },
   roi: { name: 'Roi des mers', color: 0xf2d488, hoist: true },
+};
+/** Ceux de l'équipe : le bot les crée et les lit, il ne les donne jamais. */
+const EQUIPE = {
+  admin: { name: 'Admin', color: ROUGE, hoist: true },
+  moderateur: { name: 'Modérateur', color: 0x4f8fd0, hoist: true },
 };
 const SALONS = {
   embarquer: { name: 'embarquer', topic: 'Relier son compte Minecraft' },
@@ -66,6 +71,12 @@ export async function installer(env, origine, maintenant) {
       ?? la.find(r => r.name === modele.name && r.permissions === '0' && !r.managed);
     reglage.roles[cle] = (deja ?? await discord(env, 'POST', `${guilde}/roles`, { ...modele, permissions: '0' })).id;
   }
+  reglage.proprietaire = (await discord(env, 'GET', guilde)).owner_id;
+  reglage.equipe = {};
+  for (const [cle, modele] of Object.entries(EQUIPE)) {
+    const deja = la.find(r => memes && r.id === ancien.equipe?.[cle]) ?? la.find(r => r.name === modele.name && !r.managed);
+    reglage.equipe[cle] = (deja ?? await discord(env, 'POST', `${guilde}/roles`, { ...modele, permissions: '0' })).id;
+  }
   let categorie = salons.find(s => s.type === 4 && s.name === 'Rise of Isles')?.id;
   for (const [cle, modele] of Object.entries(SALONS)) {
     const deja = salons.find(s => memes && s.id === ancien.salons?.[cle])
@@ -88,5 +99,8 @@ export async function installer(env, origine, maintenant) {
     // Rôles peut-être recréés : on les redonne à tous.
     base.prepare('UPDATE discord SET roles = NULL, a_revoir = ?').bind(maintenant),
   ]);
-  return { branche: chez.name };
+  // Discord ne laisse pas un bot déclarer l'adresse de retour : c'est à faire une fois à la main.
+  const adresse = `${origine}/retour`;
+  return { branche: chez.name, ...(!app.redirect_uris?.includes(adresse) && { retour: adresse,
+    portail: `https://discord.com/developers/applications/${app.id}/oauth2` }) };
 }

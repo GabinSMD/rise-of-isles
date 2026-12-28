@@ -51,6 +51,18 @@ export function texte(v, max) {
 export const hexa = octets => [...new Uint8Array(octets)].map(o => o.toString(16).padStart(2, '0')).join('');
 export const empreinte = async v => hexa(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
 
+/** Le défi PKCE d'un secret : son empreinte en base64url. */
+export async function defier(secret) {
+  const o = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(secret)));
+  return btoa(String.fromCharCode(...o)).replaceAll('+', '-').replaceAll('/', '_').replace('=', '');
+}
+export const estDefi = v => typeof v === 'string' && /^[\w-]{43}$/.test(v);
+
+export const lireCookie = (requete, nom) => (requete.headers.get('cookie') ?? '').split('; ')
+  .find(c => c.startsWith(`${nom}=`))?.slice(nom.length + 1) || null;
+export const poserCookie = (nom, valeur, duree, site) =>
+  `${nom}=${valeur}; Path=/; HttpOnly; Secure; SameSite=${site}; Max-Age=${duree / 1000}`;
+
 /** Compare deux textes sans dire, par le temps passé, où ils diffèrent. */
 export async function pareil(a, b) {
   const [x, y] = await Promise.all([empreinte(a), empreinte(b)]);

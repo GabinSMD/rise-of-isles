@@ -10,17 +10,24 @@
 
 <header class="tete">
   <span class="marque">Rise of Isles</span>
-  <button id="sortir" class="discret" type="button" hidden>Sortir</button>
+  <div id="moi" class="moi" hidden><span id="qui"></span><button id="sortir" class="discret" type="button">Sortir</button></div>
 </header>
 <p id="alerte" role="status" hidden></p>
 
 <main id="porte" class="cadre" hidden>
-  <form id="entrer" class="feuille">
+  <div id="entrer" class="feuille">
     <h1>Capitainerie</h1>
-    <label for="cle">Ta clé</label>
-    <input id="cle" type="password" autocomplete="current-password" required>
-    <button class="bouton">Entrer</button>
-  </form>
+    <p>Réservée à l'équipe de Rise of Isles.</p>
+    <a class="bouton" href="/entrer?pour=panel">Se connecter avec Discord</a>
+    <details id="secours">
+      <summary>Clé de secours</summary>
+      <form id="cle-secours">
+        <label for="cle">Ta clé</label>
+        <input id="cle" type="password" autocomplete="current-password" required>
+        <button class="bouton second">Entrer</button>
+      </form>
+    </details>
+  </div>
 </main>
 
 <main id="pont" class="cadre" hidden>
@@ -28,7 +35,7 @@
     <h1 id="t-serveur" class="or">Le serveur</h1>
     <p id="etat" class="etat"></p>
     <dl id="chiffres" class="chiffres"></dl>
-    <div class="actions">
+    <div class="actions admin">
       <button id="maintenance" class="bouton second" type="button"></button>
       <button id="sauvegarder" class="bouton second" type="button">Sauvegarder le monde</button>
     </div>
@@ -73,9 +80,10 @@
     <ul id="fiches" class="lignes"></ul>
   </section>
 
-  <section aria-labelledby="t-discord">
+  <section class="admin" aria-labelledby="t-discord">
     <h2 id="t-discord" class="or">Discord</h2>
     <p id="discord"></p>
+    <p id="a-declarer" hidden>Connexion : ajoute <code id="retour"></code> dans <a id="portail" target="_blank" rel="noopener">les Redirects de La Gazette</a>, puis appuie encore.</p>
     <div class="actions">
       <a id="inviter" class="bouton" target="_blank" rel="noopener" hidden>Inviter le bot</a>
       <button id="brancher" class="bouton second" type="button">Brancher</button>
@@ -98,7 +106,7 @@
   </section>
 
   <section aria-labelledby="t-ordres">
-    <h2 id="t-ordres" class="or">Tes ordres</h2>
+    <h2 id="t-ordres" class="or">Registre</h2>
     <ol id="ordres" class="lignes longue"></ol>
   </section>
 </main>

@@ -73,14 +73,19 @@ export async function rapport(base, r, maintenant) {
     lot.push(
       base.prepare('DELETE FROM mesures WHERE minute < ?').bind(minute - 30 * 1440),
       base.prepare('DELETE FROM liens WHERE limite < ?').bind(maintenant),
-      base.prepare('DELETE FROM jetons WHERE limite < ?').bind(maintenant));
+      base.prepare('DELETE FROM sessions WHERE limite < ?').bind(maintenant));
   }
   lot.push(base.prepare(
     "SELECT id, genre, details FROM ordres WHERE etat = 'attente' AND limite > ? ORDER BY id LIMIT 20")
     .bind(maintenant));
 
-  const ordres = (await base.batch(lot)).at(-1).results;
-  return { ordres: ordres.map(o => ({ ...JSON.parse(o.details), id: o.id, genre: o.genre })), complet: neuf };
+  // L'équipe telle que Discord la voit, pour les droits en jeu. Sans double authentification, aucun droit.
+  lot.push(base.prepare("SELECT 1 FROM etat WHERE cle = 'discord' AND valeur ->> 'equipe' IS NOT NULL"),
+    base.prepare(`SELECT d.uuid, c.rang FROM comptes c JOIN discord d ON d.compte = c.compte
+      WHERE c.rang IS NOT NULL AND c.protege = 1 AND d.uuid IS NOT NULL`));
+
+  const [{ results: ordres }, { results: suivie }, { results: equipe }] = (await base.batch(lot)).slice(-3);
+  return { ...(suivie.length && { equipe }), ordres: ordres.map(o => ({ ...JSON.parse(o.details), id: o.id, genre: o.genre })), complet: neuf };
 }
 
 // Ni 0 ni O, ni 1 ni I ni L : le code se recopie à la main.

@@ -1,5 +1,6 @@
+import { COOKIES, fermer, session } from './connexion.js';
 import { capitaine } from './public.js';
-import { JOUR, Refus, empreinte, hexa, porteur } from './outils.js';
+import { Refus, corps, lireCookie, porteur, poserCookie } from './outils.js';
 
 /** Échange un code contre son joueur. Le code sert une fois : la suppression le rend. */
 async function consommer(base, code, maintenant) {
@@ -8,28 +9,6 @@ async function consommer(base, code, maintenant) {
     .bind(propre, maintenant).first();
   if (!ligne) throw new Refus(404, 'Code inconnu ou périmé. Retape /lier en jeu.');
   return ligne.uuid;
-}
-
-export async function relier(base, { code }, maintenant) {
-  const uuid = await consommer(base, code, maintenant);
-  const jeton = hexa(crypto.getRandomValues(new Uint8Array(32)));
-  await base.prepare('INSERT INTO jetons VALUES (?, ?, ?)')
-    .bind(await empreinte(jeton), uuid, maintenant + 90 * JOUR).run();
-  return { jeton, capitaine: await capitaine(base, uuid) };
-}
-
-export async function moi(base, requete, maintenant) {
-  const jeton = porteur(requete);
-  const ligne = jeton && await base.prepare('SELECT uuid FROM jetons WHERE empreinte = ? AND limite > ?')
-    .bind(await empreinte(jeton), maintenant).first();
-  if (!ligne) throw new Refus(401, 'Compte à relier : tape /lier en jeu.');
-  return capitaine(base, ligne.uuid);
-}
-
-export async function oublier(base, requete) {
-  const jeton = porteur(requete);
-  if (jeton) await base.prepare('DELETE FROM jetons WHERE empreinte = ?').bind(await empreinte(jeton)).run();
-  return { fait: true };
 }
 
 const COMPTE = /^\d{15,20}$/;
@@ -54,4 +33,27 @@ export async function parDiscord(base, compte) {
   const ligne = await base.prepare('SELECT uuid FROM discord WHERE compte = ? AND uuid IS NOT NULL').bind(compte).first();
   if (!ligne) throw new Refus(404, "Ce compte Discord n'est pas relié.");
   return capitaine(base, ligne.uuid);
+}
+
+const relie = (base, compte) => parDiscord(base, compte).catch(e => {
+  if (e instanceof Refus && e.code === 404) return null;
+  throw e;
+});
+
+/** Ce que le site et le launcher montrent d'un compte. */
+const fiche = async (base, c) => ({ nom: c.nom, capitaine: await relie(base, c.compte) });
+
+/** GET, POST et DELETE /v1/moi : le compte de qui appelle, par le cookie du site ou le jeton du launcher. */
+export async function moi(requete, env, maintenant) {
+  const base = env.BASE, porte = porteur(requete), jeton = porte ?? lireCookie(requete, COOKIES.site);
+  // Un cookie part tout seul : seul le site peut s'en servir pour changer quelque chose.
+  if (!porte && requete.method !== 'GET' && requete.headers.get('origin') !== env.SITE) throw new Refus(403, 'Origine refusée.');
+  if (requete.method === 'DELETE') {
+    if (jeton) await fermer(base, jeton);
+    return [{ fait: true }, { 'set-cookie': poserCookie(COOKIES.site, '', 0, 'Lax') }];
+  }
+  const compte = await session(base, jeton, porte ? 'launcher' : 'site', maintenant);
+  if (!compte) throw new Refus(401, 'Connecte-toi avec Discord.');
+  if (requete.method === 'POST') await relierDiscord(base, { code: (await corps(requete)).code, discord: compte.compte }, maintenant);
+  return [await fiche(base, compte)];
 }

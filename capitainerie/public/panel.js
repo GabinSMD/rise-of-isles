@@ -28,7 +28,12 @@ async function appel(methode, chemin, corps) {
       ...(corps && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(corps) }) });
   } catch { throw new Error('Pas de réseau. Je réessaie tout seul.'); }
   const lu = await r.json().catch(() => ({ erreur: `Réponse illisible (${r.status}).` }));
-  if (r.status === 401 && chemin !== 'session') { montrer(false); throw new Error(lu.erreur); }
+  if (r.status === 401 && chemin !== 'session') {
+    // Première visite : la porte parle d'elle-même. Dedans, il faut dire pourquoi on se retrouve dehors.
+    const dehors = !$('pont').hidden;
+    montrer(false);
+    throw new Error(dehors ? 'Session finie, ou rôle retiré sur Discord.' : '');
+  }
   if (!r.ok) throw new Error(lu.erreur);
   return lu;
 }
@@ -80,6 +85,9 @@ const bouton = (mot, action, joueur) => h('button', { type: 'button', className:
 
 function dessiner(t) {
   ({ maintenant } = t);
+  const { nom, rang, jeu } = t.moi;
+  $('qui').textContent = !nom ? 'Clé de secours' : `${nom}, ${rang === 'admin' ? 'admin' : 'modérateur'}${jeu ? `, ${jeu} en jeu` : ''}`;
+  document.body.classList.toggle('moderateur', rang !== 'admin');
   const e = $('etat');
   if (t.vuLe === null) { e.className = 'etat'; e.textContent = 'Pas encore branché'; }
   else if (!t.vivant) { e.className = 'etat muet'; e.textContent = `Silencieux, vu ${depuis(t.vuLe)}`; }
@@ -111,7 +119,7 @@ function dessiner(t) {
     'Rien à raconter pour l’instant.');
   lister('ordres', t.ordres, o => h('li', {},
     h('span', {}, GENRES[o.genre]?.(o.details) ?? o.genre,
-      h('small', {}, age(o.quand), o.message ? ` · ${o.message}` : '')),
+      h('small', {}, age(o.quand), ` · ${o.par ?? 'Clé de secours'}`, o.message ? ` · ${o.message}` : '')),
     h('span', { className: `sort ${o.etat}` }, SORTS[o.etat])), 'Aucun ordre donné.');
   vieillir();
 }
@@ -228,9 +236,11 @@ $('retirer-annonce').onclick = () => ordonner({ genre: 'retirer-annonce' }, 'Ann
 $('brancher').onclick = async () => {
   $('brancher').disabled = true;
   try {
-    const { invitation, branche } = await appel('POST', 'discord', {});
+    const { invitation, branche, retour, portail } = await appel('POST', 'discord', {});
     $('inviter').hidden = !invitation;
     if (invitation) $('inviter').href = invitation;
+    $('a-declarer').hidden = !retour;
+    if (retour) { $('retour').textContent = retour; $('portail').href = portail; }
     dire(invitation ? 'Invite le bot, puis appuie encore sur Brancher.' : `Discord branché sur ${branche}.`, true);
     await rafraichir();
   } catch (e) { dire(e.message); }
@@ -266,8 +276,8 @@ async function chercher() {
 
 let tour, mesuresLe = 0;
 function montrer(dedans) {
-  $('porte').hidden = dedans; $('pont').hidden = !dedans; $('sortir').hidden = !dedans;
-  if (!dedans) { clearTimeout(tour); mesuresLe = 0; vus.clear(); $('cle').focus(); }
+  $('porte').hidden = dedans; $('pont').hidden = !dedans; $('moi').hidden = !dedans;
+  if (!dedans) { clearTimeout(tour); mesuresLe = 0; vus.clear(); }
 }
 
 let enPanne = false;
@@ -280,7 +290,7 @@ async function rafraichir() {
     if (Date.now() - mesuresLe > 300_000) { mesuresLe = Date.now(); tracer(await appel('GET', 'mesures')); }
     if (enPanne) { enPanne = false; dire(''); }
   } catch (e) {
-    if (!$('porte').hidden) return;
+    if (!$('porte').hidden) { if (e.message) dire(e.message); return; }
     enPanne = true; dire(e.message);
   }
   clearTimeout(tour);
@@ -290,7 +300,7 @@ document.addEventListener('visibilitychange', () => {
   if (!document.hidden && !$('pont').hidden) rafraichir();
 });
 
-$('entrer').onsubmit = async e => {
+$('cle-secours').onsubmit = async e => {
   e.preventDefault();
   try {
     await appel('POST', 'session', { cle: $('cle').value });
@@ -300,4 +310,14 @@ $('entrer').onsubmit = async e => {
 };
 $('sortir').onclick = async () => { try { await appel('DELETE', 'session'); montrer(false); } catch (e) { dire(e.message); } };
 
-rafraichir();
+const SOUCIS = {
+  role: "Ton compte Discord n'a pas de rôle dans l'équipe.",
+  double: 'Active la double authentification sur Discord, puis reconnecte-toi.',
+  annule: 'Connexion annulée.', perdu: "La connexion n'a pas abouti. Recommence.",
+  panne: 'Discord ne répond pas. Ta clé de secours marche toujours.',
+  absent: "Discord n'est pas encore branché. Entre avec ta clé de secours.",
+};
+const souci = SOUCIS[location.hash.replace('#souci=', '')];
+if (location.hash) history.replaceState(null, '', '/');
+
+rafraichir().then(() => { if (souci && !$('porte').hidden) dire(souci); });

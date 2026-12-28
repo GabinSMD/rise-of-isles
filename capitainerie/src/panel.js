@@ -1,10 +1,13 @@
+import { parDiscord } from './comptes.js';
+import { COOKIES, fermer, session } from './connexion.js';
 import { RefusDiscord } from './discord/api.js';
+import { rangActuel } from './discord/equipe.js';
 import { installer } from './discord/installer.js';
 import { reglages, suivre } from './discord/suivi.js';
 import { etat, journal, SILENCE } from './public.js';
-import { JOUR, Refus, corps, ecrire, estNom, hexa, json, lire, nombre, pareil, texte } from './outils.js';
+import { JOUR, Refus, corps, ecrire, estNom, hexa, json, lire, lireCookie, nombre, pareil, poserCookie, texte } from './outils.js';
 
-const COOKIE = '__Host-panel';
+const COOKIE = COOKIES.panel;
 const DUREE = 12 * 3_600_000;
 const COURT = 600_000, LONG = 7 * JOUR;
 
@@ -16,8 +19,9 @@ const ORDRES = {
   gracier: { delai: LONG, joueur: true },
   inviter: { delai: LONG, joueur: true },
   retirer: { delai: LONG, joueur: true },
-  sauvegarder: { delai: COURT },
+  sauvegarder: { delai: COURT, admin: true },
 };
+const reserver = qui => { if (qui.rang !== 'admin') throw new Refus(403, 'Réservé aux admins.'); };
 
 async function signature(cle, limite) {
   const octets = v => new TextEncoder().encode(v);
@@ -25,16 +29,23 @@ async function signature(cle, limite) {
   return hexa(await crypto.subtle.sign('HMAC', secret, octets(`panel ${limite}`)));
 }
 
-const cookie = (valeur, duree) =>
-  `${COOKIE}=${valeur}; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=${duree / 1000}`;
+const cookie = (valeur, duree) => poserCookie(COOKIE, valeur, duree, 'Strict');
 
-async function entre(requete, cle, maintenant) {
-  const [, limite, signe] = new RegExp(`(?:^|; )${COOKIE}=(\\d+)\\.([0-9a-f]{64})(?:;|$)`)
-    .exec(requete.headers.get('cookie') ?? '') ?? [];
-  return !!cle && !!limite && Number(limite) > maintenant && await pareil(signe, await signature(cle, limite));
+/** Qui est au panel : la clé de secours, ou un membre de l'équipe entré avec Discord. */
+async function identite(requete, env, maintenant) {
+  const jeton = lireCookie(requete, COOKIE), cle = env.CLE_PANEL;
+  const [, limite, signe] = /^(\d+)\.([0-9a-f]{64})$/.exec(jeton ?? '') ?? [];
+  if (limite) {
+    if (!cle || Number(limite) <= maintenant || !(await pareil(signe, await signature(cle, limite)))) return null;
+    return { nom: null, rang: 'admin' };
+  }
+  const s = await session(env.BASE, jeton, 'panel', maintenant);
+  // Le rôle se vérifie à chaque demande, une minute de retard au plus : le retirer suffit à fermer la porte.
+  const rang = s?.protege ? await rangActuel(env, s.compte, maintenant) : null;
+  return rang && { compte: s.compte, nom: s.nom, rang };
 }
 
-async function tout(env, maintenant) {
+async function tout(env, qui, maintenant) {
   const base = env.BASE;
   const [e, serveur, equipages, iles, evenements, ordres, bot] = await Promise.all([
     etat(base, maintenant), lire(base, 'serveur'), lire(base, 'equipages'), lire(base, 'iles'),
@@ -45,6 +56,7 @@ async function tout(env, maintenant) {
   const vivant = !!serveur && maintenant - serveur.quand < SILENCE;
   return {
     ...e, maintenant, vivant,
+    moi: { nom: qui.nom, rang: qui.rang, jeu: qui.compte ? await pseudo(base, qui.compte) : null },
     presents: vivant ? serveur.valeur.joueurs : [],
     tps: vivant ? serveur.valeur.tps : null,
     navires: vivant ? serveur.valeur.navires : null,
@@ -55,24 +67,31 @@ async function tout(env, maintenant) {
   };
 }
 
-/** Note au registre une action que la capitainerie fait elle-même, sans le jeu. */
-const noter = (base, genre, details, maintenant) => base.prepare(
-  "INSERT INTO ordres (genre, details, quand, limite, etat, fini) VALUES (?1, ?2, ?3, ?3, 'fait', ?3)")
-  .bind(genre, JSON.stringify(details), maintenant);
+const pseudo = (base, compte) => parDiscord(base, compte).then(c => c.nom, e => {
+  if (e instanceof Refus) return null;
+  throw e;
+});
 
-async function ordonner(base, demande, maintenant) {
+/** Note au registre une action que la capitainerie fait elle-même, sans le jeu. */
+const noter = (base, qui, genre, details, maintenant) => base.prepare(
+  "INSERT INTO ordres (genre, details, quand, limite, etat, fini, par) VALUES (?1, ?2, ?3, ?3, 'fait', ?3, ?4)")
+  .bind(genre, JSON.stringify(details), maintenant, qui.nom);
+
+async function ordonner(base, qui, demande, maintenant) {
   const { genre } = demande;
   if (genre === 'maintenance') {
+    reserver(qui);
     const actif = demande.actif === true;
-    await base.batch([ecrire(base, 'maintenance', actif, maintenant), noter(base, genre, { actif }, maintenant)]);
+    await base.batch([ecrire(base, 'maintenance', actif, maintenant), noter(base, qui, genre, { actif }, maintenant)]);
     return { fait: true };
   }
   if (genre === 'retirer-annonce') {
-    await base.batch([ecrire(base, 'annonce', null, maintenant), noter(base, genre, {}, maintenant)]);
+    await base.batch([ecrire(base, 'annonce', null, maintenant), noter(base, qui, genre, {}, maintenant)]);
     return { fait: true };
   }
   const modele = Object.hasOwn(ORDRES, genre) ? ORDRES[genre] : null;
   if (!modele) throw new Refus(400, 'Ordre inconnu.');
+  if (modele.admin) reserver(qui);
   const details = {};
   if (modele.joueur) {
     if (!estNom(demande.joueur)) throw new Refus(400, 'Un pseudo Minecraft fait 1 à 16 lettres, chiffres ou _.');
@@ -88,8 +107,8 @@ async function ordonner(base, demande, maintenant) {
     throw new Refus(400, 'Le rendez-vous est à venir, dans les 90 jours.');
   }
   const lot = [base.prepare(
-    "INSERT INTO ordres (genre, details, quand, limite, etat) VALUES (?, ?, ?, ?, 'attente') RETURNING id")
-    .bind(genre, JSON.stringify(details), maintenant, maintenant + modele.delai)];
+    "INSERT INTO ordres (genre, details, quand, limite, etat, par) VALUES (?, ?, ?, ?, 'attente', ?) RETURNING id")
+    .bind(genre, JSON.stringify(details), maintenant, maintenant + modele.delai, qui.nom)];
   if (genre === 'annonce') {
     lot.push(ecrire(base, 'annonce', details.texte, maintenant),
       base.prepare('INSERT INTO evenements (id, quand, genre, texte, rendezvous) VALUES (?, ?, ?, ?, ?)')
@@ -113,16 +132,22 @@ export async function panel(requete, env, ctx, chemin, maintenant) {
     return json({ fait: true }, 200,
       { 'set-cookie': cookie(`${limite}.${await signature(env.CLE_PANEL, limite)}`, DUREE) });
   }
-  if (adresse === 'DELETE session') return json({ fait: true }, 200, { 'set-cookie': cookie('', 0) });
+  if (adresse === 'DELETE session') {
+    const jeton = lireCookie(requete, COOKIE);
+    if (jeton) await fermer(env.BASE, jeton);
+    return json({ fait: true }, 200, { 'set-cookie': cookie('', 0) });
+  }
 
-  if (!(await entre(requete, env.CLE_PANEL, maintenant))) throw new Refus(401, 'Entre ta clé.');
-  if (adresse === 'GET tout') return json(await tout(env, maintenant));
+  const qui = await identite(requete, env, maintenant);
+  if (!qui) throw new Refus(401, 'Connecte-toi.');
+  if (adresse === 'GET tout') return json(await tout(env, qui, maintenant));
   if (adresse === 'POST ordres') {
-    const reponse = json(await ordonner(env.BASE, await corps(requete), maintenant));
+    const reponse = json(await ordonner(env.BASE, qui, await corps(requete), maintenant));
     ctx.waitUntil(suivre(env, maintenant)); // une annonce part sur Discord même serveur éteint
     return reponse;
   }
   if (adresse === 'POST discord') {
+    reserver(qui);
     try {
       return json(await installer(env, new URL(requete.url).origin, maintenant));
     } catch (e) { throw e instanceof RefusDiscord ? new Refus(502, e.message) : e; }
