@@ -51,6 +51,20 @@ export function nouvelle(origine, e, presents, maintenant) {
     rdv > maintenant && bouton("J'en suis", `suis:${e.n}`)));
 }
 
+const FAITS = { signaler: 'signalé', avertir: 'averti', muet: 'rendu muet', parole: 'peut de nouveau parler',
+  expulser: 'expulsé', bannir: 'banni', gracier: 'gracié' };
+
+/** Une ligne du dossier, pour l'équipe. */
+export function sanction(origine, d) {
+  const signale = d.genre === 'signaler';
+  return message(carte(signale ? ROUGE : OR, texte([`## ${brut(d.nom)} ${FAITS[d.genre]}`,
+    d.raison && brut(d.raison),
+    d.genre === 'muet' && (d.fin ? `Jusqu'à <t:${heure(d.fin)}:f>` : 'Pour toujours'),
+    d.lieu && `Lieu : ${brut(d.lieu)}`,
+    `Par ${brut(d.par)}, <t:${heure(d.quand)}:R>`].filter(Boolean).join('\n')),
+  signale && { type: 1, components: [{ type: 2, style: 5, label: 'Ouvrir le panel', url: origine }] }));
+}
+
 export const accueil = origine => message(carte(VERT, image(origine, 'port', 'Un port au bord de l’eau'),
   texte('## Monte à bord\n1. En jeu, tape `/lier`. Tu reçois un code.\n2. Donne-le ici.\n\nTon rang te suit sur Discord.'),
   bouton('Relier mon compte', 'lier')));

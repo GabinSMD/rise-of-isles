@@ -9,6 +9,8 @@ import { JOUR, Refus, corps, ecrire, estNom, hexa, json, lire, lireCookie, nombr
 
 const COOKIE = COOKIES.panel;
 const DUREE = 12 * 3_600_000;
+/** Comme en jeu : 30m, 2h, 7j ou toujours. */
+const DUREE_MUET = /^([1-9]\d{0,3}[mhj]|toujours)$/;
 const COURT = 600_000, LONG = 7 * JOUR;
 
 /** La liste fermée des ordres. Un genre absent d'ici ne part jamais vers le jeu. */
@@ -17,6 +19,9 @@ const ORDRES = {
   expulser: { delai: COURT, joueur: true, raison: true },
   bannir: { delai: LONG, joueur: true, raison: true },
   gracier: { delai: LONG, joueur: true },
+  avertir: { delai: LONG, joueur: true, raison: true, motif: true },
+  muet: { delai: LONG, joueur: true, raison: true, duree: true },
+  parole: { delai: LONG, joueur: true },
   inviter: { delai: LONG, joueur: true },
   retirer: { delai: LONG, joueur: true },
   sauvegarder: { delai: COURT, admin: true },
@@ -45,13 +50,16 @@ async function identite(requete, env, maintenant) {
   return rang && { compte: s.compte, nom: s.nom, rang };
 }
 
+const LIGNE = 'n, quand, genre, nom, par, raison, fin, lieu, regle, regle_le';
+
 async function tout(env, qui, maintenant) {
   const base = env.BASE;
-  const [e, serveur, equipages, iles, evenements, ordres, bot] = await Promise.all([
+  const [e, serveur, equipages, iles, evenements, ordres, bot, signalements] = await Promise.all([
     etat(base, maintenant), lire(base, 'serveur'), lire(base, 'equipages'), lire(base, 'iles'),
     journal(base, null),
     base.prepare('SELECT * FROM ordres ORDER BY id DESC LIMIT 30').all(),
     reglages(base),
+    base.prepare(`SELECT ${LIGNE} FROM dossier WHERE genre = 'signaler' AND regle_le IS NULL ORDER BY n DESC LIMIT 50`).all(),
   ]);
   const vivant = !!serveur && maintenant - serveur.quand < SILENCE;
   return {
@@ -62,6 +70,7 @@ async function tout(env, qui, maintenant) {
     navires: vivant ? serveur.valeur.navires : null,
     discord: { jeton: !!env.DISCORD_JETON, serveur: bot.discord?.nom ?? null, souci: bot.gazette?.souci ?? null },
     equipages: equipages?.valeur ?? [], iles: iles?.valeur ?? [], journal: evenements,
+    signalements: signalements.results,
     ordres: ordres.results.map(o => ({ ...o, details: JSON.parse(o.details),
       etat: o.etat === 'attente' && o.limite <= maintenant ? 'oublie' : o.etat })),
   };
@@ -89,6 +98,14 @@ async function ordonner(base, qui, demande, maintenant) {
     await base.batch([ecrire(base, 'annonce', null, maintenant), noter(base, qui, genre, {}, maintenant)]);
     return { fait: true };
   }
+  if (genre === 'regler') {
+    const { results: [clos] } = await base.prepare(`UPDATE dossier SET regle = ?, regle_le = ?
+      WHERE n = ? AND genre = 'signaler' AND regle_le IS NULL RETURNING nom`)
+      .bind(qui.nom ?? 'Clé de secours', maintenant, nombre(demande.n)).all();
+    if (!clos) throw new Refus(409, "Ce signalement est déjà réglé.");
+    await noter(base, qui, genre, { joueur: clos.nom }, maintenant).run();
+    return { fait: true };
+  }
   const modele = Object.hasOwn(ORDRES, genre) ? ORDRES[genre] : null;
   if (!modele) throw new Refus(400, 'Ordre inconnu.');
   if (modele.admin) reserver(qui);
@@ -98,6 +115,11 @@ async function ordonner(base, qui, demande, maintenant) {
     details.joueur = demande.joueur;
   }
   if (modele.raison) details.raison = texte(demande.raison, 200) ?? '';
+  if (modele.motif && !details.raison) throw new Refus(400, 'Il faut une raison : le joueur la lira.');
+  if (modele.duree) {
+    if (typeof demande.duree !== 'string' || !DUREE_MUET.test(demande.duree)) throw new Refus(400, 'Durée inconnue.');
+    details.duree = demande.duree;
+  }
   if (modele.texte) {
     details.texte = texte(demande.texte, 200);
     if (!details.texte) throw new Refus(400, "L'annonce est vide.");
@@ -165,6 +187,14 @@ export async function panel(requete, env, ctx, chemin, maintenant) {
       'SELECT fiche, quand FROM capitaines WHERE nom >= ?1 AND nom < ?2 ORDER BY nom LIMIT 50')
       .bind(debut, `${debut}\u{10FFFF}`).all();
     return json(results.map(l => ({ ...JSON.parse(l.fiche), quand: l.quand })));
+  }
+  if (adresse === 'GET dossier') {
+    const nom = new URL(requete.url).searchParams.get('nom') ?? '';
+    if (nom && !estNom(nom)) return json([]);
+    const { results } = await (nom
+      ? env.BASE.prepare(`SELECT ${LIGNE} FROM dossier WHERE nom = ? ORDER BY n DESC LIMIT 50`).bind(nom)
+      : env.BASE.prepare(`SELECT ${LIGNE} FROM dossier ORDER BY n DESC LIMIT 50`)).all();
+    return json(results);
   }
   throw new Refus(404, 'Adresse inconnue.');
 }

@@ -23,9 +23,15 @@ final class LuckPermsTeam {
      * donner le serveur.
      */
     private static final Map<String, List<String>> COMMANDS = Map.of(
-        "moderateur", List.of("kick", "ban", "pardon", "banlist", "whitelist", "list", "teleport", "tp"),
+        "moderateur", List.of("kick", "ban", "pardon", "banlist", "whitelist", "list", "teleport", "tp",
+            "muet", "parole", "avertir", "dossier"),
         "admin", List.of("kick", "ban", "pardon", "banlist", "whitelist", "list", "teleport", "tp",
+            "muet", "parole", "avertir", "dossier",
             "naval", "gamemode", "give", "clear", "effect", "time", "weather", "save-all"));
+
+    /** GriefLogger, s'il est installé : qui a cassé ou pris quoi. Il ne fait que montrer. */
+    private static final List<String> INQUIRY = List.of("grieflogger.command", "grieflogger.command.inspect",
+        "grieflogger.command.lookup", "grieflogger.command.page");
 
     private LuckPermsTeam() {}
 
@@ -77,6 +83,7 @@ final class LuckPermsTeam {
                     group.data().add(PermissionNode.builder("command." + command).build());
                     group.data().add(PermissionNode.builder("command." + command + ".*").build());
                 }
+                INQUIRY.forEach(right -> group.data().add(PermissionNode.builder(right).build()));
             }));
     }
 }

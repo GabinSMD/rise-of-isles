@@ -155,13 +155,27 @@ test('brancher : une invitation d’abord, puis tout se crée, une seule fois', 
   await brancher();
   assert.deepEqual(faux.roles.map(r => [r.name, r.permissions]), 
     [['Marin', '0'], ['Capitaine', '0'], ['Roi des mers', '0'], ['Admin', '0'], ['Modérateur', '0']]);
-  assert.deepEqual(faux.salons.map(s => s.name), ['Rise of Isles', 'embarquer', 'annonces', 'gazette']);
+  assert.deepEqual(faux.salons.map(s => s.name), ['Rise of Isles', 'embarquer', 'annonces', 'gazette', 'moderation']);
   assert.equal(faux.commandes.length, 6);
   assert.match(faux.avatar, /^data:image\/png;base64,AQID$/);
   assert.deepEqual(faux.messages.map(m => m.salon), ['embarquer']);
   await brancher();
-  assert.deepEqual([faux.roles.length, faux.salons.length, faux.messages.length], [5, 4, 1]);
+  assert.deepEqual([faux.roles.length, faux.salons.length, faux.messages.length], [5, 5, 1]);
   assert.equal((await panel('GET', 'tout')).lu.discord.serveur, 'Rise of Isles');
+});
+
+test('le salon de l’équipe : caché aux autres, chaque ligne du dossier une fois', async () => {
+  faux.salons = [{ id: '77', type: 0, name: 'moderation' }];
+  await brancher();
+  const salon = faux.salons.find(s => s.name === 'moderation' && s.id !== '77');
+  assert.deepEqual(salon.permission_overwrites[0], { id: GUILDE, type: 0, allow: '0', deny: '1024' });
+  assert.equal(salon.permission_overwrites.length, 4, 'tous, admin, modérateur et le bot');
+  const vu = { id: 'd1', quand: DEBUT, genre: 'signaler', joueur: MORVAN, nom: 'Morvan', par: 'Bob', raison: '@everyone [il](triche)', lieu: 'overworld 1 2 3' };
+  await rapport({ dossier: [vu, { ...vu, id: 'd0', quand: DEBUT - 2 * 86_400_000 }] });
+  await rapport({ dossier: [vu] });
+  const [dit, ...reste] = faux.dans('moderation');
+  assert.deepEqual([reste.length, /Morvan signalé/.test(dit), /\\@everyone \\\[il\\\]/.test(dit)], [0, true, true]);
+  assert.deepEqual(faux.dans('gazette'), []);
 });
 
 test('un rôle du même nom qui donne des droits n’est jamais distribué', async () => {

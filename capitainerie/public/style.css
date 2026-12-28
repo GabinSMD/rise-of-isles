@@ -33,7 +33,7 @@ h2.or{--case:2;font-size:2.5rem;margin-bottom:1rem}
 #question{font:750 1.5rem/1.2 Texte,system-ui,sans-serif}
 #affichee{margin-bottom:1rem;font-weight:700;overflow-wrap:anywhere}
 label{display:block;font-weight:700;margin-bottom:.35rem}
-input,textarea{width:100%;font:500 1.125rem/1.4 Texte,system-ui,sans-serif;color:var(--encre);background:#fbf4e0;border:var(--u) solid var(--bord);border-radius:0;padding:.6rem .7rem;resize:vertical}
+input,textarea,select{width:100%;font:500 1.125rem/1.4 Texte,system-ui,sans-serif;color:var(--encre);background:#fbf4e0;border:var(--u) solid var(--bord);border-radius:0;padding:.6rem .7rem;resize:vertical}
 .actions{display:flex;flex-wrap:wrap;gap:.8rem;margin-top:1.1rem}
 .bouton{font:750 1.125rem/1.1 Texte,system-ui,sans-serif;color:var(--encre);border:var(--u) solid var(--bord);border-radius:0;background:url(matieres/bois-clair.png) 0 0/calc(128*var(--u));image-rendering:pixelated;padding:.8em 1.3em .85em;cursor:pointer;box-shadow:inset 0 var(--u) 0 rgba(255,240,200,.45),inset 0 calc(-1*var(--u)) 0 #5c401f}
 a.bouton:not([hidden]){display:inline-block;text-decoration:none}
@@ -77,10 +77,13 @@ th:first-child,td:first-child{text-align:left}
 
 .lignes li{display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:center;background:var(--creux);border:var(--u) solid #08130d;padding:.75rem 1rem;margin-top:.5rem;overflow-wrap:anywhere}
 .lignes li>:first-child{flex:1 1 7rem}
+#signalements li:not(.vide)>:first-child{flex-basis:18rem}
 .lignes small{display:block;font-size:1rem;color:var(--doux)}
 .lignes .vide{color:var(--doux);background:none;border-style:dashed;border-color:#355441}
 .longue{max-height:32rem;overflow:auto}
 #fiches{margin-top:1.1rem}
+#t-dossier{margin-top:1.8rem;font-size:1.375rem}
+#bloc-duree{margin-top:1rem}
 .sort{font-weight:700;color:var(--doux)}
 .sort.fait{color:var(--vert)}.sort.echec{color:var(--rouge)}
 
