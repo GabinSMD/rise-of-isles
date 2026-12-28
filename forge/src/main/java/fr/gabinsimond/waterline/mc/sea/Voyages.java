@@ -32,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.function.Predicate;
+import java.util.function.ToDoubleFunction;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -197,9 +198,14 @@ public final class Voyages {
             Pilot.bearing(goal[0] - at[0], goal[1] - at[1]), 0);
         List<Voyager> convoy = new ArrayList<>();
         for (int rank = 0; rank < SeaSettings.CONVOY_SHIPS.get(); rank++) {
-            double[] shift = abreast(at, heading, rank, player);
-            sail(level, Voyager.Kind.MARCHAND, at[0] + shift[0], at[1] + shift[1], heading,
-                goal[0] + shift[0], goal[1] + shift[1]).ifPresent(convoy::add);
+            for (double[] shift : abreast(at, heading, rank, player)) {
+                Voyager one = sail(level, Voyager.Kind.MARCHAND, at[0] + shift[0], at[1] + shift[1], heading,
+                    goal[0] + shift[0], goal[1] + shift[1]).orElse(null);
+                if (one != null) {
+                    convoy.add(one);
+                    break;
+                }
+            }
         }
         if (convoy.isEmpty()) {
             return false;
@@ -210,23 +216,24 @@ public final class Voyages {
     }
 
     /**
-     * La place d'un navire dans le convoi, par rapport au premier : en file ou de front, celle qui l'amène le plus près
-     * du joueur. Trop loin de lui, il existerait sans avancer.
+     * Les places d'un navire dans le convoi, par rapport au premier : en file ou de front, les plus proches du joueur
+     * d'abord. Trop loin de lui, il existerait sans avancer.
      */
-    private static double[] abreast(double[] first, double heading, int rank, ServerPlayer player) {
-        double[] best = {0, 0};
-        double nearest = Double.MAX_VALUE;
-        for (int quarter = 0; rank > 0 && quarter < 4; quarter++) {
+    private static List<double[]> abreast(double[] first, double heading, int rank, ServerPlayer player) {
+        if (rank == 0) {
+            return List.of(new double[] {0, 0});
+        }
+        List<double[]> places = new ArrayList<>();
+        for (int quarter = 0; quarter < 4; quarter++) {
             double way = heading + quarter * Math.PI / 2;
             double gap = (quarter % 2 == 0 ? 60 : 36) * rank;
-            double[] shift = {gap * Math.sin(way), -gap * Math.cos(way)};
-            double away = Math.hypot(first[0] + shift[0] - player.getX(), first[1] + shift[1] - player.getZ());
-            if (away > 40 && away < nearest) {
-                nearest = away;
-                best = shift;
-            }
+            places.add(new double[] {gap * Math.sin(way), -gap * Math.cos(way)});
         }
-        return best;
+        ToDoubleFunction<double[]> away = shift ->
+            Math.hypot(first[0] + shift[0] - player.getX(), first[1] + shift[1] - player.getZ());
+        places.removeIf(shift -> away.applyAsDouble(shift) <= 40);
+        places.sort(Comparator.comparingDouble(away));
+        return places;
     }
 
     /** Devant le port d'une île lointaine : un marchand a toujours l'air d'aller quelque part. */

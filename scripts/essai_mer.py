@@ -85,14 +85,16 @@ def pirate(rcon, hull):
     essai.picture("mer-1-pirate")
     check("ses boulets abîment le navire", until(lambda: essai.mass(rcon, hull) != whole, 90, 5))
 
+    # Avant l'abordage, chacun est à son poste. Le timonier est celui du gaillard d'arrière : seule la vigie est
+    # plus haut. Sa place, vue du navire.
+    x, y, z = sorted(spots(rcon), key=lambda at: -at[1])[1]
+    at, cap = pose(rcon, ship)
+    back = (x - at[0]) * math.sin(cap) - (z - at[1]) * math.cos(cap)
+
     # L'abordage : les marins meurent, le navire est à prendre.
     rcon(f"execute at {SAILOR} run tp Essai ~ ~ ~")
     time.sleep(2)
     essai.picture("mer-2-abordage")
-    # Le timonier est celui du gaillard d'arrière : seule la vigie est plus haut. Sa place, vue du navire.
-    x, y, z = sorted(spots(rcon), key=lambda at: -at[1])[1]
-    at, cap = pose(rcon, ship)
-    back = (x - at[0]) * math.sin(cap) - (z - at[1]) * math.cos(cap)
     rcon("execute as @e[type=waterline:sailor] run damage @s 100 minecraft:player_attack by Essai")
     check("sans équipage, il est à prendre", until(lambda: "sans équipage" in rcon("execute as Essai run mer"), 10))
     check("la prime est payée", essai.held(rcon, "waterline:doubloon") >= 40, essai.held(rcon, "waterline:doubloon"))
