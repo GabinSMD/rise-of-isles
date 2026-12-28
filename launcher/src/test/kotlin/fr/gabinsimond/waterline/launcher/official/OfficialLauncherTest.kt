@@ -2,13 +2,16 @@ package fr.gabinsimond.waterline.launcher.official
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardCopyOption
 import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 
@@ -94,6 +97,58 @@ class OfficialLauncherTest {
     @Test
     fun `falls back to the next way of opening it`(@TempDir dir: Path) =
         OfficialLauncher(dir, listOf(listOf("commande-qui-n-existe-pas"), listOf("true"))).open()
+
+    @Test
+    fun `starts the launcher itself and follows it until it ends`(@TempDir dir: Path) {
+        val launcher = OfficialLauncher(dir, listOf(listOf("true")), fakeProgram(dir))
+        assertFalse(launcher.isPlaying())
+        launcher.open()
+        assertTrue(launcher.isPlaying())
+        launcher.open() // le nôtre : on le ramène devant, sans en ouvrir un second
+
+        val game = grandchildren()
+        assertEquals(1, game.size)
+        ProcessHandle.current().children().forEach { it.destroy() }
+        Thread.sleep(500)
+        assertTrue(launcher.isPlaying(), "le jeu survit à son lanceur")
+
+        launcher.open()
+        val games = grandchildren()
+        assertEquals(1, games.size, "le lanceur suivant descend de nous, lui aussi")
+        ProcessHandle.current().descendants().forEach { it.destroy() }
+        games.single().onExit().get(5, TimeUnit.SECONDS)
+        game.single().destroy()
+        game.single().onExit().get(5, TimeUnit.SECONDS)
+        assertFalse(launcher.isPlaying())
+    }
+
+    @Test
+    fun `refuses a launcher someone else opened`(@TempDir dir: Path) {
+        val updated = Files.createDirectories(dir.resolve("launcher")).resolve("launcher")
+        // Un interpréteur, et non `sleep` : selon le système, celui-ci refuse de changer de nom.
+        Files.copy(Path.of("/bin/sh").toRealPath(), updated, StandardCopyOption.COPY_ATTRIBUTES)
+        val program = fakeProgram(dir)
+        val other = ProcessBuilder(updated.toString(), "-c", "read attente").start()
+        try {
+            val launcher = OfficialLauncher(dir, listOf(listOf("true")), program)
+            assertThrows(OfficialLauncherAlreadyOpen::class.java) { launcher.open() }
+            assertFalse(launcher.isPlaying())
+            OfficialLauncher(dir, listOf(listOf("true"))).refuseIfOpenElsewhere() // ailleurs que sur Mac
+        } finally {
+            other.destroy()
+        }
+    }
+
+    private fun grandchildren(): List<ProcessHandle> =
+        ProcessHandle.current().children().flatMap { it.children() }.toList()
+
+    /** Un lanceur qui, comme le vrai, ouvre le jeu et reste derrière lui. */
+    private fun fakeProgram(dir: Path): Path {
+        val program = dir.resolve("lanceur")
+        Files.writeString(program, "#!/bin/sh\nsleep 30 &\nwait\n")
+        program.toFile().setExecutable(true)
+        return program
+    }
 
     @Test
     fun `writes a server list the game can read, once`(@TempDir dir: Path) {

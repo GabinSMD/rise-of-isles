@@ -94,7 +94,7 @@ test('un événement renvoyé après une coupure ne compte qu’une fois', async
 test('un ordre est redonné jusqu’à son résultat, puis plus jamais', async () => {
   const p = await panel();
   const { lu: { id } } = await p('POST', 'ordres', { genre: 'expulser', joueur: 'Morvan', raison: 'Trop de rhum', op: true });
-  const attendu = [{ joueur: 'Morvan', raison: 'Trop de rhum', id, genre: 'expulser' }];
+  const attendu = [{ joueur: 'Morvan', raison: 'Trop de rhum', id, genre: 'expulser', par: 'Panel' }];
   assert.deepEqual((await rapport()).lu.ordres, attendu);
   assert.deepEqual((await rapport()).lu.ordres, attendu);
   assert.deepEqual((await rapport({ resultats: [{ ordre: id, reussi: true, message: 'Fait' }] })).lu.ordres, []);
@@ -215,4 +215,33 @@ test('une demande mal formée est refusée avec une phrase, pas une panne', asyn
   }
   assert.equal((await appel('GET', '/v1/rien')).code, 404);
   assert.equal((await appel('OPTIONS', '/v1/moi')).code, 204);
+});
+
+test('le dossier n’est lu que par l’équipe, et un signalement se règle une fois', async () => {
+  const vu = { id: 'd1', quand: DEBUT, genre: 'signaler', joueur: MORVAN, nom: 'Morvan', par: 'Lia', raison: 'Il vole', lieu: 'overworld 1 2 3' };
+  await rapport({ dossier: [vu, { ...vu, id: 'd2', genre: 'muet', par: 'Anne', fin: DEBUT + 60_000 },
+    { ...vu, id: 'd3', genre: 'autre' }, { ...vu, id: 'd4', nom: '@a' }] });
+  await rapport({ dossier: [vu] });
+  assert.ok(!JSON.stringify([await lire('/v1/journal'), await lire('/v1/capitaines/Morvan')]).includes('vole'));
+  assert.equal((await appel('GET', '/panel/dossier')).code, 401);
+
+  const p = await panel(), { lu: { signalements } } = await p('GET', 'tout');
+  assert.deepEqual(signalements.map(d => [d.nom, d.par, d.raison]), [['Morvan', 'Lia', 'Il vole']]);
+  assert.deepEqual((await p('GET', 'dossier?nom=morvan')).lu.map(d => d.genre), ['muet', 'signaler']);
+  assert.deepEqual((await p('GET', 'dossier?nom=Mor')).lu, []);
+  const { n } = signalements[0];
+  assert.deepEqual([(await p('POST', 'ordres', { genre: 'regler', n })).code, (await p('POST', 'ordres', { genre: 'regler', n })).code], [200, 409]);
+  assert.deepEqual((await p('GET', 'tout')).lu.signalements, []);
+  assert.equal((await p('GET', 'dossier?nom=Morvan')).lu[1].regle, 'Clé de secours');
+  assert.deepEqual((await rapport()).lu.ordres, [], 'régler n’est pas un ordre pour le jeu');
+});
+
+test('rendre muet demande une durée connue, avertir une raison', async () => {
+  const p = await panel();
+  for (const demande of [{ genre: 'muet', joueur: 'Morvan' }, { genre: 'muet', joueur: 'Morvan', duree: '1h; op' },
+    { genre: 'avertir', joueur: 'Morvan', raison: ' ' }]) {
+    assert.equal((await p('POST', 'ordres', demande)).code, 400, JSON.stringify(demande));
+  }
+  const { lu: { id } } = await p('POST', 'ordres', { genre: 'muet', joueur: 'Morvan', duree: '7j', raison: 'Insultes' });
+  assert.deepEqual((await rapport()).lu.ordres, [{ joueur: 'Morvan', raison: 'Insultes', duree: '7j', id, genre: 'muet', par: 'Panel' }]);
 });

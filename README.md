@@ -32,6 +32,21 @@ Ne pas installer Eureka : il redresse les navires, et empêcherait Waterline de 
 et rester fluide. Pour une image plus fine, mettre `pleine_definition = true` sous `[affichage]` dans
 `config/waterline-client.toml`, puis relancer le jeu.
 
+### Les écrans du jeu
+
+Accueil, menu pause, inventaire, coffres, fours, établis, options : tout Minecraft prend le bois, le drap
+et le parchemin du serveur. Rien à installer ni à régler.
+
+- À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
+  joueurs y sont.
+- Le menu pause et l'inventaire ouvrent le **contrat**, la **couronne** et l'**équipage**. L'inventaire
+  montre aussi la bourse.
+- Un pack de ressources du joueur peut passer devant : le placer au-dessus de « Rise of Isles » dans
+  *Options, Packs de ressources*.
+
+Aucune image de Minecraft n'est dans ce dépôt, même recolorée : le mod repeint celles du jeu installé,
+au chargement.
+
 ### Bâtir et mener son navire
 
 Une coque qui flotte est un **volume d'air fermé** : il lui faut un pont, et des cloisons pour ne
@@ -94,7 +109,7 @@ Dans un monde ouvert avant la 0.11.0, les ports n'ont que leur tableau et leur q
 seul. `/naval port batir` élève les deux villes autour, sans toucher à ce que des joueurs ont construit : une
 maison dont la place est prise n'est pas bâtie, et le compte rendu le dit.
 
-Dans un monde dont les ports datent d'avant la 0.14.0, `/naval port rebatir confirmer` les démonte et les
+Dans un monde dont les ports datent d'avant la 0.16.0, `/naval port rebatir confirmer` les démonte et les
 rebâtit avec les ouvrages d'aujourd'hui. Le terrain redevient celui du générateur là où le port se tenait, et
 nulle part ailleurs : contrats, tableau, mât, caisses et constructions voisines restent. **Sauvegardez le monde
 avant**, il n'y a pas de retour en arrière. Un coffre qui n'est pas vide arrête tout, sans rien toucher.
@@ -212,12 +227,22 @@ donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, 
 
 - Waterline crée deux groupes, `admin` et `moderateur`, et y tient l'équipe : un joueur ajouté à la main en
   sort dans la minute. Leurs commandes se règlent ensuite dans LuckPerms.
-- **Modérateur** : `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
+- **Modérateur** : `muet`, `parole`, `avertir`, `dossier`, la recherche de GriefLogger, `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
   `clear`, `effect`, `time`, `weather`, `save-all`. Jamais `op`, `stop` ni `execute`.
+
+### La modération
+
+`/signaler <joueur> <raison>` est ouverte à tous. L'équipe a `/avertir`, `/muet <joueur> <30m, 2h, 7j ou toujours>
+[raison]`, `/parole` et `/dossier`, en jeu comme au panel.
+
+Pour savoir qui a cassé un bloc ou vidé un coffre, à terre ou à bord, ajouter
+[GriefLogger 2.0.1](https://modrinth.com/mod/grieflogger) côté serveur seulement, avec ses deux bibliothèques Knot 2.1.2 et YAML
+Config 2.1.0 : `/grieflogger inspect` puis cliquer, ou `/grieflogger lookup user.Rival time.1h`. Il note aussi le chat
+et les commandes, à dire aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -251,7 +276,7 @@ C'est le trou que Waterline remplit, et c'est son seul argument d'existence.
 
 ## État — 2026-12-27
 
-**682 tests verts** (644 pour le cœur et le launcher, 12 pour la couche Minecraft, 26 pour la
+**684 tests verts** (646 pour le cœur et le launcher, 12 pour la couche Minecraft, 26 pour la
 capitainerie), et
 l'inondation fonctionne pour de bon sur le serveur. Une coque percée sous la flottaison se
 remplit, sa cloison étanche tient, la poussée tombe de 26 % et le centre de carène se déporte
@@ -303,7 +328,7 @@ Quatre modules Gradle, séparés par des frontières strictes, et la capitaineri
 
 ```bash
 export JAVA_HOME=/usr/local/opt/openjdk@17   # macOS avec Homebrew
-./gradlew test                                # les 646 tests du cœur et du launcher
+./gradlew test                                # les 648 tests du cœur et du launcher
 ```
 
 Le module `core` ne demande qu'un JDK 17 — ni Minecraft, ni Forge. Le module `forge` télécharge
@@ -315,7 +340,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.14.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.16.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -343,6 +368,11 @@ lanceur Minecraft, déjà ouvert une fois. « Prendre la mer » pose Forge et le
 l'installation **Rise of Isles** au lanceur Minecraft et l'ouvre ; il reste à cliquer sur Jouer. Le jeu
 vit dans son propre dossier, les mondes et les mods habituels n'y sont pas mêlés. Ce que dit la
 fenêtre dans chaque cas : `./gradlew :launcher-ui:test`, puis `launcher-ui/build/apercus/`.
+
+Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».
+C'est elle qu'il faut ouvrir pour le vocal : macOS accorde le micro à l'application dont descend le
+jeu, et le lanceur Minecraft ne le demande pas. Elle démarre donc ce lanceur elle-même, refuse d'en
+rejoindre un déjà ouvert, et finit avec la partie. Il faut Java 17 et les outils Xcode.
 
 ### Installer un client en ligne de commande
 

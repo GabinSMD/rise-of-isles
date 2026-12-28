@@ -101,10 +101,15 @@ il a changé.
                     "texte": "Morvan a honoré un contrat pour Fort-Galet.",
                     "joueur": "uuid", "equipage": null,
                     "rendezvous": 1798480800000 } ],   // facultatif : l'heure où venir, en ms
+  // La modération. Jamais public : le panel et le salon privé de l'équipe seulement.
+  "dossier": [ { "id": "uuid", "quand": 1798402292000, "genre": "muet", "joueur": "uuid", "nom": "Rival",
+                 "par": "Morvan", "raison": "insultes",
+                 "fin": 1798405892000,     // muet seulement ; absent, c'est pour toujours
+                 "lieu": "overworld 120 64 -340" } ],   // signalement seulement
   "resultats": [ { "ordre": 12, "reussi": true, "message": "Annonce faite." } ] }
 ```
 
-Réponse : `{ "ordres": [ { "id": 12, "genre": "annonce", "texte": "…" } ], "complet": false }`.
+Réponse : `{ "ordres": [ { "id": 12, "genre": "annonce", "texte": "…", "par": "Morvan" } ], "complet": false }`.
 
 - **Un événement compte une fois**, grâce à son `id`. Après une coupure, le jeu renvoie sans risque.
 - **Un ordre est redonné jusqu'à son résultat.** Le jeu retient ceux qu'il a déjà exécutés et
@@ -135,12 +140,37 @@ qui n'existent pas en jeu.
 | `annonce` | `texte` | 10 min |
 | `expulser` | `joueur`, `raison` | 10 min |
 | `bannir`, `gracier` | `joueur`, `raison` | 7 jours |
+| `avertir` | `joueur`, `raison` obligatoire | 7 jours |
+| `muet` | `joueur`, `duree` (`30m`, `2h`, `7j`, `toujours`), `raison` | 7 jours |
+| `parole` | `joueur` | 7 jours |
 | `inviter`, `retirer` (liste blanche) | `joueur` | 7 jours |
 | `sauvegarder` | | 10 min |
 
 Une annonce s'affiche aussi sur le site et dans le launcher, jusqu'à ce qu'on la retire. La
 maintenance prévient les outils que le serveur est fermé ; elle n'expulse personne. Chaque action du
 panel est notée dans un registre.
+
+## La modération
+
+| Pour | En jeu | Au panel |
+|---|---|---|
+| Signaler, ouvert à tous | `/signaler <joueur> <raison>` | la liste des signalements, avec « Réglé » |
+| Avertir | `/avertir <joueur> <raison>` | oui |
+| Rendre muet | `/muet <joueur> <durée> [raison]`, `/parole <joueur>` | oui |
+| Voir le passé d'un joueur | `/dossier <joueur>` | en cherchant son pseudo |
+| Savoir qui a cassé ou volé | [GriefLogger](https://modrinth.com/mod/grieflogger) | non |
+
+- **Le jeu fait foi.** Commandes et ordres du panel passent par le même code (`mc.moderation`) et laissent la même
+  ligne au dossier : `signaler`, `avertir`, `muet`, `parole`, `expulser`, `bannir`, `gracier`.
+- **Un muet** perd le chat, `/msg`, `/me`, les panneaux, et le vocal si Plasmo Voice est là. Il garde `/signaler`.
+- **Un absent** lit son avertissement à son retour. Un silence tient après un redémarrage.
+- **L'équipe** voit chaque ligne en jeu, et dans `#moderation` sur Discord, caché aux joueurs. Un modérateur
+  signalé n'est pas prévenu en jeu, mais il peut lire son dossier.
+- **Un `/ban` ou un `/kick` tapé en jeu n'entre pas au dossier** : seuls ceux du panel y sont.
+
+Mods libres essayés : AdminCraft (`/me` contourne le silence, un modérateur non opérateur n'est pas prévenu des
+signalements, garde les adresses IP), PrismProtect (sait annuler des dégâts, mais peu suivi), GriefLogger, retenu
+pour le journal des blocs et des coffres, y compris à bord.
 
 ## Un seul compte : Discord
 
@@ -185,7 +215,7 @@ Les rôles Discord **Admin** et **Modérateur** font foi. Le propriétaire du Di
 
 | Rang | Au panel |
 |---|---|
-| Modérateur | annoncer, expulser, bannir, gracier, inviter, désinviter |
+| Modérateur | annoncer, avertir, rendre muet, régler un signalement, expulser, bannir, gracier, inviter, désinviter |
 | Admin | tout, dont la maintenance, la sauvegarde et le branchement de Discord |
 
 - **Un rôle retiré ne vaut plus rien après une minute**, au panel comme dans la réponse au jeu.
@@ -211,6 +241,7 @@ attendent et partent au retour.
 | `#embarquer` | Le bouton pour relier son compte |
 | `#annonces` | Les annonces du panel et tout événement qui porte un `rendezvous`, avec « J'en suis » |
 | `#gazette` | Les autres événements, sauf `contrat-honore`, trop fréquent |
+| `#moderation` | Caché aux joueurs : signalements et sanctions. Créé par « Rebrancher » |
 | Commandes | `/lier`, `/delier`, `/serveur`, `/capitaine`, `/equipage`, `/iles` |
 | Rôles | **Marin** : compte relié. **Capitaine** : chef d'équipage. **Roi des mers** : chef de l'équipage couronné en dernier |
 

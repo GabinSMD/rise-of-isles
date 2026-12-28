@@ -1,6 +1,6 @@
 # Des ports vivants
 
-> Depuis la 0.14.0, les ouvrages décrits ici sont remplacés : voir [Des ports de pirates](2026-12-28-ports-de-pirates.md).
+> Depuis la 0.16.0, les ouvrages décrits ici sont remplacés : voir [Des ports de pirates](2026-12-28-ports-de-pirates.md).
 
 **Date** : 2026-12-28
 **Vient de** : Gabin, qui a choisi « Des ports vivants » le 28/12/2026 : de vrais ports pirates, une meilleure
