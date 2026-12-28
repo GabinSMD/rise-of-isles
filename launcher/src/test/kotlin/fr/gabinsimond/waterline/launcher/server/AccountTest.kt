@@ -5,7 +5,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
-import java.net.URI
+import java.net.URL
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
@@ -32,6 +32,7 @@ class AccountTest {
     private val file get() = dir.resolve("jeu/compte")
     private var challenge = ""
     private var broken = false
+    private var garbled = false
     private val sessions = mutableSetOf<String>()
 
     /** Une capitainerie de poche : un seul bon billet, pour qui connaît le secret du défi. */
@@ -41,6 +42,7 @@ class AccountTest {
             val asked = "${ex.requestMethod} ${ex.requestURI}"
             val (code, body) = when {
                 broken -> 503 to "{}"
+                garbled -> 200 to "<html>"
                 asked == "POST /v1/billet" -> {
                     val sent = Json.parseToJsonElement(ex.requestBody.reader().readText()).jsonObject
                     val secret = sent["secret"]!!.jsonPrimitive.content
@@ -70,7 +72,7 @@ class AccountTest {
         page.query.split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
 
     private fun visit(port: String, path: String): Int =
-        (URI("http://127.0.0.1:$port$path").toURL().openConnection() as HttpURLConnection).responseCode
+        (URL("http://127.0.0.1:$port$path").openConnection() as HttpURLConnection).responseCode
 
     @Test
     fun `signs in once the browser comes back, ignoring everything else`() {
@@ -83,6 +85,7 @@ class AccountTest {
             Socket("127.0.0.1", port.toInt()).close() // le navigateur prépare parfois une connexion pour rien
             assertEquals(404, visit(port, "/favicon.ico"))
             assertEquals(200, visit(port, "/?billet=faux"))
+            assertEquals(404, visit(port, "/?billet=%zz"))
             assertFalse(waiting.isDone)
             assertEquals(200, visit(port, "/?billet=bon"))
             assertEquals(Member("Anne", Captain("Morvan")), waiting.get(5, TimeUnit.SECONDS))
@@ -116,6 +119,9 @@ class AccountTest {
         assertThrows(IOException::class.java) { account.member() }
         assertTrue(Files.exists(file))
         broken = false
+        garbled = true
+        assertThrows(IOException::class.java) { account.member() }
+        garbled = false
         assertNull(account.member())
         assertFalse(Files.exists(file), "session finie : le jeton ne sert plus")
     }

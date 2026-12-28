@@ -17,7 +17,9 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.util.Base64
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -51,7 +53,7 @@ class Account(private val harbour: String, private val file: Path) {
             Files.deleteIfExists(file)
             return null
         }
-        return json.decodeFromString(Member.serializer(), response.expectOk())
+        return response.read(Member.serializer())
     }
 
     fun signOut() {
@@ -101,8 +103,12 @@ class Account(private val harbour: String, private val file: Path) {
                 null
             }
             val query = line?.let { Regex("GET /\\?(\\S{1,500}) HTTP/1\\.[01]").matchEntire(it) }?.groupValues?.get(1)
-            val answer = query?.split('&')?.associate {
-                it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), Charsets.UTF_8)
+            val answer = try {
+                query?.split('&')?.associate {
+                    it.substringBefore('=') to URLDecoder.decode(it.substringAfter('=', ""), Charsets.UTF_8)
+                }
+            } catch (e: IllegalArgumentException) {
+                null // n'importe quelle page web peut frapper à cette porte
             }
             val body = (if (answer == null) "" else BACK).toByteArray()
             socket.getOutputStream().write(
@@ -118,7 +124,7 @@ class Account(private val harbour: String, private val file: Path) {
                 put("secret", secret)
             }.toString())
             if (response.statusCode() == 404) return null
-            return json.decodeFromString(Token.serializer(), response.expectOk()).jeton
+            return response.read(Token.serializer()).jeton
         }
 
         override fun close() = door.close()
@@ -134,8 +140,14 @@ class Account(private val harbour: String, private val file: Path) {
         return client.send(request.build(), HttpResponse.BodyHandlers.ofString())
     }
 
-    private fun HttpResponse<String>.expectOk(): String =
-        if (statusCode() == 200) body() else throw IOException("capitainerie : réponse ${statusCode()}")
+    private fun <T> HttpResponse<String>.read(type: KSerializer<T>): T {
+        if (statusCode() != 200) throw IOException("capitainerie : réponse ${statusCode()}")
+        return try {
+            json.decodeFromString(type, body())
+        } catch (e: SerializationException) {
+            throw IOException("capitainerie : réponse incomprise", e)
+        }
+    }
 
     private fun token(): String? = runCatching { Files.readString(file).trim().ifEmpty { null } }.getOrNull()
 
