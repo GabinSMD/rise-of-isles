@@ -22,7 +22,7 @@ automatique, car deux clients demandent une bonne machine.
 
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
 """
-import base64, gzip, hashlib, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
+import base64, gzip, hashlib, http.client, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAYER = "--joueur" in sys.argv
@@ -47,8 +47,16 @@ def check(label, ok, detail=""):
 
 def fetch(url, target, sha256=None):
     request = urllib.request.Request(url, headers={"User-Agent": "essai-serveur"})
-    with urllib.request.urlopen(request, timeout=120) as r:
-        data = r.read()
+    for left in (2, 1, 0):  # un dépôt distant coupe parfois en plein téléchargement
+        try:
+            with urllib.request.urlopen(request, timeout=120) as r:
+                data = r.read()
+            break
+        except (OSError, http.client.HTTPException) as cut:
+            if not left:
+                raise
+            print(f"téléchargement coupé, on reprend : {url} ({cut})", flush=True)
+            time.sleep(10)
     if sha256 and hashlib.sha256(data).hexdigest() != sha256:
         sys.exit(f"empreinte inattendue : {url}")
     target.write_bytes(data)
@@ -159,6 +167,11 @@ def launch(rcon, x, z):
     if not ship:
         sys.exit("le navire d'essai n'a pas été lancé")
     time.sleep(12)
+    # Sur une machine chargée, ses morceaux mettent plus longtemps à s'éveiller.
+    for _ in range(60):
+        if mass(rcon, ship.group(1)) is not None:
+            break
+        time.sleep(1)
     return ship.group(1)
 
 
@@ -589,10 +602,13 @@ def gunnery(rcon):
         # Sur une machine chargée, le boulet met plusieurs secondes à arriver et la masse à suivre.
         for _ in range(10):
             time.sleep(1)
-            hit = mass(rcon, target)
-            if hit < whole:
+            struck = rcon(f"naval debug {target}")
+            hit, breaches = number(r"sur ([\d.,]+) kg", struck), hold_breaches(struck)
+            # L'eau peinte dans la cale pèse plus que le bois perdu : la brèche le dit alors.
+            if hit < whole or breaches:
                 break
-        check("la cible est touchée", hit < whole, f"{whole} puis {hit} kg")
+        check("la cible est touchée", hit < whole or breaches > 0,
+              f"{whole} puis {hit} kg, {breaches} brèche(s)")
         cannon(rcon, gun)
         # Sur une machine lente, recharger dure plus que refroidir : on repart d'une pièce chaude.
         ready = int(gametime(rcon)) + 200

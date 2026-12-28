@@ -5,15 +5,17 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.9.0.jar [dossier] [--joueur]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.9.0.jar [dossier] [--joueur] [--conquete]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
+Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
 """
-import json, os, re, signal, subprocess, sys, time
+import http.server, json, os, re, signal, subprocess, sys, threading, time
 
 import essai_serveur as essai
 from essai_serveur import HOME, PLAYER, check
 
+CONQUEST = "--conquete" in sys.argv
 SEED = os.environ.get("GRAINE", "2017")
 
 
@@ -87,14 +89,18 @@ def free(rcon, mast):
     return passed(rcon, f"block {mast} waterline:flag_mast[flag=none]")
 
 
-def trial(rcon):
+def read_chart():
     folder = HOME / "world/carte"
     for _ in range(60):
         if (folder / "iles.json").exists():
             break
         time.sleep(1)
     check("la carte est rangée avec la sauvegarde", (folder / "carte.png").exists())
-    chart = json.loads((folder / "iles.json").read_text())
+    return json.loads((folder / "iles.json").read_text())
+
+
+def trial(rcon):
+    chart = read_chart()
     check("la graine du monde est celle de la carte", chart["graine"] == re.search(
         r"\[(-?\d+)\]", rcon("seed")).group(1))
     check("au moins douze îles sur la carte", len(chart["iles"]) >= 12, len(chart["iles"]))
@@ -173,6 +179,60 @@ def visit(rcon, isles, homes):
               raised(isle["nom"]) and free(rcon, masts()[isle["nom"]]))
 
 
+def conquer(rcon, isles):
+    """Six îles découvertes et prises une à une ; les deux dernières se ravitaillent sur place."""
+    essai.sailor(rcon, "equipage fonder Les Embruns")
+    rcon("item replace entity Essai weapon.mainhand with minecraft:air")
+    for n, isle in enumerate(isles):
+        name, port = isle["nom"], isle["port"]
+        rcon(f"tp Essai {port['x'] + .5} 66 {port['z'] + .5}")
+        if not raised(name):
+            check(f"{name} : son mât se dresse", False)
+            continue
+        foot(rcon, name)
+        check(f"{name} est prise", "flotte" in essai.sailor(rcon, "ile hisser"))
+        check(f"{name} : le mât porte le pavillon", not free(rcon, masts()[name]))
+        owed = max(0, n - 3) and n
+        if not owed:
+            check(f"{name} : rien à livrer", "tout ce qu'il lui faut" in essai.sailor(rcon, "ile ravitailler"))
+            continue
+        ship = anchor(rcon, isle, owed)
+        foot(rcon, name)
+        check(f"{name} : {owed} caisses livrées depuis un navire au large",
+              f"{owed} caisse(s) livrée(s). Tout y est" in essai.sailor(rcon, "ile ravitailler"))
+        rcon(f"naval scuttle {ship}")
+    essai.sailor(rcon, "couronne")
+    time.sleep(2)
+    essai.picture("conquete-couronne")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    time.sleep(12)  # le temps d'un rapport
+    held = {i["nom"] for i in essai.Harbour.told("iles") if i["equipage"]}
+    check("les autres outils voient les six îles tenues", held == {i["nom"] for i in isles}, held)
+
+
+def foot(rcon, name):
+    x, y, z = map(int, masts()[name].split())
+    rcon(f"tp Essai {x}.5 {y} {z - 2}.5 0 20")
+    time.sleep(2)
+
+
+def anchor(rcon, isle, crates):
+    """Un navire mouille au large du port, ses caisses en cale."""
+    port = isle["port"]
+    dx, dz = port["x"] - isle["x"], port["z"] - isle["z"]
+    far = (dx * dx + dz * dz) ** 0.5
+    x, z = round(port["x"] + 130 * dx / far), round(port["z"] + 130 * dz / far)
+    rcon(f"tp Essai {x} 90 {z}")
+    time.sleep(15)
+    launched = rcon(f"execute as Essai positioned {x} 64 {z} run naval testhull rigged")
+    ship = re.search(r"navire gréé (\d+)", launched).group(1)
+    time.sleep(12)
+    x, y, z = essai.sump(rcon(f"naval debug {ship}"))
+    for i in range(crates):
+        rcon(f"setblock {x + i % 5} {y + 3} {z + i // 5} waterline:crate{{Marchandise:\"sucre\"}}")
+    return ship
+
+
 def main():
     essai.install()
     properties = HOME / "server.properties"
@@ -180,6 +240,9 @@ def main():
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
                           .replace("generate-structures=false", "generate-structures=true")
                           + f"view-distance={os.environ.get('VUE', '10')}\n")
+    if CONQUEST:
+        threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
+                         daemon=True).start()
     client = None
     log = open(HOME / "console.log", "w")
     server = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=HOME, stdout=log,
@@ -193,8 +256,20 @@ def main():
             time.sleep(1)
         time.sleep(2)
         rcon = essai.Rcon()
-        found = trial(rcon)
-        if PLAYER:
+        if CONQUEST:
+            isles = read_chart()["iles"][:6]
+            client = essai.join(rcon)
+            conquer(rcon, isles)
+            os.killpg(client.pid, signal.SIGTERM)
+            client = None
+            server.communicate("stop\n", timeout=90)
+            server = essai.start()
+            essai.Rcon()("naval couronner")
+            check("après un redémarrage, le roi a bien ses six îles", "Couronne de la saison 1 : Les Embruns, avec 6 îles"
+                  in (HOME / "console.log").read_text(errors="replace"))
+        else:
+            found = trial(rcon)
+        if PLAYER and not CONQUEST:
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

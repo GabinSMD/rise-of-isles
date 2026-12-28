@@ -276,6 +276,8 @@ lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit êtr
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.
+Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
+porte la couronne après un redémarrage.
 
 ### Ouvrir la fenêtre du launcher
 
