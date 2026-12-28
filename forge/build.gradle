@@ -87,6 +87,9 @@ dependencies {
     // ignorées par la JVM — mais VS2 les apporte, puisqu'il s'en sert lui-même.
     compileOnly 'com.fasterxml.jackson.core:jackson-annotations:2.15.2'
 
+    // LuckPerms (MIT) tient les droits en jeu. Il reste facultatif, et n'est pas embarqué.
+    compileOnly 'net.luckperms:api:5.4'
+
     // Sans ce processeur, aucun refmap n'est généré : le mixin s'applique en développement
     // (noms Mojang) et échoue silencieusement sur un serveur en noms SRG.
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'

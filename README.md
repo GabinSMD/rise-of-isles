@@ -196,6 +196,16 @@ d'administration. Le serveur s'y branche par `config/waterline-common.toml` ; sa
 liaison est éteinte et rien ne change en jeu. `/lier`, ouverte à tous, donne le code qui relie son
 compte Minecraft au site ou à Discord.
 
+### Les droits de l'équipe
+
+Avec [LuckPerms 5.4.102](https://modrinth.com/plugin/luckperms) sur le serveur, les rôles Discord Admin et Modérateur
+donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, rien ne change.
+
+- Waterline crée deux groupes, `admin` et `moderateur`, et y tient l'équipe : un joueur ajouté à la main en
+  sort dans la minute. Leurs commandes se règlent ensuite dans LuckPerms.
+- **Modérateur** : `kick`, `ban`, `pardon`, `whitelist`, `tp`. **Admin** : en plus `naval`, `gamemode`, `give`,
+  `clear`, `effect`, `time`, `weather`, `save-all`. Jamais `op`, `stop` ni `execute`.
+
 ### Commandes
 
 Réservées aux opérateurs, sauf `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne` et `/lier`.
@@ -295,7 +305,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.11.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.12.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

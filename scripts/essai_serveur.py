@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.11.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.12.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -15,6 +15,7 @@ posées dans le dossier.
 Avec --ports, seul l'essai des ports, des contrats et de la capitainerie est déroulé ; avec --canons, seul celui des
 canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la couronne. Avec --barre, seul
 celui de la barre.
+Avec --equipe, LuckPerms est ajouté, et seuls les droits tirés des rôles Discord sont essayés.
 Avec --reveil, le serveur redémarre sur un monde où la boîte d'un navire est fausse : les navires doivent
 se réveiller à flot, avec leur eau.
 Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages, et une maison détruite
@@ -23,7 +24,7 @@ automatique, car deux clients demandent une bonne machine.
 
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
 """
-import base64, gzip, hashlib, http.client, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
+import base64, gzip, hashlib, http.client, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request, uuid
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAYER = "--joueur" in sys.argv
@@ -32,6 +33,9 @@ GUNS_ONLY = "--canons" in sys.argv
 ISLES_ONLY = "--iles" in sys.argv
 HELM_ONLY = "--barre" in sys.argv
 BATTLE = "--bataille" in sys.argv
+TEAM_ONLY = "--equipe" in sys.argv
+LUCKPERMS = ("https://cdn.modrinth.com/data/Vebnzrzj/versions/AudvOzqV/LuckPerms-Forge-5.4.102.jar",
+             "935beff65a4d248880e004ccb5fc2f1cc5d63d3f24870ff8d472cbefa31016da")
 WAKE_ONLY = PLAYER and "--reveil" in sys.argv
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 JAR = pathlib.Path(ARGS[0]).resolve()
@@ -66,6 +70,7 @@ def fetch(url, target, sha256=None):
 class Harbour(http.server.BaseHTTPRequestHandler):
     """Une fausse capitainerie : garde les rapports du jeu et lui donne les ordres en attente."""
     reports, orders, links = [], [], []
+    team = None  # ce que Discord dit de l'équipe ; None, il n'est pas branché
 
     def do_POST(self):
         body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
@@ -77,6 +82,8 @@ class Harbour(http.server.BaseHTTPRequestHandler):
             for result in body.get("resultats", []):
                 self.orders[:] = [o for o in self.orders if o["id"] != result["ordre"]]
             answer = {"ordres": list(self.orders), "complet": not self.reports}
+            if self.team is not None:
+                answer["equipe"] = self.team
             self.reports.append(body)
         data = json.dumps(answer).encode()
         self.send_response(200 if allowed else 401)
@@ -104,6 +111,8 @@ def install():
         if mod["id"] != "waterline":
             fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])
     shutil.copy(JAR, HOME / "mods")
+    if TEAM_ONLY:
+        fetch(LUCKPERMS[0], HOME / "mods/luckperms.jar", LUCKPERMS[1])
     (HOME / "eula.txt").write_text("eula=true\n")
     (HOME / "server.properties").write_text(
         "online-mode=false\nenable-rcon=true\nrcon.password=essai\nrcon.port=25575\n"
@@ -526,6 +535,49 @@ def harbour(rcon):
         check("trois contrats honorés racontés, une fois chacun", len(told) == len(set(told)) == 3, told)
         check("/lier demande un code", [l["nom"] for l in Harbour.links] == ["Essai"])
         picture("13-lier")
+
+
+def team(rcon):
+    """Les droits en jeu suivent les rôles Discord : le joueur tape ses commandes lui-même."""
+    # Sans compte vérifié, Minecraft tire l'identifiant du pseudo.
+    essai = str(uuid.UUID(bytes=hashlib.md5(b"OfflinePlayer:Essai").digest(), version=3))
+
+    def types(command):
+        subprocess.run(["xdotool", "key", "t"], check=True)
+        time.sleep(1)
+        subprocess.run(["xdotool", "type", "--delay", "40", command], check=True)
+        subprocess.run(["xdotool", "key", "Return"], check=True)
+        time.sleep(2)
+
+    def says(rank):
+        """Discord annonce ce rang, et le jeu l'a su deux rapports plus tard."""
+        Harbour.team = [{"uuid": essai, "rang": rank}] if rank else []
+        time.sleep(22)
+
+    def invites(name):
+        types(f"/whitelist add {name}")
+        return name in rcon("whitelist list")
+
+    def hour():
+        return int(number(r"(\d+)", rcon("time query daytime")))
+
+    check("un simple joueur ne peut inviter personne", not invites("Avant"))
+    says("moderateur")
+    check("un modérateur invite", invites("Morvan"))
+    types("/time set midnight")
+    check("un modérateur ne change pas l'heure", hour() < 17000)
+    says("admin")
+    types("/time set 18000")
+    check("un admin change l'heure", 18000 <= hour() < 19000)
+    types("/op Essai")
+    check("un admin ne se fait pas opérateur", "Essai" not in (HOME / "ops.json").read_text())
+    says(None)
+    check("sans rôle, plus aucun droit", not invites("Trop"))
+    rcon("lp user Essai parent add moderateur")
+    time.sleep(3)
+    check("LuckPerms donne un droit à la main", invites("Main"))
+    time.sleep(75)
+    check("ce droit ne reste pas", not invites("Apres"))
 
 
 def asleep(rcon):
@@ -1062,7 +1114,7 @@ def main():
             if BATTLE:
                 clients.append(join(rcon, "Rival"))
             clients.append(join(rcon))
-            trial(rcon)
+            (team if TEAM_ONLY else trial)(rcon)
         check("le serveur tourne toujours", server.poll() is None)
     finally:
         for client in clients:
