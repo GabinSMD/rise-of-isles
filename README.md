@@ -94,7 +94,7 @@ Dans un monde ouvert avant la 0.11.0, les ports n'ont que leur tableau et leur q
 seul. `/naval port batir` élève les deux villes autour, sans toucher à ce que des joueurs ont construit : une
 maison dont la place est prise n'est pas bâtie, et le compte rendu le dit.
 
-Dans un monde dont les ports datent d'avant la 0.13.0, `/naval port rebatir confirmer` les démonte et les
+Dans un monde dont les ports datent d'avant la 0.14.0, `/naval port rebatir confirmer` les démonte et les
 rebâtit avec les ouvrages d'aujourd'hui. Le terrain redevient celui du générateur là où le port se tenait, et
 nulle part ailleurs : contrats, tableau, mât, caisses et constructions voisines restent. **Sauvegardez le monde
 avant**, il n'y a pas de retour en arrière. Un coffre qui n'est pas vide arrête tout, sans rien toucher.
@@ -315,7 +315,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.13.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.14.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
