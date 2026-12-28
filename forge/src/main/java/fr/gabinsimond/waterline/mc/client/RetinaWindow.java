@@ -17,7 +17,8 @@ import org.lwjgl.system.macosx.ObjCRuntime;
  * Sur un écran Retina, dessine le jeu à la taille de la fenêtre au lieu du double.
  *
  * <p>macOS fait calculer quatre fois plus de pixels qu'il n'y en a dans la fenêtre. Sur un portable
- * c'est ce qui coûte le plus d'images par seconde. Le réglage laisse le choix au joueur.
+ * c'est ce qui coûte le plus : 60 à 85 images par seconde ainsi, 132 sans, sur un MacBook Pro
+ * de 2018. Le joueur qui préfère la finesse garde le choix.
  *
  * <p>GLFW ne lit cette option qu'à la création de la fenêtre, que Forge ouvre avant les mods : il
  * faut donc la demander directement à la vue de macOS.
@@ -30,9 +31,9 @@ public final class RetinaWindow {
 
     static {
         ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder().push("affichage");
-        FULL = builder.comment("Mac à écran Retina : false divise par quatre les pixels à calculer. "
-            + "L'image est moins fine, le jeu plus fluide. Se lit au démarrage.")
-            .define("pleine_definition", true);
+        FULL = builder.comment("Mac à écran Retina : true rend l'image plus fine, mais calcule "
+            + "quatre fois plus de pixels et fait chauffer la machine. Se lit au démarrage.")
+            .define("pleine_definition", false);
         CONFIG = builder.pop().build();
     }
 
