@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dessine les images des ports, des contrats, des canons et de la couronne, reprises des maquettes (bois clair, drap vert, parchemin).
+"""Dessine les images des ports, des contrats, des canons, de la couronne et des écrans de base, reprises des maquettes (bois clair, drap vert, parchemin).
 
     pip install pillow numpy
     python3 scripts/textures_port.py
@@ -9,9 +9,10 @@ Tirages fixés : relancer le script redonne exactement les mêmes fichiers.
 import pathlib
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "forge/src/main/resources/assets/waterline/textures"
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "forge/src/main/resources/assets/waterline/textures"
 INK, BRASS = "#1a1008", "#c08f3c"
 
 
@@ -249,6 +250,80 @@ def gunnery():
     ball.save("item/round_shot.png")
 
 
+def title():
+    """Le nom du serveur en lettres d'or, comme sur le site et dans le launcher."""
+    font = ImageFont.truetype(str(OUT.parent / "font/grenze_gotisch.ttf"), 92)
+    mask = Image.new("1", (430, 100))
+    ImageDraw.Draw(mask).text((6, -14), "Rise of Isles", fill=1, font=font)
+    # Dessiné petit puis doublé : de vrais pixels, à la taille de ceux du jeu.
+    letters = np.array(mask.resize((215, 50), Image.NEAREST)).repeat(2, 0).repeat(2, 1)
+    s = Sheet(512, 128)
+    body = np.zeros((128, 512), bool)
+    body[4:104, 4:434] = letters
+    ink = body.copy()
+    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (2, 2), (-2, -2), (2, -2), (-2, 2), (0, 4), (2, 4)):
+        ink |= np.roll(body, (dy, dx), (0, 1))
+    s.a[ink] = rgb(INK)
+    light, dark = np.array(rgb("#fbeab8")), np.array(rgb("#d99a45"))
+    for y in range(128):
+        s.a[y, body[y]] = light + (dark - light) * min(1, max(0, (y // 2 * 2 - 14) / 64))
+    s.save("gui/titre.png")
+
+
+def backdrop():
+    """La flotte du site, derrière l'accueil et les écrans d'attente."""
+    image = Image.open(ROOT / "site/public/img/flotte.webp").convert("RGB")
+    image.resize((1600, 840), Image.LANCZOS).save(OUT / "gui/large.png", optimize=True)
+    (OUT / "gui/large.png.mcmeta").write_text('{ "texture": { "blur": true } }\n')
+
+
+def dressing():
+    """La matière des écrans de base du jeu. Les places sont celles de Sheet.java, côté client."""
+    s = Sheet(256, 256)
+    # Le bouton du jeu : éteint, prêt, survolé. Bords de 20 pixels, le milieu se répète.
+    for i, c in enumerate(("#8b7a5e", "#a8794a", "#d2a468")):
+        y = i * 20
+        s.rect(0, y, 200, 20, INK)
+        s.wood(1, y + 1, 198, 17, c, 200)
+        s.rect(1, y + 17, 198, 2, c, .55)
+        for x in (2, 195):
+            s.nail(x, y + 8)
+    # La barre d'objets, la case tenue, la case de l'autre main.
+    def tray(x, y, w):
+        s.rect(x, y, w, 22, INK)
+        s.wood(x + 1, y + 1, w - 2, 20, "#a8794a", 201)
+        for cell in range(x + 2, x + w - 2, 20):
+            s.rect(cell, y + 2, 18, 18, INK)
+            s.rect(cell + 1, y + 3, 17, 17, "#33200f")
+            s.a[y + 3:y + 20, cell + 1:cell + 18, 3] = 205
+    tray(0, 60, 182)
+    tray(24, 83, 22)
+    s.rect(0, 82, 24, 24, INK)
+    s.rect(1, 83, 22, 22, "#f2c876")
+    s.rect(2, 84, 20, 20, BRASS)
+    s.rect(3, 85, 18, 18, INK)
+    s.a[86:102, 4:20] = 0
+    # Le cadre des panneaux et la feuille de parchemin, à étirer par leurs bords.
+    s.a[110:174, 0:64] = 0
+    big = Sheet(316, 204)
+    frame(big, 316, 204)
+    s.a[110:142, 0:32], s.a[110:142, 32:64] = big.a[:32, :32], big.a[:32, -32:]
+    s.a[142:174, 0:32], s.a[142:174, 32:64] = big.a[-32:, :32], big.a[-32:, -32:]
+    s.paper(0, 174, 64, 64, "#e6d4a8", 202)
+    # Les tuiles : drap, bois du cadre, fond des cases.
+    r = np.random.default_rng(205)
+    s.grain(64, 110, 64, 64, "#1f4030", 1 + r.normal(0, .018, (64, 64)) + np.repeat(r.normal(0, .03, (64, 16)), 4, 1))
+    s.wood(128, 110, 64, 64, "#b98d55", 204)
+    s.a[110, 128:192], s.a[173, 128:192] = s.a[112, 128:192], s.a[112, 128:192]
+    s.grain(192, 110, 64, 64, "#432e1b", 1 + np.repeat(r.normal(0, .05, (64, 8)), 8, 1) + r.normal(0, .02, (64, 64)))
+    s.rope(64, 174, 5)
+    # Un bordage sombre, pour l'arrière des listes et des écrans d'attente.
+    for i in range(4):
+        s.wood(72, 174 + i * 4, 16, 4, "#a8794a", 206 + i)
+        s.rect(72, 177 + i * 4, 16, 1, INK)
+    s.save("gui/habillage.png")
+
+
 board_screen()
 counter_screen()
 crown_screen()
@@ -256,3 +331,6 @@ crate()
 port_board()
 items()
 gunnery()
+dressing()
+title()
+backdrop()
