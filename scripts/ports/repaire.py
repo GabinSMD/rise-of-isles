@@ -1,4 +1,5 @@
 """Port-Braise : les maisons du repaire, toutes de la famille de la Sirène Noyée, aucune pareille."""
+from .braise import slip
 from .corps import *
 from .sirene import BARE, DAUB, GLASS, OAK, RIM, SLATE, SPRUCE, STONE
 
@@ -109,7 +110,7 @@ def stilts():
         p.set(x, 7, z, "stripped_spruce_log[axis=y]"), p.set(x, 8, z, "lantern")
     for i in range(6):                                       # l'escalier, le long du ponton
         for x in (19, 20):
-            p.set(x, 6 - i, 13 - i, f"spruce_stairs[facing=south]")
+            p.set(x, 6 - i, 13 - i, "spruce_stairs[facing=south]")
             for y in range(0, 6 - i):
                 if y == 5 - i or x == 20 and i % 2:
                     p.set(x, y, 13 - i, "spruce_planks")
@@ -377,7 +378,6 @@ def beacon():
         for i in range(9):
             soft(p, 11 - i * 2 // 3, 10 - i, z, f"{BARE}[axis=y]")
         p.fill(4, 10, z, 11, 10, z, f"{SPRUCE}[axis=x]")
-    face = Face(p, "east", 10)
     p.door(10, 12, 0, "dark_oak", "west")
     p.dweller(7, 12, -1, "vieux-marin"), lantern(p, 7, 15, 1)
     for x in range(3, 6):                                     # le passage vers le fût
@@ -407,12 +407,8 @@ CLOTH = ("dried_kelp_block", "loom[facing=east]", "white_wool", "red_wool", "bar
 
 def shipyard():
     """Le chantier : un brigantin en membrures sur sa cale, son échafaudage, et l'atelier du charpentier au-dessus."""
-    from .braise import shipyard as slip
     p, s = Draft(), style(SHINGLE, DARKRIM, DAUB, "spruce")
-    old = slip()
-    for at in [at for at in old.cells if at[0] <= 7 and at[2] <= 5 and at[1] > 0]:
-        old.cells.pop(at), old.data.pop(at, None)
-    stamp(p, old, -15, 0, -8)
+    stamp(p, slip(), -15, 0, -8)
     loft = Mass(-16, -5, -20, -11, 5, (4,), jetty=1, roof="x", salt=3, sag=2, dormers=(("north", -11),))
     build(p, [loft], s)
     # la halle ouverte sous l'atelier, face à la coque

@@ -327,7 +327,3 @@ def inside(p):
         p.set(x, 1, z, "spruce_fence"), p.set(x, 2, z, "spruce_pressure_plate")
         p.set(x - 1, 1, z, "spruce_stairs[facing=west]"), p.set(x + 1, 1, z, "spruce_stairs[facing=east]")
     p.dweller(19, 1, 26, "tavernier"), p.dweller(14, 1, 15, "matelot")
-
-
-if __name__ == "__main__":
-    tavern().save("taverne_braise")

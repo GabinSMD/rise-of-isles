@@ -214,6 +214,7 @@ def posada():
     mirador(p)
     patio(p)
     outside(p)
+    common_room(p)
     return p
 
 
@@ -287,6 +288,22 @@ def patio(p):
         lantern(p, 25, 5, z), lantern(p, 27, 12, z)
     for x in (12, 18):
         lantern(p, x, 5, 29), lantern(p, x, 11, 29), lantern(p, x, 7, 10)
+
+
+def common_room(p):
+    """La salle commune, derrière le portique : le comptoir et ses fûts au nord, des tables au sud."""
+    p.fill(25, 1, 9, 25, 1, 13, "dark_oak_planks"), p.fill(25, 2, 9, 25, 2, 13, "dark_oak_slab[type=bottom]")
+    for z in range(8, 14):
+        p.set(24, 1, z, "air"), p.set(24, 2, z, "air")
+    for x in (24, 25, 26):
+        for y in (1, 2):
+            p.set(x, y, 8, "barrel[facing=south]")
+    for z in (24, 28):
+        p.set(25, 1, z, "dark_oak_fence"), p.set(25, 2, z, "dark_oak_pressure_plate")
+        p.set(25, 1, z - 1, "dark_oak_stairs[facing=north]"), p.set(25, 1, z + 1, "dark_oak_stairs[facing=south]")
+    for z in (12, 20, 28):
+        lantern(p, 25, 5, z)
+    p.dweller(24, 1, 11, "tavernier"), p.dweller(26, 1, 26, "vieux-marin")
 
 
 def outside(p):

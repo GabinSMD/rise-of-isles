@@ -138,6 +138,21 @@ class Piece:
                 other.data[at] = self.data[x, y, z]
         return other
 
+    def fit(self, sx, sz):
+        """La même pièce sur une plus grande place : la façade reste au bord, le milieu au milieu."""
+        dx, dz = sx - self.size[0], (sz - self.size[2]) // 2
+        other = Piece(sx, self.size[1], sz, air=False)
+        other.cells = {(x + dx, y, z + dz): cell for (x, y, z), cell in self.cells.items()}
+        other.data = {(x + dx, y, z + dz): data for (x, y, z), data in self.data.items()}
+        return other
+
+    def loosen(self):
+        """Rend au terrain ce que la pièce vidait sans raison : l'air loin de tout mur."""
+        solid = {(x, z) for (x, _, z), (kind, _) in self.cells.items() if kind != "minecraft:air"}
+        near = {(x + a, z + b) for x, z in solid for a in (-1, 0, 1) for b in (-1, 0, 1)}
+        self.cells = {at: cell for at, cell in self.cells.items() if (at[0], at[2]) in near}
+        return self
+
     def save(self, name):
         # La hauteur demandée est large : on s'arrête au dernier vrai bloc.
         sx, _, sz = self.size
@@ -290,72 +305,6 @@ def lantern(p, x, y, z, chain=0):
     p.set(x, y - chain, z, "lantern[hanging=true]")
 
 
-def roof(p, x1, x2, z1, z2, y, tiles, body, along="z", pitch=2, sag=0, gable=None, inset=1):
-    """
-    Un toit à deux pentes, posé de x1 à x2 et de z1 à z2, débords compris ; son faîte suit « along ».
-
-    pitch : combien il monte par case, 1 pour des tuiles, 1.5 ou 2 pour un toit de port pentu.
-    sag   : de combien le faîte s'affaisse au milieu ; les bouts, eux, se relèvent.
-    gable : la matière des pignons, « inset » cases en retrait du bord.
-    """
-    if along == "z":
-        low, high, a, b, up, down = x1, x2, z1, z2, "east", "west"
-    else:
-        low, high, a, b, up, down = z1, z2, x1, x2, "south", "north"
-
-    def cell(across, length):
-        return (across, length) if along == "z" else (length, across)
-
-    half = (high - low) // 2
-    ridge = 0
-    for length in range(a, b + 1):
-        bow = abs(2 * (length - a) / max(1, b - a) - 1)       # 1 aux bouts, 0 au milieu
-        dip = round(sag * (1 - bow * bow))
-        under = y - 1 - dip
-        for i in range(half + 1):
-            h = y + int(i * pitch) - dip
-            for across, face in ((low + i, up), (high - i, down)):
-                x, z = cell(across, length)
-                if i:
-                    for fill in range(under + (0 if dip else 1), h):
-                        paint(p, x, fill, z, body)
-                flat = low + i == high - i
-                p.set(x, h, z, tiles(x, h, z) + ("_slab[type=bottom]" if flat else f"_stairs[facing={face}]"))
-            if gable and length in (a + inset, b - inset):
-                for across in range(low + i + 1, high - i):
-                    x, z = cell(across, length)
-                    rake = across in (low + i + 1, high - i - 1)  # la planche de rive, sous les bardeaux
-                    for level in range(max(under + 1, y - 1), h + 1):
-                        soft(p, x, level, z, body if rake else gable)
-            under = h
-            ridge = max(ridge, h)
-    return ridge
-
-
-def hip(p, x1, x2, z1, z2, y, tiles, body, low=False):
-    """Un toit à quatre pentes. « low » : la pente douce des tuiles rondes, un demi-bloc par rang."""
-    rank = 0
-    while x1 < x2 and z1 < z2:
-        for x, z, side in edge(x1, x2, z1, z2):
-            if x in (x1, x2) and z == z1:
-                side = "north"
-            elif x in (x1, x2) and z == z2:
-                side = "south"
-            p.set(x, y, z, tiles(x, y, z) + (f"_slab[type={'top' if rank % 2 else 'bottom'}]" if low
-                                             else f"_stairs[facing={OPPOSITE[side]}]"))
-        x1, x2, z1, z2 = x1 + 1, x2 - 1, z1 + 1, z2 - 1
-        rise = rank % 2 if low else 1
-        for x in range(x1, x2 + 1):
-            for z in range(z1, z2 + 1):
-                if rise:
-                    paint(p, x, y, z, body)
-        y, rank = y + rise, rank + 1
-    for x in range(x1, x2 + 1):
-        for z in range(z1, z2 + 1):
-            p.set(x, y, z, f"{tiles(x, y, z)}_slab[type={'top' if low and rank % 2 else 'bottom'}]")
-    return y
-
-
 def disc(cx, cz, r):
     reach = int(r) + 1
     return [(x, z) for x in range(cx - reach, cx + reach + 1) for z in range(cz - reach, cz + reach + 1)
@@ -370,18 +319,3 @@ def ring(cx, cz, r):
 def pillar(p, x, y1, y2, z, block):
     for y in range(y1, y2 + 1):
         paint(p, x, y, z, block)
-
-
-def chimney(p, x, z, y1, y2):
-    """Une souche de brique usée, et sa fumée."""
-    brick = blend(("bricks", 5), ("granite", 1), ("cobblestone", 1))
-    for y in range(y1, y2 + 1):
-        paint(p, x, y, z, brick)
-    p.set(x, y2 + 1, z, "campfire[lit=true,facing=south]")
-
-
-def crates(p, spots):
-    """Des barils et des ballots, en tas."""
-    kinds = ("barrel[facing=up]", "barrel[facing=east]", "barrel[facing=north]", "hay_block[axis=x]", "brown_wool")
-    for x, y, z in spots:
-        soft(p, x, y, z, kinds[int(grain(x, y, z, 5) * len(kinds))])

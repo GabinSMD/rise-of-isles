@@ -112,7 +112,7 @@ def nest(archive):
     Le Nid : les épaves de quatre navires, hissées sur un rocher, étayées et habitées, façon baie des Naufragés.
     Un escalier tourne autour du grand mât, de la grève à la hune.
     """
-    p = Piece(47, 80, 47)
+    p = Piece(47, 90, 47)
     c = 23
     for x in range(47):
         for z in range(47):
@@ -145,7 +145,27 @@ def nest(archive):
         lantern(p, x, 3, c)
     drift(p, c)
     props(p, c)
+    hamlet(p)
     return p
+
+
+def hamlet(p):
+    """Le hameau accroché aux épaves : une tour de guet, deux cahutes, des aiguilles de roc, des palmiers."""
+    from .corps import Mass, balcony, build, crag, glow, ivy, palm, Face
+    from .repaire import BRICK, DARKRIM, LIME, MOSSY, ROCK, SHINGLE, style
+    slate, wood = style(MOSSY, infill=BRICK, shutter="dark_oak"), style(SHINGLE, DARKRIM, LIME, "spruce")
+    for n, (x, z, r, tall) in enumerate(((5, 23, 4, 13), (12, 40, 4.6, 17), (24, 43, 3.4, 9), (41, 9, 4, 11), (20, 4, 4.4, 15), (4, 10, 3, 7))):
+        crag(p, x, z, r, r, tall, ROCK, 70 + n)
+    tower = Mass(33, 39, 31, 37, 9, (5, 5, 4), roof="spire", over=1, salt=3, stone=1)
+    hut = Mass(31, 39, 10, 16, 8, (4,), roof="x", over=1, salt=1, dormers=(("north", 35),))
+    shack = Mass(6, 13, 27, 34, 9, (4,), roof="z", over=1, salt=2)
+    build(p, [tower], slate), build(p, [hut, shack], wood)
+    balcony(p, Face(p, "east", 40), 32, 36, 16, slate, 2, False)
+    for m in (tower, hut, shack):
+        glow(p, m, 5)
+    for x, z, tall, lean, salt in ((42, 17, 11, (1, -1), 1), (42, 40, 10, (0, 1), 2), (9, 18, 14, (-2, 0), 3)):
+        palm(p, x, 1, z, tall, lean, salt)
+    ivy(p, Face(p, "south", 38), 33, 38, 4, 14, 1, 13)
 
 
 def drift(p, c):

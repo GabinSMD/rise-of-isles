@@ -253,7 +253,10 @@ public final class Town {
             || state.is(Blocks.KELP);
     }
 
-    /** Dégage la place, et abat en entier les arbres qui la touchent. */
+    /**
+     * Abat en entier les arbres qui touchent la place, et dégage ce qui y dépasse du sol. Le terrain, lui, reste :
+     * la structure porte son propre vide et n'entaille la pente qu'autour de ses murs.
+     */
     private void clear(BoundingBox box) {
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = box.minX() - 1; x <= box.maxX() + 1; x++) {
@@ -265,7 +268,8 @@ public final class Town {
                     BlockState state = level.getBlockState(cursor);
                     if (state.is(BlockTags.LOGS)) {
                         fell(cursor.immutable());
-                    } else if (!state.isAir() && (inside ? mine(state, cursor) : plant(state))) {
+                    } else if (!state.isAir() && (plant(state)
+                            || inside && y > world.at(x, z).height() && mine(state, cursor))) {
                         level.setBlock(cursor, Blocks.AIR.defaultBlockState(), CLIENTS);
                     }
                 }

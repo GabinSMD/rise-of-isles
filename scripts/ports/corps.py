@@ -400,13 +400,13 @@ def bunk(p, x, z, colour, role=None):
         p.dweller(x + 2, 1, z, role)
 
 
-def turret(p, cx, cz, r, top, s, high=9, windows=(6, 12, 18)):
+def turret(p, cx, cz, r, top, s, high=9, windows=(6, 12, 18), foot=0):
     """Une tour ronde : un fût qui s'évase sous la sablière, un cône d'ardoise."""
-    for y in range(0, top + 1):
+    for y in range(foot, top + 1):
         flare = .6 if y >= top - 1 else 0
-        for x, z in (ring(cx, cz, r + flare) if 0 < y < top else disc(cx, cz, r + flare)):
+        for x, z in (ring(cx, cz, r + flare) if foot < y < top else disc(cx, cz, r + flare)):
             paint(p, x, y, z, s.stone)
-        if 0 < y < top:
+        if foot < y < top:
             for x, z in disc(cx, cz, r - 1):
                 p.set(x, y, z, "air")
     for i in range(high):

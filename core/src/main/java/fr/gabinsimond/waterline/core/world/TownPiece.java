@@ -9,26 +9,26 @@ import java.util.Locale;
  */
 public enum TownPiece {
 
-    TAVERNE(23, 25),
-    ENTREPOT(23, 19),
-    FORGE(15, 13),
-    MAISON_A(15, 13),
-    MAISON_B(17, 15),
-    MAISON_C(13, 13),
-    MAISON_D(15, 13),
-    MAISON_E(13, 13),
-    MAISON_F(17, 13),
-    ETAL_A(6, 8),
-    ETAL_B(6, 8),
-    PUITS(9, 9),
-    GIBET(9, 11),
+    TAVERNE(41, 41),
+    ENTREPOT(33, 47),
+    FORGE(27, 29),
+    MAISON_A(29, 33),
+    MAISON_B(27, 25),
+    MAISON_C(25, 25),
+    MAISON_D(25, 37),
+    MAISON_E(25, 25),
+    MAISON_F(27, 31),
+    ETAL_A(11, 11),
+    ETAL_B(11, 11),
+    PUITS(15, 15),
+    GIBET(21, 19),
     GRUE(9, 7),
-    PHARE(15, 15),
+    PHARE(29, 27),
     /** À Port-Braise seulement : une coque en chantier, et des épaves empilées sur un rocher. */
-    CHANTIER(31, 17),
+    CHANTIER(37, 35),
     NID(47, 47),
     /** À Fort-Galet seulement. */
-    EGLISE(29, 17),
+    EGLISE(41, 35),
     FORT(57, 57),
     /** Le grand voilier amarré, un par port. */
     NAVIRE_BRAISE(47, 19),
@@ -52,9 +52,9 @@ public enum TownPiece {
         return width;
     }
 
-    /** Vrai pour ce qui se bâtit à moitié dans la mer, sur ses propres fondations. */
+    /** Vrai pour ce qui peut se bâtir à moitié dans la mer, sur ses propres fondations. */
     public boolean seaborne() {
-        return this == NID || this == FORT;
+        return this == NID || this == FORT || this == PHARE;
     }
 
     /** Vrai pour ce qui se pose sur la terre ferme ou sur un rocher, et non sur le quai ou sur l'eau. */

@@ -12,45 +12,35 @@ jar, tiré de https://modrinth.com/mod/valkyrien-pirates, ils restent tels qu'il
 """
 import sys, zipfile
 
-from ports import braise, galet, navires
-
-FOOD = ("melon", "pumpkin", "hay_block[axis=y]", "barrel[facing=up]")
-CLOTH = ("dried_kelp_block", "barrel[facing=up]", "loom[facing=east]", "white_wool")
+from ports import braise, corps, fort, navires, posada, repaire, sirene, villa
 
 
-def houses():
-    """Six maisons par port, toutes différentes. La place au sol est la même des deux côtés."""
-    yield "a_braise", braise.house(15, 13, 3, "pecheur", "white", net=True)
-    yield "b_braise", braise.house(17, 15, 2, "pecheur", "red", along="z", balcony=True)
-    yield "c_braise", braise.house(13, 13, 1, "matelot", "brown")
-    yield "d_braise", braise.house(15, 13, 2, "pecheur", "gray", balcony=True)
-    yield "e_braise", braise.house(13, 13, 3, "matelot", "red", along="z")
-    yield "f_braise", braise.house(17, 13, 2, "pecheur", "white", net=True)
-    yield "a_galet", galet.house(15, 13, galet.OCHRE, "pecheur", "white")
-    yield "b_galet", galet.house(17, 15, galet.ROSE, "pecheur", "blue", shutter="warped", tower=True)
-    yield "c_galet", galet.house(13, 13, galet.SEA, "matelot", "brown", floors=1)
-    yield "d_galet", galet.house(15, 13, galet.RUST, "pecheur", "yellow", shutter="dark_oak")
-    yield "e_galet", galet.house(13, 13, galet.WHITE, "matelot", "red", shutter="warped")
-    yield "f_galet", galet.house(17, 13, galet.OCHRE, "pecheur", "blue", tower=True)
+def towns():
+    """Les ouvrages des deux ports. Un même nom prend la même place au sol des deux côtés : on complète le plus petit."""
+    wood, stone = repaire.style(), villa.style(villa.WHITE, villa.EMBER)
+    yield "taverne", sirene.tavern().loosen(), posada.posada().loosen()
+    yield "entrepot", repaire.warehouse(), villa.customs()
+    yield "forge", repaire.forge(), villa.smithy()
+    for name, left, right in (("a", repaire.captain, villa.merchant), ("b", repaire.lookout, villa.fisher),
+                              ("c", repaire.stilts, villa.gablet), ("d", repaire.twins, villa.bridge),
+                              ("e", repaire.rigger, villa.corner), ("f", repaire.passage, villa.court)):
+        yield f"maison_{name}", left(), right()
+    yield "etal_a", corps.stall(wood, "red", repaire.GOODS, "marchand"), corps.stall(stone, "blue", villa.GOODS, "marchand")
+    yield "etal_b", corps.stall(wood, "brown", repaire.CLOTH, None, 1), corps.stall(stone, "yellow", villa.CLOTH, None, 1)
+    yield "puits", corps.well(repaire.style(repaire.SHINGLE, repaire.DARKRIM)), corps.well(stone)
+    yield "gibet", corps.gallows(wood), corps.gallows(stone)
+    yield "phare", repaire.beacon(), villa.beacon()
+    yield "grue", braise.crane(), braise.crane()
 
 
 def main():
-    for name, piece in houses():
-        piece.save(f"maison_{name}")
-    for name, port, first, second in (("braise", braise, "red", "brown"), ("galet", galet, "blue", "yellow")):
-        port.tavern().save(f"taverne_{name}")
-        port.warehouse().save(f"entrepot_{name}")
-        port.smithy().save(f"forge_{name}")
-        port.well().save(f"puits_{name}")
-        port.lighthouse().save(f"phare_{name}")
-        braise.crane().save(f"grue_{name}")
-        braise.stall(first, FOOD, "marchand").save(f"etal_a_{name}")
-        braise.stall(second, CLOTH, None).save(f"etal_b_{name}")
-    braise.gallows().save("gibet_braise")
-    braise.gallows(galet.PAVING).save("gibet_galet")
-    braise.shipyard().save("chantier_braise")
-    galet.church().save("eglise_galet")
-    galet.fort().save("fort_galet")
+    for name, left, right in towns():
+        room = [max(left.size[i], right.size[i]) for i in (0, 2)]
+        left.fit(*room).save(f"{name}_braise")
+        right.fit(*room).save(f"{name}_galet")
+    repaire.shipyard().save("chantier_braise")
+    villa.church().save("eglise_galet")
+    fort.fort().save("fort_galet")
     if len(sys.argv) > 1:
         with zipfile.ZipFile(sys.argv[1]) as archive:
             for name, (source, waterline, hull) in navires.SHIPS.items():

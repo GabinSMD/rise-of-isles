@@ -1,7 +1,7 @@
 """Fort-Galet : la même main que Port-Braise, dans d'autres couleurs. Pierre blanche, enduits vifs, tuiles rouges."""
 from .corps import *
-from .posada import CORAL, STUCCO, TILE
-from .sirene import BARE, GLASS, OAK, SPRUCE
+from .posada import CORAL, TILE
+from .sirene import BARE, GLASS, OAK
 
 PAVING = blend(("andesite", 3), ("cobblestone", 3), ("gravel", 2), ("granite", 1), ("dirt_path", 1))
 
@@ -173,7 +173,7 @@ def corner():
     p, s = Draft(), style(RUST, TILE)
     body = Mass(-6, 5, -6, 5, 5, (4, 3), roof="x", salt=2, dormers=(("north", -1),))
     build(p, [body], s)
-    turret(p, 6, 7, 3.6, 19, s, 12, (3, 8, 14))
+    turret(p, 7, 8, 3.6, 19, s, 12, (3, 8, 14))
     door(p, "east", 5, -2, s)
     balcony(p, Face(p, "south", 6), -6, 1, 6, s, 3, True)
     chimney_stack(p, -8, -2, 24, s, 0, 8)
@@ -215,3 +215,288 @@ def bridge():
 
 
 HOUSES = {"a": merchant, "b": gablet, "c": fisher, "d": court, "e": corner, "f": bridge}
+
+
+# ---------------------------------------------------------------------- les ouvrages
+
+GOODS = ("melon", "pumpkin", "hay_block[axis=y]", "barrel[facing=up]", "dried_kelp_block")
+CLOTH = ("dried_kelp_block", "loom[facing=east]", "white_wool", "blue_wool", "barrel[facing=up]")
+
+
+def smithy():
+    """La forge : un four en bouteille, haut comme un clocher, et une halle à piliers blancs devant."""
+    p, s = Draft(), style(RUST, EMBER, shutter="dark_oak")
+    house = Mass(-8, 1, -3, 8, 4, (4,), roof="z", salt=2, dormers=(("east", 5), ("west", 2)))
+    build(p, [house], s)
+    kiln = lambda y: 5.2 - .5 * (y == 0) if y < 6 else max(1.7, 5.2 - (y - 5) * .34)
+    for y in range(0, 24):
+        for x, z in disc(-2, -10, kiln(y) + (.5 if y in (6, 13, 22) else 0)):
+            hollow_here = math.hypot(x + 2, z + 10) < kiln(y) - 1.3 and 0 < y < 22
+            paint(p, x, y, z, "air" if hollow_here else CORAL if y < 3 or y in (6, 13, 22) else
+                  "mud_bricks" if cloud(x, y, z, 2, 90) > .62 else "bricks")
+    for x, z in disc(-2, -10, 3):
+        p.set(x, 0, z, "blackstone")
+    p.set(-2, 1, -10, "campfire[lit=true,facing=east]"), p.set(-2, 23, -10, "campfire[lit=true,facing=east]")
+    for z in (-11, -10, -9):
+        for x in range(1, 5):
+            for y in range(1, 4 if z == -10 else 3):
+                p.set(x, y, z, "air")
+        p.set(-1, 1, z, "magma_block"), p.set(-3, 1, z, "magma_block")
+    # la halle
+    roofs = Roofs()
+    roofs.gable(1, 14, -14, -2, 7, "x", bell(1.5, 3), 1, 1, (False, True))
+    keep = {at: c for at, c in p.cells.items() if at[0] < 4 and c[0] != "minecraft:air"}
+    roofs.lay(p, s.tiles, s.rafter, s.rim, s.infill)
+    p.cells.update(keep)
+    p.fill(3, 0, -13, 12, 0, -3, lambda x, y, z: "bricks" if (x + z) % 4 else "granite")
+    for x in (4, 8, 12):
+        for z in (-13, -3):
+            p.fill(x, 0, z, x, 5, z, CORAL), p.set(x, 6, z, "chiseled_quartz_block")
+            soft(p, x + 1, 1, z, "diorite_stairs[facing=west]"), soft(p, x - 1, 1, z, "diorite_stairs[facing=east]")
+            soft(p, x - 1, 5, z, "dark_oak_stairs[facing=east,half=top]"), soft(p, x + 1, 5, z, "dark_oak_stairs[facing=west,half=top]")
+        p.fill(x, 7, -12, x, 7, -4, f"{BARE}[axis=z]")
+        lantern(p, x, 6, -8)
+    for z in (-13, -3):
+        p.fill(3, 6, z, 12, 6, z, f"{OAK}[axis=x]")
+    for z in range(-13, -2):
+        for y in range(8, math.ceil(roofs.at(12, z))):
+            soft(p, 12, y, z, s.infill if (z + 2) % 3 else f"{BARE}[axis=y]")
+    p.set(6, 1, -8, "anvil[facing=east]"), p.set(9, 1, -11, "smithing_table"), p.set(10, 1, -11, "grindstone[face=floor,facing=east]")
+    p.set(5, 1, -6, "water_cauldron[level=3]"), p.set(4, 1, -12, "blast_furnace[facing=south,lit=true]"), p.set(5, 1, -12, "coal_block")
+    p.dweller(8, 1, -7, "forgeron")
+    door(p, "east", 1, 4, s)
+    clutter(p, [(11, -4, 2), (10, -4, 1), (4, 1, 1), (4, 0, 2)], s, 21)
+    for x in range(8, 13):                                    # des canons coulés du jour, sur leurs cales
+        p.set(x, 1, 3, "polished_blackstone" if x < 12 else "polished_blackstone_wall"), p.set(x, 1, 5, "polished_blackstone" if x < 12 else "polished_blackstone_wall")
+    p.set(10, 2, 4, "polished_blackstone_slab[type=bottom]")
+    bunk(p, -5, 5, "gray"), glow(p, house, 5)
+    p.gate = 12, 1
+    yard(p, 2, PAVING, 51)
+    ivy(p, Face(p, "west", -10), -2, 6, 3, 10, 1, 8)
+    return p.finish(PAVING)
+
+
+def customs():
+    """La douane : un long portique, un pavillon à chaque bout, et la tour de l'horloge au milieu."""
+    p, s = Draft(), style(OCHRE, TILE, timber=False)
+    w = style(OCHRE, TILE)
+    main = Mass(-8, 2, -13, 13, 5, (4,), jetty=0, roof="z", over=2, salt=1, dormers=(("west", -4), ("west", 0), ("west", 4)))
+    north = Mass(-7, 6, -17, -10, 5, (4, 3), roof="x", over=1, salt=2, ends=(True, True))
+    clock = Mass(-1, 7, -4, 4, 5, (5, 4, 4), jetty=0, stone=0, roof="spire", over=2, salt=3)
+    south = Mass(-6, 5, 10, 17, 5, (4,), roof="x", over=1, salt=4)
+    build(p, [main], s), build(p, [south, north], w), build(p, [clock], s)
+    for a, b in ((-9, -5), (5, 9)):
+        arches(p, Face(p, "east", 2), a, b, 5, s, 4)
+    # l'horloge, sous son fronton
+    face = Face(p, "east", 7)
+    for z in range(-3, 4):
+        for y in range(12, 19):
+            r = math.hypot(z, y - 15)
+            if r < 3.4:
+                face.put(z, y, 1, CORAL if r > 2.3 else "smooth_quartz")
+    for z, y in ((0, 15), (0, 16), (1, 15), (0, 17)):
+        face.put(z, y, 2, "polished_blackstone_button[face=wall,facing=east]")
+    for z, y in ((0, 17), (0, 13), (-2, 15), (2, 15)):
+        face.put(z, y, 1, "gold_block")
+    # la porte cochère, sous la tour
+    for z in range(-2, 3):
+        for y in range(1, 6):
+            if not (y == 5 and abs(z) == 2):
+                face.put(z, y, 0, "air"), face.put(z, y, 1, "air")
+        face.put(z, 0, 1, "bricks"), face.put(z, 6, 1, "smooth_quartz_slab[type=top]")
+    for z in (-3, 3):
+        face.wall(z, z, 0, 6, CORAL, 1), face.wall(z, z, 0, 2, CORAL, 2), face.put(z, 3, 2, "lantern")
+    # la potence du pavillon nord, et sa charge
+    p.fill(8, 14, -14, 13, 14, -14, f"{BARE}[axis=x]"), p.set(10, 13, -14, "dark_oak_stairs[facing=west,half=top]")
+    for y in range(6, 14):
+        p.set(12, y, -14, "chain[axis=y]")
+    p.fill(11, 4, -15, 13, 5, -13, "barrel[facing=up]")
+    for x, z, role in ((2, 0, "maitre-du-port"), (4, 7, "marchand"), (4, -7, "matelot")):
+        p.dweller(x, 1, z, role)
+    for m in (main, north, clock, south):
+        glow(p, m, 5)
+    clutter(p, [(8, 9, 2), (8, 8, 1), (9, 12, 3), (9, 13, 1), (10, -11, 2), (10, -18, 1), (9, -17, 2)], s, 22)
+    clutter(p, [(-5, z, 1 + int(3 * grain(3, 1, z))) for z in range(-9, 10, 2)], s, 23)
+    palm(p, 9, 1, 18, 12, (1, 1), 1)
+    p.gate = 9, 0
+    yard(p, 2, PAVING, 52)
+    ivy(p, Face(p, "west", -8), -8, 9, 3, 10, 1, 9), ivy(p, Face(p, "south", 18), -4, 4, 3, 10, 1, 10)
+    return p.finish(PAVING)
+
+
+def church():
+    """L'église : une nef haute entre ses arcs-boutants, un transept, une abside, et un clocher-porche à flèche."""
+    p, s = Draft(), style(WHITE, TILE, CREAM, timber=False)
+    nave = Mass(-15, 5, -5, 5, 12, (), roof="x", over=1, steep=2, ends=(True, False), windows=False, spike=False)
+    cross = Mass(-9, -3, -11, 11, 9, (), roof="z", over=1, steep=2, windows=False)
+    tower = Mass(3, 12, -5, 5, 9, (7, 6), jetty=0, stone=2, roof="spire", over=1, windows=False)
+    build(p, [cross, nave], s)
+    # l'abside
+    for y in range(0, 12):
+        for x, z in (disc if y == 0 else ring)(-15, 0, 5.4):
+            if x < -15:
+                paint(p, x, y, z, CORAL if y in (0, 10, 11) or (x + z) % 4 == 0 else WHITE)
+    for i in range(8):
+        for x, z in disc(-15, 0, 6.6 - i * .85):
+            if x < -14:
+                paint(p, x, 12 + i, z, lambda a, b, c: TILE(a, b, c)[0])
+    for x, z in disc(-15, 0, 4.4):
+        for y in range(1, 11):
+            if x <= -14:
+                p.set(x, y, z, "air")
+    # hautes verrières, contreforts et arcs-boutants
+    for side in (-1, 1):
+        wall = Face(p, "south" if side > 0 else "north", 5 * side)
+        for x in (-12, 0):
+            for y in range(3, 11):
+                for off in (0, 1):
+                    wall.put(x + off, y, 0, "blue_stained_glass_pane" if (y + off) % 3 else "yellow_stained_glass_pane")
+                    wall.put(x + off, y, 1, "air")
+            for off in (-1, 2):
+                wall.wall(x + off, x + off, 2, 10, CORAL, 1)
+            for off in range(-1, 3):
+                wall.put(x + off, 11, 1, "smooth_quartz_slab[type=top]"), wall.put(x + off, 2, 1, f"smooth_quartz_stairs[facing={wall.inward},half=top]")
+        for x in (-14, 2):
+            for y in range(0, 9):
+                wall.put(x, y, 5, CORAL), wall.put(x, y, 4, CORAL)
+            wall.put(x, 9, 5, "chiseled_quartz_block"), wall.put(x, 10, 5, "diorite_wall"), wall.put(x, 11, 5, "lightning_rod[facing=up]")
+            for d, y in ((4, 9), (3, 9), (3, 10), (2, 10), (2, 11), (1, 11)):
+                wall.put(x, y, d, f"diorite_stairs[facing={wall.inward}]" if (d, y) in ((4, 9), (3, 10), (2, 11)) else "smooth_quartz")
+        end = Face(p, "south" if side > 0 else "north", 11 * side)
+        for off in range(-3, 4):                              # la rosace du transept
+            for y in range(4, 11):
+                r = math.hypot(off, y - 7)
+                if r < 3.5:
+                    end.put(-6 + off, y, 0, CORAL if r > 2.5 else ("red", "yellow", "blue")[int(r + (off * y) % 2) % 3] + "_stained_glass")
+                    end.put(-6 + off, y, 1, "air" if r <= 2.5 else "smooth_quartz")
+    build(p, [tower], s)
+    # le clocher : portail en ébrasement, rosace, cadran, abat-sons
+    face = Face(p, "east", 12)
+    for d in (0, 1, 2):
+        w, h = 1 + d, 5 + d
+        for z in range(-w - 1, w + 2):
+            for y in range(0, h + 2):
+                shell = abs(z) == w + 1 or y == h + 1 or (abs(z) == w and y == h)
+                face.put(z, y, d, CORAL if shell else "air" if y else "bricks")
+        face.put(0, h + 2, d, "smooth_quartz")
+    face.wall(-1, 1, 1, 5, "dark_oak_planks", 0), face.wall(0, 0, 4, 4, "yellow_stained_glass_pane", 0)
+    x, z = face.spot(0, 0)
+    p.door(x, 1, z, "dark_oak", "west")
+    for z in range(-3, 4):
+        for y in range(11, 18):
+            r = math.hypot(z, y - 14)
+            if r < 3.5:
+                face.put(z, y, 0, CORAL if r > 2.6 else ("yellow", "blue", "red")[int(r + abs(z * (y - 14)) % 2) % 3] + "_stained_glass")
+                face.put(z, y, 1, "smooth_quartz" if r > 2.6 else "air")
+    for f, a, b in faces(p, (3, 12, -5, 5)):                  # les baies du beffroi, et les pilastres d'angle
+        for u in (a, b):
+            f.wall(u, u, 0, 24, CORAL, 1)
+            f.put(u, 25, 1, "smooth_quartz")
+        middle = (a + b) // 2
+        for u in (middle - 2, middle + 2):
+            for off in (0, 1) if a == 3 else (0,):
+                for y in range(19, 23):
+                    f.put(u + off - (u > middle), y, 0, "air")
+                f.put(u + off - (u > middle), 18, 1, "smooth_quartz_slab[type=top]")
+        for u in range(a, b + 1):
+            f.put(u, 17, 1, f"smooth_quartz_stairs[facing={f.inward},half=top]", True)
+    for x, z in ((6, -2), (9, 2), (6, 2), (9, -2)):
+        soft(p, x, 22, z, "bell[attachment=ceiling,facing=east]")
+    for x, z in ((3, -5), (3, 5), (12, -5), (12, 5)):         # quatre clochetons
+        a, b = x + (1 if x > 5 else -1), z + (1 if z > 0 else -1)
+        for y in range(25, 29):
+            p.set(a, y, b, CORAL(a, y, b))
+        p.set(a, 29, b, "brick_wall"), p.set(a, 30, b, "lightning_rod[facing=up]")
+    # dedans
+    for x in range(-11, 2, 2):
+        for z in (-3, -2, 2, 3):
+            soft(p, x, 1, z, "dark_oak_stairs[facing=east]")
+    for x in range(-14, 3):
+        for z in (-1, 0, 1):
+            soft(p, x, 1, z, "red_carpet")
+    for z in (-1, 0, 1):
+        p.set(-16, 1, z, "smooth_quartz"), p.set(-16, 2, z, "candle[candles=3,lit=true]")
+    for x in range(-12, 3, 4):
+        lantern(p, x, 11, 0, 3)
+    for y in range(1, 12):                                    # la nef s'ouvre sur le clocher et le transept
+        for z in range(-3, 4):
+            if y < 9:
+                for x in (3, 4, 5):
+                    p.set(x, y, z, "air") if not (x == 5 and y > 6) else None
+        for x in range(-8, -3):
+            for z in (-5, 5):
+                p.set(x, y, z, "air") if y < 8 else None
+    p.fill(3, 0, -3, 5, 0, 3, "bricks")
+    p.dweller(-4, 1, 0, "vieux-marin")
+    for z in (-7, 7):
+        crag(p, 14, z, 1.6, 1.6, 1.4, ROCK, 5)
+    palm(p, 9, 0, 10, 13, (1, 2), 2), palm(p, -12, 0, -10, 11, (0, -2), 4)
+    p.gate = 15, 0
+    yard(p, 2, PAVING, 53)
+    ivy(p, Face(p, "north", -11), -9, -7, 2, 9, 1, 11), ivy(p, Face(p, "south", 5), -10, -9, 1, 9, 1, 12)
+    return p.finish(PAVING)
+
+
+def beacon():
+    """Le phare : une tour blanche cerclée de rouge sur son rocher, la maison du gardien à ses pieds, un escalier dehors."""
+    p, s = Draft(), style(WHITE, TILE, shutter="warped")
+    crag(p, 0, 0, 9, 9, 4, ROCK, 16)
+    home = Mass(-3, 6, 3, 10, 5, (4,), roof="z", salt=2, ends=(False, True), dormers=(("east", 6),))
+    build(p, [home], s)
+    cz, girth = -2, lambda y: 5.6 - y * .075
+    for y in range(0, 36):
+        band = y in (9, 10, 11, 20, 21, 22, 31, 32)
+        ledge = y in (8, 19, 30)
+        for x, z in disc(0, cz, girth(y) + (.7 if ledge or y < 2 else 0)):
+            inner = math.hypot(x, z - cz) < girth(y) - 1.2 and y > 0
+            paint(p, x, y, z, "air" if inner else "smooth_quartz" if ledge else
+                  (lambda a, b, c: "red_terracotta" if grain(a, b, c) > .25 else "bricks") if band else WHITE if y > 4 else CORAL)
+        if y and y % 7 == 0:
+            for x, z in disc(0, cz, girth(y) - 1.2):
+                p.set(x, y, z, "dark_oak_planks")
+    for y in range(1, 36):
+        x = -int(girth(y) - 1.2)
+        p.set(x, y, cz, "ladder[facing=east]")
+        soft(p, x - 1, y, cz, "calcite")
+    for y in (4, 13, 24):
+        out = round(girth(y))
+        for dx, dz in ((out, 0), (0, -out), (0, out)):
+            for step in (0, -1):
+                for up in (0, 1):
+                    a, b = dx + step * (dx > 0), cz + dz + step * ((dz > 0) - (dz < 0))
+                    if has(p, a, y + up, b):
+                        p.set(a, y + up, b, GLASS)
+    for x, z in disc(0, cz, 6):
+        p.set(x, 36, z, "smooth_quartz")
+    for x, z in ring(0, cz, 6):
+        p.set(x, 37, z, "diorite_wall")
+    for x, z in ring(0, cz, 4.4):
+        soft(p, x, 35, z, "smooth_quartz_slab[type=top]")
+    for y in range(37, 42):
+        for x, z in ring(0, cz, 3.3):
+            p.set(x, y, z, "dark_oak_log[axis=y]" if x == 0 or z == cz else "yellow_stained_glass")
+    p.fill(0, 37, cz, 0, 37, cz, "polished_blackstone"), p.set(0, 38, cz, "campfire[lit=true,facing=south]")
+    for at in ((1, 38), (-1, 38), (0, 40)):
+        p.set(at[0], at[1], cz, "ochre_froglight[axis=y]")
+    for y, r in ((42, 4.6), (43, 4), (44, 3.4), (45, 2.6), (46, 1.9), (47, 1), (48, 0)):
+        for x, z in disc(0, cz, r):
+            paint(p, x, y, z, lambda a, b, c: TILE(a, b, c)[0])
+    p.set(0, 49, cz, "brick_wall"), p.set(0, 50, cz, "lightning_rod[facing=up]")
+    # l'escalier taillé dans le rocher, jusqu'à la porte de la tour
+    for i in range(5):
+        for z in (cz - 1, cz, cz + 1):
+            for y in range(0, 5 - i):
+                p.set(6 + i, y, z, CORAL(i, y, z))
+            p.set(6 + i, 4 - i, z, "diorite_stairs[facing=west]")
+            for y in range(5 - i, 9 - i):
+                p.set(6 + i, y, z, "air")
+    for x in (3, 4, 5):
+        p.fill(x, 5, cz, x, 6, cz, "air"), p.set(x, 4, cz, "smooth_quartz")
+    p.door(5, 5, cz, "dark_oak", "west"), p.fill(0, 4, cz, 3, 4, cz, "dark_oak_planks")
+    door(p, "east", 6, 6, s)
+    p.dweller(1, 1, 6, "vieux-marin"), glow(p, home, 5)
+    palm(p, -8, 0, 6, 12, (-2, 1), 3)
+    clutter(p, [(9, 9, 2), (9, 10, 1), (8, 2, 1)], s, 24)
+    p.gate = 11, cz
+    yard(p, 2, PAVING, 54)
+    return p.finish(PAVING)

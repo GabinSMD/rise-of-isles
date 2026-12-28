@@ -2,7 +2,6 @@ package fr.gabinsimond.waterline.core.world;
 
 import fr.gabinsimond.waterline.core.port.Harbour;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,16 +33,19 @@ public final class TownPlan {
     private static final int MAST_CLEAR = 6;
 
     /** Un bâtiment se pose de travers au-delà, en blocs entre le point haut et le point bas. */
-    static final int STEEPEST = 4;
+    static final int STEEPEST = 6;
 
     /** Jusqu'où un bâtiment s'écarte de la place voulue pour trouver un bon sol. */
-    private static final int REACH = 48;
+    private static final int REACH = 90;
 
     /** Un ouvrage bâti sur la mer descend jusqu'à cette profondeur, comptée depuis le quai. */
     static final int DEEPEST = 14;
 
     /** Ce qu'un ouvrage bâti sur la mer peut entailler de colline. */
     static final int CUT = 9;
+
+    /** Combien de façons de ranger la ville on essaie. */
+    private static final int ATTEMPTS = 8;
 
     /** Un pas de rue qui monte d'un bloc coûte autant que ce nombre de pas à plat. */
     private static final int CLIMB = 6;
@@ -92,16 +94,32 @@ public final class TownPlan {
     private final List<Cell> deckLamps = new ArrayList<>();
     private final List<Cell> streetLamps = new ArrayList<>();
 
-    private TownPlan(Archipelago world, PortSite site) {
+    /** Quel essai c'est : chacun range le bourg un peu autrement. */
+    private final int attempt;
+    /** Les ouvrages restés sans place, et les portes sans rue. */
+    private int faults;
+
+    private TownPlan(Archipelago world, PortSite site, int attempt) {
+        this.attempt = attempt;
         this.world = world;
         this.site = site;
         quarter = site.seaX() == 1 ? 0 : site.seaZ() == 1 ? 1 : site.seaX() == -1 ? 2 : 3;
     }
 
     public static TownPlan of(Archipelago world, Harbour harbour) {
-        TownPlan plan = new TownPlan(world, world.isle(harbour).port());
-        plan.draw(harbour);
-        return plan;
+        // Sur une île étroite, un ouvrage peut rester sans place ou sans rue : on recommence autrement.
+        TownPlan best = null;
+        for (int attempt = 0; attempt < ATTEMPTS; attempt++) {
+            TownPlan plan = new TownPlan(world, world.isle(harbour).port(), attempt);
+            plan.draw(harbour);
+            if (best == null || plan.faults < best.faults) {
+                best = plan;
+            }
+            if (best.faults == 0) {
+                break;
+            }
+        }
+        return best;
     }
 
     public List<Placed> pieces() {
@@ -146,30 +164,28 @@ public final class TownPlan {
         waterfront();
 
         // Les grandes pièces d'abord : les maisons trouvent toujours un coin de terre ensuite.
-        build(TownPiece.TAVERNE, -28, -26, 1);
-        build(TownPiece.ENTREPOT, -23, 4, 3);
-        int side;
+        int side = offshore(harbour == Harbour.BRAISE ? TownPiece.NID : TownPiece.FORT, 0);
+        build(TownPiece.TAVERNE, -44, -46, 1);
+        build(TownPiece.ENTREPOT, -50, 4, 3);
         if (harbour == Harbour.BRAISE) {
-            side = offshore(TownPiece.NID);
-            beacon(side);
+            beacon(attempt < ATTEMPTS / 2 ? side : -side);
             slipway(side);
         } else {
-            build(TownPiece.EGLISE, -84, -8, 0);
-            side = offshore(TownPiece.FORT);
-            beacon(side);
+            build(TownPiece.EGLISE, -100, -17, 0);
+            beacon(attempt < ATTEMPTS / 2 ? side : -side);
         }
         // Puis le bourg, de part et d'autre de la grand-rue, autour du mât et derrière.
-        build(TownPiece.ETAL_A, -37, -13, 1);
-        build(TownPiece.ETAL_B, -28, 7, 3);
-        build(TownPiece.PUITS, -52, -4, 0);
-        build(TownPiece.FORGE, -39, 9, 3);
-        build(TownPiece.MAISON_A, -43, -24, 1);
-        build(TownPiece.MAISON_B, -56, 9, 3);
-        build(TownPiece.MAISON_D, -58, -24, 1);
-        build(TownPiece.MAISON_C, -66, 8, 0);
-        build(TownPiece.MAISON_E, -26, -44, 1);
-        build(TownPiece.MAISON_F, -26, 30, 3);
-        build(TownPiece.GIBET, -10, 30, 0);
+        build(TownPiece.ETAL_A, -20, -16, 1);
+        build(TownPiece.ETAL_B, -36, 6, 3);
+        build(TownPiece.PUITS, -60, -7, 0);
+        build(TownPiece.GIBET, -14, 34, 0);
+        build(TownPiece.FORGE, -72, 6, 3);
+        build(TownPiece.MAISON_F, -36, 40, 3);
+        build(TownPiece.MAISON_A, -30, -74, 1);
+        build(TownPiece.MAISON_D, -70, 40, 3);
+        build(TownPiece.MAISON_B, -64, -32, 1);
+        build(TownPiece.MAISON_C, -86, 8, 0);
+        build(TownPiece.MAISON_E, -90, -32, 1);
 
         moor(harbour == Harbour.BRAISE ? TownPiece.NAVIRE_BRAISE : TownPiece.NAVIRE_GALET, MOORED, side);
         streets();
@@ -200,12 +216,26 @@ public final class TownPlan {
 
     /** Pose un bâtiment au plus près de la place voulue, là où le sol le porte. */
     private void build(TownPiece piece, int minU, int minV, int turn) {
+        if (attempt % 2 == 1) {
+            minV = -minV - (turn % 2 == 1 ? piece.depth() : piece.width());  // le bourg en miroir
+        }
+        minU -= 12 * (attempt / 2);
+        // Si rien ne convient de ce côté, la façade regarde ailleurs, puis on se serre.
+        for (int other = 0; other < 8; other++) {
+            if (settleNear(piece, minU, minV, (turn + other) % 4, other < 4 ? 2 : 1)) {
+                return;
+            }
+        }
+        faults++;
+    }
+
+    private boolean settleNear(TownPiece piece, int minU, int minV, int turn, int gap) {
         Plot best = null;
         double bestScore = Double.MAX_VALUE;
         for (int du = -REACH; du <= REACH; du += 2) {
             for (int dv = -REACH; dv <= REACH; dv += 2) {
                 Plot plot = plot(piece, minU + du, minV + dv, turn);
-                int slope = free(plot, 2) ? slope(plot) : -1;
+                int slope = free(plot, gap) ? slope(plot) : -1;
                 double score = Math.hypot(du, dv) + 5 * slope;
                 if (slope >= 0 && slope <= STEEPEST && score < bestScore) {
                     bestScore = score;
@@ -213,15 +243,18 @@ public final class TownPlan {
                 }
             }
         }
-        if (best != null) {
-            settle(piece, best, turn);
+        if (best == null) {
+            return false;
         }
+        settle(piece, best, turn);
+        return true;
     }
 
-    /** Le phare va sur l'autre pointe, ou à défaut du même côté que le grand ouvrage. */
+    /** Le phare va sur l'autre pointe, ou les pieds dans l'eau, ou à défaut du même côté que le grand ouvrage. */
     private void beacon(int taken) {
-        if (!cape(TownPiece.PHARE, -taken, 2)) {
-            cape(TownPiece.PHARE, 0, 2);
+        if (!cape(TownPiece.PHARE, -taken, 2) && offshore(TownPiece.PHARE, -taken) == 0
+                && !cape(TownPiece.PHARE, 0, 2) && offshore(TownPiece.PHARE, 0) == 0) {
+            faults++;
         }
     }
 
@@ -258,13 +291,17 @@ public final class TownPlan {
     /**
      * Pose un grand ouvrage à cheval sur le rivage, la porte vers la ville et les fondations dans la mer.
      *
+     * @param side −1 ou 1 pour imposer un bord, 0 pour laisser choisir
      * @return le bord retenu, −1 ou 1 ; 0 s'il n'a sa place nulle part
      */
-    private int offshore(TownPiece piece) {
+    private int offshore(TownPiece piece, int side) {
         Plot best = null;
         double bestScore = -Double.MAX_VALUE;
         for (int u = -piece.depth(); u <= 60; u += 3) {
             for (int v = -110; v <= 110 - piece.width(); v += 3) {
+                if (side != 0 && Integer.signum(v) != side) {
+                    continue;
+                }
                 Plot plot = plot(piece, u, v, 2);
                 // Le chenal reste ouvert, et la ville garde le quai.
                 if (plot.maxU > 0 && plot.minV < 34 && plot.maxV > -34 || !free(plot, 3)) {
@@ -436,12 +473,13 @@ public final class TownPlan {
                 }
             }
         }
+        faults++;
     }
 
     private static final int[][] WAYS = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
 
     /** Au-delà de ce prix, une ruelle n'arrive nulle part. */
-    private static final double LANE = 320;
+    private static final double LANE = 2000;
 
     private boolean walkable(Cell cell) {
         return height(cell) >= DECK && pieces.stream().noneMatch(piece -> piece.covers(cell.x, cell.z));
@@ -495,16 +533,16 @@ public final class TownPlan {
         return high - low;
     }
 
+    /** Une maison se pose au niveau de sa porte : on y entre toujours de plain-pied. */
     private void settle(TownPiece piece, Plot plot, int turn) {
-        int[] heights = new int[(plot.maxU - plot.minU + 1) * (plot.maxV - plot.minV + 1)];
-        int n = 0;
-        for (int u = plot.minU; u <= plot.maxU; u++) {
-            for (int v = plot.minV; v <= plot.maxV; v++) {
-                heights[n++] = height(u, v);
-            }
-        }
-        Arrays.sort(heights);
-        settle(piece, plot, turn, heights[n / 2]);
+        int u = (plot.minU + plot.maxU) / 2;
+        int v = (plot.minV + plot.maxV) / 2;
+        settle(piece, plot, turn, switch (turn) {
+            case 0 -> height(plot.maxU, v);
+            case 1 -> height(u, plot.maxV);
+            case 2 -> height(plot.minU, v);
+            default -> height(u, plot.minV);
+        });
     }
 
     private void settle(TownPiece piece, Plot plot, int turn, int y) {
