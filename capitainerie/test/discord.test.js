@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, beforeEach, mock, test } from 'node:test';
 import service from '../src/index.js';
 import { base } from './d1.js';
 
 const MORVAN = '11111111-1111-4111-8111-111111111111', LIA = '22222222-2222-4222-8222-222222222222';
 const SITE = 'https://capitainerie.test', DEBUT = 1_798_402_292_000;
-const GUILDE = '900000000000000001', ANNE = '800000000000000001', BOB = '800000000000000002';
+const GUILDE = '900000000000000001', ANNE = '800000000000000001', BOB = '800000000000000002', PATRON = '800000000000000009';
+const OUVERTURE = 'https://riseofisles.test';
 const hexa = o => Buffer.from(o).toString('hex');
 const vraiFetch = globalThis.fetch;
 let env, faux, cles, cookie, taches;
@@ -13,6 +15,7 @@ let env, faux, cles, cookie, taches;
 /** Un Discord de poche : il garde ce qu'on lui crée, et tombe en panne sur commande. */
 class FauxDiscord {
   guildes = []; roles = []; salons = []; messages = []; membres = new Map(); commandes = [];
+  personnes = new Map(); defis = new Map(); adresses = [];
   appels = []; panne = null; avatar = null; suivant = 1;
   id() { return String(700000000000000000n + BigInt(this.suivant++)); }
   async repondre(methode, chemin, corps) {
@@ -25,11 +28,16 @@ class FauxDiscord {
         assert.equal((await envoyer({ type: 1 })).code, 200);
         assert.equal((await envoyer({ type: 1 }, { fausse: true })).code, 401);
       }
-      return [200, { id: '600000000000000001', verify_key: cles.publique }];
+      return [200, { id: '600000000000000001', verify_key: cles.publique, redirect_uris: this.adresses }];
     }
     if (chemin === '/users/@me/guilds') return [200, this.guildes];
     if (chemin === '/users/@me') { if (corps) this.avatar = corps.avatar; return [200, { avatar: this.avatar }]; }
     if (a === 'applications') { this.commandes = corps; return [200, corps]; }
+    if (quoi === 'GET guilds/undefined') return [200, { owner_id: PATRON }];
+    if (quoi === 'GET guilds/members') {
+      const portes = this.membres.get(d);
+      return portes ? [200, { roles: this.roles.filter(r => portes.has(r.name)).map(r => r.id) }] : [404, { message: 'Unknown Member' }];
+    }
     if (quoi === 'GET guilds/roles') return [200, this.roles];
     if (quoi === 'GET guilds/channels') return [200, this.salons];
     if (quoi === 'POST guilds/roles') { this.roles.push({ id: this.id(), managed: false, ...corps }); return [200, this.roles.at(-1)]; }
@@ -50,6 +58,17 @@ class FauxDiscord {
     }
     throw new Error(`Appel imprévu : ${methode} ${chemin}`);
   }
+  /** La connexion : le code vaut une fois, pour qui connaît le secret du défi. */
+  async connecter(chemin, entetes, corps) {
+    if (this.panne) return [this.panne, {}];
+    if (chemin === '/users/@me') return [200, this.personnes.get(entetes.authorization.replace('Bearer acces-', ''))];
+    assert.equal(chemin, '/oauth2/token');
+    const q = new URLSearchParams(corps), compte = q.get('code').slice(5), defi = this.defis.get(compte);
+    this.defis.delete(compte);
+    const bon = createHash('sha256').update(q.get('code_verifier')).digest('base64url') === defi;
+    assert.deepEqual([q.get('redirect_uri'), q.get('client_secret')], [`${SITE}/retour`, null]);
+    return bon ? [200, { access_token: `acces-${compte}` }] : [400, { error: 'invalid_grant' }];
+  }
   dans(salon) { return this.messages.filter(m => m.salon === salon).map(textes); }
 }
 
@@ -62,9 +81,10 @@ before(async () => {
   cles = { ...paire, publique: hexa(await crypto.subtle.exportKey('raw', paire.publicKey)) };
   globalThis.fetch = async (url, { method, body, headers }) => {
     assert.ok(url.startsWith('https://discord.com/api/v10/'), url);
-    assert.equal(headers.authorization, 'Bot jeton');
     assert.match(headers['user-agent'], /^DiscordBot \(/);
-    const [code, lu] = await faux.repondre(method, url.slice(27), body && JSON.parse(body));
+    const chemin = url.slice(27);
+    const [code, lu] = headers.authorization === 'Bot jeton' ? await faux.repondre(method, chemin, body && JSON.parse(body))
+      : await faux.connecter(chemin, headers, body);
     return new Response(lu && JSON.stringify(lu), { status: code });
   };
 });
@@ -75,8 +95,11 @@ beforeEach(async () => {
   mock.timers.enable({ apis: ['Date'], now: DEBUT });
   mock.method(console, 'error', () => {});
   faux = new FauxDiscord();
-  faux.membres.set(ANNE, new Set()).set(BOB, new Set());
-  env = { BASE: base(), CLE_JEU: 'jeu', CLE_PANEL: 'panel', DISCORD_JETON: 'jeton',
+  faux.membres.set(ANNE, new Set()).set(BOB, new Set()).set(PATRON, new Set());
+  for (const [id, nom] of [[ANNE, 'Anne'], [BOB, 'Bob'], [PATRON, 'Patron']]) {
+    faux.personnes.set(id, { id, username: nom.toLowerCase(), global_name: nom, mfa_enabled: true });
+  }
+  env = { BASE: base(), SITE: OUVERTURE, CLE_JEU: 'jeu', CLE_PANEL: 'panel', DISCORD_JETON: 'jeton',
     ASSETS: { fetch: async () => new Response(new Uint8Array([1, 2, 3])) } };
   cookie = (await appel('POST', '/panel/session', { cle: 'panel' }, { origin: SITE })).entetes.get('set-cookie').split(';')[0];
 });
@@ -115,7 +138,7 @@ const code = async (uuid = MORVAN, nom = 'Morvan') =>
 
 async function brancher() {
   faux.guildes = [{ id: GUILDE, name: 'Rise of Isles' }];
-  assert.deepEqual((await panel('POST', 'discord', {})).lu, { branche: 'Rise of Isles' });
+  assert.equal((await panel('POST', 'discord', {})).lu.branche, 'Rise of Isles');
 }
 
 test("sans jeton, rien ne part et le panel dit ce qui manque", async () => {
@@ -130,13 +153,14 @@ test('brancher : une invitation d’abord, puis tout se crée, une seule fois', 
   const { lu } = await panel('POST', 'discord', {});
   assert.match(lu.invitation, /client_id=600000000000000001&scope=bot\+applications\.commands&permissions=268487696$/);
   await brancher();
-  assert.deepEqual(faux.roles.map(r => [r.name, r.permissions]), [['Marin', '0'], ['Capitaine', '0'], ['Roi des mers', '0']]);
+  assert.deepEqual(faux.roles.map(r => [r.name, r.permissions]), 
+    [['Marin', '0'], ['Capitaine', '0'], ['Roi des mers', '0'], ['Admin', '0'], ['Modérateur', '0']]);
   assert.deepEqual(faux.salons.map(s => s.name), ['Rise of Isles', 'embarquer', 'annonces', 'gazette']);
   assert.equal(faux.commandes.length, 6);
   assert.match(faux.avatar, /^data:image\/png;base64,AQID$/);
   assert.deepEqual(faux.messages.map(m => m.salon), ['embarquer']);
   await brancher();
-  assert.deepEqual([faux.roles.length, faux.salons.length, faux.messages.length], [3, 4, 1]);
+  assert.deepEqual([faux.roles.length, faux.salons.length, faux.messages.length], [5, 4, 1]);
   assert.equal((await panel('GET', 'tout')).lu.discord.serveur, 'Rise of Isles');
 });
 
@@ -272,4 +296,157 @@ test('une signature fausse, un autre serveur ou une commande inconnue n’obtien
     await taper('lier', 'FAUXCODE'), await agir(3, { custom_id: 'suis:99' })]) {
     assert.deepEqual([refus.type, refus.data.flags & 64], [4, 64]);
   }
+});
+
+/* ---------- Se connecter avec Discord ---------- */
+
+async function aller(chemin, cookie = '') {
+  const r = await service.fetch(new Request(SITE + chemin, { headers: { cookie } }), env, { waitUntil() {} });
+  const poses = Object.fromEntries(r.headers.getSetCookie().map(c => c.split(';')[0].split(/=(.*)/s)));
+  return { code: r.status, vers: r.headers.get('location'), poses };
+}
+/** Le parcours entier : partir, accepter chez Discord, revenir. */
+async function connexion(compte, pour = 'panel', suite = '') {
+  const depart = await aller(`/entrer?pour=${pour}${suite}`), q = new URL(depart.vers).searchParams;
+  faux.defis.set(compte, q.get('code_challenge'));
+  return aller(`/retour?code=code-${compte}&state=${q.get('state')}`, `__Host-passage=${depart.poses['__Host-passage']}`);
+}
+const comme = jeton => (methode, chemin, corps) => appel(methode, `/panel/${chemin}`, corps, { cookie: `__Host-panel=${jeton}`, origin: SITE });
+
+test('le rôle Discord ouvre le panel, et le retirer le ferme dans la minute', async () => {
+  await brancher();
+  assert.deepEqual([(await connexion(ANNE)).vers, (await connexion(ANNE)).poses['__Host-panel']], [`${SITE}/#souci=role`, undefined]);
+  faux.membres.get(ANNE).add('Modérateur');
+  const r = await connexion(ANNE);
+  assert.equal(r.vers, `${SITE}/#compte`);
+  const anne = comme(r.poses['__Host-panel']);
+  assert.deepEqual((await anne('GET', 'tout')).lu.moi, { nom: 'Anne', rang: 'moderateur', jeu: null });
+  assert.equal((await anne('POST', 'ordres', { genre: 'expulser', joueur: 'Morvan' })).code, 200);
+  assert.equal((await panel('GET', 'tout')).lu.ordres[0].par, 'Anne');
+  for (const genre of ['sauvegarder', 'maintenance']) assert.equal((await anne('POST', 'ordres', { genre })).code, 403);
+  assert.equal((await anne('POST', 'discord', {})).code, 403);
+
+  faux.membres.get(ANNE).clear();
+  mock.timers.tick(60_000);
+  assert.equal((await anne('GET', 'tout')).code, 401);
+});
+
+test('un admin a tout, sauf sans double authentification', async () => {
+  await brancher();
+  faux.membres.get(ANNE).add('Admin');
+  faux.personnes.get(ANNE).mfa_enabled = false;
+  assert.equal((await connexion(ANNE)).vers, `${SITE}/#souci=double`);
+  faux.personnes.get(ANNE).mfa_enabled = true;
+  const jeton = (await connexion(ANNE)).poses['__Host-panel'], anne = comme(jeton);
+  assert.equal((await anne('POST', 'ordres', { genre: 'sauvegarder' })).code, 200);
+  // Une connexion plus récente sans double authentification ferme aussi la session ouverte.
+  faux.personnes.get(ANNE).mfa_enabled = false;
+  await connexion(ANNE, 'site');
+  assert.equal((await anne('GET', 'tout')).code, 401);
+});
+
+test('le propriétaire du Discord est admin sans rôle ; sortir ferme sa session', async () => {
+  await brancher();
+  const patron = comme((await connexion(PATRON)).poses['__Host-panel']);
+  assert.equal((await patron('GET', 'tout')).lu.moi.rang, 'admin');
+  await patron('DELETE', 'session');
+  assert.equal((await patron('GET', 'tout')).code, 401);
+});
+
+test('Discord en panne : l’équipe attend, la clé de secours ouvre', async () => {
+  await brancher();
+  const patron = comme((await connexion(PATRON)).poses['__Host-panel']);
+  faux.panne = 503;
+  mock.timers.tick(60_000);
+  assert.equal((await patron('GET', 'tout')).code, 503);
+  assert.equal((await panel('GET', 'tout')).lu.moi.rang, 'admin');
+  assert.equal((await connexion(PATRON)).vers, `${SITE}/#souci=panne`);
+});
+
+test('un retour que ce navigateur n’a pas demandé n’ouvre rien', async () => {
+  await brancher();
+  const depart = await aller('/entrer?pour=panel'), q = new URL(depart.vers).searchParams;
+  faux.defis.set(PATRON, q.get('code_challenge'));
+  const passage = `__Host-passage=${depart.poses['__Host-passage']}`;
+  for (const [chemin, cookie, souci] of [[`/retour?code=code-${PATRON}&state=${q.get('state')}`, '', 'perdu'],
+    [`/retour?code=code-${PATRON}&state=autre`, passage, 'perdu'],
+    [`/retour?error=access_denied&state=${q.get('state')}`, passage, 'annule']]) {
+    const r = await aller(chemin, cookie);
+    assert.deepEqual([r.vers, r.poses['__Host-panel']], [`${SITE}/#souci=${souci}`, undefined]);
+  }
+  for (const suite of ['pour=ailleurs', 'pour=launcher', 'pour=launcher&port=80&defi=' + 'a'.repeat(43), 'pour=launcher&port=5000&defi=x']) {
+    assert.equal((await aller(`/entrer?${suite}`)).code, 400);
+  }
+  delete env.DISCORD_JETON;
+  assert.equal((await aller('/entrer?pour=site')).vers, `${OUVERTURE}/#souci=absent`);
+});
+
+test('le site : une session à lui, que lui seul lit et change', async () => {
+  await brancher();
+  const r = await connexion(BOB, 'site');
+  assert.equal(r.vers, `${OUVERTURE}/#compte`);
+  const cookie = `__Host-compte=${r.poses['__Host-compte']}`, moi = (methode, corps, origin = OUVERTURE) => appel(methode, '/v1/moi', corps, { cookie, origin });
+  const lu = await moi('GET');
+  assert.deepEqual(lu.lu, { nom: 'Bob', capitaine: null });
+  assert.deepEqual(['origin', 'credentials'].map(e => lu.entetes.get(`access-control-allow-${e}`)), [OUVERTURE, 'true']);
+  assert.equal((await moi('POST', { code: await code() }, 'https://pirate.test')).code, 403);
+  assert.equal((await moi('POST', { code: await code() })).lu.capitaine.nom, 'Morvan');
+  assert.deepEqual([...faux.membres.get(BOB)], ['Marin']);
+  // Cette session n'ouvre pas le panel, même portée par un admin.
+  faux.membres.get(BOB).add('Admin');
+  await connexion(BOB, 'site');
+  assert.equal((await comme(r.poses['__Host-compte'])('GET', 'tout')).code, 401);
+  await moi('DELETE');
+  assert.equal((await moi('GET')).code, 401);
+});
+
+test('le launcher : un billet, une fois, pour la fenêtre qui l’a demandé', async () => {
+  await brancher();
+  const secret = 's'.repeat(43), defi = createHash('sha256').update(secret).digest('base64url');
+  const billet = async () => {
+    const vers = new URL((await connexion(BOB, 'launcher', `&port=50123&defi=${defi}`)).vers);
+    assert.equal(vers.origin, 'http://127.0.0.1:50123');
+    return vers.searchParams.get('billet');
+  };
+  const echanger = (b, s = secret) => appel('POST', '/v1/billet', { billet: b, secret: s });
+  const un = await billet();
+  const { jeton } = (await echanger(un)).lu;
+  assert.equal((await appel('GET', '/v1/moi', undefined, { authorization: `Bearer ${jeton}` })).lu.nom, 'Bob');
+  assert.equal((await echanger(un)).code, 404);
+  assert.equal((await echanger(await billet(), 'autre')).code, 404);
+  const tard = await billet();
+  mock.timers.tick(60_000);
+  assert.equal((await echanger(tard)).code, 404);
+});
+
+test('le jeu reçoit l’équipe reliée et protégée, et perd qui la quitte', async () => {
+  assert.ok(!('equipe' in (await rapport()).lu), 'pas branché : le jeu ne touche à rien');
+  await brancher();
+  assert.deepEqual((await rapport()).lu.equipe, []);
+  faux.membres.get(ANNE).add('Modérateur');
+  await connexion(ANNE, 'site');
+  assert.deepEqual((await rapport()).lu.equipe, [], 'pas encore reliée');
+  await taper('lier', await code());
+  assert.deepEqual((await rapport()).lu.equipe, [{ uuid: MORVAN, rang: 'moderateur' }]);
+  // Le rôle tombe sans que personne n'ouvre le panel.
+  faux.membres.delete(ANNE);
+  mock.timers.tick(60_000);
+  await rapport();
+  assert.deepEqual((await rapport()).lu.equipe, []);
+});
+
+test('le bot ne donne jamais un rôle de l’équipe', async () => {
+  await brancher();
+  faux.membres.get(ANNE).add('Admin');
+  await connexion(ANNE, 'site');
+  await taper('lier', await code());
+  const { id } = faux.roles.find(r => r.name === 'Admin');
+  assert.ok(!faux.appels.some(a => a.includes(`/roles/${id}`)));
+});
+
+test('brancher dit s’il manque l’adresse de retour chez Discord', async () => {
+  faux.guildes = [{ id: GUILDE, name: 'Rise of Isles' }];
+  assert.equal((await panel('POST', 'discord', {})).lu.retour, `${SITE}/retour`);
+  faux.adresses = [`${SITE}/retour`];
+  assert.deepEqual((await panel('POST', 'discord', {})).lu, { branche: 'Rise of Isles' });
 });

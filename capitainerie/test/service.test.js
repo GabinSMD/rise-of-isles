@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, mock, test } from 'node:test';
 import service from '../src/index.js';
+import { empreinte } from '../src/outils.js';
 import { base } from './d1.js';
 
 const MORVAN = '11111111-1111-4111-8111-111111111111', LIA = '22222222-2222-4222-8222-222222222222';
@@ -11,7 +12,7 @@ let env;
 beforeEach(() => {
   mock.timers.reset();
   mock.timers.enable({ apis: ['Date'], now: DEBUT });
-  env = { BASE: base(), CLE_JEU: 'jeu', CLE_PANEL: 'panel' };
+  env = { BASE: base(), SITE: 'https://riseofisles.test', CLE_JEU: 'jeu', CLE_PANEL: 'panel' };
 });
 const attendre = ms => mock.timers.tick(ms);
 
@@ -151,23 +152,32 @@ test('la recherche du panel prend le _ au pied de la lettre', async () => {
 const lien = async (uuid = MORVAN, nom = 'Morvan') =>
   (await appel('POST', '/v1/jeu/lien', { uuid, nom }, { authorization: 'Bearer jeu' })).lu.code;
 
+const MIEN = { authorization: 'Bearer jeton' };
+async function connecte() {
+  await env.BASE.prepare("INSERT INTO comptes VALUES ('800000000000000001', 'Anne', 0, NULL, 0)").run();
+  await env.BASE.prepare("INSERT INTO sessions VALUES (?, '800000000000000001', 'launcher', ?, NULL)")
+    .bind(await empreinte('jeton'), DEBUT + 90 * 86_400_000).run();
+}
+const donner = code => appel('POST', '/v1/moi', { code }, MIEN);
+
 test('un code relie une fois, un joueur jamais vu y compris', async () => {
+  await connecte();
+  assert.deepEqual((await appel('GET', '/v1/moi', undefined, MIEN)).lu, { nom: 'Anne', capitaine: null });
   const code = await lien();
   assert.match(code, /^[A-Z2-9]{8}$/);
-  const r = await appel('POST', '/v1/lien', { code: ` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()}` });
-  assert.equal(r.lu.capitaine.nom, 'Morvan');
-  assert.equal((await appel('POST', '/v1/lien', { code })).code, 404);
-  const mien = { authorization: `Bearer ${r.lu.jeton}` };
-  assert.equal((await appel('GET', '/v1/moi', undefined, mien)).lu.nom, 'Morvan');
-  await appel('DELETE', '/v1/moi', undefined, mien);
-  assert.equal((await appel('GET', '/v1/moi', undefined, mien)).code, 401);
+  assert.equal((await donner(` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()}`)).lu.capitaine.nom, 'Morvan');
+  assert.equal((await donner(code)).code, 404);
+  assert.equal((await appel('GET', '/v1/moi', undefined, MIEN)).lu.capitaine.nom, 'Morvan');
+  await appel('DELETE', '/v1/moi', undefined, MIEN);
+  assert.equal((await appel('GET', '/v1/moi', undefined, MIEN)).code, 401);
 });
 
 test('un code périmé ou remplacé ne vaut plus rien', async () => {
+  await connecte();
   const ancien = await lien(), nouveau = await lien();
-  assert.equal((await appel('POST', '/v1/lien', { code: ancien })).code, 404);
+  assert.equal((await donner(ancien)).code, 404);
   attendre(600_000);
-  assert.equal((await appel('POST', '/v1/lien', { code: nouveau })).code, 404);
+  assert.equal((await donner(nouveau)).code, 404);
 });
 
 test('une demande mal formée est refusée avec une phrase, pas une panne', async () => {
