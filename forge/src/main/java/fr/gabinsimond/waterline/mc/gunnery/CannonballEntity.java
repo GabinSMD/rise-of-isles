@@ -8,12 +8,14 @@ import fr.gabinsimond.waterline.core.gunnery.Vec3;
 import fr.gabinsimond.waterline.core.gunnery.VoxelTraversal.Voxel;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import fr.gabinsimond.waterline.mc.isle.IsleGuard;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -109,7 +111,8 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
         // Le monde et chaque navire voient le même segment. Le premier touché décide.
         Penetration.Result best = Penetration.traverse(from, to, next.velocity(), shot,
             WorldMedium.land(level, pos -> ships.stream().anyMatch(s -> s.getWorldAABB()
-                .containsPoint(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5))),
+                .containsPoint(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)),
+                pos -> IsleGuard.mayShell(level, pos, gunner)),
             Penetration.Config.defaults());
         Ship hit = null;
         for (Ship ship : ships) {
@@ -127,10 +130,12 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
         if (hit != null) {
             position = Vectors.point(hit.getTransform().getShipToWorld(), position);
             velocity = Vectors.direction(hit.getTransform().getShipToWorld(), velocity);
-            apply(level, best);
+            apply(level, best, pos -> true);
             if (gunner != null && !(best.broken().isEmpty() && best.torn().isEmpty())) {
                 Shipwrecks.hit(hit.getId(), gunner, level.getGameTime());
             }
+        } else {
+            apply(level, best, pos -> IsleGuard.mayShell(level, pos, gunner));
         }
         // Jusqu'au point d'arrêt seulement : derrière la muraille, on est à l'abri.
         strike(level, from, position);
@@ -141,7 +146,8 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
         }
     }
 
-    private static void apply(ServerLevel level, Penetration.Result result) {
+    private static void apply(ServerLevel level, Penetration.Result result,
+                              Predicate<BlockPos> tearable) {
         for (Voxel voxel : result.broken()) {
             BlockPos pos = new BlockPos(voxel.x(), voxel.y(), voxel.z());
             // Une caisse éventrée rend son contenu, sinon couler un marchand ruinerait la prise.
@@ -150,7 +156,7 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
         for (Penetration.SailTear tear : result.torn()) {
             BlockPos pos = new BlockPos(tear.voxel().x(), tear.voxel().y(), tear.voxel().z());
             BlockState sail = level.getBlockState(pos);
-            if (sail.is(WaterlineBlocks.SAIL.get())) {
+            if (sail.is(WaterlineBlocks.SAIL.get()) && tearable.test(pos)) {
                 level.setBlock(pos, sail.setValue(SailBlock.INTEGRITY,
                     Math.max(0, sail.getValue(SailBlock.INTEGRITY) - tear.notches())),
                     Block.UPDATE_ALL);
