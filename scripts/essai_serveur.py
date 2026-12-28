@@ -22,7 +22,7 @@ automatique, car deux clients demandent une bonne machine.
 
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
 """
-import base64, gzip, hashlib, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
+import base64, gzip, hashlib, http.client, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLAYER = "--joueur" in sys.argv
@@ -47,8 +47,16 @@ def check(label, ok, detail=""):
 
 def fetch(url, target, sha256=None):
     request = urllib.request.Request(url, headers={"User-Agent": "essai-serveur"})
-    with urllib.request.urlopen(request, timeout=120) as r:
-        data = r.read()
+    for left in (2, 1, 0):  # un dépôt distant coupe parfois en plein téléchargement
+        try:
+            with urllib.request.urlopen(request, timeout=120) as r:
+                data = r.read()
+            break
+        except (OSError, http.client.HTTPException) as cut:
+            if not left:
+                raise
+            print(f"téléchargement coupé, on reprend : {url} ({cut})", flush=True)
+            time.sleep(10)
     if sha256 and hashlib.sha256(data).hexdigest() != sha256:
         sys.exit(f"empreinte inattendue : {url}")
     target.write_bytes(data)
