@@ -94,7 +94,7 @@ class LauncherModel(
     }
 
     /** Vrai tant que Minecraft descend de nous : finir alors lui couperait le micro. */
-    suspend fun isPlaying(): Boolean = io { official.isPlaying() }
+    fun isPlaying(): Boolean = official.isPlaying()
 
     private fun play() = work {
         // Le launcher a pu rester ouvert pendant qu'un pack sortait. Si le serveur ne répond

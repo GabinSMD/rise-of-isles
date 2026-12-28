@@ -46,6 +46,9 @@ class OfficialLauncher(
     private val program: Path? = null,
 ) {
 
+    @Volatile
+    private var started: Process? = null
+
     /** Le lanceur démarré par nous, et tout ce qui en descend : le jeu lui survit parfois. */
     private val ours = mutableSetOf<ProcessHandle>()
 
@@ -124,7 +127,8 @@ class OfficialLauncher(
 
     /** Essaie chaque façon connue d'ouvrir le lanceur, jusqu'à la première qui marche. */
     fun open() {
-        if (program != null && Files.isExecutable(program) && !isPlaying()) {
+        // Le jeu seul ne suffit pas : un lanceur rouvert par macOS ne descendrait plus de nous.
+        if (program != null && Files.isExecutable(program) && started?.isAlive != true) {
             refuseIfOpenElsewhere()
             if (opens(listOf(program.toString()))) return
         }
@@ -136,11 +140,11 @@ class OfficialLauncher(
 
     /** Un lanceur déjà ouvert garderait la main : ni notre installation, ni le micro n'y seraient. */
     fun refuseIfOpenElsewhere() {
-        if (program == null || isPlaying()) return
+        if (program == null || started?.isAlive == true) return
         val updated = dir.resolve("launcher").toString() + "/"
         val open = ProcessHandle.allProcesses().anyMatch { process ->
             val command = process.info().command().orElse("")
-            command == program.toString() || command.startsWith(updated)
+            !isOurs(process) && (command == program.toString() || command.startsWith(updated))
         }
         if (open) throw OfficialLauncherAlreadyOpen()
     }
@@ -157,7 +161,11 @@ class OfficialLauncher(
     }
 
     @Synchronized
+    private fun isOurs(process: ProcessHandle) = process in ours
+
+    @Synchronized
     private fun follow(process: Process) {
+        started = process
         ours += process.toHandle()
     }
 

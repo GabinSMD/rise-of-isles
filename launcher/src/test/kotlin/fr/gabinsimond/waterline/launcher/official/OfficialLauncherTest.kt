@@ -111,6 +111,12 @@ class OfficialLauncherTest {
         ProcessHandle.current().children().filter { it.pid() != game.single().pid() }.forEach { it.destroy() }
         Thread.sleep(500)
         assertTrue(launcher.isPlaying(), "le jeu survit à son lanceur")
+
+        launcher.open()
+        val games = ProcessHandle.current().descendants().filter { it.info().command().orElse("").endsWith("sleep") }.toList()
+        assertEquals(1, games.size, "le lanceur suivant descend de nous, lui aussi")
+        ProcessHandle.current().descendants().forEach { it.destroy() }
+        games.single().onExit().get(5, TimeUnit.SECONDS)
         game.single().destroy()
         game.single().onExit().get(5, TimeUnit.SECONDS)
         assertFalse(launcher.isPlaying())

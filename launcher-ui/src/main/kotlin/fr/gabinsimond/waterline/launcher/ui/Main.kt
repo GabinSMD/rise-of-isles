@@ -32,7 +32,9 @@ import java.nio.file.Path
 import java.util.Base64
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 /**
  * Le pack choisi à la construction (`-PpackUrl=…`). `-Dwaterline.manifeste=…` en désigne un autre ;
@@ -63,8 +65,14 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     val scope = rememberCoroutineScope()
     val launcher = remember { model(scope) }
     val clipboard = LocalClipboardManager.current
-    var playing by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
+    // JavaFX garde un fil en vie : fermer la fenêtre ne suffirait pas à finir le programme.
+    // Pendant une partie sur Mac, elle se range seulement et finit avec le jeu.
+    val close = {
+        if (!launcher.isPlaying()) exitProcess(0)
+        closing = true
+        window.isMinimized = true
+    }
 
     LaunchedEffect(Unit) {
         window.minimumSize = Dimension(960, 540)
@@ -75,8 +83,9 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
             window.isMinimized = false
             closing = false
         }
+        onQuit(close)
         while (true) {
-            playing = launcher.isPlaying()
+            val playing = withContext(Dispatchers.IO) { launcher.isPlaying() }
             if (closing && !playing) exitProcess(0)
             delay(FOLLOW_EVERY_MILLIS)
         }
@@ -93,13 +102,7 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
         onPlay = { launcher.act() },
         onCopy = { clipboard.setText(AnnotatedString(it.details)) },
         onMinimize = { window.isMinimized = true },
-        // JavaFX garde un fil en vie : fermer la fenêtre ne suffirait pas à finir le programme.
-        // Pendant une partie sur Mac, elle se range seulement et finit avec le jeu.
-        onClose = {
-            if (!playing) exitProcess(0)
-            closing = true
-            window.isMinimized = true
-        },
+        onClose = close,
         identity = launcher.identity,
         onSignIn = { launcher.signIn() },
         onSignOut = { launcher.signOut() },
@@ -116,6 +119,17 @@ private fun onForeground(action: () -> Unit) {
         override fun appRaisedToForeground(event: AppForegroundEvent) = action()
         override fun appMovedToBackground(event: AppForegroundEvent) = Unit
     })
+}
+
+/** Cmd+Q et « Quitter » du Dock passent par le même chemin que la croix. */
+private fun onQuit(close: () -> Unit) {
+    if (!Desktop.isDesktopSupported()) return
+    val desktop = Desktop.getDesktop()
+    if (!desktop.isSupported(Desktop.Action.APP_QUIT_HANDLER)) return
+    desktop.setQuitHandler { _, response ->
+        close()
+        response.cancelQuit()
+    }
 }
 
 fun createModel(

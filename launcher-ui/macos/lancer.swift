@@ -23,14 +23,19 @@ func findJava() -> URL? {
             homes.append(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
         }
     }
-    homes += ["/usr/local/opt/openjdk@17", "/opt/homebrew/opt/openjdk@17"]
+    #if arch(arm64)
+    homes.append("/opt/homebrew/opt/openjdk@17")
+    #else
+    homes.append("/usr/local/opt/openjdk@17")
+    #endif
     return homes.map { URL(fileURLWithPath: $0 + "/bin/java") }
         .first { FileManager.default.isExecutableFile(atPath: $0.path) }
 }
 
-func fail(_ message: String) -> Never {
+func fail(_ message: String, _ detail: String = "") -> Never {
     let alert = NSAlert()
     alert.messageText = message
+    alert.informativeText = detail
     NSApp.activate(ignoringOtherApps: true)
     alert.runModal()
     exit(1)
@@ -53,14 +58,22 @@ final class Relay: NSObject, NSApplicationDelegate {
             "-Xdock:name=Rise of Isles", "-Xdock:icon=" + resources.appendingPathComponent("icone.icns").path,
             "-jar", resources.appendingPathComponent("launcher.jar").path,
         ]
-        window.terminationHandler = { exit($0.terminationStatus) }
+        window.terminationHandler = { ended in
+            if ended.terminationStatus == 0 { exit(0) }
+            DispatchQueue.main.async { fail("Rise of Isles s'est arrêté.", "Le détail est dans \(log.path)") }
+        }
         do { try window.run() } catch { fail("Rise of Isles ne s'ouvre pas : \(error.localizedDescription)") }
     }
 
     /// Rouvrir l'application pendant qu'elle tourne : c'est la fenêtre de Java que l'on veut voir.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        NSRunningApplication(processIdentifier: window.processIdentifier)?
-            .activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+        guard let java = NSRunningApplication(processIdentifier: window.processIdentifier) else { return false }
+        if #available(macOS 14.0, *) {
+            NSApp.yieldActivation(to: java)
+            java.activate(from: .current, options: [.activateAllWindows])
+        } else {
+            java.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+        }
         return false
     }
 }
