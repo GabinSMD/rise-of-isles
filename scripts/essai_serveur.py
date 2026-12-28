@@ -159,6 +159,11 @@ def launch(rcon, x, z):
     if not ship:
         sys.exit("le navire d'essai n'a pas été lancé")
     time.sleep(12)
+    # Sur une machine chargée, ses morceaux mettent plus longtemps à s'éveiller.
+    for _ in range(60):
+        if mass(rcon, ship.group(1)) is not None:
+            break
+        time.sleep(1)
     return ship.group(1)
 
 
@@ -589,10 +594,13 @@ def gunnery(rcon):
         # Sur une machine chargée, le boulet met plusieurs secondes à arriver et la masse à suivre.
         for _ in range(10):
             time.sleep(1)
-            hit = mass(rcon, target)
-            if hit < whole:
+            struck = rcon(f"naval debug {target}")
+            hit, breaches = number(r"sur ([\d.,]+) kg", struck), hold_breaches(struck)
+            # L'eau peinte dans la cale pèse plus que le bois perdu : la brèche le dit alors.
+            if hit < whole or breaches:
                 break
-        check("la cible est touchée", hit < whole, f"{whole} puis {hit} kg")
+        check("la cible est touchée", hit < whole or breaches > 0,
+              f"{whole} puis {hit} kg, {breaches} brèche(s)")
         cannon(rcon, gun)
         # Sur une machine lente, recharger dure plus que refroidir : on repart d'une pièce chaude.
         ready = int(gametime(rcon)) + 200
