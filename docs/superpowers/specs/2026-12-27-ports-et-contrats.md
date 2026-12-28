@@ -17,7 +17,7 @@
 
 ## Les choix qui comptent
 
-- **Une cargaison ne se livre que posée à bord d'un navire à quai** (24 blocs). Dans un sac, elle
+- **Une cargaison ne se livre que posée à bord d'un navire à quai** (40 blocs, tout le long du ponton). Dans un sac, elle
   ne pèserait rien et un canot suffirait.
 - **Chaque lettre et chaque caisse porte le numéro de son contrat.** C'est ce qui empêche d'être
   payé deux fois. Conséquence assumée : une caisse volée ne vaut encore rien pour le voleur.

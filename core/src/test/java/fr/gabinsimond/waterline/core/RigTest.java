@@ -43,4 +43,17 @@ class RigTest {
     void theGenerationTravelsWithTheSnapshot() {
         assertEquals(7L, Rig.of(List.of(canvas(1.0, true)), 7).generation());
     }
+
+    @Test
+    void theBowPointsNorthUnlessTheHelmSaysOtherwise() {
+        assertEquals(Bow.NORTH, Rig.of(List.of(), 1).bow());
+        assertEquals(new Bow(1, 0), Rig.of(List.of(), 1, new Bow(1, 0)).bow());
+    }
+
+    @Test
+    void aHullIsMeasuredAlongItsBow() {
+        assertEquals(13, Bow.NORTH.length(9, 13));
+        assertEquals(9, new Bow(-1, 0).length(9, 13));
+        assertThrows(IllegalArgumentException.class, () -> new Bow(1, 1));
+    }
 }

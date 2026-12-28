@@ -21,6 +21,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
@@ -37,6 +38,8 @@ public final class PortLedger extends SavedData {
     record Entry(Contract contract, List<BlockPos> wreck) {}
 
     private final Map<Harbour, GlobalPos> ports = new EnumMap<>(Harbour.class);
+    /** Ce qui a été bâti dans chaque port : personne ne le démonte. */
+    private final Map<Harbour, List<BoundingBox>> works = new EnumMap<>(Harbour.class);
     private final Map<UUID, Entry> contracts = new HashMap<>();
     private final Map<UUID, Integer> honoured = new HashMap<>();
     private int lastId;
@@ -66,6 +69,16 @@ public final class PortLedger extends SavedData {
         if (ports.values().removeIf(pos::equals)) {
             setDirty();
         }
+    }
+
+    /** Les ouvrages d'un port, ou vide s'il n'est pas bâti. */
+    public List<BoundingBox> works(Harbour harbour) {
+        return works.getOrDefault(harbour, List.of());
+    }
+
+    public void built(Harbour harbour, List<BoundingBox> boxes) {
+        works.put(harbour, List.copyOf(boxes));
+        setDirty();
     }
 
     // ------------------------------------------------------------------ contrats
@@ -126,6 +139,18 @@ public final class PortLedger extends SavedData {
         });
         tag.put("ports", portTags);
 
+        ListTag workTags = new ListTag();
+        works.forEach((harbour, boxes) -> {
+            for (BoundingBox box : boxes) {
+                CompoundTag one = new CompoundTag();
+                one.putString("port", harbour.id());
+                one.putIntArray("box", new int[] {box.minX(), box.minY(), box.minZ(),
+                    box.maxX(), box.maxY(), box.maxZ()});
+                workTags.add(one);
+            }
+        });
+        tag.put("works", workTags);
+
         ListTag contractTags = new ListTag();
         contracts.forEach((player, entry) -> {
             Contract c = entry.contract();
@@ -165,6 +190,15 @@ public final class PortLedger extends SavedData {
                 GlobalPos.of(ResourceKey.create(Registries.DIMENSION,
                     new ResourceLocation(one.getString("dimension"))),
                     BlockPos.of(one.getLong("pos")))));
+        }
+        for (Tag raw : tag.getList("works", Tag.TAG_COMPOUND)) {
+            CompoundTag one = (CompoundTag) raw;
+            int[] b = one.getIntArray("box");
+            if (b.length == 6) {
+                Harbour.byId(one.getString("port")).ifPresent(harbour -> ledger.works
+                    .computeIfAbsent(harbour, any -> new ArrayList<>())
+                    .add(new BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5])));
+            }
         }
         for (Tag raw : tag.getList("contracts", Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag) raw;
