@@ -23,6 +23,7 @@ class PurchaseProofTest {
         assertNull(PurchaseProof.read(List.of("https://capitainerie.exemple.fr", "autre chose")));
         assertNull(PurchaseProof.read(List.of("file:///etc/passwd", SECRET)));
         assertNull(PurchaseProof.read(List.of("https://[", SECRET)));
+        assertNull(PurchaseProof.read(List.of("http://capitainerie.exemple.fr", SECRET)), "jamais en clair");
     }
 
     /** La capitainerie calcule la même : voir {@code annonce} dans capitainerie/src/maison.js. */

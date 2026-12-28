@@ -22,7 +22,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.User;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.AlertScreen;
-import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -81,12 +82,14 @@ final class PurchaseProof {
         }
     }
 
-    /** Au menu, un message à fermer ; déjà en route vers le serveur, une bulle qui ne coupe rien. */
+    /** Un message à fermer, sauf déjà en route vers le serveur : alors une bulle, qui ne coupe rien. */
     private static void show(Minecraft game, Component title, Component words) {
-        if (game.screen instanceof TitleScreen menu) {
-            game.setScreen(new AlertScreen(() -> game.setScreen(menu), title, words));
+        Screen before = game.screen;
+        if (game.level == null && !(before instanceof ConnectScreen)) {
+            game.setScreen(new AlertScreen(() -> game.setScreen(before), title, words));
         } else {
-            SystemToast.add(game.getToasts(), SystemToast.SystemToastIds.PERIODIC_NOTIFICATION, title, words);
+            game.getToasts().addToast(SystemToast.multiline(
+                game, SystemToast.SystemToastIds.PERIODIC_NOTIFICATION, title, words));
         }
     }
 
@@ -121,7 +124,7 @@ final class PurchaseProof {
 
     /** La demande écrite par le launcher, ou {@code null} si le fichier est abîmé. */
     static Request read(List<String> lines) {
-        if (lines.size() != 2 || !lines.get(0).matches("https?://[^\\s?#]+") || !lines.get(1).matches("[0-9a-f]{64}")) {
+        if (lines.size() != 2 || !lines.get(0).matches("(https://|http://127\\.0\\.0\\.1:)[^\\s?#]+") || !lines.get(1).matches("[0-9a-f]{64}")) {
             return null;
         }
         try {

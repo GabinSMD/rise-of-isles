@@ -88,7 +88,12 @@ class Account(private val harbour: String, private val file: Path) {
             401 -> return null
             403 -> throw HouseRefused(response.trouble())
         }
-        val answer = response.read(House.serializer())
+        val answer = try {
+            response.read(House.serializer())
+        } catch (e: IOException) {
+            // Sans sa cause : elle cite la réponse, donc peut-être le jeton, et le joueur peut copier le détail.
+            throw IOException("capitainerie : partie illisible (${response.statusCode()})")
+        }
         answer.preuve?.let { return HousePass.ToProve(it) }
         val game = answer.partie ?: throw IOException("capitainerie : ni partie ni preuve")
         return HousePass.Ready(Session(game.nom, UUID.fromString(game.uuid), game.jeton))

@@ -62,6 +62,7 @@ class LauncherModelTest {
     /** Un jeu de poche : `sh` à la place de Minecraft. */
     private class FakeDirect(var known: Boolean, var script: String = "exit 0") : DirectPlay {
         var installs = 0
+        var cut = false
         var gaveUp = CountDownLatch(1)
         override val lastName get() = if (known) "Morvan" else null
         private val session = Session("Morvan", UUID(1, 2), "secret")
@@ -72,7 +73,10 @@ class LauncherModelTest {
         }
         override fun giveUp() = gaveUp.countDown()
         override fun signOut() { known = false }
-        override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) { installs++ }
+        override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) {
+            installs++
+            if (cut) throw DownloadException("coupé")
+        }
         /** Qui a joué, chez qui, et si l'on allait droit au serveur. */
         val games = mutableListOf<Triple<String, String?, Boolean>>()
         override fun start(manifest: PackManifest, session: Session, settings: Settings, house: String?): Process {
@@ -378,6 +382,13 @@ class LauncherModelTest {
             assertEquals(Game.UpToDate, model.game)
             model.repair(); settle()
             assertEquals(2, engine.installs, "on répare le jeu qui sert")
+            engine.cut = true
+            model.repair(); settle()
+            assertEquals("Téléchargement coupé", model.game.problem())
+            engine.cut = false
+            model.repair(); settle()
+            assertEquals(4, engine.installs, "et toujours celui-là après un échec")
+            assertEquals(1, forge.installs)
         }
     }
 
@@ -402,12 +413,10 @@ class LauncherModelTest {
     fun `proving with a microsoft session does not rush to a server that would refuse it`(@TempDir dir: Path) = runBlocking {
         House(dir).use { house ->
             read = { housePack(house) }
-            val direct = FakeDirect(known = true, script = "sleep 0.5")
+            val direct = FakeDirect(known = true)
             val model = model(this, dir, direct = direct)
             model.check(); settle()
-            model.act()
-            withTimeout(5_000) { while (model.game != Game.Proving) delay(5) }
-            settle()
+            model.act(); settle()
             assertEquals(listOf(Triple("Morvan", null, false)), direct.games)
         }
     }

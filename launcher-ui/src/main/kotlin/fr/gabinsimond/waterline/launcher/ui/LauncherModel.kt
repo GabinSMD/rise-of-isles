@@ -163,6 +163,7 @@ class LauncherModel(
 
         // Tant que le pack ne le demande pas, le serveur ne connaît que Mojang : on prépare seulement la preuve.
         step = Step.LAUNCH
+        if (account != null) game = Game.Working("On vérifie ton compte", 0, 0)
         val house = io { house(manifest) }
         if (house is HousePass.Ready && manifest.server.houseAccounts && engine != null) {
             return@work playGame(engine, manifest, house.session, settings, manifest.links.harbour)
@@ -197,14 +198,13 @@ class LauncherModel(
         microsoft = session.name
 
         // Le serveur n'admet que le compte maison : cette fois-ci, le jeu ne sert qu'à prouver.
-        val proving = manifest.server.houseAccounts
-        playGame(direct, manifest, session, if (proving) settings.copy(joinServer = false) else settings,
-            proof = proof, shown = if (proving) Game.Proving else Game.Playing)
+        val here = if (manifest.server.houseAccounts) settings.copy(joinServer = false) else settings
+        playGame(direct, manifest, session, here, proof = proof)
     }
 
     private suspend fun playGame(
         engine: Engine, manifest: PackManifest, session: Session, settings: Settings,
-        house: String? = null, proof: String? = null, shown: Game = Game.Playing,
+        house: String? = null, proof: String? = null,
     ) {
         installMods(manifest)
         step = Step.GAME
@@ -223,7 +223,7 @@ class LauncherModel(
             engine.start(manifest, session, settings, house)
         }
         running = process
-        game = shown
+        game = Game.Playing
         val code = io { process.waitFor() }
         running = null
         // 130, 143 : quelqu'un l'a fermé de l'extérieur. Ce n'est pas une panne.
@@ -291,7 +291,9 @@ class LauncherModel(
 
     /** Le jeu s'ouvre-t-il par nous ? Avec un compte maison, le lanceur officiel ne sert qu'à la preuve. */
     private fun ownEngine(manifest: PackManifest) =
-        direct != null || engine != null && manifest.server.houseAccounts && installer.state.engine != null
+        direct != null || engine != null && manifest.server.houseAccounts &&
+            // Ni l'un ni l'autre : une réparation a échoué en route, ou rien n'est encore posé.
+            (installer.state.engine != null || installer.state.forge == null)
 
     private fun engineReady(manifest: PackManifest) = installer.state.engine == manifest.forgeVersion
 
@@ -397,8 +399,12 @@ class LauncherModel(
     /** De quoi prouver une fois, depuis le jeu, que ce Minecraft a été acheté : la capitainerie, puis le secret. */
     private fun leaveProof(manifest: PackManifest, proof: String?) {
         val file = gameDir.resolve("waterline-preuve")
-        Files.deleteIfExists(file)
-        proof?.let { writePrivately(file, "${manifest.links.harbour}\n$it\n") }
+        try {
+            Files.deleteIfExists(file)
+            proof?.let { writePrivately(file, "${manifest.links.harbour}\n$it\n") }
+        } catch (e: IOException) {
+            if (manifest.server.houseAccounts) throw e
+        }
     }
 
     /** À appeler de temps en temps : le compte a pu être relié à Minecraft sur le site. */
