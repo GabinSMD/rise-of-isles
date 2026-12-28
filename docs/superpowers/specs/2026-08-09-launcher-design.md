@@ -147,6 +147,26 @@ juste, il est d'avoir rendu l'erreur peu coûteuse.
 
 Restent de L3 : l'installeur par système et la mise à jour du launcher.
 
+### Mise à jour du 28/12/2026 : le compte maison, étape 2 sur 3
+
+Le service existe (« Le compte maison », dans la spec de la capitainerie). Le launcher et le mod savent
+maintenant s'en servir, mais **rien ne change pour les joueurs** tant que le pack ne dit pas
+`server.houseAccounts`. Le vrai serveur demande encore à Mojang qui entre : un compte maison y serait refusé.
+
+- **La preuve d'achat.** À chaque lancement, si le joueur est connecté à Discord, le launcher demande sa partie.
+  Jamais vérifié, il reçoit un secret, posé dans `waterline-preuve`. Le jeu, ouvert avec le vrai compte
+  Minecraft, l'efface, en annonce l'empreinte à Mojang, puis le montre à la capitainerie (`PurchaseProof`). Cela
+  marche déjà avant l'étape 3, pour que chacun soit prêt le jour venu.
+- **Le secret ne vient que de ce fichier**, jamais d'un serveur de jeu : un tricheur ferait sinon annoncer le
+  sien par le jeu d'un autre, et jouerait avec son compte.
+- **La partie.** Avec `houseAccounts`, un joueur vérifié n'ouvre plus le lanceur officiel : `DirectGame` démarre le
+  jeu avec authlib-injector, qui le fait parler à la capitainerie. Il est téléchargé chez ses auteurs, empreinte
+  fixée dans le code ; sa licence (AGPL) autorise explicitement cet usage.
+- **Rien ne se devine.** Avec `houseAccounts`, un refus ou une capitainerie muette arrête le lancement et le dit.
+  Sans, le jeu s'ouvre comme avant.
+
+Pour revenir en arrière, retirer `houseAccounts` du manifeste.
+
 ---
 
 ## 5. Le manifeste

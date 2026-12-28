@@ -9,8 +9,24 @@ import fr.gabinsimond.waterline.launcher.state.Settings
 import java.net.SocketException
 import java.net.URI
 
+/** Le jeu, posé et démarré par nous, pour une session déjà ouverte. */
+interface Engine {
+    fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit)
+
+    /** @param house l'adresse de la capitainerie, si la session est un compte maison */
+    fun start(manifest: PackManifest, session: Session, settings: Settings, house: String? = null): Process
+    fun lastWords(): String
+}
+
+class OwnEngine(private val game: DirectGame) : Engine {
+    override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) = game.install(manifest, onStep)
+    override fun start(manifest: PackManifest, session: Session, settings: Settings, house: String?) =
+        game.start(manifest, session, settings, house)
+    override fun lastWords() = tail(game.output)
+}
+
 /** Ouvrir le jeu nous-mêmes, du compte Microsoft jusqu'au serveur. */
-interface DirectPlay {
+interface DirectPlay : Engine {
     val lastName: String?
 
     /** La session du joueur, ou `null` s'il doit se connecter. */
@@ -20,13 +36,9 @@ interface DirectPlay {
     fun signIn(browse: (URI) -> Unit): Session?
     fun giveUp()
     fun signOut()
-
-    fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit)
-    fun start(manifest: PackManifest, session: Session, settings: Settings): Process
-    fun lastWords(): String
 }
 
-class MicrosoftDirectPlay(private val account: MicrosoftAccount, private val game: DirectGame) : DirectPlay {
+class MicrosoftDirectPlay(private val account: MicrosoftAccount, engine: Engine) : DirectPlay, Engine by engine {
 
     @Volatile
     private var signIn: MicrosoftAccount.SignIn? = null
@@ -54,7 +66,4 @@ class MicrosoftDirectPlay(private val account: MicrosoftAccount, private val gam
     }
 
     override fun signOut() = account.signOut()
-    override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) = game.install(manifest, onStep)
-    override fun start(manifest: PackManifest, session: Session, settings: Settings) = game.start(manifest, session, settings)
-    override fun lastWords() = tail(game.output)
 }

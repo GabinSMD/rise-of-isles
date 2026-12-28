@@ -33,6 +33,7 @@ class AccountTest {
     private var challenge = ""
     private var broken = false
     private var garbled = false
+    private var house = 200 to "{}"
     private val sessions = mutableSetOf<String>()
 
     /** Une capitainerie de poche : un seul bon billet, pour qui connaît le secret du défi. */
@@ -57,9 +58,10 @@ class AccountTest {
                 }
                 token !in sessions -> 401 to "{}"
                 asked == "DELETE /v1/moi" -> { sessions.clear(); 200 to "{}" }
+                asked == "POST /v1/moi/partie" -> house
                 else -> 200 to """{"nom":"Anne","capitaine":{"nom":"Morvan","contratsHonores":3}}"""
             }
-            ex.sendResponseHeaders(code, body.length.toLong())
+            ex.sendResponseHeaders(code, body.toByteArray().size.toLong())
             ex.responseBody.use { it.write(body.toByteArray()) }
         }
         start()
@@ -109,6 +111,28 @@ class AccountTest {
         account.SignIn().use { attempt ->
             assertThrows(SignInFailed::class.java) { attempt.await(Duration.ofMillis(50)) }
         }
+    }
+
+    @Test
+    fun `the house gives a session, asks for a proof, or says no`() {
+        assertNull(account.house(), "sans Discord, pas de compte maison")
+        Files.createDirectories(file.parent)
+        Files.writeString(file, "jeton")
+        sessions += "jeton"
+        house = 200 to """{"partie":{"jeton":"secret","uuid":"11111111-1111-4111-8111-111111111111","nom":"Morvan"}}"""
+        val session = (account.house() as HousePass.Ready).session
+        assertEquals(listOf("Morvan", "11111111-1111-4111-8111-111111111111", "secret"),
+            listOf(session.name, session.id.toString(), session.token))
+        house = 200 to """{"preuve":"abc"}"""
+        assertEquals("abc", (account.house() as HousePass.ToProve).secret)
+        house = 403 to """{"erreur":"Mojang ne connaît plus ce compte Minecraft."}"""
+        assertEquals("Mojang ne connaît plus ce compte Minecraft.",
+            assertThrows(HouseRefused::class.java) { account.house() }.message)
+        house = 200 to "{}"
+        assertThrows(IOException::class.java) { account.house() }
+        broken = true
+        assertThrows(IOException::class.java) { account.house() }
+        assertTrue(Files.exists(file), "une panne ne déconnecte personne")
     }
 
     @Test

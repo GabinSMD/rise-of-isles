@@ -10,6 +10,7 @@ import fr.gabinsimond.waterline.launcher.launch.memoryGigabytes
 import fr.gabinsimond.waterline.launcher.manifest.PackManifest
 import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.official.GameProfile
+import fr.gabinsimond.waterline.launcher.microsoft.Session
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncherMissing
 import fr.gabinsimond.waterline.launcher.official.ServerList
@@ -17,6 +18,8 @@ import fr.gabinsimond.waterline.launcher.plan.hasWork
 import fr.gabinsimond.waterline.launcher.server.Account
 import fr.gabinsimond.waterline.launcher.server.Harbour
 import fr.gabinsimond.waterline.launcher.server.HarbourState
+import fr.gabinsimond.waterline.launcher.server.HousePass
+import fr.gabinsimond.waterline.launcher.server.HouseRefused
 import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.ServerPing
 import fr.gabinsimond.waterline.launcher.server.SignInFailed
@@ -50,6 +53,8 @@ sealed interface Game {
     data object Playing : Game
     /** Le lanceur Minecraft a la main. */
     data object HandedOver : Game
+    /** Le jeu s'ouvre avec le vrai compte Minecraft, une fois, pour ouvrir le compte maison. */
+    data object Proving : Game
     data class Blocked(val problem: Problem) : Game
 }
 
@@ -100,6 +105,7 @@ class LauncherModel(
     private val direct: DirectPlay? = null,
     private val skins: Skins? = null,
     private val machineMemory: Int = 8,
+    private val engine: Engine? = direct,
     private val browse: (URI) -> Unit,
 ) {
     var game: Game by mutableStateOf(Game.Checking)
@@ -155,11 +161,30 @@ class LauncherModel(
             pack ?: throw e
         }
 
-        if (direct != null) playDirectly(direct, manifest) else handOver(manifest)
+        // Tant que le pack ne le demande pas, le serveur ne connaît que Mojang : on prépare seulement la preuve.
+        step = Step.LAUNCH
+        if (account != null) game = Game.Working("On vérifie ton compte", 0, 0)
+        val house = io { house(manifest) }
+        if (house is HousePass.Ready && manifest.server.houseAccounts && engine != null) {
+            return@work playGame(engine, manifest, house.session, settings, manifest.links.harbour)
+        }
+        val proof = (house as? HousePass.ToProve)?.secret
+        if (direct != null) playDirectly(direct, manifest, proof) else handOver(manifest, proof)
+    }
+
+    private fun house(manifest: PackManifest): HousePass? {
+        val needed = manifest.server.houseAccounts
+        return try {
+            account?.house() ?: if (needed) throw HouseSignedOut() else null
+        } catch (e: HouseRefused) {
+            if (needed) throw e else null
+        } catch (e: IOException) {
+            if (needed) throw HouseUnreachable(e) else null
+        }
     }
 
     /** Tout se passe ici : la session, le jeu entier, puis son démarrage. */
-    private suspend fun playDirectly(direct: DirectPlay, manifest: PackManifest) {
+    private suspend fun playDirectly(direct: DirectPlay, manifest: PackManifest, proof: String?) {
         // D'abord le compte : inutile de télécharger un jeu que l'on ne pourra pas ouvrir.
         step = Step.SIGN_IN
         game = Game.Working("On vérifie ton compte", 0, 0)
@@ -172,11 +197,20 @@ class LauncherModel(
         }
         microsoft = session.name
 
+        // Le serveur n'admet que le compte maison : cette fois-ci, le jeu ne sert qu'à prouver.
+        val here = if (manifest.server.houseAccounts) settings.copy(joinServer = false) else settings
+        playGame(direct, manifest, session, here, proof = proof)
+    }
+
+    private suspend fun playGame(
+        engine: Engine, manifest: PackManifest, session: Session, settings: Settings,
+        house: String? = null, proof: String? = null,
+    ) {
         installMods(manifest)
         step = Step.GAME
         if (!engineReady(manifest)) {
             io {
-                direct.install(manifest) { label, done, total -> game = Game.Working(label, done, total) }
+                engine.install(manifest) { label, done, total -> game = Game.Working(label, done, total) }
                 installer.rememberEngine(manifest.forgeVersion)
             }
         }
@@ -185,7 +219,8 @@ class LauncherModel(
         val process = io {
             ServerList.ensure(gameDir, SERVER_NAME, "${manifest.server.host}:${manifest.server.port}")
             leavePass(manifest)
-            direct.start(manifest, session, settings)
+            leaveProof(manifest, proof)
+            engine.start(manifest, session, settings, house)
         }
         running = process
         game = Game.Playing
@@ -193,7 +228,7 @@ class LauncherModel(
         running = null
         // 130, 143 : quelqu'un l'a fermé de l'extérieur. Ce n'est pas une panne.
         if (code != 0 && code != 130 && code != 143) {
-            throw GameCrashed(code, io { direct.lastWords() }.replace(session.token, "***"))
+            throw GameCrashed(code, io { engine.lastWords() }.replace(session.token, "***"))
         }
         game = freshness(manifest)
     }
@@ -207,7 +242,7 @@ class LauncherModel(
     }
 
     /** Sans application admise par Mojang, le lanceur officiel garde le dernier clic. */
-    private suspend fun handOver(manifest: PackManifest) {
+    private suspend fun handOver(manifest: PackManifest, proof: String?) {
         step = Step.LAUNCH
         if (!io { official.isPresent() }) throw OfficialLauncherMissing()
         io { official.refuseIfOpenElsewhere() }
@@ -231,9 +266,10 @@ class LauncherModel(
                     SERVER_NAME, "${manifest.minecraft.version}-forge-${manifest.minecraft.forge}",
                     gameDir, manifest.java.args, profileIcon, settings.memory?.let { "${it}G" }))
             leavePass(manifest)
+            leaveProof(manifest, proof)
             official.open()
         }
-        game = Game.HandedOver
+        game = if (manifest.server.houseAccounts) Game.Proving else Game.HandedOver
     }
 
     private suspend fun refreshPack(): PackManifest {
@@ -251,7 +287,13 @@ class LauncherModel(
     }
 
     private fun gameReady(manifest: PackManifest) =
-        if (direct != null) engineReady(manifest) else forgeReady(manifest)
+        ownEngine(manifest) && engineReady(manifest) || direct == null && forgeReady(manifest)
+
+    /** Le jeu s'ouvre-t-il par nous ? Avec un compte maison, le lanceur officiel ne sert qu'à la preuve. */
+    private fun ownEngine(manifest: PackManifest) =
+        direct != null || engine != null && manifest.server.houseAccounts &&
+            // Ni l'un ni l'autre : une réparation a échoué en route, ou rien n'est encore posé.
+            (installer.state.engine != null || installer.state.forge == null)
 
     private fun engineReady(manifest: PackManifest) = installer.state.engine == manifest.forgeVersion
 
@@ -312,15 +354,16 @@ class LauncherModel(
     /** Revérifie chaque fichier au lieu de se fier à ce qu'on a noté. Rien du joueur n'est touché. */
     fun repair() = work {
         val manifest = refreshPack()
+        val own = engine.takeIf { io { ownEngine(manifest) } }
         io {
             installer.rememberEngine(null)
             installer.rememberForge(null)
         }
         installMods(manifest)
-        step = if (direct != null) Step.GAME else Step.FORGE
+        step = if (own != null) Step.GAME else Step.FORGE
         io {
-            if (direct != null) {
-                direct.install(manifest) { label, done, total -> game = Game.Working(label, done, total) }
+            if (own != null) {
+                own.install(manifest) { label, done, total -> game = Game.Working(label, done, total) }
                 installer.rememberEngine(manifest.forgeVersion)
             } else {
                 if (!official.isPresent()) throw OfficialLauncherMissing()
@@ -350,6 +393,17 @@ class LauncherModel(
             account?.pass()?.let { writePrivately(file, "${manifest.server.host}:${manifest.server.port}\n$it\n") }
         } catch (e: IOException) {
             // Capitainerie muette : il restera /lier, ou la prochaine fois.
+        }
+    }
+
+    /** De quoi prouver une fois, depuis le jeu, que ce Minecraft a été acheté : la capitainerie, puis le secret. */
+    private fun leaveProof(manifest: PackManifest, proof: String?) {
+        val file = gameDir.resolve("waterline-preuve")
+        try {
+            Files.deleteIfExists(file)
+            proof?.let { writePrivately(file, "${manifest.links.harbour}\n$it\n") }
+        } catch (e: IOException) {
+            if (manifest.server.houseAccounts) throw e
         }
     }
 

@@ -177,6 +177,9 @@ private fun Beside(game: Game, notes: String?, onCopy: (Problem) -> Unit, modifi
             // Déjà ouvert, il ne relit pas la liste de ses installations.
             Game.HandedOver -> Words(
                 "Dans le lanceur Minecraft, clique sur Jouer", "$SERVER_NAME absent de la liste ? Quitte-le et recommence.", Ink.Green)
+            Game.Proving -> Words(
+                "Une seule fois : prouve que Minecraft est à toi",
+                "Lance le jeu, attends « Compte vérifié », ferme-le, puis reviens ici.", Ink.Glow)
             is Game.Blocked -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column { Words(game.problem.title, game.problem.remedy, Ink.Coral) }
                 Link("Copier le détail") { onCopy(game.problem) }

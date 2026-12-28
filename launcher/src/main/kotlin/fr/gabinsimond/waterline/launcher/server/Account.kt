@@ -17,6 +17,8 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
 import java.util.Base64
+import java.util.UUID
+import fr.gabinsimond.waterline.launcher.microsoft.Session
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -30,6 +32,18 @@ data class Member(val nom: String, val capitaine: Captain? = null)
 
 @Serializable
 data class Captain(val nom: String, val equipageNom: String? = null, val role: String? = null)
+
+/** Ce qu'il faut pour jouer avec le compte maison. Voir « Le compte maison », dans la spec de la capitainerie. */
+sealed interface HousePass {
+    /** Le joueur est vérifié : voici sa session de jeu. */
+    class Ready(val session: Session) : HousePass
+
+    /** Jamais vérifié : le jeu, ouvert avec le vrai compte Minecraft, montrera ce [secret] une fois. */
+    class ToProve(val secret: String) : HousePass
+}
+
+/** La capitainerie refuse, et dit pourquoi. Le message se montre tel quel. */
+class HouseRefused(message: String) : IOException(message)
 
 /** Pourquoi la connexion n'a pas abouti. Le message se montre tel quel. */
 class SignInFailed(message: String) : IOException(message)
@@ -64,6 +78,25 @@ class Account(private val harbour: String, private val file: Path) {
         val token = token() ?: return null
         val response = call("POST", "/v1/moi/passe", token, "{}")
         return if (response.statusCode() == 401) null else response.read(Pass.serializer()).passe
+    }
+
+    /** De quoi jouer avec le compte maison, ou `null` si personne n'est connecté à Discord. */
+    fun house(): HousePass? {
+        val token = token() ?: return null
+        val response = call("POST", "/v1/moi/partie", token, "{}", HOUSE_TIMEOUT)
+        when (response.statusCode()) {
+            401 -> return null
+            403 -> throw HouseRefused(response.trouble())
+        }
+        val answer = try {
+            response.read(House.serializer())
+        } catch (e: IOException) {
+            // Sans sa cause : elle cite la réponse, donc peut-être le jeton, et le joueur peut copier le détail.
+            throw IOException("capitainerie : partie illisible (${response.statusCode()})")
+        }
+        answer.preuve?.let { return HousePass.ToProve(it) }
+        val game = answer.partie ?: throw IOException("capitainerie : ni partie ni preuve")
+        return HousePass.Ready(Session(game.nom, UUID.fromString(game.uuid), game.jeton))
     }
 
     fun signOut() {
@@ -142,8 +175,8 @@ class Account(private val harbour: String, private val file: Path) {
 
     private val base get() = harbour.trimEnd('/')
 
-    private fun call(method: String, path: String, token: String?, body: String? = null): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI.create(base + path)).timeout(TIMEOUT)
+    private fun call(method: String, path: String, token: String?, body: String? = null, patience: Duration = TIMEOUT): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create(base + path)).timeout(patience)
             .method(method, body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody())
         if (body != null) request.header("Content-Type", "application/json")
         if (token != null) request.header("Authorization", "Bearer $token")
@@ -159,6 +192,9 @@ class Account(private val harbour: String, private val file: Path) {
         }
     }
 
+    private fun HttpResponse<String>.trouble(): String =
+        runCatching { json.decodeFromString(Trouble.serializer(), body()).erreur }.getOrNull() ?: "Compte refusé."
+
     private fun token(): String? = runCatching { Files.readString(file).trim().ifEmpty { null } }.getOrNull()
 
     private fun keep(token: String) = writePrivately(file, token)
@@ -167,10 +203,21 @@ class Account(private val harbour: String, private val file: Path) {
     private data class Pass(val passe: String? = null)
 
     @Serializable
+    private data class House(val partie: HouseGame? = null, val preuve: String? = null)
+
+    @Serializable
+    private data class HouseGame(val jeton: String, val uuid: String, val nom: String)
+
+    @Serializable
+    private data class Trouble(val erreur: String)
+
+    @Serializable
     private data class Token(val jeton: String)
 
     private companion object {
         val TIMEOUT: Duration = Duration.ofSeconds(8)
+        /** Elle attend elle-même Mojang, dix secondes au plus. */
+        val HOUSE_TIMEOUT: Duration = Duration.ofSeconds(15)
         const val LOST = "La connexion n'a pas abouti. Recommence."
         const val TOO_LATE = "Connexion trop longue. Recommence."
         val TROUBLES = mapOf(

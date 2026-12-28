@@ -71,8 +71,12 @@ class DirectGame(
         if (free < ROOM) throw DiskFull(ROOM - free)
     }
 
-    /** Le jeton de la session y figure : ne jamais écrire cette commande dans un journal. */
-    fun command(manifest: PackManifest, session: Session, settings: Settings): List<String> {
+    /**
+     * Le jeton de la session y figure : ne jamais écrire cette commande dans un journal.
+     *
+     * @param house l'adresse de la capitainerie, si la session est la sienne et non celle de Mojang
+     */
+    fun command(manifest: PackManifest, session: Session, settings: Settings, house: String? = null): List<String> {
         val minecraft = manifest.minecraft.version
         val profile = ProfileMerger.merge(
             read(root.resolve("versions/$minecraft/$minecraft.json")),
@@ -88,14 +92,16 @@ class DirectGame(
         return LaunchCommand.build(
             JavaRuntimeLocator.locate(manifest.java.major).toString(),
             LaunchProfile(
-                profile.mainClass, emptyList(), java + profile.flattenJvmArgs(platform),
+                profile.mainClass, emptyList(),
+                java + house?.let { HouseSignIn.javaArgs(root, it) }.orEmpty() + profile.flattenJvmArgs(platform),
                 profile.flattenGameArgs(platform) + server),
             values(profile, session), File.pathSeparator)
     }
 
-    fun start(manifest: PackManifest, session: Session, settings: Settings): Process {
+    fun start(manifest: PackManifest, session: Session, settings: Settings, house: String? = null): Process {
         Files.createDirectories(output.parent)
-        return ProcessBuilder(command(manifest, session, settings))
+        house?.let { HouseSignIn.install(root, downloader) }
+        return ProcessBuilder(command(manifest, session, settings, house))
             .directory(gameDir.toFile())
             .redirectErrorStream(true)
             .redirectOutput(output.toFile())

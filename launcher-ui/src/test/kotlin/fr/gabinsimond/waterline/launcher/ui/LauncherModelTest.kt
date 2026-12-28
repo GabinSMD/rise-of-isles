@@ -62,6 +62,7 @@ class LauncherModelTest {
     /** Un jeu de poche : `sh` à la place de Minecraft. */
     private class FakeDirect(var known: Boolean, var script: String = "exit 0") : DirectPlay {
         var installs = 0
+        var cut = false
         var gaveUp = CountDownLatch(1)
         override val lastName get() = if (known) "Morvan" else null
         private val session = Session("Morvan", UUID(1, 2), "secret")
@@ -72,21 +73,28 @@ class LauncherModelTest {
         }
         override fun giveUp() = gaveUp.countDown()
         override fun signOut() { known = false }
-        override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) { installs++ }
-        override fun start(manifest: PackManifest, session: Session, settings: Settings): Process =
-            ProcessBuilder("sh", "-c", script).start()
+        override fun install(manifest: PackManifest, onStep: (String, Int, Int) -> Unit) {
+            installs++
+            if (cut) throw DownloadException("coupé")
+        }
+        /** Qui a joué, chez qui, et si l'on allait droit au serveur. */
+        val games = mutableListOf<Triple<String, String?, Boolean>>()
+        override fun start(manifest: PackManifest, session: Session, settings: Settings, house: String?): Process {
+            games += Triple(session.name, house, settings.joinServer)
+            return ProcessBuilder("sh", "-c", script).start()
+        }
         override fun lastWords() = "jeton secret"
     }
 
     private fun model(
-        scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true, direct: DirectPlay? = null,
+        scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true, direct: DirectPlay? = null, engine: Engine? = direct,
     ): LauncherModel {
         val minecraft = Files.createDirectories(dir.resolve("minecraft"))
         if (withMinecraft) Files.writeString(minecraft.resolve("launcher_profiles.json"), """{"profiles":{}}""")
         val game = Files.createDirectories(dir.resolve("jeu"))
         return LauncherModel(
             scope, game, { read() }, PackInstaller(game, Downloader()), forge,
-            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone", direct) { opened += it }
+            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone", direct, engine = engine) { opened += it }
     }
 
     private suspend fun CoroutineScope.settle() = coroutineContext.job.children.toList().joinAll()
@@ -326,5 +334,109 @@ class LauncherModelTest {
         model.act(); settle()
         assertTrue(Files.readString(dir.resolve("minecraft/launcher_profiles.json")).contains("-Xmx6G"))
         assertEquals(6, model(this, dir).settings.memory, "le choix est gardé")
+    }
+
+    /** Une capitainerie qui ne sait répondre qu'à « je veux jouer ». */
+    private class House(dir: Path, signedIn: Boolean = true) : AutoCloseable {
+        var answer = 200 to """{"preuve":"${"a".repeat(64)}"}"""
+        private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex ->
+                val (code, body) = if (ex.requestURI.path == "/v1/moi/partie") answer else 200 to "{}"
+                ex.sendResponseHeaders(code, body.toByteArray().size.toLong())
+                ex.responseBody.use { it.write(body.toByteArray()) }
+            }
+            start()
+        }
+        val address = "http://127.0.0.1:${server.address.port}"
+        init {
+            if (signedIn) Files.writeString(Files.createDirectories(dir.resolve("jeu")).resolve("compte"), "jeton")
+        }
+        fun verify() {
+            answer = 200 to """{"partie":{"jeton":"maison","uuid":"11111111-1111-4111-8111-111111111111","nom":"Anne"}}"""
+        }
+        override fun close() = server.stop(0)
+    }
+
+    private fun housePack(house: House, asked: Boolean = true) = pack().let {
+        it.copy(server = it.server.copy(houseAccounts = asked), links = Links(house.address))
+    }
+
+    @Test
+    fun `the official launcher proves the purchase once, then we play on the house account`(@TempDir dir: Path) = runBlocking {
+        House(dir).use { house ->
+            read = { housePack(house) }
+            val engine = FakeDirect(known = false)
+            val model = model(this, dir, engine = engine)
+            model.check(); settle()
+            val proof = dir.resolve("jeu/waterline-preuve")
+            model.act(); settle()
+            assertEquals(Game.Proving, model.game)
+            assertEquals(listOf(house.address, "a".repeat(64)), Files.readAllLines(proof))
+            assertTrue(engine.games.isEmpty())
+
+            house.verify()
+            model.act(); settle()
+            assertEquals(listOf(Triple("Anne", house.address, true)), engine.games)
+            assertFalse(Files.exists(proof), "l'ancienne preuve ne traîne pas")
+            assertEquals(1, forge.installs)
+            assertEquals(Game.UpToDate, model.game)
+            model.repair(); settle()
+            assertEquals(2, engine.installs, "on répare le jeu qui sert")
+            engine.cut = true
+            model.repair(); settle()
+            assertEquals("Téléchargement coupé", model.game.problem())
+            engine.cut = false
+            model.repair(); settle()
+            assertEquals(4, engine.installs, "et toujours celui-là après un échec")
+            assertEquals(1, forge.installs)
+        }
+    }
+
+    @Test
+    fun `a server still at mojang never gets a house session, but the proof is made ready`(@TempDir dir: Path) = runBlocking {
+        House(dir).use { house ->
+            read = { housePack(house, asked = false) }
+            val direct = FakeDirect(known = true)
+            val model = model(this, dir, direct = direct)
+            model.check(); settle()
+            model.act(); settle()
+            assertTrue(Files.exists(dir.resolve("jeu/waterline-preuve")))
+            house.verify()
+            model.act(); settle()
+            house.answer = 503 to "{}"
+            model.act(); settle()
+            assertEquals(List(3) { Triple("Morvan", null, true) }, direct.games)
+        }
+    }
+
+    @Test
+    fun `proving with a microsoft session does not rush to a server that would refuse it`(@TempDir dir: Path) = runBlocking {
+        House(dir).use { house ->
+            read = { housePack(house) }
+            val direct = FakeDirect(known = true)
+            val model = model(this, dir, direct = direct)
+            model.check(); settle()
+            model.act(); settle()
+            assertEquals(listOf(Triple("Morvan", null, false)), direct.games)
+        }
+    }
+
+    @Test
+    fun `a house that will not open says why before installing anything`(@TempDir dir: Path) = runBlocking {
+        House(dir, signedIn = false).use { house ->
+            read = { housePack(house) }
+            val model = model(this, dir, engine = FakeDirect(known = false))
+            model.check(); settle()
+            model.act(); settle()
+            assertEquals("Connecte-toi avec Discord", model.game.problem())
+            Files.writeString(dir.resolve("jeu/compte"), "jeton")
+            house.answer = 403 to """{"erreur":"Non."}"""
+            model.act(); settle()
+            assertEquals("Compte refusé", model.game.problem())
+            house.answer = 503 to "{}"
+            model.act(); settle()
+            assertEquals("Comptes injoignables", model.game.problem())
+            assertFalse(Files.exists(dir.resolve("jeu/mods")))
+        }
     }
 }

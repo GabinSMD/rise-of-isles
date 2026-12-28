@@ -47,11 +47,13 @@ data class MinecraftInfo(
     val forge: String,
 )
 
+/** @param houseAccounts vrai quand le serveur demande à la capitainerie, et non plus à Mojang, qui entre. */
 @Serializable
 data class ServerInfo(
     val host: String,
     val port: Int,
     val name: String,
+    val houseAccounts: Boolean = false,
 )
 
 @Serializable
