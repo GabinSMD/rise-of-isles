@@ -60,7 +60,7 @@ final class WorldMedium implements BlockMedium {
                 ? Material.WATER : Material.AIR;
         }
         float hardness = state.getDestroySpeed(level, pos);
-        if (hardness < 0 || HavenGuard.safe(level, pos) || !breakable.test(pos)) {
+        if (hardness < 0 || !breakable.test(pos) || HavenGuard.safe(level, pos)) {
             return Material.UNBREAKABLE;
         }
         return state.is(WaterlineBlocks.MAST.get()) || state.is(WaterlineBlocks.YARD.get())
