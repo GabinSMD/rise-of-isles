@@ -211,7 +211,8 @@ seule fois (`POST /v1/jeu/lien`). Le joueur le donne au site, au launcher ou au 
 
 ## L'équipe
 
-Les rôles Discord **Admin** et **Modérateur** font foi. Le propriétaire du Discord est toujours admin.
+Les rôles Discord **Admin** et **Modérateur** font foi. Le propriétaire du Discord est toujours admin, et
+le bot lui donne le rôle. Il ne donne jamais ces rôles à personne d'autre.
 
 | Rang | Au panel |
 |---|---|
@@ -241,7 +242,7 @@ attendent et partent au retour.
 | `#embarquer` | Le bouton pour relier son compte |
 | `#annonces` | Les annonces du panel et tout événement qui porte un `rendezvous`, avec « J'en suis » |
 | `#gazette` | Les autres événements, sauf `contrat-honore`, trop fréquent |
-| `#moderation` | Caché aux joueurs : signalements et sanctions. Créé par « Rebrancher » |
+| `#moderation` | Caché aux joueurs : signalements et sanctions. Créé au branchement |
 | Commandes | `/lier`, `/delier`, `/serveur`, `/capitaine`, `/equipage`, `/iles` |
 | Rôles | **Marin** : compte relié. **Capitaine** : chef d'équipage. **Roi des mers** : chef de l'équipage couronné en dernier |
 
