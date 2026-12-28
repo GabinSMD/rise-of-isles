@@ -334,6 +334,11 @@ l'installation **Rise of Isles** au lanceur Minecraft et l'ouvre ; il reste à c
 vit dans son propre dossier, les mondes et les mods habituels n'y sont pas mêlés. Ce que dit la
 fenêtre dans chaque cas : `./gradlew :launcher-ui:test`, puis `launcher-ui/build/apercus/`.
 
+Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».
+C'est elle qu'il faut ouvrir pour le vocal : macOS accorde le micro à l'application dont descend le
+jeu, et le lanceur Minecraft ne le demande pas. Elle démarre donc ce lanceur elle-même, refuse d'en
+rejoindre un déjà ouvert, et finit avec la partie. Il faut Java 17 et les outils Xcode.
+
 ### Installer un client en ligne de commande
 
 ```bash

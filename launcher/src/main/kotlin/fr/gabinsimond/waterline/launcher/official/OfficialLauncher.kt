@@ -14,6 +14,9 @@ import kotlinx.serialization.json.jsonObject
 /** Le lanceur Minecraft n'est pas là, ou n'a jamais été ouvert. */
 class OfficialLauncherMissing : Exception("le lanceur Minecraft n'a pas été trouvé")
 
+/** Il tourne déjà, ouvert par un autre que nous. */
+class OfficialLauncherAlreadyOpen : Exception("le lanceur Minecraft est déjà ouvert")
+
 /** Son fichier de profils n'a pas la forme attendue : on n'y touche pas. */
 class OfficialProfilesUnreadable(file: Path) : Exception("profils illisibles : $file")
 
@@ -32,11 +35,19 @@ data class GameProfile(
  * On lui ajoute une installation, une seule, et on ne touche à rien d'autre : les siennes, ses
  * réglages et ses mondes restent comme ils étaient. Le jour où le launcher saura ouvrir une
  * session Microsoft lui-même, cette classe disparaît sans que le reste bouge.
+ *
+ * @param program sur Mac, le programme du lanceur Minecraft, à démarrer nous-mêmes. macOS accorde le
+ * micro à l'application dont descend le jeu, et le lanceur Minecraft ne le demande pas : ouvert à
+ * part, il rend le joueur muet sans rien dire (MCL-19889).
  */
 class OfficialLauncher(
     val dir: Path,
     private val openCommands: List<List<String>>,
+    private val program: Path? = null,
 ) {
+
+    /** Le lanceur démarré par nous, et tout ce qui en descend : le jeu lui survit parfois. */
+    private val ours = mutableSetOf<ProcessHandle>()
 
     /** Le lanceur du Microsoft Store tient ses profils dans un fichier à part. */
     private val profileFiles: List<Path>
@@ -113,9 +124,41 @@ class OfficialLauncher(
 
     /** Essaie chaque façon connue d'ouvrir le lanceur, jusqu'à la première qui marche. */
     fun open() {
+        if (program != null && Files.isExecutable(program) && !isPlaying()) {
+            refuseIfOpenElsewhere()
+            if (opens(listOf(program.toString()))) return
+        }
+        // Le nôtre tourne déjà : ces commandes le ramènent devant.
         if (openCommands.none { opens(it) }) {
             throw OfficialLauncherMissing()
         }
+    }
+
+    /** Un lanceur déjà ouvert garderait la main : ni notre installation, ni le micro n'y seraient. */
+    fun refuseIfOpenElsewhere() {
+        if (program == null || isPlaying()) return
+        val updated = dir.resolve("launcher").toString() + "/"
+        val open = ProcessHandle.allProcesses().anyMatch { process ->
+            val command = process.info().command().orElse("")
+            command == program.toString() || command.startsWith(updated)
+        }
+        if (open) throw OfficialLauncherAlreadyOpen()
+    }
+
+    /**
+     * Le lanceur que nous avons démarré, ou son jeu, tourne-t-il encore ? À demander régulièrement :
+     * c'est ainsi que l'on connaît le jeu avant que le lanceur ne se ferme.
+     */
+    @Synchronized
+    fun isPlaying(): Boolean {
+        ours += ours.flatMap { it.descendants().toList() }
+        ours.removeIf { !it.isAlive }
+        return ours.isNotEmpty()
+    }
+
+    @Synchronized
+    private fun follow(process: Process) {
+        ours += process.toHandle()
     }
 
     private fun opens(command: List<String>): Boolean = try {
@@ -123,6 +166,7 @@ class OfficialLauncher(
             .redirectErrorStream(true)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .start()
+        if (command.first() == program?.toString()) follow(process)
         // `open` et `explorer` rendent la main tout de suite ; un lanceur qui reste ouvert a réussi.
         // `explorer` répond 1 même quand tout va bien : son code ne dit rien.
         !process.waitFor(3, TimeUnit.SECONDS) || process.exitValue() == 0 ||
@@ -141,7 +185,10 @@ class OfficialLauncher(
             return when (Os.current()) {
                 Os.MACOS -> OfficialLauncher(
                     home.resolve("Library/Application Support/minecraft"),
-                    listOf(listOf("open", "-a", "Minecraft")))
+                    listOf(listOf("open", "-a", "Minecraft")),
+                    listOf(Path.of("/Applications"), home.resolve("Applications"))
+                        .map { it.resolve("Minecraft.app/Contents/MacOS/launcher") }
+                        .firstOrNull { Files.isExecutable(it) })
                 Os.WINDOWS -> {
                     val programs = System.getenv("ProgramFiles(x86)") ?: "C:\\Program Files (x86)"
                     OfficialLauncher(
