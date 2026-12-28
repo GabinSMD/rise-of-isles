@@ -1,15 +1,21 @@
 package fr.gabinsimond.waterline.mc.port;
 
+import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
@@ -57,6 +63,20 @@ public final class HavenGuard {
         }
     }
 
+    /** La barre et les pièces du port : on n'emmène pas son voilier. */
+    @SubscribeEvent
+    public static void onUseWorks(PlayerInteractEvent.RightClickBlock event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        Block block = level.getBlockState(event.getPos()).getBlock();
+        if ((block instanceof HelmBlock || block instanceof CannonBlock) && built(level, event.getPos())) {
+            tell(player, "Ceci appartient au port.");
+            event.setCancellationResult(InteractionResult.FAIL);
+            event.setCanceled(true);
+        }
+    }
+
     @SubscribeEvent
     public static void onExplosion(ExplosionEvent.Detonate event) {
         if (event.getLevel() instanceof ServerLevel level) {
@@ -87,7 +107,24 @@ public final class HavenGuard {
     }
 
     private static boolean onQuay(ServerLevel level, BlockPos pos) {
-        return Ports.boardWithin(level, board -> board.closerThan(pos, QUAY)).isPresent();
+        return Ports.boardWithin(level, board -> board.closerThan(pos, QUAY)).isPresent()
+            || built(level, pos);
+    }
+
+    /** Vrai dans un bâtiment du port, sur son ponton ou à bord du voilier qui y est à demeure. */
+    public static boolean built(ServerLevel level, BlockPos pos) {
+        if (level.dimension() != Level.OVERWORLD) {
+            return false;
+        }
+        PortLedger ledger = PortLedger.of(level.getServer());
+        for (Harbour harbour : Harbour.values()) {
+            for (BoundingBox work : ledger.works(harbour)) {
+                if (work.isInside(pos)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean sheltered(ServerLevel level, BlockPos pos, ServerPlayer player) {

@@ -5,17 +5,19 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.10.0.jar [dossier] [--joueur] [--conquete]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.11.0.jar [dossier] [--joueur] [--conquete] [--traversee]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
+Avec --traversee à la place, il joue une cargaison entière, d'un port à l'autre, à la souris et au clavier.
 """
-import http.server, json, os, re, signal, subprocess, sys, threading, time
+import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
 import essai_serveur as essai
 from essai_serveur import HOME, PLAYER, check
 
 CONQUEST = "--conquete" in sys.argv
+CROSSING = "--traversee" in sys.argv
 SEED = os.environ.get("GRAINE", "2017")
 
 
@@ -56,6 +58,8 @@ def look(rcon, isles, homes):
               passed(rcon, f"block {x} {y} {z} waterline:port_board") == founded)
         if founded:
             check(f"{isle['nom']} : un mât libre", free(rcon, masts()[isle["nom"]]))
+            check(f"{isle['nom']} : des habitants", passed(
+                rcon, f"entity @e[type=villager,tag=waterline_habitant,x={x},y={y},z={z},distance=..90,limit=1]"))
         # Le quai est ferme, et rien n'a poussé à hauteur d'homme devant le tableau.
         check(f"{isle['nom']} : sol du port", not passed(rcon, f"block {x} {y - 1} {z} minecraft:air")
               and not passed(rcon, f"block {x} {y - 1} {z} minecraft:water"))
@@ -107,6 +111,7 @@ def trial(rcon):
     check("chaque île a son nom", len({isle["nom"] for isle in chart["iles"]}) == len(chart["iles"]))
     log = (HOME / "console.log").read_text(errors="replace")
     check("deux ports fondés", len(re.findall(r"archipel : (Port-Braise|Fort-Galet) fondé", log)) == 2)
+    check("deux villes entières", len(re.findall(r"port : (Port-Braise|Fort-Galet) est bâti : 16 ouvrages\.", log)) == 2)
     # Les plus proches du départ : les autres sont faites pareil, et l'essai reste court.
     isles = chart["iles"][:12]
     raised = masts()
@@ -233,6 +238,225 @@ def anchor(rcon, isle, crates):
     return ship
 
 
+class Pilot:
+    """Tient la barre d'un vrai navire, au clavier, et sait où sont ses pièces dans le monde."""
+
+    # Autour du milieu du navire d'essai, l'étrave devant soi : travers, hauteur du pont, long.
+    YARD, ANCHOR, HELM = (0, 3.7, -1.1), (0, .5, -5), (0, .5, 4)
+
+    def __init__(self, rcon, ship):
+        self.rcon, self.ship = rcon, ship
+        self.track = []
+        self.read()
+
+    def read(self):
+        self.debug = debug = self.rcon.quiet(f"naval debug {self.ship}")
+        found = re.search(r"marche : erre (-?[\d.,]+).*?cap (\d+)°.*?à (-?[\d.]+), (-?[\d.]+)", debug)
+        self.speed, self.cap = float(found.group(1).replace(",", ".")), int(found.group(2))
+        self.x, self.z = float(found.group(3)), float(found.group(4))
+        rudder = re.search(r"· barre (\d+)°(?: (tribord|bâbord))?", debug)
+        self.rudder = int(rudder.group(1)) * (-1 if rudder.group(2) == "bâbord" else 1)
+        self.track.append((self.x, self.z))
+
+    def at(self, part, aside=0., up=0., along=0.):
+        """Une pièce du navire, en coordonnées du monde, avec un décalage dans le sens du navire."""
+        x, y, z = part[0] + aside, part[1] + up, part[2] + along
+        a = math.radians(self.cap)
+        return (self.x + x * math.cos(a) - z * math.sin(a), 64.4 + y,
+                self.z + x * math.sin(a) + z * math.cos(a))
+
+    def touch(self, part, aside, along):
+        """Debout sur le pont près d'une pièce, le regard dessus, un vrai clic droit."""
+        self.read()
+        feet, eye = self.at((part[0], 0, part[2]), aside, .1, along), self.at(part)
+        self.rcon.quiet("execute anchored eyes run tp Essai {:.2f} {:.2f} {:.2f} facing {:.2f} {:.2f} {:.2f}".format(*feet, *eye))
+        time.sleep(.5)
+        essai.click()
+
+    def steer(self, want):
+        """Quelques pressions sur les touches, comme un joueur : un cran de neuf degrés chacune."""
+        off = (want - self.cap + 180) % 360 - 180
+        turn = max(-5, min(5, round(off / 9))) - round(self.rudder / 9)
+        for _ in range(abs(turn)):
+            subprocess.run(["xdotool", "keydown", "d" if turn > 0 else "a", "sleep", "0.12",
+                            "keyup", "d" if turn > 0 else "a", "sleep", "0.08"], check=False)
+        return off
+
+
+def bearing(dx, dz):
+    return math.degrees(math.atan2(dx, -dz)) % 360
+
+
+def course(x, z, goal, isles):
+    """Le cap vers le but, ou le bord le plus proche de l'île qui barre la route."""
+    straight = bearing(goal[0] - x, goal[1] - z)
+    left = math.dist((x, z), goal)
+    for isle in sorted(isles, key=lambda i: math.dist((x, z), (i["x"], i["z"]))):
+        # Au-delà des caps et de leurs hauts-fonds : c'est là que sont les phares.
+        keep = isle["rayon"] + 125
+        d = math.dist((x, z), (isle["x"], isle["z"]))
+        middle = bearing(isle["x"] - x, isle["z"] - z)
+        half = math.degrees(math.asin(keep / d)) if d > keep else 90 + min(40, 2 * (keep - d))
+        off = (straight - middle + 180) % 360 - 180
+        if abs(off) < half and (d <= keep or left > math.sqrt(d * d - keep * keep)):
+            return (middle + math.copysign(half + 2, off)) % 360
+    return straight
+
+
+def seaward(port, chart):
+    """Vers le large, d'après l'île."""
+    isle = next(i for i in chart["iles"] if i["port"] == port)
+    dx, dz = port["x"] - isle["x"], port["z"] - isle["z"]
+    return ((dx > 0) - (dx < 0), 0) if abs(dx) > abs(dz) else (0, (dz > 0) - (dz < 0))
+
+
+def gaze(rcon, x, y, z, tx, ty, tz):
+    rcon.quiet(f"execute anchored eyes run tp Essai {x} {y} {z} facing {tx} {ty} {tz}")
+    time.sleep(1)
+
+
+def where(rcon):
+    return [float(v) for v in re.findall(r"(-?[\d.]+)d", rcon.quiet("data get entity Essai Pos"))]
+
+
+def crossing(rcon, chart):
+    """Une cargaison de Port-Braise à Fort-Galet : le tableau, les caisses, la barre, le quai, la paie."""
+    log = (HOME / "console.log").read_text(errors="replace")
+    ports = {}
+    for name in ("Port-Braise", "Fort-Galet"):
+        x, z = map(int, re.search(name + r" fondé en (-?\d+), -?\d+, (-?\d+)", log).groups())
+        ports[name] = next(i for i in chart["iles"] if i["port"]["x"] == x and i["port"]["z"] == z)["port"]
+    home, away = ports["Port-Braise"], ports["Fort-Galet"]
+    here = where(rcon)
+    check("on arrive sur le ponton de Port-Braise", 5 < math.dist((here[0], here[2]), (home["x"], home["z"])) < 32
+          and 63.5 < here[1] < 65, here)
+    essai.picture("traversee-0-arrivee")
+    rcon("gamemode survival Essai")
+    rcon("time set 1000")
+    rcon("gamerule doDaylightCycle false")
+
+    ux, uz = seaward(home, chart)
+    x, z = home["x"] + .5, home["z"] + .5
+    gaze(rcon, x + 1.8 * ux, 64, z + 1.8 * uz, x, 64.6, z)
+    essai.click()
+    time.sleep(1)
+    essai.picture("traversee-1-tableau")
+    essai.screen_click(213, 171)
+    time.sleep(1)
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    time.sleep(1)
+    check("la cargaison est acceptée au tableau", essai.held(rcon, "waterline:crate") == 6)
+
+    # Au bout du ponton, en travers, l'étrave du côté où rien n'est amarré.
+    x, z = home["x"] + 35 * ux, home["z"] + 35 * uz
+    ahead = max(((uz, ux), (-uz, -ux)), key=lambda way: sum(
+        passed(rcon, f"block {x + way[0] * out} {y} {z + way[1] * out} minecraft:air")
+        for out in range(8, 40, 3) for y in (63, 66)))
+    launched = rcon(f"execute as Essai positioned {x} 63 {z} rotated {bearing(*ahead) - 180:.0f} 0 "
+                    "run naval testhull mouillage")
+    ship = re.search(r"navire gréé (\d+)", launched).group(1)
+    time.sleep(12)
+    pilot = Pilot(rcon, ship)
+    x, z = home["x"] + .5, home["z"] + .5
+    gaze(rcon, x + 27.5 * ux, 64, z + 27.5 * uz, x + 31.2 * ux, 63.7, z + 31.2 * uz)
+    essai.picture("traversee-2-a-quai")
+    rcon.quiet("item replace entity Essai hotbar.8 with minecraft:air")
+    subprocess.run(["xdotool", "key", "9"], check=False)
+    time.sleep(1)
+    essai.click()
+    feet = where(rcon)
+    check("un clic sur la coque, et l'on est à bord", abs(feet[0] - pilot.x) < 5 and abs(feet[2] - pilot.z) < 8
+          and feet[1] > 64.2, feet)
+
+    # Les caisses, posées une à une sur le pont, trois de chaque bord.
+    slot = re.search(r"Slot: (\d)b, id: \"waterline:crate\"|id: \"waterline:crate\".*?Slot: (\d)b",
+                     rcon.quiet("data get entity Essai Inventory"))
+    subprocess.run(["xdotool", "key", str(int(next((g for g in (slot.groups() if slot else ()) if g), 0)) + 1)],
+                   check=False)
+    for along in (-3, -2, -1):
+        for aside in (-3, 3):
+            stand, deck = pilot.at((aside / 3, 0, along), 0, .1), pilot.at((aside, -.4, along))
+            gaze(rcon, *(round(v, 2) for v in stand + deck))
+            essai.click()
+    essai.picture("traversee-3-caisses")
+    check("six caisses posées à la main sur le pont", essai.held(rcon, "waterline:crate") == 0,
+          essai.held(rcon, "waterline:crate"))
+    subprocess.run(["xdotool", "key", "9"], check=False)
+
+    pilot.touch(Pilot.YARD, 1.9, 0)
+    pilot.read()
+    check("un clic sur la vergue hisse la toile", "3 hissé(s)" in pilot.debug)
+    pilot.touch(Pilot.HELM, 0, 1.6)
+    time.sleep(1)
+    check("un clic assoit à la barre", "has the following" in rcon("data get entity Essai RootVehicle"))
+    essai.picture("traversee-4-a-la-barre")
+
+    # Sortir par la passe, contourner les îles au large, rentrer par l'autre passe.
+    legs = [(home["x"] + 130 * ux, home["z"] + 130 * uz)]
+    ux, uz = seaward(away, chart)
+    goal = (away["x"] + 38 * ux, away["z"] + 38 * uz)
+    legs += [(away["x"] + 140 * ux, away["z"] + 140 * uz), goal]
+    started = time.time()
+    while time.time() - started < 1500:
+        pilot.read()
+        left = math.dist((pilot.x, pilot.z), goal)
+        if left < 15:  # toile affalée, il court encore une douzaine de blocs
+            break
+        if len(legs) > 1 and math.dist((pilot.x, pilot.z), legs[0]) < 25:
+            legs.pop(0)
+        want = course(pilot.x, pilot.z, legs[0], chart["iles"] if len(legs) == 2 else [])
+        pilot.steer(want)
+        if len(pilot.track) % 15 == 0:
+            print(f"  {time.time() - started:4.0f} s · {pilot.x:.0f}, {pilot.z:.0f} · cap {pilot.cap}° pour {want:.0f}°"
+                  f" · barre {pilot.rudder}° · {pilot.speed} m/s · reste {left:.0f}", flush=True)
+        if len(pilot.track) == 60:
+            essai.picture("traversee-5-en-mer")
+        time.sleep(.6)
+    took = time.time() - started
+    trip = sum(math.dist(a, b) for a, b in zip(pilot.track[::10], pilot.track[10::10]))
+    print(f"MESURE traversée : {trip:.0f} blocs en {took:.0f} s, {trip / took:.1f} m/s")
+    check("le navire arrive devant Fort-Galet", left < 15, f"reste {left:.0f} blocs")
+    essai.picture("traversee-6-en-vue")
+
+    # On quitte la barre, on affale, on laisse courir, on mouille au plus près.
+    rcon("ride Essai dismount")
+    pilot.touch(Pilot.YARD, 1.9, 0)
+    pilot.read()
+    check("un clic sur la vergue affale la toile", " 0 hissé(s)" in pilot.debug)
+    best = 1e9
+    for _ in range(90):
+        pilot.read()
+        left = math.dist((pilot.x, pilot.z), goal)
+        if left > best + 1 or pilot.speed < .15:
+            break
+        best = min(best, left)
+        time.sleep(.5)
+    pilot.touch(Pilot.ANCHOR, 0, 1.8)
+    print(f"MESURE mouillage à {left:.0f} blocs du bout du ponton")
+    check("un clic mouille l'ancre", "à l'ancre" in rcon(f"naval debug {ship}"))
+    check("les six caisses sont encore à bord, le navire est droit",
+          (essai.number(r"gîte ([\d.,]+)", pilot.debug) or 0) < 10)
+    essai.picture("traversee-7-au-mouillage")
+
+    # Le ponton, puis le port à pied jusqu'au tableau.
+    x, z = away["x"] + .5, away["z"] + .5
+    gaze(rcon, x + 27 * ux, 64, z + 27 * uz, x, 65.6, z)
+    essai.picture("traversee-8-le-port")
+    subprocess.run(["xdotool", "keydown", "w", "sleep", "5.4", "keyup", "w"], check=False)
+    here = where(rcon)
+    check("on marche du bout du ponton au tableau", math.dist((here[0], here[2]), (x, z)) < 6, here)
+    gaze(rcon, x + 1.8 * ux, 64, z + 1.8 * uz, x, 64.6, z)
+    essai.click()
+    time.sleep(1)
+    essai.picture("traversee-9-tableau")
+    essai.screen_click(213, 171)
+    time.sleep(1)
+    essai.picture("traversee-10-paie")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    check("la cargaison est livrée et payée", essai.held(rcon, "waterline:doubloon") > 40,
+          essai.held(rcon, "waterline:doubloon"))
+
+
 def main():
     essai.install()
     properties = HOME / "server.properties"
@@ -267,9 +491,13 @@ def main():
             essai.Rcon()("naval couronner")
             check("après un redémarrage, le roi a bien ses six îles", "Couronne de la saison 1 : Les Embruns, avec 6 îles"
                   in (HOME / "console.log").read_text(errors="replace"))
+        elif CROSSING:
+            chart = read_chart()
+            client = essai.join(rcon)
+            crossing(rcon, chart)
         else:
             found = trial(rcon)
-        if PLAYER and not CONQUEST:
+        if PLAYER and not CONQUEST and not CROSSING:
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

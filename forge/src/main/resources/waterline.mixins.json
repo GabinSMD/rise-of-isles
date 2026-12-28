@@ -4,6 +4,7 @@
   "package": "fr.gabinsimond.waterline.mc.mixin",
   "compatibilityLevel": "JAVA_17",
   "refmap": "waterline.refmap.json",
-  "mixins": ["MixinLevelChunk"],
+  "mixins": ["MixinLevelChunk", "MixinVSGamePacketsServer"],
+  "client": ["MixinVSGamePackets"],
   "injectors": { "defaultRequire": 1 }
 }

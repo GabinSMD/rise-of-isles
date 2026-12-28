@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.rig;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import fr.gabinsimond.waterline.core.Bow;
 import fr.gabinsimond.waterline.core.Propulsion;
 import fr.gabinsimond.waterline.core.Rig;
 import fr.gabinsimond.waterline.core.SailingReading;
@@ -73,12 +74,12 @@ public final class RigAttachment implements ShipPhysicsListener {
         double area = current.deployedArea();
         double thrust = Propulsion.thrust(area, Propulsion.DEFAULT_THRUST_PER_M2);
 
-        // Avant = −z dans le repère du modèle, le nord de Minecraft.
+        Bow bow = current.bow();
         if (thrust > 0.0) {
-            physShip.applyModelForce(new Vector3d(0.0, 0.0, -thrust), physShip.getCenterOfMass());
+            physShip.applyModelForce(new Vector3d(bow.x() * thrust, 0.0, bow.z() * thrust), physShip.getCenterOfMass());
         }
 
-        Vector3d forward = worldForward(physShip);
+        Vector3d forward = worldForward(physShip, bow);
         sailing = SailingReading.of(physShip.getVelocity().x(), physShip.getVelocity().z(),
             forward.x, forward.z, physShip.getOmega().y());
 
@@ -87,7 +88,7 @@ public final class RigAttachment implements ShipPhysicsListener {
             rudderAngle, speed, Propulsion.DEFAULT_RUDDER_COEFFICIENT);
         if (torque != 0.0) {
             // Le cœur compte positif vers tribord ; autour de +y, une rotation positive porte
-            // l'avant (−z) vers l'ouest, donc sur bâbord. D'où le signe.
+            // l'avant du nord vers l'ouest, donc sur bâbord. D'où le signe.
             physShip.applyModelTorque(new Vector3d(0.0, -torque, 0.0));
         }
 
@@ -110,8 +111,8 @@ public final class RigAttachment implements ShipPhysicsListener {
      * <p>L'erre est la projection de la vitesse sur cet axe : un navire qui dérive en travers n'en
      * a pas, et sa barre ne doit donc rien produire.
      */
-    public static Vector3d worldForward(PhysShip physShip) {
+    public static Vector3d worldForward(PhysShip physShip, Bow bow) {
         return physShip.getTransform().getShipToWorld()
-            .transformDirection(new Vector3d(0.0, 0.0, -1.0));
+            .transformDirection(new Vector3d(bow.x(), 0.0, bow.z()));
     }
 }

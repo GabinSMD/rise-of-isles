@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.rig;
 
 import fr.gabinsimond.waterline.core.Berthing;
+import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -55,8 +56,9 @@ public final class HelmAssembler {
                 if (state.isAir() || state.getBlock() instanceof LiquidBlock) {
                     continue;
                 }
-                if (seen.size() >= limit || state.is(PortRegistry.BOARD.get())) {
-                    // Trop grande, ou reliée au tableau d'un port : elle touche le décor. Sans
+                if (seen.size() >= limit || state.is(PortRegistry.BOARD.get())
+                        || HavenGuard.built(level, next)) {
+                    // Trop grande, ou reliée à un port, son tableau ou ses bâtiments : elle touche le décor. Sans
                     // ce second cas, une coque collée au quai partirait en mer avec le port.
                     return Optional.empty();
                 }
