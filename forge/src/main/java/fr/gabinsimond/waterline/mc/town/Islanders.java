@@ -5,11 +5,14 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
+import fr.gabinsimond.waterline.mc.tavern.Smugglers;
+import fr.gabinsimond.waterline.mc.tavern.Tavern;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -29,6 +32,7 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -45,6 +49,8 @@ public final class Islanders {
     private static final String TAG = "waterline_ilien";
     private static final String SAYS = "waterline_dit";
     private static final String HOST = "waterline_accueil";
+    /** Ce qu'on fait chez lui : « taverne » ou « marche-noir ». */
+    private static final String TRADE = "waterline_commerce";
 
     /** Celui qui accueille se tient près du tableau. */
     private static final double ABOUT = 48;
@@ -60,7 +66,10 @@ public final class Islanders {
             return;
         }
         float gaze = GsonHelper.getAsFloat(who, "regard", 0);
-        one.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, gaze, 0);
+        // Sur une dalle ou une marche, on se tient dessus, pas dedans.
+        VoxelShape under = level.getBlockState(at).getCollisionShape(level, at);
+        double lift = under.isEmpty() ? 0 : Math.min(1, under.max(Direction.Axis.Y));
+        one.moveTo(at.getX() + 0.5, at.getY() + lift, at.getZ() + 0.5, gaze, 0);
         one.setYHeadRot(gaze);
         one.setYBodyRot(gaze);
         one.setVillagerData(new VillagerData(VillagerType.byBiome(level.getBiome(at)), BuiltInRegistries
@@ -76,6 +85,7 @@ public final class Islanders {
         }
         one.getPersistentData().put(SAYS, says);
         one.getPersistentData().putBoolean(HOST, GsonHelper.getAsBoolean(who, "accueil", false));
+        one.getPersistentData().putString(TRADE, GsonHelper.getAsString(who, "commerce", ""));
         level.addFreshEntity(one);
     }
 
@@ -109,6 +119,11 @@ public final class Islanders {
             player.sendSystemMessage(Component.literal(one.getName().getString() + " : ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(said.replace("@p", player.getGameProfile().getName()))
                     .withStyle(ChatFormatting.WHITE)));
+        }
+        switch (data.getString(TRADE)) {
+            case "taverne" -> Tavern.open(player);
+            case "marche-noir" -> Smugglers.open(player);
+            default -> { }
         }
     }
 
