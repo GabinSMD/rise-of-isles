@@ -18,11 +18,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.BiConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
@@ -35,14 +37,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.AABB;
 import org.joml.primitives.AABBd;
 import org.joml.primitives.AABBic;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.assembly.ShipAssembler;
 
-/** Met à l'eau, en pleine mer, les navires dessinés par {@code scripts/batir_navires.py}. */
-final class Shipwright {
+/** Met à l'eau, en pleine mer ou devant un port, les navires dessinés par {@code scripts/batir_navires.py}. */
+public final class Shipwright {
 
     /** Sans prévenir les voisins : l'eau d'à côté se jetterait dans la cale avant l'assemblage. */
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
@@ -54,7 +57,7 @@ final class Shipwright {
     private static final int BERTH = 14;
 
     /** @param posts où se tiennent ses marins, dans son chantier */
-    record Launched(ServerShip ship, List<BlockPos> posts) {}
+    public record Launched(ServerShip ship, List<BlockPos> posts) {}
 
     private Shipwright() {}
 
@@ -69,23 +72,36 @@ final class Shipwright {
      * @return vide s'il n'y a pas assez d'eau, si un navire est déjà là ou si l'endroit n'est pas chargé
      */
     static Optional<Launched> launch(ServerLevel level, Voyager.Kind kind, double x, double z, double heading) {
+        return launch(level, "mer/" + kind.file, kind.waterline, x, z, toward(heading),
+            (places, dice) -> load(level, kind, places, dice));
+    }
+
+    /**
+     * Bâtit un navire d'après son plan, centré sur ce point.
+     *
+     * @param plan      sa structure
+     * @param waterline où l'eau lui arrive, en blocs depuis la quille
+     * @param turn      le quart de tour donné à son étrave, au nord sur le plan
+     * @param cargo     remplit les places marquées pour des caisses
+     */
+    public static Optional<Launched> launch(ServerLevel level, String plan, int waterline, double x, double z,
+                                            Rotation turn, BiConsumer<List<BlockPos>, Random> cargo) {
         StructureTemplate template = level.getStructureManager()
-            .get(new ResourceLocation(Waterline.MOD_ID, "mer/" + kind.file)).orElse(null);
+            .get(new ResourceLocation(Waterline.MOD_ID, plan)).orElse(null);
         if (template == null) {
-            Waterline.LOGGER.error("mer : le plan du navire « {} » manque", kind.file);
+            Waterline.LOGGER.error("mer : le plan du navire « {} » manque", plan);
             return Optional.empty();
         }
-        Rotation turn = toward(heading);
         Vec3i size = template.getSize(turn);
         StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(turn).setKeepLiquids(false);
-        int keel = Archipelago.SEA_LEVEL - kind.waterline;
+        int keel = Archipelago.SEA_LEVEL - waterline;
         BlockPos corner = BlockPos.containing(x - size.getX() / 2.0, keel, z - size.getZ() / 2.0);
         BlockPos origin = template.getZeroPositionWithTransform(corner, settings.getMirror(), turn);
         BoundingBox box = template.getBoundingBox(settings, origin);
         if (!roomy(level, box)) {
             return Optional.empty();
         }
-        return IsleJournal.unrecorded(() -> build(level, kind, template, settings, origin, box));
+        return IsleJournal.unrecorded(() -> build(level, plan, template, settings, origin, box, cargo));
     }
 
     private static boolean roomy(ServerLevel level, BoundingBox box) {
@@ -101,11 +117,24 @@ final class Shipwright {
         }
         AABBd space = new AABBd(box.minX() - BERTH, box.minY(), box.minZ() - BERTH,
             box.maxX() + BERTH, box.maxY(), box.maxZ() + BERTH);
-        return !VSGameUtilsKt.getShipsIntersecting(level, space).iterator().hasNext();
+        return !VSGameUtilsKt.getShipsIntersecting(level, space).iterator().hasNext() && clear(level, box);
     }
 
-    private static Optional<Launched> build(ServerLevel level, Voyager.Kind kind, StructureTemplate template,
-                                              StructurePlaceSettings settings, BlockPos origin, BoundingBox box) {
+    /** Devant un port, rien ne doit se trouver sous la coque ni dans la mâture : un ponton, un pont, un nageur. */
+    private static boolean clear(ServerLevel level, BoundingBox box) {
+        for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
+                box.maxX(), box.maxY(), box.maxZ())) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && (pos.getY() >= Archipelago.SEA_LEVEL || state.getFluidState().isEmpty())) {
+                return false;
+            }
+        }
+        return level.getEntitiesOfClass(LivingEntity.class, AABB.of(box)).isEmpty();
+    }
+
+    private static Optional<Launched> build(ServerLevel level, String plan, StructureTemplate template,
+                                            StructurePlaceSettings settings, BlockPos origin, BoundingBox box,
+                                            BiConsumer<List<BlockPos>, Random> cargo) {
         fill(level, box, Blocks.AIR.defaultBlockState());
         template.placeInWorld(level, origin, origin, settings, level.getRandom(), QUIET);
         Map<String, List<BlockPos>> marks = new HashMap<>();
@@ -118,7 +147,7 @@ final class Shipwright {
         }
         Random dice = new Random(level.getRandom().nextLong());
         marks.values().forEach(places -> Collections.shuffle(places, dice));
-        load(level, kind, marks.getOrDefault("caisse", List.of()), dice);
+        cargo.accept(marks.getOrDefault("caisse", List.of()), dice);
 
         Set<BlockPos> hull = new HashSet<>();
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
@@ -138,14 +167,14 @@ final class Shipwright {
         fill(level, new BoundingBox(box.minX(), box.minY(), box.minZ(), box.maxX(), Archipelago.WATER_TOP, box.maxZ()),
             Blocks.WATER.defaultBlockState());
         if (done == null || done.getShip() == null) {
-            Waterline.LOGGER.error("mer : l'assemblage du navire « {} » a échoué", kind.file);
+            Waterline.LOGGER.error("mer : l'assemblage du navire « {} » a échoué", plan);
             return Optional.empty();
         }
         // Ses blocs ont été recopiés sans tourner. Sa position dans le monde, elle, ne sera juste qu'au tour suivant :
         // on compare donc le coin de la coque avant et après.
         AABBic yard = done.getShip().getShipAABB();
         if (yard == null) {
-            Waterline.LOGGER.error("mer : le navire « {} » est vide", kind.file);
+            Waterline.LOGGER.error("mer : le navire « {} » est vide", plan);
             return Optional.empty();
         }
         BlockPos moved = new BlockPos(

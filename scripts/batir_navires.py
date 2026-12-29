@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Arme les navires qui mènent leur propre route : le pirate et le marchand.
+"""Arme les navires qui mènent leur propre route, le pirate et le marchand, et ceux que vend le chantier naval.
 
     python3 scripts/batir_navires.py pirates-1.20.1-1.9.3-forge.jar
 
@@ -85,7 +85,7 @@ def deepen(cells, at, layers):
     return raised
 
 
-def rig(cells, black, working):
+def rig(cells, black, working, axis=AXIS, gaff=False):
     """
     La toile devient celle du mod. Seules les chutes les plus longues, par paires, pendent à une vraie vergue et
     tirent le navire, jusqu'à « working » mètres carrés : toutes ensemble, elles le lanceraient à cent nœuds.
@@ -101,14 +101,16 @@ def rig(cells, black, working):
         return next(n for n in range(99) if not sail(x, y - n, z))
 
     tops = [at for at in cells if sail(*at) and not sail(at[0], at[1] + 1, at[2])]
-    pairs = sorted((-drop(*at), at) for at in tops if at[0] < AXIS and (2 * AXIS - at[0], *at[1:]) in tops
-                   and drop(*at) == drop(2 * AXIS - at[0], *at[1:]))
+    # Une voile aurique pend dans l'axe du navire : elle est sa propre paire, et sa vergue suit la quille.
+    pairs = sorted((-drop(*at), at) for at in tops if at[0] < axis + gaff and (2 * axis - at[0], *at[1:]) in tops
+                   and drop(*at) == drop(2 * axis - at[0], *at[1:]))
     for drops, (x, y, z) in pairs:
-        gain = 2 * min(8, -drops - 1)
+        sides = {x, 2 * axis - x}
+        gain = len(sides) * min(8, -drops - 1)
         if 0 < gain <= working:
             working -= gain
-            for side in (x, 2 * AXIS - x):
-                cells[side, y, z] = "waterline:yard", {"axis": "x"}
+            for side in sides:
+                cells[side, y, z] = "waterline:yard", {"axis": "x" if len(sides) > 1 else "z"}
 
 
 def flag(cells, x, y, z):
@@ -140,13 +142,16 @@ def furnish(cells, wood, armed):
             del cells[at]
 
 
-def launch(cells, name, marks, data):
+def launch(cells, name, marks, data, folder="mer"):
     piece = Piece(1 + max(x for x, _, _ in cells), 1 + max(y for _, y, _ in cells), 1 + max(z for _, _, z in cells),
                   air=False)
     for at, (kind, props) in cells.items():
         if not kind.endswith(AIR):
             props = {k: v for k, v in props.items() if k != "waterlogged"}
             piece.cells[at] = kind if ":" in kind else "minecraft:" + kind, tuple(sorted(props.items()))
+    for (x, y, z), (kind, _) in piece.cells.items():
+        if kind == "waterline:helm" and ((x, y, z + 1) in piece.cells or (x, y + 1, z + 1) in piece.cells):
+            raise SystemExit(f"{name} : le timonier n'a pas sa place derrière la barre")
     piece.data.update(data)
     for role, places in marks.items():
         for x, y, z in places:
@@ -154,7 +159,7 @@ def launch(cells, name, marks, data):
             # La cale est refaite, creuse et close : ceux qui s'y tenaient restent à quai.
             if (x, y, z) not in piece.cells and under and not under.endswith(THIN + ("lantern", "carpet")):
                 piece.dweller(x, y, z, role)
-    piece.save(name, "mer")
+    piece.save(name, folder)
 
 
 def cloth(black):
@@ -172,18 +177,92 @@ def pirate(archive):
     return cells, marks, flag(cells, AXIS, 38, 22)
 
 
-def merchant(archive):
-    """Le brick de commerce : deux mâts, voiles blanches, pas un canon."""
+def merchant(archive, layers=1, ballast=tuple((7, 1, z) for z in range(20, 30)), sails=16):
+    """Le brick de commerce : deux mâts, voiles blanches, pas un canon. Plus de couches, plus de cale."""
     cells = plan(archive, "hispaniola")
-    marks = posts(cells, 3, 1)
+    marks = posts(cells, 3, layers)
     furnish(cells, "spruce_planks", False)
-    cells = deepen(cells, 3, 1)
-    careen(cells, "spruce_planks", 6, [(7, 1, z) for z in range(20, 30)], (17, 24, 31), range(2, 6))
-    rig(cells, False, 16)
+    cells = deepen(cells, 3, layers)
+    floor = 5 + layers
+    careen(cells, "spruce_planks", floor, ballast, (17, 24, 31), range(2, floor))
+    rig(cells, False, sails)
     for at, (kind, _) in list(cells.items()):
         if kind == "black_wool":
             cells[at] = "blue_wool", {}  # ses flammes étaient noires : on l'aurait pris pour l'autre
     return cells, marks, {}
+
+
+# ---------------------------------------------------------------------- à vendre
+
+def anchor(cells, floor, axis, near):
+    """L'ancre sur le pont, au plus près de l'étrave, là où un joueur peut l'atteindre."""
+    for z in range(near, near + 30):
+        for x in (axis - 1, axis + 1, axis):
+            free = all((x, floor + up, z) not in cells for up in (1, 2))
+            if free and cells.get((x, floor, z), ("",))[0].endswith(("planks", "slab")):
+                cells[x, floor + 1, z] = "waterline:anchor", {}
+                return cells
+    raise ValueError("nulle place pour l'ancre")
+
+
+def pinnace(archive):
+    """La pinasse : un mât, une voile, de quoi partir seul dès le premier soir."""
+    cells = plan(archive, "barnacle-hopper")
+    furnish(cells, "spruce_planks", False)
+    for at, (kind, _) in list(cells.items()):
+        if at[1] <= 1 and kind.endswith("trapdoor"):
+            cells[at] = "spruce_planks", {}  # ses mantelets restaient ouverts sous l'eau
+    cells = deepen(cells, 1, 3)
+    careen(cells, "spruce_planks", 4, [(4, 1, 10), (4, 1, 12)], (11,), range(1, 4))
+    # Leur barque a une voile roulée et le pont à ras de l'eau : une vraie voile carrée, un liston et des pavois.
+    mast = max((y, z) for (x, y, z), (kind, _) in cells.items() if x == 4 and kind in ("dark_oak_fence", "waterline:mast"))[1]
+    for at in [at for at in cells if at[1] > 6]:
+        del cells[at]
+    for y in range(5, 18):
+        cells[4, y, mast] = "waterline:mast", {"axis": "y"}
+    for x in range(1, 8):
+        # Les bouts de la vergue sont de simples espars : toute la toile ensemble la ferait voler.
+        cells[x, 16, mast - 1] = ("waterline:yard" if 3 <= x <= 5 else "waterline:mast"), {"axis": "x"}
+        for y in range(9 if 2 <= x <= 6 else 10, 16):
+            cells[x, y, mast - 1] = cloth(False)
+    for x in range(5, 8):
+        cells[4, 18, mast + x - 5] = "blue_wool", {}
+    deck = outline(cells, 4)
+    for z, (low, high) in deck.items():
+        for x in {low, high}:
+            cells[x, 4, z] = "dark_oak_planks", {}
+            # Aux deux pointes, un pavois prendrait la place du timonier.
+            if (x, 5, z) not in cells and low < high:
+                cells[x, 5, z] = "spruce_trapdoor", {"facing": "east" if x == low else "west", "half": "bottom",
+                                                     "open": "true", "powered": "false"}
+    return anchor(cells, 4, 4, 3)
+
+
+def cutter(archive):
+    """Le cotre : une grande voile aurique, trois pièces par bord."""
+    cells = plan(archive, "antelope")
+    furnish(cells, "spruce_planks", True)
+    cells = deepen(cells, 2, 3)
+    careen(cells, "spruce_planks", 7, [(5, 1, z) for z in range(24, 32)], (24, 33), range(2, 7))
+    rig(cells, False, 30, 5, gaff=True)
+    return anchor(cells, 7, 5, 14)
+
+
+def trader(archive):
+    """Le brick de commerce, celui que croisent les joueurs, plus haut sur l'eau, avec une ancre."""
+    # Lesté sur l'avant : le château arrière le faisait asseoir sur sa poupe, le pont dans l'eau.
+    cells, _, _ = merchant(archive, 5, [(x, y, z) for x in (6, 7, 8) for y in (2, 3) for z in range(11, 15)], 30)
+    return anchor(cells, 10, AXIS, 8)
+
+
+def threemaster(archive):
+    """Le trois-mâts de guerre : dix pièces par bord, et ce qu'il faut de monde pour les servir."""
+    cells = plan(archive, "queen-annes-revenge")
+    furnish(cells, "spruce_planks", True)
+    cells = deepen(cells, 3, 2)
+    careen(cells, "spruce_planks", 7, [(9, 1, z) for z in range(20, 36)], (19, 26, 33), range(2, 7))
+    rig(cells, False, 60, 9)
+    return anchor(cells, 7, 9, 10)
 
 
 def posts(cells, at, layers):
@@ -199,4 +278,8 @@ if __name__ == "__main__":
         for name, build in (("pirate", pirate), ("marchand", merchant)):
             hull, marks, data = build(source)
             launch(hull, name, marks, data)
+            print(name, len(hull), "blocs")
+        for name, build in (("pinasse", pinnace), ("cotre", cutter), ("brick", trader), ("trois_mats", threemaster)):
+            hull = build(source)
+            launch(hull, name, {}, {}, "chantier")
             print(name, len(hull), "blocs")
