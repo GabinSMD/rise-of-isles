@@ -225,15 +225,12 @@ public final class ShipyardScreen extends Screen {
             build();
         }
         graphics.enableScissor(left + SHOW_LEFT, top + TOP, left + WIDTH, top + TOP + TALL);
-        model.draw(graphics, left + SHOW_LEFT, top + TOP, SHOW_WIDTH, TALL, yaw, pitch, zoom);
+        model.draw(graphics, left + SHOW_LEFT, top + TOP + 14, SHOW_WIDTH, TALL - 14, yaw, pitch, zoom);
         graphics.disableScissor();
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 800); // devant la maquette, même agrandie
-        int right = left + WIDTH - 8;
-        Look.drawRight(graphics, Look.text(chosen.guns() == 0 ? "Sans canon" : chosen.guns() + " canons"), right,
-            top + TOP + 7, Look.SAIL);
-        Look.drawRight(graphics, Look.text(chosen.hands()), right, top + TOP + 18, Palette.mist());
-        Look.drawRight(graphics, Look.text(length + " blocs de long"), right, top + TOP + 29, Palette.mist());
+        Look.draw(graphics, Look.text((chosen.guns() == 0 ? "Sans canon" : chosen.guns() + " canons") + ", "
+            + chosen.hands() + ", " + length + " blocs"), left + SHOW_LEFT + 10, top + TOP + 9, Look.SAIL);
         graphics.pose().popPose();
     }
 
@@ -273,7 +270,7 @@ public final class ShipyardScreen extends Screen {
                 + " doublons. Il vous en manque " + missing + ".";
         }
         return row.owned() ? "Construire coûte " + row.labour() + " doublons. Le navire vous attend à quai."
-            : chosen.pitch() + " Puis " + row.labour() + " par navire.";
+            : chosen.pitch() + " Puis " + row.labour() + " à chaque construction.";
     }
 
     @Override

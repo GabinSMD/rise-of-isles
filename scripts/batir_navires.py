@@ -149,6 +149,9 @@ def launch(cells, name, marks, data, folder="mer"):
         if not kind.endswith(AIR):
             props = {k: v for k, v in props.items() if k != "waterlogged"}
             piece.cells[at] = kind if ":" in kind else "minecraft:" + kind, tuple(sorted(props.items()))
+    for (x, y, z), (kind, _) in piece.cells.items():
+        if kind == "waterline:helm" and ((x, y, z + 1) in piece.cells or (x, y + 1, z + 1) in piece.cells):
+            raise SystemExit(f"{name} : le timonier n'a pas sa place derrière la barre")
     piece.data.update(data)
     for role, places in marks.items():
         for x, y, z in places:
@@ -174,15 +177,15 @@ def pirate(archive):
     return cells, marks, flag(cells, AXIS, 38, 22)
 
 
-def merchant(archive, layers=1):
+def merchant(archive, layers=1, ballast=tuple((7, 1, z) for z in range(20, 30)), sails=16):
     """Le brick de commerce : deux mâts, voiles blanches, pas un canon. Plus de couches, plus de cale."""
     cells = plan(archive, "hispaniola")
     marks = posts(cells, 3, layers)
     furnish(cells, "spruce_planks", False)
     cells = deepen(cells, 3, layers)
     floor = 5 + layers
-    careen(cells, "spruce_planks", floor, [(7, 1, z) for z in range(20, 30)], (17, 24, 31), range(2, floor))
-    rig(cells, False, 16)
+    careen(cells, "spruce_planks", floor, ballast, (17, 24, 31), range(2, floor))
+    rig(cells, False, sails)
     for at, (kind, _) in list(cells.items()):
         if kind == "black_wool":
             cells[at] = "blue_wool", {}  # ses flammes étaient noires : on l'aurait pris pour l'autre
@@ -228,7 +231,8 @@ def pinnace(archive):
     for z, (low, high) in deck.items():
         for x in {low, high}:
             cells[x, 4, z] = "dark_oak_planks", {}
-            if (x, 5, z) not in cells:
+            # Aux deux pointes, un pavois prendrait la place du timonier.
+            if (x, 5, z) not in cells and low < high:
                 cells[x, 5, z] = "spruce_trapdoor", {"facing": "east" if x == low else "west", "half": "bottom",
                                                      "open": "true", "powered": "false"}
     return anchor(cells, 4, 4, 3)
@@ -245,9 +249,10 @@ def cutter(archive):
 
 
 def trader(archive):
-    """Le brick de commerce, le même que croisent les joueurs, avec une ancre."""
-    cells, _, _ = merchant(archive, 3)
-    return anchor(cells, 8, AXIS, 8)
+    """Le brick de commerce, celui que croisent les joueurs, plus haut sur l'eau, avec une ancre."""
+    # Lesté sur l'avant : le château arrière le faisait asseoir sur sa poupe, le pont dans l'eau.
+    cells, _, _ = merchant(archive, 5, [(x, y, z) for x in (6, 7, 8) for y in (2, 3) for z in range(11, 15)], 30)
+    return anchor(cells, 10, AXIS, 8)
 
 
 def threemaster(archive):

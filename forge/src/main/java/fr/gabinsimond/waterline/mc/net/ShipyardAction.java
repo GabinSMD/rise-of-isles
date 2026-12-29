@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.net;
 
 import fr.gabinsimond.waterline.core.shipyard.Blueprint;
+import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -20,6 +21,7 @@ public record ShipyardAction(Verb verb, Blueprint plan) {
     }
 
     void run(ServerPlayer player) {
-        Shipyard.show(player, (verb == Verb.BUY ? Shipyard.buy(player, plan) : Shipyard.build(player, plan)).message(), false);
+        Ports.Outcome done = verb == Verb.BUY ? Shipyard.buy(player, plan) : Shipyard.build(player, plan);
+        Shipyard.show(player, done.message(), false);
     }
 }

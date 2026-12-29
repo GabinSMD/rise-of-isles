@@ -3,6 +3,8 @@ package fr.gabinsimond.waterline.mc.shipyard;
 import fr.gabinsimond.waterline.core.shipyard.Blueprint;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
@@ -21,6 +23,8 @@ final class ShipyardLedger extends SavedData {
 
     private final Map<UUID, Set<Blueprint>> plans = new HashMap<>();
     private final Map<UUID, Long> latest = new HashMap<>();
+    /** Livrés, et dont personne n'a encore levé l'ancre. */
+    private final Set<Long> waiting = new HashSet<>();
 
     static ShipyardLedger of(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(ShipyardLedger::load, ShipyardLedger::new, FILE);
@@ -42,7 +46,18 @@ final class ShipyardLedger extends SavedData {
 
     void built(UUID player, long ship) {
         latest.put(player, ship);
+        waiting.add(ship);
         setDirty();
+    }
+
+    boolean waiting(long ship) {
+        return waiting.contains(ship);
+    }
+
+    void left(long ship) {
+        if (waiting.remove(ship)) {
+            setDirty();
+        }
     }
 
     @Override
@@ -60,6 +75,7 @@ final class ShipyardLedger extends SavedData {
             owners.add(one);
         });
         tag.put("owners", owners);
+        tag.putLongArray("waiting", List.copyOf(waiting));
         return tag;
     }
 
@@ -74,6 +90,9 @@ final class ShipyardLedger extends SavedData {
             if (one.contains("ship")) {
                 ledger.latest.put(player, one.getLong("ship"));
             }
+        }
+        for (long ship : tag.getLongArray("waiting")) {
+            ledger.waiting.add(ship);
         }
         ledger.setDirty(false);
         return ledger;

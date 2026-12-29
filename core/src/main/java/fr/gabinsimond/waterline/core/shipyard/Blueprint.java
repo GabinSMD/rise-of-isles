@@ -10,13 +10,13 @@ import java.util.Optional;
  * vendre des pièces moins cher que le comptoir.
  */
 public enum Blueprint {
-    PINASSE("La pinasse", "Petite et vive. De quoi partir seul dès ce soir.",
-        30, 20, 4, 0, 1, 3, 2.5),
-    COTRE("Le cotre", "Une grande voile, trois pièces par bord. Fait pour la chasse.",
+    PINASSE("La pinasse", "Petite et vive, pour partir seul.",
+        30, 20, 4, 0, 1, 3, 0.7),
+    COTRE("Le cotre", "Trois canons par bord, pour la chasse.",
         150, 300, 7, 6, 3, 6, 14),
-    BRICK("Le brick", "Deux mâts et une cale profonde. Le gagne-pain des marchands.",
-        250, 150, 8, 0, 2, 5, 17),
-    TROIS_MATS("Le trois-mâts", "Dix pièces par bord. Il lui faut un équipage.",
+    BRICK("Le brick", "Une cale profonde, pour le commerce.",
+        250, 150, 9, 0, 2, 5, 40),
+    TROIS_MATS("Le trois-mâts", "Dix canons par bord, et un équipage.",
         800, 1000, 7, 20, 6, 12, 35);
 
     private final String title;

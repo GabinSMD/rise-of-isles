@@ -17,6 +17,8 @@ import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.Shipwright;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import net.minecraft.core.BlockPos;
@@ -25,9 +27,14 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
 import org.valkyrienskies.core.api.ships.LoadedServerShip;
 import org.valkyrienskies.core.api.ships.ServerShip;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
@@ -36,13 +43,20 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
  * Le chantier naval d'un port. On y achète un plan une fois pour toutes, puis on fait construire le navire autant de fois
  * qu'on le perd. Il attend à l'ancre devant le quai, prêt à partir, et il est à qui l'a payé.
  */
+@Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
 public final class Shipyard {
 
     /** Le charpentier travaille à l'écart du quai : on traite partout dans la ville. En blocs, jusqu'au tableau. */
     private static final double TOWN = 160;
 
-    /** Un peu moins que la portée du port : le navire neuf y est à l'abri comme tout navire à quai. */
-    private static final double BERTH = Goods.DOCKSIDE - 2;
+    /** Un grand navire ne tient pas toujours au ponton : au pire, il mouille au bout de la baie. */
+    private static final double BERTH = 110;
+
+    /** On regarde si les navires neufs sont partis tous les tant de ticks. */
+    private static final int WATCH = 20;
+
+    /** Mis à l'eau, mais pas encore réglés. */
+    private static final Map<Long, Blueprint> FRESH = new HashMap<>();
 
     private Shipyard() {}
 
@@ -127,14 +141,14 @@ public final class Shipyard {
         }
         ServerShip ship = launch(level, desk.board(), plan).orElse(null);
         if (ship == null) {
-            return Ports.no("Plus une place le long du quai. Revenez quand un navire sera parti.");
+            return Ports.no("Plus une place devant le port. Revenez plus tard.");
         }
         Goods.charge(player, cost);
         CrewLedger.of(player.server).take(ship.getId(), player.getUUID());
         ledger.built(player.getUUID(), ship.getId());
         Waterline.LOGGER.info("chantier : {} fait construire « {} » (navire {}) pour {} doublons",
             player.getScoreboardName(), plan.id(), ship.getId(), cost);
-        return Ports.yes("À l'ancre " + where(player, ship) + ". Main vide, clic sur la coque pour monter.");
+        return Ports.yes("À l'ancre, " + where(player, ship) + ". Main vide, cliquez la coque.");
     }
 
     /** Vrai si ce navire encombre encore un port. */
@@ -150,11 +164,16 @@ public final class Shipyard {
         return false;
     }
 
+    /** Vrai pour un navire neuf qui n'a pas encore quitté sa place : le port le garde, même un peu au large. */
+    public static boolean guards(ServerLevel level, LoadedServerShip ship) {
+        return ship.isStatic() && ShipyardLedger.of(level.getServer()).waiting(ship.getId());
+    }
+
     private static String where(ServerPlayer player, ServerShip ship) {
         var box = ship.getWorldAABB();
         int dx = (int) ((box.minX() + box.maxX()) / 2 - player.getX());
         int dz = (int) ((box.minZ() + box.maxZ()) / 2 - player.getZ());
-        return "à " + Math.round(Math.hypot(dx, dz)) + " blocs, " + WreckSite.direction(dx, dz);
+        return WreckSite.direction(dx, dz);
     }
 
     /** Met le navire à l'eau à la première place libre, à l'ancre : sans elle, ses voiles l'emmèneraient seul. */
@@ -174,12 +193,35 @@ public final class Shipyard {
                 (places, dice) -> { }).orElse(null);
             if (done != null) {
                 ServerShip ship = done.ship();
-                ship.getOrPutAttachment(KeelAttachment.class, KeelAttachment::new);
-                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new).setRudderSize(plan.rudder());
                 ship.setStatic(true);
+                FRESH.put(ship.getId(), plan);
                 return Optional.of(ship);
             }
         }
         return Optional.empty();
+    }
+
+    /** Valkyrien Skies met quelques ticks à charger un navire neuf : avant, on ne peut rien lui attacher. */
+    @SubscribeEvent
+    public static void onTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || !(event.level instanceof ServerLevel level)
+                || level.dimension() != Level.OVERWORLD || FRESH.isEmpty() && level.getGameTime() % WATCH != 0) {
+            return;
+        }
+        ShipyardLedger ledger = ShipyardLedger.of(level.getServer());
+        for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
+            Blueprint plan = FRESH.remove(ship.getId());
+            if (plan != null) {
+                ship.getOrPutAttachment(KeelAttachment.class, KeelAttachment::new);
+                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new).setRudderSize(plan.rudder());
+            } else if (!ship.isStatic()) {
+                ledger.left(ship.getId());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onStop(ServerStoppedEvent event) {
+        FRESH.clear();
     }
 }
