@@ -1,6 +1,6 @@
 # Le rang de saison
 
-**Date** : 2026-12-29 · **Version** : 0.24.0
+**Date** : 2026-12-29 · **Version** : 0.24.0, pièces en 3D en 0.25.0
 **But** : que chaque sortie en mer rapporte quelque chose qu'on garde, seul ou en équipage, sans avantage au combat.
 
 ## Ce qui existait déjà
@@ -13,18 +13,21 @@ Aucun mod de rang ou de passe de saison trouvé pour Forge 1.20.1. Pour le famil
 | Fowl Play | Tous droits réservés | Code non réutilisable |
 | Perch, CosmeticsLite | Non confirmée | Sans licence claire, on n'y touche pas |
 
-Lu sur leurs fiches, rien essayé en jeu. Repris de Minecraft : le perroquet d'épaule et les bannières.
+Lu sur leurs fiches, rien essayé en jeu. GeckoLib (MIT) écarté aussi : les modèles du jeu suffisent, sans dépendance de plus.
+
+En 0.24.0, les pièces étaient des bannières et des perroquets du jeu, repeints. Depuis la 0.25.0, elles sont sculptées pour ce
+serveur, par `scripts/modeler_recompenses.py`, `scripts/coudre_pavillons.py` et `scripts/dorer_perroquet.py`.
 
 ## L'échelle
 
 | Rang | Expérience | Donne |
 |---|---|---|
 | Mousse | 0 | |
-| Matelot | 100 | Pavillon de saison |
-| Gabier | 300 | Perroquet |
+| Matelot | 100 | Grand pavillon |
+| Gabier | 300 | Singe de gabier |
 | Bosco | 650 | Pavillon galonné |
-| Lieutenant | 1200 | Perroquet à bandana |
-| Capitaine | 2000 | Pavillon aux sabres |
+| Lieutenant | 1200 | Tenue de flibustier |
+| Capitaine | 2000 | Manteau de capitaine |
 | Légende | 3200 | Pavillon de légende, perroquet d'or |
 | Équipage du roi | | Pavillon du roi |
 
@@ -50,14 +53,22 @@ Calculé pour quatre heures par semaine : Légende en huit semaines. **C'est une
 - **Le rang repart de zéro, les pièces restent.** Chacune porte son numéro de saison et ne se regagne plus.
   Le meilleur rang est gardé à part : changer les barèmes ne reprend rien.
 - **Le numéro de saison est celui de la conquête.** Pendant la trêve, l'expérience compte pour la suivante.
-- **Un pavillon est une vraie bannière** : il se pose, flotte sur un navire, se vole. Ni le métier à tisser, ni
-  l'établi, ni l'enclume ne le copient ou ne le renomment. Perdu, il se redemande.
-- **Le perroquet n'est pas un animal** : un dessin sur l'épaule. Il ne gêne pas un tir et ne coûte rien au serveur.
+- **Un pavillon est un vrai objet** : il se pose, flotte au vent sur un navire, se vole. Aucune recette n'en donne, et l'enclume
+  ne le renomme pas. Perdu, il se redemande. Celui d'un navire pirate ne tombe pas : personne ne l'a gagné.
+- **La tenue ne cache pas l'armure** : son métal prend la couleur de la vraie, pour qu'un adversaire la lise.
+- **Le manteau ne se vend pas** : les règles de Minecraft interdisent la vente de capes sur un serveur.
+- **Les familiers ne sont pas des animaux** : chaque client les dessine. Ils ne gênent pas un tir et ne coûtent rien au serveur.
 
 ## Limites
 
 - Six dessins, puis on recommence ; numéros dessinés jusqu'à XII. Au-delà, le nom seul porte la saison.
-- Pas de voiles, de figures de proue ni de titres à choisir.
+- Pas de figures de proue ni de titres à choisir.
+
+## Les voiles (0.25.0)
+
+Chaque voile est dessinée comme une seule toile gonflée, tendue sur ses blocs. Les blocs restent : collisions, poussée, usure et
+réparation ne changent pas. Les grandes voiles noires portent un crâne. [Valkyrien Sails](https://modrinth.com/mod/valkyrien-sails)
+(LGPL-3.0) existe, mais apporte sa propre navigation ; lu sur sa fiche, pas essayé.
 
 ## Sur le site et Discord (0.24.1)
 

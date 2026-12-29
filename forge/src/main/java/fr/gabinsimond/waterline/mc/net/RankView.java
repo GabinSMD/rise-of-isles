@@ -4,7 +4,6 @@ import fr.gabinsimond.waterline.core.season.Career.Page;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Rank;
 import java.util.List;
-import java.util.Optional;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
@@ -14,7 +13,7 @@ import net.minecraft.network.FriendlyByteBuf;
  * @param leaves une page par saison jouée, dans l'ordre ; celle en cours y est toujours
  * @param open   vrai pour ouvrir l'écran, faux pour ne mettre à jour que s'il est déjà ouvert
  */
-public record RankView(int season, List<Leaf> leaves, Optional<Worn> worn, String footer, boolean open) {
+public record RankView(int season, List<Leaf> leaves, List<Worn> worn, String footer, boolean open) {
 
     public record Leaf(int season, Page page) {
 
@@ -32,12 +31,12 @@ public record RankView(int season, List<Leaf> leaves, Optional<Worn> worn, Strin
     void write(FriendlyByteBuf buf) {
         buf.writeVarInt(season);
         buf.writeCollection(leaves, (out, leaf) -> leaf.write(out));
-        FamiliarView.write(buf, worn);
+        FineryView.write(buf, worn);
         buf.writeUtf(footer).writeBoolean(open);
     }
 
     static RankView read(FriendlyByteBuf buf) {
-        return new RankView(buf.readVarInt(), buf.readList(Leaf::read), FamiliarView.readWorn(buf), buf.readUtf(),
+        return new RankView(buf.readVarInt(), buf.readList(Leaf::read), FineryView.readWorn(buf), buf.readUtf(),
             buf.readBoolean());
     }
 }

@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "refmap": "waterline.refmap.json",
   "mixins": ["MixinLevelChunk", "MixinVSGamePacketsServer"],
-  "client": ["MixinAbstractButton", "MixinAbstractSelectionList", "MixinEditBox", "MixinGuiGraphics", "MixinScreen", "MixinVSGamePackets"],
+  "client": ["MixinAbstractButton", "MixinAbstractSelectionList", "MixinCapeLayer", "MixinClientLevelChunk", "MixinEditBox", "MixinGuiGraphics",
+    "MixinHumanoidArmorLayer", "MixinScreen", "MixinVSGamePackets"],
   "injectors": { "defaultRequire": 1 }
 }

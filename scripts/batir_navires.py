@@ -111,12 +111,12 @@ def rig(cells, black, working):
                 cells[side, y, z] = "waterline:yard", {"axis": "x"}
 
 
-def flag(cells, x, y, z, rows, colours):
-    """Un pavillon au bout du grand mât, qui flotte vers l'arrière."""
-    for down, row in enumerate(rows):
-        for back, dot in enumerate(row):
-            if dot != " ":
-                cells[x, y - down, z + 1 + back] = colours[dot]
+def flag(cells, x, y, z):
+    """Le grand pavillon au bout du grand mât. Marqué : il n'est à personne, il ne tombe donc pas quand on le casse."""
+    for at in [at for at in cells if at[0] == x and at[1] >= y and at[2] == z]:
+        del cells[at]
+    cells[x, y, z] = "waterline:great_flag", {}
+    return {(x, y, z): {"id": "waterline:great_flag", "season": 1, "piece": "pavillon", "pirate": 1}}
 
 
 def furnish(cells, wood, armed):
@@ -140,13 +140,14 @@ def furnish(cells, wood, armed):
             del cells[at]
 
 
-def launch(cells, name, marks):
+def launch(cells, name, marks, data):
     piece = Piece(1 + max(x for x, _, _ in cells), 1 + max(y for _, y, _ in cells), 1 + max(z for _, _, z in cells),
                   air=False)
     for at, (kind, props) in cells.items():
         if not kind.endswith(AIR):
             props = {k: v for k, v in props.items() if k != "waterlogged"}
             piece.cells[at] = kind if ":" in kind else "minecraft:" + kind, tuple(sorted(props.items()))
+    piece.data.update(data)
     for role, places in marks.items():
         for x, y, z in places:
             under = piece.cells.get((x, y - 1, z), ("",))[0]
@@ -168,8 +169,7 @@ def pirate(archive):
     cells = deepen(cells, 2, 4)
     careen(cells, "dark_oak_planks", 7, [(7, 1, z) for z in range(14, 22)], (14, 21), range(1, 7))
     rig(cells, True, 40)
-    flag(cells, AXIS, 40, 25, ("#######", "##o#o##", "###o###", "#o###o ", "##ooo  "), {"#": cloth(True), "o": cloth(False)})
-    return cells, marks
+    return cells, marks, flag(cells, AXIS, 38, 22)
 
 
 def merchant(archive):
@@ -183,7 +183,7 @@ def merchant(archive):
     for at, (kind, _) in list(cells.items()):
         if kind == "black_wool":
             cells[at] = "blue_wool", {}  # ses flammes étaient noires : on l'aurait pris pour l'autre
-    return cells, marks
+    return cells, marks, {}
 
 
 def posts(cells, at, layers):
@@ -197,6 +197,6 @@ def posts(cells, at, layers):
 if __name__ == "__main__":
     with zipfile.ZipFile(sys.argv[1]) as source:
         for name, build in (("pirate", pirate), ("marchand", merchant)):
-            hull, marks = build(source)
-            launch(hull, name, marks)
+            hull, marks, data = build(source)
+            launch(hull, name, marks, data)
             print(name, len(hull), "blocs")
