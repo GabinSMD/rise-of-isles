@@ -5,6 +5,9 @@ import re, subprocess, time
 import essai_serveur as essai
 from essai_serveur import HOME, check
 
+# Les lignes de l'écran, dans l'ordre.
+ROWS = ("pavillon", "singe", "galonne", "sang", "flibustier", "manteau", "nuit", "legende", "or", "fantome", "roi")
+
 
 def log():
     return (HOME / "console.log").read_text(errors="replace")
@@ -64,12 +67,12 @@ def trial(rcon):
     check("pas celui du roi", "pas gagné" in essai.sailor(rcon, "rang prendre pavillon-roi"))
     screen(rcon, "rang-4-legende")
     # Chaque échelon, montré en grand : la fenêtre fait 427 sur 240 à cette échelle.
-    for row, name in enumerate(("pavillon", "singe", "galonne", "flibustier", "manteau", "legende", "or", "roi")):
-        essai.screen_click(155, 92 + 14 * row)
+    for row, name in enumerate(ROWS):
+        essai.screen_click(155, 85 + 11 * row)
         time.sleep(.5)
         essai.picture(f"rang-5-{row}-{name}")
-    essai.screen_click(155, 92 + 14 * 3)
-    essai.screen_click(323, 219)
+    essai.screen_click(155, 85 + 11 * ROWS.index("flibustier"))
+    essai.screen_click(323, 223)
     time.sleep(2)
     essai.picture("rang-6-porte")
     key("Escape")
