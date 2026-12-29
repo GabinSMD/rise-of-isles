@@ -130,6 +130,7 @@ def hoisted(rcon):
 
 def underway(rcon):
     """Le même, sur un pirate qui fait route : l'étoffe doit filer vers l'arrière et suivre la gîte."""
+    rcon("gamemode spectator Essai")
     rcon(f"tp Essai {SEA[0]} 90 {SEA[1] + 260}")
     time.sleep(12)
     check("un pirate prend la mer", essai_mer.order(rcon, "pirate"))
