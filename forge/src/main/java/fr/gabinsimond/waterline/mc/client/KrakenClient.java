@@ -45,7 +45,7 @@ public final class KrakenClient {
     private static final ResourceLocation GLOW = sheet("tete_lueur");
 
     /** Le côté d'un pixel de sa peau, en blocs : celui du ghast, l'autre géant du jeu. */
-    private static final float PIXEL = 4.5f / 16;
+    static final float PIXEL = 4.5f / 16;
 
     private KrakenClient() {}
 
@@ -60,12 +60,12 @@ public final class KrakenClient {
     }
 
     /** Sous l'eau il ferait noir : on prend la lumière qui tombe sur les vagues, au-dessus. */
-    private static int daylight(Beast beast) {
+    static int daylight(Beast beast) {
         int light = LevelRenderer.getLightColor(beast.level(), BlockPos.containing(beast.getX(), beast.getY() + 4, beast.getZ()));
         return LightTexture.pack(Math.max(2, LightTexture.block(light)), LightTexture.sky(light));
     }
 
-    private static int bruise(Beast beast) {
+    static int bruise(Beast beast) {
         return OverlayTexture.pack(OverlayTexture.u(0), OverlayTexture.v(beast.hurtTime > 0 && !beast.isDeadOrDying()));
     }
 

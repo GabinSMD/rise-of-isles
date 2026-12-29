@@ -2,55 +2,30 @@ package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.core.Bow;
 import fr.gabinsimond.waterline.core.sea.Monster;
-import fr.gabinsimond.waterline.core.sea.Pilot;
 import fr.gabinsimond.waterline.core.sea.Tentacle.Posture;
-import fr.gabinsimond.waterline.core.season.Deed;
-import fr.gabinsimond.waterline.core.trade.Commodity;
-import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
-import fr.gabinsimond.waterline.mc.crew.CrewLedger;
-import fr.gabinsimond.waterline.mc.crew.CrewReport;
-import fr.gabinsimond.waterline.mc.link.HarbourLink;
-import fr.gabinsimond.waterline.mc.port.Goods;
-import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
-import fr.gabinsimond.waterline.mc.season.Seasons;
-import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
 import org.joml.Vector3f;
@@ -65,15 +40,12 @@ import org.valkyrienskies.core.api.ships.LoadedServerShip;
  * travers, à portée de canon et d'arc. Trancher un tentacule blesse aussi le corps : un joueur seul, sans canon, peut
  * gagner.
  */
-@Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
-final class Kraken {
+final class Kraken extends SeaFight {
 
     /** Où un tentacule s'accroche, dans le repère du navire. */
     record Berth(Vector3d root, BlockPos plank, Vector3d rail, int side) {}
 
-    private enum Act { OMEN, ASSAULT, HEAD, END }
-
-    private static final List<Kraken> FIGHTS = new ArrayList<>();
+    private enum Act { OMEN, ASSAULT, HEAD }
 
     private static final int OMEN = 10 * 20;
     /** Sans tête ni tentacule, le temps de souffler entre deux temps. */
@@ -92,40 +64,21 @@ final class Kraken {
     private static final double GRIPPED_SPEED = 1.2;
     /** Ce que pèse un tentacule sur un bord, en mètres de levier. À 0,4, un navire trop haut chavire. */
     private static final double PULL = 0.05;
-    /** Tout le monde à l'eau ou reparti : il attend un peu, puis redescend. */
-    private static final int LONELY = 20 * 20;
-    private static final double NEARBY = 45;
     private static final int DEPTH = 14;
     private static final ParticleOptions SHADOW = new DustParticleOptions(new Vector3f(0.32f, 0.06f, 0.2f), 2.2f);
 
-    private final ServerLevel level;
-    private final long ship;
-    private final Archipelago world;
-    private final RandomSource dice;
-    private final long born;
     private final KrakenHead head;
     private final List<KrakenArm> arms = new ArrayList<>();
-    private final Map<UUID, Float> hunters = new LinkedHashMap<>();
-    private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.waterline.kraken"),
-        BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.NOTCHED_10);
     private Monster might;
     private Act act = Act.OMEN;
-    private long since;
-    private long lastSeen;
-    private Set<ServerPlayer> crew = Set.of();
     private int beam = 1;
     private boolean spat;
 
-    private Kraken(ServerLevel level, LoadedServerShip ship, Archipelago world, KrakenHead head) {
-        this.level = level;
-        this.ship = ship.getId();
-        this.world = world;
+    private Kraken(Quarry quarry, KrakenHead head) {
+        super(quarry, Component.translatable("entity.waterline.kraken"), BossEvent.BossBarColor.RED);
         this.head = head;
-        dice = level.getRandom();
-        born = since = lastSeen = level.getGameTime();
-        crew = aboard();
         might = measure();
-        head.kraken = this;
+        head.fight = this;
         head.vigour(might.life());
     }
 
@@ -133,96 +86,71 @@ final class Kraken {
 
     /** Le kraken s'intéresse au navire de ce joueur. Faux s'il n'en a pas, ou si l'eau manque sous la quille. */
     static boolean rouse(ServerPlayer player) {
-        ServerLevel level = player.serverLevel();
-        Archipelago world = ArchipelWorld.of(level.getServer()).orElse(null);
-        LoadedServerShip ship = Voyages.under(player).orElse(null);
-        if (world == null || ship == null || FIGHTS.stream().anyMatch(one -> one.ship == ship.getId())
-                || SeaLedger.of(level.getServer()).voyager(ship.getId()).filter(Voyager::sails).isPresent()
-                || CrewLedger.of(level.getServer()).isWreck(ship.getId()) || HavenGuard.docked(level, ship)) {
-            return false;
-        }
-        Vector3dc at = ship.getTransform().getPositionInWorld();
-        if (!Voyages.awayFromPorts(level, at.x(), at.z()) || !deep(world, at.x(), at.z())) {
-            return false;
-        }
-        KrakenHead head = SeaRegistry.KRAKEN.get().create(level);
+        Quarry quarry = quarry(player).filter(one -> one.deep(30, DEPTH)).orElse(null);
+        KrakenHead head = quarry == null ? null : SeaRegistry.KRAKEN.get().create(quarry.level());
         if (head == null) {
             return false;
         }
-        head.moveTo(at.x(), level.getSeaLevel(), at.z(), 0, 0);
-        Kraken fight = new Kraken(level, ship, world, head);
-        level.addFreshEntity(head);
-        FIGHTS.add(fight);
-        Voyages.hail(level, at.x(), at.z(), "La mer se tait. Quelque chose de très grand passe sous la coque.",
-            ChatFormatting.DARK_AQUA);
+        head.moveTo(quarry.at().x(), quarry.level().getSeaLevel(), quarry.at().z(), 0, 0);
+        Kraken fight = new Kraken(quarry, head);
+        quarry.level().addFreshEntity(head);
+        fight.start(quarry.ship(), "La mer se tait. Quelque chose de très grand passe sous la coque.");
         fight.sound(SoundEvents.ELDER_GUARDIAN_AMBIENT, 4, 0.5f);
         Waterline.LOGGER.info("mer : le kraken suit le navire {}, {} de vie, {} tentacules", fight.ship,
             fight.might.life(), fight.might.arms());
         return true;
     }
 
-    /** Assez de fond pour lui, sur tout un cercle. */
-    private static boolean deep(Archipelago world, double x, double z) {
-        for (int quarter = 0; quarter < 8; quarter++) {
-            double way = quarter * Math.PI / 4;
-            if (world.sounding(Mth.floor(x + 30 * Math.sin(way)), Mth.floor(z - 30 * Math.cos(way))) < DEPTH) {
-                return false;
-            }
-        }
-        return world.sounding(Mth.floor(x), Mth.floor(z)) >= Pilot.DRAUGHT;
+    @Override
+    String describe() {
+        return "Le kraken : " + Math.round(100 * strength()) + " % de sa vie, "
+            + arms.stream().filter(KrakenArm::isAlive).count() + " tentacules dehors.";
     }
 
-    /** Le renvoie au fond, sur ordre. */
-    static void calm() {
-        List.copyOf(FIGHTS).forEach(one -> one.retreat("Le kraken redescend."));
+    @Override
+    String title() {
+        return "le kraken";
     }
 
-    static List<String> describe(ServerPlayer player) {
-        return FIGHTS.stream().filter(one -> one.act != Act.END && one.head.distanceTo(player) < Voyages.SIGHT)
-            .map(one -> "Le kraken : " + Math.round(100 * one.head.getHealth() / one.head.getMaxHealth())
-                + " % de sa vie, " + one.arms.stream().filter(KrakenArm::isAlive).count() + " tentacules dehors.")
-            .toList();
+    @Override
+    String farewell(Farewell why) {
+        return switch (why) {
+            case SUNK -> "Le kraken a eu son navire. Il redescend avec.";
+            case PORT -> "Le kraken n'aime pas les ports. Il lâche prise.";
+            case SHALLOW -> "Trop peu d'eau pour le kraken : il renonce.";
+            case BORED -> "Le kraken se lasse, et redescend.";
+        };
     }
 
-    @SubscribeEvent
-    public static void onTick(TickEvent.LevelTickEvent event) {
-        if (event.phase == TickEvent.Phase.START && event.level instanceof ServerLevel level
-                && level.dimension() == Level.OVERWORLD) {
-            FIGHTS.removeIf(one -> one.tick());
-        }
+    @Override
+    int bounty() {
+        return SeaSettings.KRAKEN_BOUNTY.get();
     }
 
-    @SubscribeEvent
-    public static void onStopped(ServerStoppedEvent event) {
-        FIGHTS.clear();
+    @Override
+    int crates() {
+        return SeaSettings.KRAKEN_CRATES.get();
+    }
+
+    @Override
+    double strength() {
+        return head.getHealth() / head.getMaxHealth();
+    }
+
+    @Override
+    Vec3 heart() {
+        return head.position();
     }
 
     // ------------------------------------------------------------------ mener le combat
 
-    /** Rend vrai quand il n'en reste rien. */
-    private boolean tick() {
-        long now = level.getGameTime();
-        long spent = now - since;
-        LoadedServerShip hull = Voyages.loaded(level, ship).orElse(null);
+    @Override
+    void play(LoadedServerShip hull, long now, long spent) {
         arms.removeIf(KrakenArm::isRemoved);
-        if (act == Act.END) {
-            if (spent > 100) {
-                arms.forEach(KrakenArm::discard);
-                if (head.isAlive()) {
-                    head.discard();
-                }
-                bar.removeAllPlayers();
-            }
-            return spent > 100;
-        }
-        if (hull == null || head.isRemoved()) {
+        if (head.isRemoved()) {
             retreat(null);
-            return false;
+            return;
         }
-        if (now % 20 == 0 && !worthwhile(hull, now)) {
-            return false;
-        }
-        bar.setProgress(Mth.clamp(head.getHealth() / head.getMaxHealth(), 0, 1));
         for (KrakenArm arm : arms) {
             follow(hull, arm);
         }
@@ -250,45 +178,8 @@ final class Kraken {
                     }
                 }
             }
-            case END -> { }
         }
         strain(hull);
-        return false;
-    }
-
-    /** Une fois par seconde : y a-t-il encore quelqu'un à noyer ? */
-    private boolean worthwhile(LoadedServerShip hull, long now) {
-        crew = aboard();
-        for (ServerPlayer player : level.players()) {
-            if (player.distanceTo(head) < 120) {
-                bar.addPlayer(player);
-            } else {
-                bar.removePlayer(player);
-            }
-        }
-        Vector3dc at = hull.getTransform().getPositionInWorld();
-        boolean near = level.players().stream().anyMatch(player -> player.isAlive() && !player.isSpectator()
-            && Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) < NEARBY);
-        if (near) {
-            lastSeen = now;
-        }
-        if (CrewLedger.of(level.getServer()).isWreck(ship)) {
-            retreat("Le kraken a eu son navire. Il redescend avec.");
-        } else if (now - lastSeen > LONELY) {
-            retreat(null);
-        } else if (!Voyages.awayFromPorts(level, at.x(), at.z()) || HavenGuard.docked(level, hull)) {
-            retreat("Le kraken n'aime pas les ports. Il lâche prise.");
-        } else if (world.sounding(Mth.floor(at.x()), Mth.floor(at.z())) < Pilot.DRAUGHT) {
-            retreat("Trop peu d'eau pour le kraken : il renonce.");
-        } else if (now - born > SeaSettings.KRAKEN_MINUTES.get() * 1200L) {
-            retreat("Le kraken se lasse, et disparaît.");
-        }
-        return act != Act.END;
-    }
-
-    private Set<ServerPlayer> aboard() {
-        return level.players().stream().filter(player -> player.isAlive() && !player.isSpectator()
-            && Voyages.under(player).filter(deck -> deck.getId() == ship).isPresent()).collect(Collectors.toSet());
     }
 
     private Monster measure() {
@@ -343,13 +234,13 @@ final class Kraken {
             Berth berth = null;
             for (int tries = 0; tries < 6 && berth == null; tries++) {
                 double along = 0.18 + 0.64 * (rank + 0.2 + 0.6 * dice.nextDouble()) / row;
-                berth = berth(hull, side, along, Integer.MAX_VALUE).orElse(null);
+                berth = berth(level, hull, side, along, Integer.MAX_VALUE).orElse(null);
             }
             KrakenArm arm = berth == null ? null : SeaRegistry.KRAKEN_ARM.get().create(level);
             if (arm == null) {
                 continue;
             }
-            arm.kraken = this;
+            arm.fight = this;
             arm.berth = berth;
             arm.target = berth.rail();
             arm.vigour(SeaSettings.KRAKEN_ARM_LIFE.get());
@@ -368,7 +259,7 @@ final class Kraken {
      * @param along 0 à la poupe, 1 à l'étrave, ou l'inverse
      * @param limit jusqu'où chercher vers l'intérieur, en blocs
      */
-    private Optional<Berth> berth(LoadedServerShip hull, int side, double along, int limit) {
+    static Optional<Berth> berth(ServerLevel level, LoadedServerShip hull, int side, double along, int limit) {
         AABBic box = hull.getShipAABB();
         if (box == null) {
             return Optional.empty();
@@ -388,14 +279,14 @@ final class Kraken {
             int across = side > 0 ? high - in : low + in;
             for (int y = water; y <= water + 2; y++) {
                 BlockPos plank = alongX ? new BlockPos(station, y, across) : new BlockPos(across, y, station);
-                if (!solid(plank)) {
+                if (!solid(level, plank)) {
                     continue;
                 }
                 int top = y;
                 for (int up = y + 1; up < y + 10; up++) {
                     BlockPos above = plank.atY(up);
                     BlockPos out = alongX ? above.offset(0, 0, side) : above.offset(side, 0, 0);
-                    top = solid(above) || solid(out) ? up : top;
+                    top = solid(level, above) || solid(level, out) ? up : top;
                 }
                 double root = across + 0.5 + side * CLEAR;
                 double inner = across + 0.5 - 1.5 * side;
@@ -407,7 +298,7 @@ final class Kraken {
         return Optional.empty();
     }
 
-    private boolean solid(BlockPos pos) {
+    private static boolean solid(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         return !(state.getBlock() instanceof SailBlock) && !state.getCollisionShape(level, pos).isEmpty();
     }
@@ -493,11 +384,7 @@ final class Kraken {
 
     private void warn(KrakenArm arm) {
         Vector3f aim = arm.aim();
-        for (int i = 0; i < 18; i++) {
-            double way = i * Math.PI / 9;
-            puff(SHADOW, arm.getX() + aim.x + BLAST * Math.sin(way), arm.getY() + aim.y + 0.25,
-                arm.getZ() + aim.z + BLAST * Math.cos(way), 1, 0, 0);
-        }
+        ring(level, SHADOW, arm.position().add(aim.x, aim.y, aim.z), BLAST);
     }
 
     private void smash(KrakenArm arm) {
@@ -537,7 +424,7 @@ final class Kraken {
             int size = Math.max(1, bow.x() != 0 ? box.maxX() - box.minX() : box.maxZ() - box.minZ());
             int here = (bow.x() != 0 ? arm.berth.plank().getX() : arm.berth.plank().getZ()) - low;
             double along = (here + 0.5 + dice.nextInt(5) - 2) / size;
-            BlockPos plank = berth(hull, arm.berth.side(), Mth.clamp(along, 0, 1), Integer.MAX_VALUE)
+            BlockPos plank = berth(level, hull, arm.berth.side(), Mth.clamp(along, 0, 1), Integer.MAX_VALUE)
                 .map(Berth::plank).orElse(null);
             // Jamais un coffre ni une pièce : on ne perd que du bois.
             if (plank != null && level.getBlockEntity(plank) == null && plank.distManhattan(arm.berth.plank()) < 7
@@ -605,11 +492,6 @@ final class Kraken {
         head.setYRot((float) Math.toDegrees(Math.atan2(-(at.x() - head.getX()), at.z() - head.getZ())));
     }
 
-    private static double halfBeam(LoadedServerShip hull) {
-        AABBic box = hull.getShipAABB();
-        return box == null ? 4 : Math.min(box.maxX() - box.minX(), box.maxZ() - box.minZ()) / 2.0;
-    }
-
     private void glare(LoadedServerShip hull, long spent) {
         place(hull, 0.08);
         if (spent % 5 == 0) {
@@ -638,12 +520,13 @@ final class Kraken {
 
     // ------------------------------------------------------------------ finir
 
-    /** Un joueur a touché. Le corps souffre aussi d'un tentacule tranché. */
-    void wounded(Beast beast, Player player, float amount) {
-        if (act == Act.END) {
+    /** Le corps souffre aussi d'un tentacule tranché. */
+    @Override
+    void wounded(Beast beast, Player player) {
+        if (over()) {
             return;
         }
-        hunters.merge(player.getUUID(), amount, Float::sum);
+        hit(player);
         if (beast == head) {
             if (!head.isAlive()) {
                 slain(player);
@@ -661,86 +544,29 @@ final class Kraken {
         }
     }
 
-    private void slain(Player last) {
-        free();
-        begin(Act.END);
+    @Override
+    void sink(boolean slain) {
         arms.forEach(arm -> arm.take(Posture.SUNK));
-        head.setHealth(0); // elle coule d'elle-même, dehors ou dessous
-        bar.setProgress(0);
-        sound(SoundEvents.RAVAGER_DEATH, 6, 0.4f);
-        List<ServerPlayer> winners = hunters.keySet().stream()
-            .map(id -> level.getServer().getPlayerList().getPlayer(id)).filter(one -> one != null).toList();
-        int bounty = SeaSettings.KRAKEN_BOUNTY.get();
-        Set<UUID> served = new HashSet<>();
-        for (ServerPlayer player : winners) {
-            if (served.add(player.getUUID())) {
-                Seasons.award(player, Deed.MONSTRE, Deed.MONSTRE.worth());
-                if (bounty > 0) {
-                    Goods.pay(player, bounty);
-                    player.sendSystemMessage(Component.literal("Votre part de la prime : " + bounty + " doublons.")
-                        .withStyle(ChatFormatting.GOLD));
-                }
-            }
-        }
-        Voyages.loaded(level, ship).ifPresent(this::spoils);
-        String names = winners.stream().map(one -> one.getGameProfile().getName()).collect(Collectors.joining(", "));
-        String news = names + (winners.size() > 1 ? " ont vaincu le kraken." : " a vaincu le kraken.");
-        level.getServer().getPlayerList().broadcastSystemMessage(Component.literal(news), false);
-        HarbourLink.tell("prise", news, last.getUUID(), CrewReport.of(level.getServer(), last.getUUID()));
-        Waterline.LOGGER.info("mer : {} ({} secondes)", news, (level.getGameTime() - born) / 20);
-    }
-
-    /** Ce qu'il avait avalé remonte autour du navire. */
-    private void spoils(LoadedServerShip hull) {
-        Vector3dc at = hull.getTransform().getPositionInWorld();
-        Commodity[] all = Commodity.values();
-        for (int i = 0; i < SeaSettings.KRAKEN_CRATES.get(); i++) {
-            Voyages.adrift(level, at.x(), at.z(), 10, Goods.cargo(all[dice.nextInt(all.length)], 1));
-        }
-        Treasure.map(level, at.x(), at.z()).ifPresent(map -> Voyages.adrift(level, at.x(), at.z(), 10, map));
-    }
-
-    /** @param news ce qu'on en dit alentour, ou rien */
-    private void retreat(String news) {
-        if (act == Act.END) {
-            return;
-        }
-        free();
-        begin(Act.END);
-        arms.forEach(arm -> arm.take(Posture.SUNK));
-        head.surface(false);
-        if (news != null) {
-            Voyages.hail(level, head.getX(), head.getZ(), news, ChatFormatting.GRAY);
+        if (slain) {
+            head.setHealth(0); // elle coule d'elle-même, dehors ou dessous
+            sound(SoundEvents.RAVAGER_DEATH, 6, 0.4f);
+        } else {
+            head.surface(false);
         }
     }
 
-    private void free() {
-        Voyages.loaded(level, ship).ifPresent(hull -> {
-            RigAttachment rigging = hull.getOrPutAttachment(RigAttachment.class, RigAttachment::new);
-            rigging.drag(0, 0);
-            rigging.limitSpeed(Double.POSITIVE_INFINITY);
-        });
-    }
-
-    // ------------------------------------------------------------------ se faire voir et entendre
-
-    private void tell(String news) {
-        crew.forEach(player -> player.displayClientMessage(Component.literal(news), true));
-    }
-
-    private void sound(SoundEvent sound, float volume, float pitch) {
-        level.playSound(null, head.getX(), head.getY(), head.getZ(), sound, SoundSource.HOSTILE, volume, pitch);
-    }
-
-    private void splash(Vec3 at, double wide) {
-        puff(ParticleTypes.SPLASH, at.x, level.getSeaLevel() + 0.3, at.z, (int) (60 * wide), wide, 0.3);
-        puff(ParticleTypes.CLOUD, at.x, level.getSeaLevel() + 0.5, at.z, (int) (10 * wide), wide, 0.05);
-        level.playSound(null, at.x, at.y, at.z, SoundEvents.PLAYER_SPLASH_HIGH_SPEED, SoundSource.HOSTILE, 3, 0.5f);
-    }
-
-    private void puff(ParticleOptions what, double x, double y, double z, int count, double wide, double speed) {
-        for (ServerPlayer player : level.players()) { // de loin aussi : le jeu s'arrête sinon à trente-deux blocs
-            level.sendParticles(player, what, true, x, y, z, count, wide, 0.1 * wide, wide, speed);
+    @Override
+    void clear() {
+        arms.forEach(KrakenArm::discard);
+        if (head.isAlive()) {
+            head.discard();
         }
+    }
+
+    @Override
+    void free(LoadedServerShip hull) {
+        RigAttachment rigging = hull.getOrPutAttachment(RigAttachment.class, RigAttachment::new);
+        rigging.drag(0, 0);
+        rigging.limitSpeed(Double.POSITIVE_INFINITY);
     }
 }

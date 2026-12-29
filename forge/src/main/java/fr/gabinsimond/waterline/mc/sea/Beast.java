@@ -15,15 +15,15 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.entity.PartEntity;
 
 /**
- * Un morceau vivant du kraken : sa tête, ou un tentacule. Rien ne le pousse ni ne le porte : {@link Kraken} le place à
- * chaque tour de jeu. Il n'est jamais sauvegardé, un combat ne survit pas à un redémarrage.
+ * Un morceau vivant d'un monstre marin : une tête, un tentacule. Rien ne le pousse ni ne le porte : son
+ * {@link SeaFight} le place à chaque tour de jeu. Il n'est jamais sauvegardé, un combat ne survit pas à un redémarrage.
  */
 public abstract class Beast extends Mob {
 
     /** Une fois vaincu, le temps qu'il met à couler sous nos yeux. En tours de jeu. */
     private static final int SINKING = 70;
 
-    Kraken kraken;
+    SeaFight fight;
     private BeastPart[] parts = {};
 
     protected Beast(EntityType<? extends Beast> type, Level level) {
@@ -71,7 +71,7 @@ public abstract class Beast extends Mob {
     public void tick() {
         super.tick();
         pose();
-        if (level() instanceof ServerLevel && kraken == null) {
+        if (level() instanceof ServerLevel && fight == null) {
             discard(); // invoqué par une commande, sans combat autour
         }
     }
@@ -82,10 +82,9 @@ public abstract class Beast extends Mob {
             return false;
         }
         invulnerableTime = 0; // une bordée touche plusieurs fois au même instant
-        float before = getHealth();
         boolean hurt = super.hurt(source, amount);
-        if (hurt && kraken != null && source.getEntity() instanceof Player player) {
-            kraken.wounded(this, player, before - Math.max(0, getHealth()));
+        if (hurt && fight != null && source.getEntity() instanceof Player player) {
+            fight.wounded(this, player);
         }
         return hurt;
     }

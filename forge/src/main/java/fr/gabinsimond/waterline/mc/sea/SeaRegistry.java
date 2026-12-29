@@ -9,7 +9,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Les gens de mer. */
+/** Les gens de mer, et ses bêtes. */
 public final class SeaRegistry {
 
     private static final DeferredRegister<EntityType<?>> ENTITIES =
@@ -28,6 +28,27 @@ public final class SeaRegistry {
     public static final RegistryObject<EntityType<KrakenArm>> KRAKEN_ARM =
         ENTITIES.register("kraken_arm", () -> beast(KrakenArm::new).build("kraken_arm"));
 
+    public static final RegistryObject<EntityType<SeaSerpent>> SEA_SERPENT =
+        ENTITIES.register("sea_serpent", () -> beast(SeaSerpent::new).build("sea_serpent"));
+
+    /** Un revenant n'est pas sauvegardé : au redémarrage, son combat est fini. */
+    public static final RegistryObject<EntityType<Revenant>> DROWNED_SAILOR =
+        ENTITIES.register("drowned_sailor", () -> EntityType.Builder.of(Revenant::new, MobCategory.MISC)
+            .sized(0.6f, 1.95f).clientTrackingRange(10).noSave().build("drowned_sailor"));
+    public static final RegistryObject<EntityType<Revenant>> DROWNED_CAPTAIN =
+        ENTITIES.register("drowned_captain", () -> EntityType.Builder.of(Revenant::new, MobCategory.MISC)
+            .sized(0.8f, 2.5f).clientTrackingRange(10).noSave().build("drowned_captain"));
+
+    public static final RegistryObject<EntityType<GiantCrab>> GIANT_CRAB =
+        ENTITIES.register("giant_crab", () -> EntityType.Builder.of(GiantCrab::new, MobCategory.MISC)
+            .sized(4, 2.7f).clientTrackingRange(10).fireImmune().build("giant_crab"));
+    public static final RegistryObject<EntityType<ShoreCrab>> SHORE_CRAB =
+        ENTITIES.register("shore_crab", () -> EntityType.Builder.of(ShoreCrab::new, MobCategory.MISC)
+            .sized(0.6f, 0.4f).clientTrackingRange(6).build("shore_crab"));
+    public static final RegistryObject<EntityType<Siren>> SIREN =
+        ENTITIES.register("siren", () -> EntityType.Builder.of(Siren::new, MobCategory.MISC)
+            .sized(0.7f, 1.8f).clientTrackingRange(8).build("siren"));
+
     private SeaRegistry() {}
 
     private static <T extends Beast> EntityType.Builder<T> beast(EntityType.EntityFactory<T> factory) {
@@ -41,6 +62,12 @@ public final class SeaRegistry {
             event.put(SAILOR.get(), Sailor.attributes().build());
             event.put(KRAKEN.get(), Beast.attributes().build());
             event.put(KRAKEN_ARM.get(), Beast.attributes().build());
+            event.put(SEA_SERPENT.get(), Beast.attributes().build());
+            event.put(DROWNED_SAILOR.get(), Revenant.attributes().build());
+            event.put(DROWNED_CAPTAIN.get(), Revenant.captain().build());
+            event.put(GIANT_CRAB.get(), GiantCrab.attributes().build());
+            event.put(SHORE_CRAB.get(), ShoreCrab.attributes().build());
+            event.put(SIREN.get(), Siren.attributes().build());
         });
     }
 }
