@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Essai de l'île de départ sur un vrai serveur Forge, dans un monde Rise of Isles.
 
-    python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.29.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
+    python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.28.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
 
 « --ile » est le paquet de données qu'a écrit scripts/importer_ile.py : il se pose dans le dossier du monde.
 Sans « --ouvert », le monde naît avec l'île. Avec, il s'ouvre d'abord sans elle, puis un opérateur la fait bâtir.

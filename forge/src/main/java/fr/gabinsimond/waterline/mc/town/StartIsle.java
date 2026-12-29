@@ -8,6 +8,8 @@ import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.StartSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
+import fr.gabinsimond.waterline.mc.mooring.Ferryman;
+import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -123,12 +125,13 @@ public final class StartIsle {
             return 0;
         });
         ledger.built(box, site);
+        Roads.survey(level, box);
         world.settle(site);
         Waterline.LOGGER.info("départ : île bâtie en {} ms", System.currentTimeMillis() - started);
         return Ports.yes("L'île de départ est bâtie en " + site.x() + ", " + site.z() + ".");
     }
 
-    /** Ce qui n'est pas des blocs : le tableau, les gens, et l'endroit où l'on naît. L'index peut n'en dire rien. */
+    /** Ce qui n'est pas des blocs : le tableau, les gens, les passeurs, et l'endroit où l'on naît. L'index peut n'en dire rien. */
     private static void settle(ServerLevel level, JsonObject root, BlockPos corner, Ledger ledger) {
         if (root.has("tableau")) {
             JsonArray board = root.getAsJsonArray("tableau");
@@ -138,6 +141,14 @@ public final class StartIsle {
         for (JsonElement one : GsonHelper.getAsJsonArray(root, "gens", new JsonArray())) {
             JsonObject who = one.getAsJsonObject();
             Islanders.settle(level, spot(corner, who.getAsJsonArray("ou")), who);
+        }
+        for (JsonElement one : GsonHelper.getAsJsonArray(root, "pontons", new JsonArray())) {
+            JsonArray pier = one.getAsJsonArray();
+            BlockPos at = spot(corner, pier);
+            Direction seaward = Direction.byName(pier.get(3).getAsString());
+            // L'index donne la planche ; le passeur se tient dessus.
+            Ferryman.settle(level.getServer(), level.getBlockState(at).blocksMotion() ? at.above() : at,
+                seaward == null ? 0 : seaward.toYRot());
         }
         if (root.has("naissance")) {
             JsonArray birth = root.getAsJsonArray("naissance");

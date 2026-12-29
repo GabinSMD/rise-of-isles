@@ -1,6 +1,6 @@
 # La taverne et le marché noir
 
-**Date** : 2026-12-29 · **Version** : 0.29.0
+**Date** : 2026-12-29 · **Version** : 0.28.0
 
 Deux raisons de revenir sur l'île de départ : y mettre une tête à prix, et y revendre la nuit ce qu'on ne veut pas expliquer.
 
