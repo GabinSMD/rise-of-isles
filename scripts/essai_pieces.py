@@ -1,0 +1,190 @@
+"""Les récompenses de rang, portées et hissées par un vrai client. Lancé par essai_monde.py --pieces."""
+import re, subprocess, time
+
+import essai_mer
+import essai_serveur as essai
+from essai_serveur import check, number
+
+SEA = essai_mer.SEA
+KEEL = 57           # la coque du pirate s'enfonce de six blocs
+MAST = 7, 22        # son grand mât, dans le plan
+TOP = 37
+
+
+def key(name, wait=1.):
+    subprocess.run(["xdotool", "key", name], check=False)
+    time.sleep(wait)
+
+
+def held(name, seconds):
+    subprocess.run(["xdotool", "keydown", name], check=False)
+    time.sleep(seconds)
+    subprocess.run(["xdotool", "keyup", name], check=False)
+
+
+def look(rcon, x, y, z, at):
+    aim(rcon, x, y, z, at)
+    time.sleep(2)
+
+
+def aim(rcon, x, y, z, at):
+    rcon(f"execute anchored eyes run tp Essai {x} {y} {z} facing {at[0]} {at[1]} {at[2]}")
+
+
+def widen():
+    """La fenêtre sur tout l'écran : les captures sont faites pour être montrées."""
+    subprocess.run("xdotool search --name Minecraft | tail -1 | xargs -I{} sh -c "
+                   "'xdotool windowmove {} 0 0; xdotool windowsize {} 1280 720'", shell=True, check=False)
+    time.sleep(2)
+
+
+def ashore(rcon):
+    """Sur une petite place de planches, au large."""
+    x, z = SEA[0] + 80, SEA[1]
+    rcon("gamemode creative Essai")
+    rcon(f"tp Essai {x} 75 {z} 0 0")
+    time.sleep(10)
+    rcon(f"fill {x - 12} 69 {z - 12} {x + 12} 69 {z + 12} minecraft:spruce_planks")
+    rcon(f"fill {x - 12} 70 {z + 12} {x + 12} 76 {z + 12} minecraft:stripped_dark_oak_wood")
+    rcon(f"tp Essai {x} 70 {z} 0 0")
+    rcon("naval experience Essai 3300")
+    screen(rcon)
+    widen()
+    rcon(f"tp Essai {x} 70 {z} 0 0")
+    check("le singe se porte", "suit" in essai.sailor(rcon, "rang porter singe"))
+    check("la tenue aussi", "armure" in essai.sailor(rcon, "rang porter flibustier"))
+    time.sleep(4)
+    subprocess.run(["xdotool", "key", "F1"], check=False)
+    essai.picture("pieces-1-singe-premiere-personne")
+    # Il marche derrière lui, puis s'assoit.
+    held("w", 1.2)
+    essai.picture("pieces-2-singe-course")
+    time.sleep(5)
+    for n, (dx, dz) in enumerate(((1.6, 1.6), (-1.7, 1), (0, -2))):
+        look(rcon, x + 3 + dx, 70, z + 3 + dz, (x + 3, 70.3, z + 3))
+        rcon("execute as Essai at @s run tp @s ~ ~ ~ ~ 28")
+        time.sleep(4)
+        essai.picture(f"pieces-3-singe-{n}")
+    essai.sailor(rcon, "rang ranger singe")
+    rcon(f"tp Essai {x} 70 {z} 35 6")
+    key("F5", 2)
+    essai.picture("pieces-4-tenue-dos")
+    key("F5", 2)
+    essai.picture("pieces-4-tenue-face")
+    for metal in ("iron", "diamond"):
+        for slot, piece in (("head", "helmet"), ("chest", "chestplate"), ("legs", "leggings"), ("feet", "boots")):
+            rcon(f"item replace entity Essai armor.{slot} with minecraft:{metal}_{piece}")
+        time.sleep(1)
+        essai.picture(f"pieces-5-tenue-{metal}")
+    rcon("clear Essai")
+    check("et le manteau", "épaules" in essai.sailor(rcon, "rang porter manteau"))
+    time.sleep(2)
+    essai.picture("pieces-6-manteau-face")
+    key("F5")
+    key("F5")
+    time.sleep(1)
+    essai.picture("pieces-6-manteau-dos")
+    subprocess.run(["xdotool", "keydown", "w"], check=False)
+    time.sleep(.9)
+    essai.picture("pieces-6-manteau-marche")
+    subprocess.run(["xdotool", "keyup", "w"], check=False)
+    essai.sailor(rcon, "rang porter singe")
+    rcon(f"tp Essai {x} 70 {z} 180 10")
+    subprocess.run(["xdotool", "keydown", "shift"], check=False)
+    time.sleep(2)
+    essai.picture("pieces-7-singe-epaule")
+    subprocess.run(["xdotool", "keyup", "shift"], check=False)
+    key("F5")
+    key("F5")
+    key("F1")
+
+
+def hoisted(rcon):
+    """Le grand pavillon posé à la main en haut du grand mât, puis le navire prend la mer avec."""
+    x, z = SEA
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x} 90 {z}")
+    time.sleep(15)
+    rcon(f"fill {x - 3} 49 {z - 3} {x + 17} 62 {z + 39} water")  # une algue suffit à l'amarrer au fond
+    rcon(f"place template waterline:mer/pirate {x} {KEEL} {z}")
+    rcon(f"fill {x + 7} {KEEL + 34} {z + 25} {x + 7} {KEEL + 41} {z + 36} air")  # le pavillon de son plan
+    for low in range(KEEL, KEEL + 41, 20):
+        rcon(f"fill {x} {low} {z} {x + 14} {low + 19} {z + 36} air replace minecraft:structure_block")
+    check("le pavillon se prend", "hisser" in essai.sailor(rcon, "rang prendre pavillon"))
+    mx, my, mz = x + MAST[0], KEEL + TOP, z + MAST[1]
+    while "passed" not in rcon.quiet(f"execute if block {mx} {my} {mz} air") and my < KEEL + 42:
+        my += 1
+    rcon("gamemode creative Essai")
+    aim(rcon, mx + 1.8, my - .2, mz + .5, (mx + .5, my, mz + .5))
+    time.sleep(6)
+    essai.click()
+    essai.picture("pieces-8-pose")
+    check("il se pose en haut du mât", "passed" in rcon(f"execute if block {mx} {my} {mz} waterline:great_flag"))
+    subprocess.run(["xdotool", "key", "F1"], check=False)
+    rcon("gamemode spectator Essai")
+    for n, spot in enumerate(((mx + 9, my + 2, mz + 9), (mx + 34, my - 14, mz + 26), (mx - 5, my + 3, mz + 6))):
+        look(rcon, *spot, (mx + .5, my + (1 if n != 1 else -12), mz + .5))
+        essai.picture(f"pieces-9-pavillon-{n}")
+    key("F1")
+
+
+def underway(rcon):
+    """Le même, sur un pirate qui fait route : l'étoffe doit filer vers l'arrière et suivre la gîte."""
+    rcon(f"tp Essai {SEA[0]} 90 {SEA[1] + 260}")
+    time.sleep(12)
+    check("un pirate prend la mer", essai_mer.order(rcon, "pirate"))
+    ship = essai_mer.voyagers(rcon)[-1]
+    found = essai_mer.until(lambda: re.search(r"point bas \((-?\d+),(-?\d+),(-?\d+)\)",
+                                              rcon.quiet(f"naval debug {ship}")), 30)
+    x, y, z = map(int, found.groups())
+
+    def mast(px, py, pz):
+        return "passed" in rcon.quiet(f"execute if block {px} {py} {pz} waterline:mast")
+    # Son grand mât dépasse tous les autres : lui seul est encore là trente-trois blocs plus haut.
+    spots = [(x + a, z + b) for far in range(-26, 27) for side in range(-4, 5) for a, b in ((far, side), (side, far))]
+    top = next(((px, pz) for px, pz in spots if mast(px, y + 33, pz)), None)
+    check("on trouve son grand mât", top, top)
+    px, pz = top
+    py = y + 33
+    while "passed" not in rcon.quiet(f"execute if block {px} {py} {pz} air"):
+        py += 1
+    rcon(f'setblock {px} {py} {pz} waterline:great_flag{{season:1,piece:"pavillon"}}')
+    check("il est hissé sur le navire", "passed" in rcon(f"execute if block {px} {py} {pz} waterline:great_flag"))
+    for cloth in ("black_wool", "white_wool"):  # son propre pavillon, en blocs, cacherait le nôtre
+        rcon(f"fill {px - 12} {py - 3} {pz - 12} {px + 12} {py + 3} {pz + 12} air replace minecraft:{cloth}")
+    rcon(f"fill {px - 12} {py - 3} {pz - 12} {px + 12} {py + 3} {pz + 12} air replace waterline:sail")
+    key("F1")
+    for n, (dx, dy, dz) in enumerate(((12, 40, 10), (-14, 43, -9), (34, 22, 30), (24, 6, -26))):
+        (at, along), cap = essai_mer.pose(rcon, ship)
+        look(rcon, at + dx, 63 + dy, along + dz, (at, 63 + (38 if n < 2 else 18), along))
+        print("cap", round(cap, 2))
+        essai.picture(f"pieces-11-en-mer-{n}")
+    print("allure", essai.speed(rcon(f"naval debug {ship}")))
+    key("F1")
+
+
+def screen(rcon):
+    rcon("gamemode creative Essai")
+    essai.sailor(rcon, "rang")
+    time.sleep(2)
+    for row, name in enumerate(("pavillon", "singe", "galonne", "flibustier", "manteau")):
+        essai.screen_click(155, 85 + 13 * row)
+        essai.picture(f"pieces-12-ecran-{name}")
+    key("Escape")
+    key("e", 2)
+    essai.picture("pieces-13-inventaire")
+    key("Escape")
+
+
+def trial(rcon):
+    import os
+    rcon("time set 2500")
+    rcon("gamerule doDaylightCycle false")
+    rcon("weather clear")
+    if os.environ.get("COURT"):
+        rcon("naval experience Essai 3300")
+        widen()
+    else:
+        ashore(rcon)
+    hoisted(rcon)
+    underway(rcon)

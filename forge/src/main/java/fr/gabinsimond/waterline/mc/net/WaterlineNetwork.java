@@ -11,7 +11,7 @@ import fr.gabinsimond.waterline.mc.client.RankScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
-import fr.gabinsimond.waterline.mc.client.season.Familiars;
+import fr.gabinsimond.waterline.mc.client.season.Finery;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import java.util.Optional;
@@ -28,7 +28,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "12";
+    private static final String PROTOCOL = "13";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -201,10 +201,10 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(20, FamiliarView.class, FamiliarView::write, FamiliarView::read,
+        CHANNEL.registerMessage(20, FineryView.class, FineryView::write, FineryView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
-                    () -> () -> Familiars.receive(view)));
+                    () -> () -> Finery.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
@@ -213,12 +213,12 @@ public final class WaterlineNetwork {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
-    public static void show(ServerPlayer player, FamiliarView view) {
+    public static void show(ServerPlayer player, FineryView view) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
     /** À ce joueur et à tous ceux qui le voient. */
-    public static void showAround(ServerPlayer player, FamiliarView view) {
+    public static void showAround(ServerPlayer player, FineryView view) {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view);
     }
 
