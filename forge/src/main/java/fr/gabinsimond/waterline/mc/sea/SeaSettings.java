@@ -31,12 +31,18 @@ public final class SeaSettings {
         ODDS.put(SeaEvent.TEMPETE, value("chancesTempete", 15, 0, 1000, "La tempête."));
         ODDS.put(SeaEvent.TRESOR, value("chancesTresor", 20, 0, 1000, "La carte au trésor, dans une bouteille."));
         ODDS.put(SeaEvent.KRAKEN, value("chancesKraken", 5, 0, 1000, "Le kraken. Rare, pour qu'on en parle longtemps."));
+        ODDS.put(SeaEvent.SERPENT, value("chancesSerpent", 6, 0, 1000, "Le serpent de mer."));
+        ODDS.put(SeaEvent.NOYES, value("chancesNoyes", 10, 0, 1000,
+            "L'équipage noyé. Il ne vient que la nuit ou dans la tempête."));
     }
 
     static final IntValue SHIPS = value("naviresAuPlus", 4, 0, 20,
         "Navires sans joueur en mer au même moment, sur tout le serveur.");
     static final IntValue LINGER = value("minutesDesEpaves", 10, 1, 240,
         "Temps avant qu'une épave ou un navire abandonné de ce genre disparaisse.");
+
+    static final IntValue FIGHT_MINUTES = value("minutesDeCombat", 10, 1, 120,
+        "Après ce temps, un monstre marin se lasse et s'en va.");
 
     static final IntValue PIRATE_SPEED;
     static final IntValue PIRATE_CREW;
@@ -79,9 +85,30 @@ public final class SeaSettings {
     static final IntValue KRAKEN_SQUEEZE;
     static final IntValue KRAKEN_BREACH;
     static final IntValue KRAKEN_SURFACED;
-    static final IntValue KRAKEN_MINUTES;
     static final IntValue KRAKEN_BOUNTY;
     static final IntValue KRAKEN_CRATES;
+
+    static final IntValue SERPENT_LIFE;
+    static final IntValue SERPENT_LIFE_PER_HAND;
+    static final IntValue SERPENT_BLOW;
+    static final IntValue SERPENT_BOUNTY;
+    static final IntValue SERPENT_CRATES;
+    static final IntValue REVENANTS;
+    static final IntValue REVENANT_BLOW;
+    static final IntValue CAPTAIN_LIFE;
+    static final IntValue CAPTAIN_LIFE_PER_HAND;
+    static final IntValue CAPTAIN_BLOW;
+    static final IntValue CAPTAIN_SWEEP;
+    static final IntValue CAPTAIN_BOUNTY;
+    static final IntValue CAPTAIN_CRATES;
+    static final IntValue CRAB_ODDS;
+    static final IntValue CRAB_LIFE;
+    static final IntValue CRAB_LIFE_PER_HAND;
+    static final IntValue CRAB_BLOW;
+    static final IntValue CRAB_SLAM;
+    static final IntValue CRAB_BOUNTY;
+    static final IntValue SIREN_PRICE;
+    static final IntValue SIREN_ODDS;
 
     static {
         B.pop().push("pirate");
@@ -133,9 +160,37 @@ public final class SeaSettings {
         KRAKEN_SQUEEZE = value("secondesParEtreinte", 9, 3, 120, "Le temps de le trancher avant que la coque ne cède.");
         KRAKEN_BREACH = value("brechesParEtreinte", 1, 0, 6, "Blocs de coque arrachés à la flottaison. À 0, il serre sans rien casser.");
         KRAKEN_SURFACED = value("secondesEnSurface", 22, 5, 120, "Le temps que sa tête reste à portée de tir.");
-        KRAKEN_MINUTES = value("minutes", 10, 1, 120, "Après ce temps, il se lasse et redescend.");
         KRAKEN_BOUNTY = value("prime", 60, 0, 10_000, "Doublons à chacun de ceux qui l'ont blessé.");
         KRAKEN_CRATES = value("caisses", 4, 0, 16, "Caisses qu'il rend, venues d'autres navires.");
+
+        B.pop().push("serpent");
+        SERPENT_LIFE = value("vie", 110, 1, 900, "Sa vie, en demi-cœurs, avant de compter l'équipage.");
+        SERPENT_LIFE_PER_HAND = value("vieParMarin", 60, 0, 500, "Vie de plus par joueur à bord. Mille au plus en tout.");
+        SERPENT_BLOW = value("degats", 7, 0, 40, "Dégâts d'une morsure ou d'un jet d'eau, en demi-cœurs, avant l'armure.");
+        SERPENT_BOUNTY = value("prime", 50, 0, 10_000, "Doublons à chacun de ceux qui l'ont blessé.");
+        SERPENT_CRATES = value("caisses", 3, 0, 16, "Caisses qu'il rend, venues d'autres navires.");
+
+        B.pop().push("noyes");
+        REVENANTS = value("noyes", 2, 0, 7, "Noyés à l'abordage, avant d'en compter un par joueur à bord. Sept au plus.");
+        REVENANT_BLOW = value("degats", 3, 0, 40, "Dégâts d'un noyé, en demi-cœurs, avant l'armure.");
+        CAPTAIN_LIFE = value("vieDuCapitaine", 80, 1, 900, "La vie de leur capitaine, avant de compter l'équipage.");
+        CAPTAIN_LIFE_PER_HAND = value("vieParMarin", 60, 0, 500, "Vie de plus par joueur à bord.");
+        CAPTAIN_BLOW = value("degatsDuCapitaine", 5, 0, 40, "Dégâts d'un coup d'ancre.");
+        CAPTAIN_SWEEP = value("degatsDuFauchage", 8, 0, 40, "Dégâts quand il fauche tout autour de lui.");
+        CAPTAIN_BOUNTY = value("prime", 45, 0, 10_000, "Doublons à chacun de ceux qui l'ont blessé, lui ou ses hommes.");
+        CAPTAIN_CRATES = value("caisses", 2, 0, 16, "Caisses qui remontent quand il tombe.");
+
+        B.pop().push("grandCrabe");
+        CRAB_ODDS = value("chances", 25, 0, 100, "Chances sur cent qu'il garde un trésor, à la place des pirates.");
+        CRAB_LIFE = value("vie", 90, 1, 900, "Sa vie, en demi-cœurs, avant de compter les joueurs autour.");
+        CRAB_LIFE_PER_HAND = value("vieParMarin", 60, 0, 500, "Vie de plus par joueur autour du coffre.");
+        CRAB_BLOW = value("degats", 5, 0, 40, "Dégâts d'un coup de pince, en demi-cœurs, avant l'armure.");
+        CRAB_SLAM = value("degatsDuFracas", 8, 0, 40, "Dégâts quand il abat ses pinces, ou surgit du sol.");
+        CRAB_BOUNTY = value("prime", 40, 0, 10_000, "Doublons à chacun de ceux qui l'ont blessé.");
+
+        B.pop().push("sirene");
+        SIREN_PRICE = value("prix", 25, 0, 10_000, "Doublons contre une carte au trésor.");
+        SIREN_ODDS = value("chances", 6, 0, 100, "Chances sur cent, à chaque minute passée au large, d'en voir une.");
     }
 
     public static final ForgeConfigSpec SPEC = B.pop().build();

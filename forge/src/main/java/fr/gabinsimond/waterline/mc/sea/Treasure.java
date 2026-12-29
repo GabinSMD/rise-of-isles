@@ -271,6 +271,9 @@ final class Treasure {
     /** Un trésor ne dort jamais seul. */
     private static void ambush(ServerPlayer player, BlockPos around) {
         ServerLevel level = player.serverLevel();
+        if (level.getRandom().nextInt(100) < SeaSettings.CRAB_ODDS.get() && crab(player, around)) {
+            return;
+        }
         int risen = 0;
         for (int tries = 0; tries < 60 && risen < SeaSettings.TREASURE_AMBUSH.get(); tries++) {
             double angle = level.getRandom().nextDouble() * 2 * Math.PI;
@@ -296,6 +299,34 @@ final class Treasure {
             level.playSound(null, around, SoundEvents.PILLAGER_CELEBRATE, SoundSource.HOSTILE, 2, 0.8f);
             player.sendSystemMessage(Component.literal("« Ce coffre a déjà un maître ! »").withStyle(ChatFormatting.RED));
         }
+    }
+
+    /** Le grand crabe sort du sable, s'il a la place de se tenir près du coffre. */
+    private static boolean crab(ServerPlayer player, BlockPos around) {
+        ServerLevel level = player.serverLevel();
+        GiantCrab crab = SeaRegistry.GIANT_CRAB.get().create(level);
+        for (int tries = 0; tries < 40 && crab != null; tries++) {
+            double angle = level.getRandom().nextDouble() * 2 * Math.PI;
+            BlockPos at = around.offset((int) (8 * Math.cos(angle)), 0, (int) (8 * Math.sin(angle)));
+            for (int up = 4; up >= -4; up--) {
+                BlockPos feet = at.above(up);
+                if (level.getBlockState(feet.below()).isSolidRender(level, feet.below())
+                        && level.getFluidState(feet).isEmpty()) {
+                    crab.moveTo(feet.getX() + 0.5, feet.getY() + 0.1, feet.getZ() + 0.5, 0, 0);
+                    if (level.noCollision(crab, crab.getBoundingBox().deflate(0.6, 0, 0.6).move(0, 1, 0))) {
+                        crab.vigour((int) level.players().stream()
+                            .filter(one -> !one.isSpectator() && one.distanceTo(player) < 40).count());
+                        level.addFreshEntity(crab);
+                        level.playSound(null, feet, SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 2, 0.7f);
+                        player.sendSystemMessage(Component.literal("Le sable se soulève. Ce coffre était à lui !")
+                            .withStyle(ChatFormatting.RED));
+                        return true;
+                    }
+                    break;
+                }
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ remplir un coffre
