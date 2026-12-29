@@ -12,6 +12,8 @@ import java.util.stream.IntStream;
 final class Upland {
 
     static final int STEP = 2;
+    /** Les torrents se calculent sur une maille plus large. */
+    private static final int COARSE = 2;
 
     /** La hauteur d'une plage, là où la pluie n'emporte plus rien. */
     private static final float LOW = Archipelago.SEA_LEVEL + 1;
@@ -20,19 +22,30 @@ final class Upland {
     private final int north;
     private final int size;
     private final float[] heights;
+    /** Le tracé des vallées, ou {@code null} : voir {@link Heights}. */
+    private final Noise valleys;
+    private final boolean river;
+    private final int middleX;
+    private final int middleZ;
 
     /** Position par rapport à la côte, en rayons d'île : voir {@link Archipelago#coastline}. */
     interface Coast {
         double inland(double x, double z);
     }
 
-    Upland(Isle isle, long seed, Coast coast) {
+    /** @param wild le relief des mondes neufs : voir {@link Heights} */
+    Upland(Isle isle, long seed, Coast coast, boolean wild) {
         int half = isle.reach() / STEP + 8;
         size = 2 * half + 1;
         west = isle.x() - half * STEP;
         north = isle.z() - half * STEP;
         heights = new float[size * size];
-        Recipe recipe = recipe(isle, new Reliefs((int) seed));
+        middleX = isle.x();
+        middleZ = isle.z();
+        river = wild && Heights.river(isle);
+        valleys = wild ? new Reliefs((int) (seed >>> 32)).valleys() : null;
+        Reliefs reliefs = new Reliefs((int) seed);
+        Recipe recipe = wild ? Heights.recipe(isle, reliefs, valleys) : recipe(isle, reliefs);
         IntStream.range(0, size).parallel().forEach(row -> {
             int z = north + row * STEP;
             for (int column = 0; column < size; column++) {
@@ -42,7 +55,53 @@ final class Upland {
                     : (float) recipe.height(inland, x - isle.x(), z - isle.z());
             }
         });
+        Heights.Massif massif = wild ? Heights.massif(isle, reliefs, valleys) : null;
+        if (massif != null) {
+            raise(massif, coast, seed);
+        }
         Rain.fall(heights, size, LOW, seed);
+    }
+
+    /** Pose le massif sur la plaine : creusé sur une grille deux fois plus large, puis lissé d'une case à l'autre. */
+    private void raise(Heights.Massif massif, Coast coast, long seed) {
+        int wide = size / COARSE + 3;
+        double[] lift = new double[wide * wide];
+        IntStream.range(1, wide - 1).parallel().forEach(row -> {
+            for (int column = 1; column < wide - 1; column++) {
+                int x = west + (column - 1) * COARSE * STEP;
+                int z = north + (row - 1) * COARSE * STEP;
+                double inland = coast.inland(x, z);
+                lift[row * wide + column] = inland <= 0 ? 0 : massif.lift().height(inland, x - middleX, z - middleZ);
+            }
+        });
+        double[] rock = Erosion.carve(lift, wide, seed);
+        for (int i = 0; i < rock.length; i++) {
+            rock[i] *= massif.top();
+        }
+        Erosion.crumble(rock, wide, massif.steepest() * COARSE * STEP);
+        for (int row = 0; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                heights[row * size + column] += (float) spline(rock, wide, 1 + (double) column / COARSE, 1 + (double) row / COARSE);
+            }
+        }
+    }
+
+    /** Une surface sans pli d'une case à l'autre (B-spline quadratique). */
+    private static double spline(double[] map, int wide, double column, double row) {
+        int c = (int) Math.round(column);
+        int r = (int) Math.round(row);
+        double dx = column - c;
+        double dz = row - r;
+        double[] wx = {0.5 * (0.5 - dx) * (0.5 - dx), 0.75 - dx * dx, 0.5 * (0.5 + dx) * (0.5 + dx)};
+        double[] wz = {0.5 * (0.5 - dz) * (0.5 - dz), 0.75 - dz * dz, 0.5 * (0.5 + dz) * (0.5 + dz)};
+        double sum = 0;
+        for (int j = 0; j < 3; j++) {
+            for (int i = 0; i < 3; i++) {
+                int at = Math.min(wide - 1, Math.max(0, r + j - 1)) * wide + Math.min(wide - 1, Math.max(0, c + i - 1));
+                sum += wx[i] * wz[j] * map[at];
+            }
+        }
+        return sum;
     }
 
     /** La hauteur du sol, jamais sous l'eau. */
@@ -57,8 +116,13 @@ final class Upland {
         return Math.max(Archipelago.WATER_TOP, near + fz * (far - near));
     }
 
+    /** 1 au milieu d'une rivière, 0 dès qu'on est loin de toute vallée. */
+    double valley(int x, int z) {
+        return !river ? 0 : valleys.compute(x - middleX, z - middleZ);
+    }
+
     /** Les coordonnées partent du centre de l'île : au bout du monde, un {@code float} perd ses blocs. */
-    private interface Recipe {
+    interface Recipe {
         double height(double inland, int x, int z);
     }
 
@@ -66,7 +130,7 @@ final class Upland {
      * Une plage, puis des terres basses où bâtir, puis le massif. Le massif garde le milieu de l'île :
      * {@code inland} vaut 0 sur le rivage et 1 au centre.
      */
-    private static Recipe recipe(Isle isle, Reliefs reliefs) {
+    static Recipe recipe(Isle isle, Reliefs reliefs) {
         double radius = isle.radius();
         Noise plains = reliefs.plains();
         Noise edge = reliefs.plains();
@@ -76,7 +140,7 @@ final class Upland {
                 yield (inland, x, z) -> {
                     double away = Math.hypot(x, z) / radius;
                     double down = Math.max(0, (away - Archipelago.CRATER) / 0.46);
-                    double cone = down >= 1 ? 0 : (Archipelago.rim(isle) - Archipelago.SEA_LEVEL)
+                    double cone = down >= 1 ? 0 : 0.27 * radius
                         * Math.pow(1 - down, 1.9);
                     double ground = lowland(inland, radius, 11 * plains.compute(x, z)
                         + 4 * foot.compute(x, z));
@@ -151,7 +215,7 @@ final class Upland {
     }
 
     /** Une plage de seize blocs, puis un sol qui monte doucement de {@code swell} blocs. */
-    private static double lowland(double inland, double radius, double swell) {
+    static double lowland(double inland, double radius, double swell) {
         double blocks = inland * radius;
         return Archipelago.WATER_TOP + 2.2 * Math.min(1, blocks / 16) + (1 + swell) * smooth(12, 70, blocks);
     }

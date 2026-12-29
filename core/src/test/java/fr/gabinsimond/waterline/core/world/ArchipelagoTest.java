@@ -155,7 +155,7 @@ class ArchipelagoTest {
                 }
             }
             int wanted = isle.radius() >= 350 ? 300 : isle.radius() >= 240 ? 130 : isle.radius() >= 165 ? 60 : 30;
-            assertTrue(plots >= wanted, isle.title() + " : " + plots + " parcelles");
+            assertTrue(plots >= wanted, isle.title() + " (" + isle.kind() + " " + isle.radius() + ") : " + plots + " parcelles");
             // Le terrain du port ondule comme le reste : c'était un carré de soixante blocs.
             PortSite port = isle.port();
             assertTrue(spread(world, port.flagX() - 30, port.flagZ() - 30, 60) > 0,
@@ -436,6 +436,23 @@ class ArchipelagoTest {
     }
 
     private static final String RELEVE = "-30,-38,317,-349,-38";
+
+    /** Un monde créé avant la nature des îles garde chaque bloc : sinon ses tronçons neufs ne colleraient plus. */
+    @Test
+    void aWorldFromBeforeKeepsEveryBlock() {
+        Archipelago world = new Archipelago(2017, Archipelago.BEFORE);
+        long print = 0;
+        for (Isle isle : world.isles().subList(0, 14)) {
+            for (int x = isle.x() - isle.reach(); x < isle.x() + isle.reach(); x += 11) {
+                for (int z = isle.z() - isle.reach(); z < isle.z() + isle.reach(); z += 11) {
+                    Terrain here = world.at(x, z);
+                    print = Noise.mix(print + here.height()) + world.ground(here, x, z, x & 3).ordinal() * 31L
+                        + world.clime(here, x, z).ordinal() + (world.hollow(here, x, 58, z) ? 7 : 0);
+                }
+            }
+        }
+        assertEquals(2765623613856843137L, print);
+    }
 
     @ParameterizedTest
     @MethodSource("seeds")
