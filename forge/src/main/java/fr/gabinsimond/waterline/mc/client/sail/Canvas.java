@@ -365,10 +365,12 @@ final class Canvas {
      *
      * @param pose  posée sur {@link #origin}
      * @param windX où va le vent apparent, dans le repère des blocs, et sa force de zéro à un
+     * @param flap  ce qu'elle claque, de zéro à un en pleine tempête
      * @param coat  l'étoffe d'une livrée, ou -1
      * @param from  l'œil, avant {@code pose}
      */
-    void trim(PoseStack.Pose pose, BlockAndTintGetter level, float time, float windX, float windZ, int coat, Vector3f from) {
+    void trim(PoseStack.Pose pose, BlockAndTintGetter level, float time, float windX, float windZ, float flap, int coat,
+              Vector3f from) {
         this.coat = coat;
         this.pose = pose;
         light = LevelRenderer.getLightColor(level, middle);
@@ -378,7 +380,7 @@ final class Canvas {
         }
         float push = alongX ? windZ : windX;
         float side = lean != 0 ? lean : push < 0 ? -1 : 1;
-        float swell = open * side * (0.35f + 0.65f * Math.min(1, Math.abs(push))) * Math.min(1.5f, columns / (float) MESH * 0.12f);
+        float swell = open * side * (0.2f + 0.8f * Math.min(1.3f, Math.abs(push))) * Math.min(1.5f, columns / (float) MESH * 0.12f);
         eye = new Matrix4f(pose.pose()).invertAffine().transformPosition(new Vector3f(from));
         step = eye.distance(middle.getX() - origin.getX(), middle.getY() - origin.getY(),
             middle.getZ() - origin.getZ()) > FAR ? MESH : 1;
@@ -390,7 +392,8 @@ final class Canvas {
                 float y = height[i][j];
                 out[i][j] = depth[i][j] + (j == 0 ? 0 : (j / step) % 2 == 0 ? gather : -gather) + free[i][j] * (swell
                     + 0.10f * Mth.sin(x * 0.8f + y * 0.5f - time * 0.13f + phase)
-                    + 0.05f * Mth.sin(x * 1.7f - y * 0.9f - time * 0.21f + phase));
+                    + 0.05f * Mth.sin(x * 1.7f - y * 0.9f - time * 0.21f + phase)
+                    + flap * 0.14f * Mth.sin(x * 1.3f + y * 0.9f - time * 0.95f + phase));
             }
         }
         for (int i = 0; i <= columns; i += step) {

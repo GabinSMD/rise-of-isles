@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
+import fr.gabinsimond.waterline.mc.client.season.Breeze;
 import fr.gabinsimond.waterline.mc.client.season.Finery;
 import fr.gabinsimond.waterline.mc.client.season.Livery;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
@@ -31,7 +32,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "18";
+    private static final String PROTOCOL = "20";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -248,6 +249,16 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(28, WindView.class, WindView::write, WindView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> Breeze.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    public static void show(ServerPlayer player, WindView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
     public static void show(ServerPlayer player, ShipyardView view) {
