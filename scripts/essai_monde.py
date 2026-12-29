@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.22.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--accueil]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.23.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--accueil]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -576,6 +576,18 @@ def charting(rcon, chart):
         os.killpg(rival.pid, signal.SIGTERM)
 
 
+def crown_in_towns(rcon, towns):
+    for x, _, z in towns:
+        rcon.quiet(f"forceload add {x - 16} {z - 16} {x + 16} {z + 16}")
+    time.sleep(4)
+    rcon("naval couronner")
+    # Le panneau est à deux cases du tableau, et une vers la mer, d'un côté ou de l'autre.
+    around = [(a, b) for a in (-2, -1, 1, 2) for b in (-2, -1, 1, 2) if abs(a) != abs(b)]
+    raised = [any(passed(rcon, f"block {x + dx} {y + 1} {z + dz} minecraft:dark_oak_wall_sign")
+                  for dx, dz in around) for x, y, z in towns]
+    check("la stèle des rois se dresse dans les deux villes", raised == [True, True], raised)
+
+
 def main():
     essai.install()
     properties = HOME / "server.properties"
@@ -603,11 +615,14 @@ def main():
             isles = read_chart()["iles"][:6]
             client = essai.join(rcon)
             conquer(rcon, isles)
+            towns = [tuple(map(int, at)) for at in re.findall(  # avant l'arrêt : le journal repart de zéro
+                r"(?:Port-Braise|Fort-Galet) fondé en (-?\d+), (-?\d+), (-?\d+)",
+                (HOME / "console.log").read_text(errors="replace"))]
             os.killpg(client.pid, signal.SIGTERM)
             client = None
             server.communicate("stop\n", timeout=90)
             server = essai.start()
-            essai.Rcon()("naval couronner")
+            crown_in_towns(essai.Rcon(), towns)
             check("après un redémarrage, le roi a bien ses six îles", "Couronne de la saison 1 : Les Embruns, avec 6 îles"
                   in (HOME / "console.log").read_text(errors="replace"))
         elif CROSSING:

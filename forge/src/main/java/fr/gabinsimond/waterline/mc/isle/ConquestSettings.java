@@ -17,7 +17,10 @@ public final class ConquestSettings {
     private static final ForgeConfigSpec.Builder B = new ForgeConfigSpec.Builder().push("conquete");
 
     private static final IntValue SEASON = value("semainesParSaison", PLAN.seasonWeeks(), 1, 52,
-        "Durée d'une saison, en semaines. À la fin, le premier est couronné et les îles se libèrent.");
+        "Durée d'une saison, en semaines. Elle finit le soir suivant, à l'heure des batailles : le premier est couronné "
+            + "et les îles se libèrent. La raccourcir en cours de saison peut la finir aussitôt.");
+    private static final IntValue REST = value("heuresEntreSaisons", PLAN.restHours(), 0, 336,
+        "Heures entre un couronnement et l'ouverture de la saison suivante.");
     private static final IntValue BLOCKADE = value("minutesDeBlocus", PLAN.blockadeMinutes(), 1, 240,
         "Temps à tenir les eaux d'une île pour annoncer la bataille.");
     private static final IntValue HOUR = value("heureDesBatailles", PLAN.battleHour(), 0, 23,
@@ -76,6 +79,6 @@ public final class ConquestSettings {
     static Rules rules() {
         return new Rules(SEASON.get(), BLOCKADE.get(), HOUR.get(), NOTICE.get(), BATTLE.get(),
             HOLD.get(), TRUCE.get(), FREE.get(), CRATES.get(), MORE.get(), YIELD.get(), KEPT.get(),
-            FEARED.get(), BOUNTY.get(), ZoneId.of(ZONE.get()));
+            FEARED.get(), BOUNTY.get(), REST.get(), ZoneId.of(ZONE.get()));
     }
 }

@@ -142,6 +142,9 @@ public final class NavalCommands {
             .then(Commands.literal("couronner")
                 .executes(ctx -> IsleCommands.report(ctx.getSource(),
                     Isles.crown(ctx.getSource().getServer()))))
+            .then(Commands.literal("decouronner")
+                .executes(ctx -> IsleCommands.report(ctx.getSource(),
+                    Isles.uncrown(ctx.getSource().getServer()))))
             .then(Commands.literal("fire")
                 .then(Commands.argument("from", Vec3Argument.vec3(false))
                     .then(Commands.argument("to", Vec3Argument.vec3(false))

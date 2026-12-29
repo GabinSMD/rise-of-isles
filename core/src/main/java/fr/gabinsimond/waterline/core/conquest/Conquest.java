@@ -11,6 +11,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -37,7 +38,10 @@ public final class Conquest {
     private static final long WEEK = 7 * DAY;
     /** On ne revient pas sur un assaut plus vieux que cela. */
     private static final long REMEMBERED = 30 * DAY;
+    /** Ce qu'il reste de saison quand on prévient, du plus tôt au plus tard. */
+    private static final long[] WARNINGS = {WEEK, DAY, Duration.ofHours(1).toMillis()};
     private static final DateTimeFormatter HOUR = DateTimeFormatter.ofPattern("H 'h' mm");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM", Locale.FRENCH);
 
     /**
      * @param since     depuis quand
@@ -67,8 +71,20 @@ public final class Conquest {
         }
     }
 
-    /** Un nom gravé : le roi d'une saison finie. */
-    public record Crown(int season, String crew, int isles) {}
+    /**
+     * Un nom gravé : le roi d'une saison finie. Tout y est en toutes lettres, car l'équipage peut se
+     * dissoudre et ses marins partir.
+     *
+     * @param id      le numéro de l'équipage, ou 0 pour un roi d'avant la 0.23.0
+     * @param at      quand il a été couronné, ou 0
+     * @param sailors ses marins ce soir-là, le capitaine d'abord
+     */
+    public record Crown(int season, String crew, int isles, int id, long at, List<String> sailors) {
+
+        public Crown {
+            sailors = List.copyOf(sailors);
+        }
+    }
 
     public record Rank(int crew, int isles) {}
 
@@ -80,16 +96,27 @@ public final class Conquest {
     private final Map<Integer, Long> bountyPaid = new HashMap<>();
     private final List<Crown> crowns = new ArrayList<>();
     private final IntFunction<String> names;
+    private final IntFunction<List<String>> sailors;
     private Rules rules = Rules.defaults();
     private int season = 1;
     private long seasonStart;
     private int week;
     private String law = "";
     private int lawWeek = -1;
+    /** Combien des {@link #WARNINGS} ont été donnés cette saison. */
+    private int warned;
+    /** Entre deux saisons, l'heure où les îles se reprennent. Zéro le reste du temps. */
+    private long opening;
+    /** La dernière saison telle qu'elle était au couronnement, tant que la suivante n'a pas commencé. */
+    private Memory closed;
 
-    /** @param names le nom d'un équipage d'après son numéro */
-    public Conquest(IntFunction<String> names) {
+    /**
+     * @param names   le nom d'un équipage d'après son numéro
+     * @param sailors les noms de ses marins, le capitaine d'abord
+     */
+    public Conquest(IntFunction<String> names, IntFunction<List<String>> sailors) {
         this.names = names;
+        this.sailors = sailors;
     }
 
     public void rules(Rules rules) {
@@ -249,6 +276,12 @@ public final class Conquest {
         if (isle == null) {
             return Optional.of("Cette île n'est pas à prendre.");
         }
+        if (now < opening) {
+            return Optional.of("La saison " + season + " s'ouvre " + when(opening, now) + ".");
+        }
+        if (seasonStart > 0 && now >= seasonEnd()) {
+            return Optional.of("La saison se joue à la dernière bataille.");
+        }
         Hold hold = holds.get(id);
         if (hold == null) {
             if (here.mast().keySet().stream().anyMatch(other -> other != crew)) {
@@ -275,6 +308,10 @@ public final class Conquest {
         if (now < hold.truce()) {
             return Optional.of("Trêve sur " + isle.name() + " encore "
                 + hours(hold.truce() - now) + ".");
+        }
+        if (tooLate(now + Duration.ofMinutes(rules.blockadeMinutes()).toMillis())) {
+            return Optional.of("Trop tard pour un blocus : la saison finit "
+                + when(seasonEnd(), now) + ".");
         }
         if (!here.online().contains(hold.crew())) {
             return Optional.of(names.apply(hold.crew())
@@ -305,6 +342,7 @@ public final class Conquest {
         sieges.remove(isle.id());
         if (seasonStart == 0) {
             seasonStart = now; // la saison commence avec la première île prise
+            closed = null;
         }
     }
 
@@ -313,6 +351,11 @@ public final class Conquest {
     /** À appeler une fois par seconde. */
     public List<News> tick(long now, Function<Isle, Presence> presence) {
         List<News> news = new ArrayList<>();
+        if (opening > 0 && now >= opening) {
+            opening = 0;
+            news.add(new News(Kind.SAISON, "La saison " + season
+                + " est ouverte : toutes les îles sont à prendre.", 0));
+        }
         for (Isle isle : isles()) {
             Siege siege = sieges.get(isle.id());
             Hold hold = holds.get(isle.id());
@@ -327,12 +370,19 @@ public final class Conquest {
             }
         }
         if (seasonStart > 0) {
-            int current = (int) ((now - seasonStart) / WEEK);
-            if (current > week) {
+            // La dernière semaine se compte au couronnement : rafler des îles vides juste avant ne sert à rien.
+            int current = (int) Math.min(rules.seasonWeeks() - 1, (now - seasonStart) / WEEK);
+            boolean settling = current > week;
+            if (settling) {
                 week = current;
                 unpaid(news);
             }
-            if (now >= seasonEnd()) {
+            if (now < seasonEnd()) {
+                warn(now, news);
+            } else if (sieges.values().stream().noneMatch(s -> s.stage() == Stage.BATTLE)) {
+                if (!settling) { // après une longue panne, on ne réclame pas deux semaines d'un coup
+                    unpaid(news);
+                }
                 crown(now, news);
             }
         }
@@ -359,6 +409,11 @@ public final class Conquest {
             sieges.put(isle.id(), siege.with(progress, 0));
             return;
         }
+        if (tooLate(now)) {
+            lift(isle, news, "Blocus levé devant " + isle.name()
+                + " : la saison finit avant la bataille.", hold.crew());
+            return;
+        }
         long battle = rules.nextBattle(now);
         sieges.put(isle.id(), siege.announced(battle, false));
         news.add(new News(Kind.BATAILLE, "Bataille pour " + isle.name() + " " + when(battle, now)
@@ -374,7 +429,9 @@ public final class Conquest {
         if (!here.online(siege.side())) {
             lift(isle, news, isle.name() + " : assaillants absents, défendue par "
                 + names.apply(hold.crew()) + ".", hold.crew());
-        } else if (here.online().contains(hold.crew())) {
+        } else if (here.online().contains(hold.crew())
+                // Le dernier soir, pas de report : manquer le rendez-vous ne sauve pas une couronne.
+                || !siege.delayed() && rules.dayAfter(siege.battleAt()) > seasonEnd()) {
             sieges.put(isle.id(), siege.battle(now));
             open(isle.id(), siege.attacker(), hold, now);
             news.add(new News(Kind.BATAILLE, "Bataille pour " + isle.name()
@@ -555,32 +612,91 @@ public final class Conquest {
             : (int) Math.min(rules.seasonWeeks(), (now - seasonStart) / WEEK + 1);
     }
 
-    private long seasonEnd() {
-        return seasonStart + rules.seasonWeeks() * WEEK;
+    /** Le premier soir de bataille une fois les semaines écoulées, ou zéro si rien n'a commencé. */
+    public long seasonEnd() {
+        return seasonStart == 0 ? 0 : rules.evening(seasonStart + rules.seasonWeeks() * WEEK);
+    }
+
+    /** Zéro, sauf entre deux saisons. */
+    public long opening() {
+        return opening;
+    }
+
+    /** Vrai si un blocus fini à cette heure n'aurait plus sa bataille avant la couronne. */
+    private boolean tooLate(long at) {
+        return rules.nextBattle(at) > seasonEnd();
+    }
+
+    private void warn(long now, List<News> news) {
+        long end = seasonEnd();
+        int due = 0;
+        while (due < WARNINGS.length && end - now <= WARNINGS[due]) {
+            due++;
+        }
+        if (due > warned) {
+            String text = "La saison " + season + " finit " + when(end, now) + ".";
+            if (due == 2) {
+                text += " Ensuite les îles se libèrent : videz vos coffres, touchez votre production.";
+            } else if (due == 3) {
+                text += ranking().stream().findFirst().map(first -> " En tête : "
+                    + names.apply(first.crew()) + ", " + count(first.isles()) + ".").orElse("");
+            }
+            news.add(new News(Kind.SAISON, text, 0, due == 2 ? end : 0));
+        }
+        warned = due; // une saison rallongée préviendra de nouveau
+    }
+
+    private static String count(int isles) {
+        return isles + (isles > 1 ? " îles" : " île");
     }
 
     public List<Crown> crowns() {
         return List.copyOf(crowns);
     }
 
-    /** Le premier est couronné, son nom gravé, et toutes les îles redeviennent libres. */
+    /**
+     * Le premier est couronné, son nom gravé, et toutes les îles redeviennent libres. Rien d'autre ne
+     * s'efface : équipages, navires, doublons et bâtiments passent d'une saison à l'autre.
+     */
     public void crown(long now, List<News> news) {
+        Memory before = remember();
+        opening = rules.restHours() == 0 ? 0 : now + Duration.ofHours(rules.restHours()).toMillis();
+        String free = opening == 0 ? "Toutes les îles sont de nouveau libres."
+            : "Les îles se libèrent, et se reprendront " + when(opening, now) + ".";
         ranking().stream().findFirst().ifPresentOrElse(king -> {
-            crowns.add(new Crown(season, names.apply(king.crew()), king.isles()));
+            crowns.add(new Crown(season, names.apply(king.crew()), king.isles(), king.crew(), now,
+                sailors.apply(king.crew())));
             news.add(new News(Kind.COURONNE, "Couronne de la saison " + season + " : "
-                + names.apply(king.crew()) + ", avec " + king.isles() + (king.isles() > 1 ? " îles" : " île")
-                + ". Toutes les îles sont de nouveau libres.", king.crew()));
+                + names.apply(king.crew()) + ", avec " + count(king.isles()) + ". " + free, king.crew()));
         }, () -> news.add(new News(Kind.COURONNE, "La saison " + season
-            + " finit sans roi. Toutes les îles sont libres.", 0)));
+            + " finit sans roi. " + free, 0)));
         season++;
         seasonStart = 0;
         week = 0;
+        warned = 0;
         holds.clear();
         sieges.clear();
         closeAbandoned(now);
         bountyPaid.clear();
         law = "";
         lawWeek = -1;
+        closed = before;
+    }
+
+    /** Reprend la saison qu'un couronnement vient de clore, pavillons compris. */
+    public Optional<String> uncrown(long now, List<News> news) {
+        if (closed == null) {
+            return Optional.of("Aucun couronnement à défaire : la nouvelle saison a commencé, ou rien n'a fini.");
+        }
+        if (closed.seasonStart() > 0
+                && now >= rules.evening(closed.seasonStart() + rules.seasonWeeks() * WEEK)) {
+            return Optional.of("La saison " + closed.season() + " est allée à son terme. Pour la "
+                + "prolonger, augmentez d'abord semainesParSaison.");
+        }
+        restore(closed);
+        closed = null;
+        news.add(new News(Kind.SAISON, "Couronnement annulé : la saison " + season + " reprend.", 0));
+        return Optional.empty();
     }
 
     /** La loi du meneur : une phrase par semaine, que tout le monde lit et que personne n'applique. */
@@ -622,15 +738,31 @@ public final class Conquest {
                          List<Assault> assaults,
                          Map<Integer, Long> bountyPaid,
                          List<Crown> crowns, int season, long seasonStart, int week,
-                         String law, int lawWeek) {}
+                         String law, int lawWeek, int warned, long opening) {}
 
     public Memory remember() {
         return new Memory(Map.copyOf(holds), Map.copyOf(sieges),
             List.copyOf(assaults.values()),
-            Map.copyOf(bountyPaid), List.copyOf(crowns), season, seasonStart, week, law, lawWeek);
+            Map.copyOf(bountyPaid), List.copyOf(crowns), season, seasonStart, week, law, lawWeek,
+            warned, opening);
+    }
+
+    /** La saison à rendre si le couronnement était une erreur, ou {@code null}. */
+    public Memory closed() {
+        return closed;
+    }
+
+    public void restore(Memory memory, Memory closed) {
+        restore(memory);
+        this.closed = closed;
     }
 
     public void restore(Memory memory) {
+        holds.clear();
+        sieges.clear();
+        assaults.clear();
+        bountyPaid.clear();
+        crowns.clear();
         holds.putAll(memory.holds());
         sieges.putAll(memory.sieges());
         memory.assaults().forEach(a -> assaults.put(a.isle(), a));
@@ -641,15 +773,18 @@ public final class Conquest {
         week = memory.week();
         law = memory.law();
         lawWeek = memory.lawWeek();
+        warned = memory.warned();
+        opening = memory.opening();
     }
 
     // ------------------------------------------------------------------ dire
 
-    /** « ce soir à 21 h 00 », ou « demain à 21 h 00 ». */
+    /** « aujourd'hui à 21 h 00 », « demain à 21 h 00 », ou « le 6 mars à 21 h 00 ». */
     public String when(long at, long now) {
         var then = Instant.ofEpochMilli(at).atZone(rules.zone());
         var today = Instant.ofEpochMilli(now).atZone(rules.zone()).toLocalDate();
-        String day = then.toLocalDate().equals(today) ? "aujourd'hui" : "demain";
+        String day = then.toLocalDate().equals(today) ? "aujourd'hui"
+            : then.toLocalDate().equals(today.plusDays(1)) ? "demain" : "le " + DATE.format(then);
         return day + " à " + HOUR.format(then);
     }
 

@@ -143,7 +143,7 @@ HarbourLink.captains((server, uuid, fiche) -> fiche.addProperty("renom", 120));
 
 La liaison appelle ces fonctions sur le fil du serveur, compare, et n'envoie que ce qui change.
 Genres d'événements déjà pris : `contrat-honore`, `equipage-fonde`, `naufrage`, `ile-prise`,
-`ile-perdue`, `blocus`, `bataille`, `loi`, `couronne`. Pas encore envoyés : le renom et le pavillon,
+`ile-perdue`, `blocus`, `bataille`, `loi`, `couronne`, `saison`. Pas encore envoyés : le renom et le pavillon,
 qui n'existent pas en jeu.
 
 ## Les ordres du panel

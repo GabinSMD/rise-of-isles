@@ -23,20 +23,25 @@ import java.time.ZonedDateTime;
  * @param yieldDays       jours de production qu'elle garde au plus
  * @param crownFrom       îles à partir desquelles les autres peuvent s'allier contre le meneur
  * @param bounty          prime sur ses navires, pour chaque île à partir de ce nombre
+ * @param restHours       heures entre un couronnement et l'ouverture de la saison suivante
  */
 public record Rules(int seasonWeeks, int blockadeMinutes, int battleHour, int noticeMinutes,
                     int battleMinutes, int holdSeconds, int truceHours, int freeIsles,
                     int cratesPerIsle, int cratesMore, int dailyYield, int yieldDays, int crownFrom, int bounty,
-                    ZoneId zone) {
+                    int restHours, ZoneId zone) {
 
     public static Rules defaults() {
         return new Rules(8, 10, 21, 120, 20, 120, 24, 4, 4, 1, 10, 3, 5, 50,
-            ZoneId.of("Europe/Paris"));
+            24, ZoneId.of("Europe/Paris"));
     }
 
     /** Le premier soir de bataille qui laisse à chacun le temps de l'apprendre. */
     long nextBattle(long now) {
-        long earliest = now + Duration.ofMinutes(noticeMinutes).toMillis();
+        return evening(now + Duration.ofMinutes(noticeMinutes).toMillis());
+    }
+
+    /** La première heure de bataille à partir de cet instant : une saison y finit, elle aussi. */
+    long evening(long earliest) {
         ZonedDateTime from = Instant.ofEpochMilli(earliest).atZone(zone);
         ZonedDateTime battle = from.toLocalDate().atTime(battleHour, 0).atZone(zone);
         if (battle.isBefore(from)) {

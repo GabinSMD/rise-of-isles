@@ -10,6 +10,7 @@ import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.crew.CrewRoster;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.crew.CrewBanner;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.FlagMastBlock.Flag;
 import fr.gabinsimond.waterline.mc.net.ChartView;
@@ -21,11 +22,14 @@ import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import java.time.Instant;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -65,6 +69,12 @@ public final class Isles {
 
     /** Au-delà, les îles se recouvrent sur la carte de l'écran. */
     private static final int MAPPED = 16;
+
+    /** Les rois que l'écran montre : à huit semaines par saison, de quoi remonter plus de sept ans. */
+    private static final int REIGNS = 50;
+
+    private static final DateTimeFormatter DAY =
+        DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.FRENCH);
 
     private Isles() {}
 
@@ -178,10 +188,32 @@ public final class Isles {
 
     public static Outcome crown(MinecraftServer server) {
         IsleLedger ledger = IsleLedger.of(server);
+        if (ledger.conquest().seasonStart() == 0) {
+            return Ports.no("Aucune saison en cours : elle commence à la première île prise.");
+        }
         List<News> news = new ArrayList<>();
         ledger.conquest().crown(now(), news);
         changed(server, ledger, news);
-        return Ports.yes("Saison close.");
+        return Ports.yes("Saison close. Par erreur ? /naval decouronner la reprend.");
+    }
+
+    /** Le couronnement était une erreur : chacun retrouve ses îles. */
+    public static Outcome uncrown(MinecraftServer server) {
+        IsleLedger ledger = IsleLedger.of(server);
+        List<News> news = new ArrayList<>();
+        Optional<String> refusal = ledger.conquest().uncrown(now(), news);
+        if (refusal.isPresent()) {
+            return Ports.no(refusal.get());
+        }
+        changed(server, ledger, news);
+        CrewBanner.refresh(server);
+        return Ports.yes("La saison reprend, avec ses îles et ses pavillons.");
+    }
+
+    /** L'équipage du dernier roi, ou zéro. Il porte la couronne devant son nom jusqu'au suivant. */
+    public static int reigning(MinecraftServer server) {
+        List<Conquest.Crown> crowns = IsleLedger.of(server).conquest().crowns();
+        return crowns.isEmpty() ? 0 : crowns.get(crowns.size() - 1).id();
     }
 
     // ------------------------------------------------------------------ au pied du mât
@@ -389,6 +421,10 @@ public final class Isles {
             Waterline.LOGGER.info("conquête, {} : {}", one.kind().id(), one.text());
             server.getPlayerList().broadcastSystemMessage(
                 Component.literal(one.text()).withStyle(ChatFormatting.GOLD), false);
+            if (one.kind() == News.Kind.COURONNE && one.crew() != 0) {
+                List<Conquest.Crown> crowns = ledger.conquest().crowns();
+                Coronation.celebrate(server, crowns.get(crowns.size() - 1));
+            }
         }
     }
 
@@ -462,6 +498,11 @@ public final class Isles {
 
     /** L'écran de la couronne, avec les gestes de l'île si le joueur est au pied de son mât. */
     public static void show(ServerPlayer player, String message, boolean open) {
+        show(player, message, open, false);
+    }
+
+    /** @param hall vrai pour ouvrir l'écran sur les rois des saisons passées */
+    public static void show(ServerPlayer player, String message, boolean open, boolean hall) {
         IsleLedger ledger = IsleLedger.of(player.server);
         Conquest conquest = ledger.conquest();
         long now = now();
@@ -484,13 +525,26 @@ public final class Isles {
             .filter(h -> h.crew() == mine).isPresent();
         int yield = held ? conquest.yieldOf(here.id(), now) : 0;
         int owed = held ? conquest.owed(here.id()) : 0;
-        String season = "Saison " + conquest.season() + ", semaine " + conquest.weekOf(now) + "/"
-            + conquest.rules().seasonWeeks();
+        long end = conquest.seasonEnd();
+        String season = conquest.opening() > now ? "Entre deux saisons"
+            : "Saison " + conquest.season() + ", semaine " + conquest.weekOf(now) + "/"
+                + conquest.rules().seasonWeeks();
+        String ending = conquest.opening() > now
+            ? "La saison " + conquest.season() + " s'ouvre " + conquest.when(conquest.opening(), now) + "."
+            : end == 0 ? "La saison commencera à la première île prise."
+            : "La saison finit " + conquest.when(end, now) + ".";
         String footer = !message.isEmpty() ? message
-            : !conquest.law().isEmpty() ? "Loi : « " + conquest.law() + " »"
-            : conquest.crowns().isEmpty() ? "Personne n'a encore porté la couronne."
-            : "Dernier roi : " + conquest.crowns().get(conquest.crowns().size() - 1).crew() + ".";
-        WaterlineNetwork.show(player, new CrownView(season, dots, ranks,
+            : !conquest.law().isEmpty() ? "Loi : « " + conquest.law() + " »" : ending;
+        List<CrownView.Reign> reigns = new ArrayList<>();
+        List<Conquest.Crown> crowns = conquest.crowns();
+        for (int i = crowns.size() - 1; i >= 0 && reigns.size() < REIGNS; i--) {
+            Conquest.Crown crown = crowns.get(i);
+            reigns.add(new CrownView.Reign(crown.season(), crown.crew(), Flag.of(crown.id()).argb(),
+                crown.isles(), crown.at() == 0 ? "" : DAY.format(
+                    Instant.ofEpochMilli(crown.at()).atZone(conquest.rules().zone())),
+                String.join(", ", crown.sailors())));
+        }
+        WaterlineNetwork.show(player, new CrownView(season, ending, dots, ranks, reigns, hall,
             here == null ? "Porter la couronne" : here.name(),
             here == null ? burden(conquest, roster) : details(conquest, roster, here, now),
             footer, here != null, held, yield, owed, open));
@@ -541,8 +595,9 @@ public final class Isles {
     private static List<Line> burden(Conquest conquest, CrewRoster roster) {
         Conquest.Rank first = conquest.ranking().stream().findFirst().orElse(null);
         if (first == null) {
-            return List.of(new Line("Toutes les îles sont libres.", "", 0),
-                new Line("Hissez votre pavillon à un mât.", "", 0));
+            return conquest.opening() > now() ? List.of(new Line("Les îles se reposent.", "", 0))
+                : List.of(new Line("Toutes les îles sont libres.", "", 0),
+                    new Line("Hissez votre pavillon à un mât.", "", 0));
         }
         int bounty = conquest.bountyOn(first.crew());
         boolean feared = conquest.feared().isPresent();

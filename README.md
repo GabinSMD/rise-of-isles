@@ -210,8 +210,11 @@ couronne. `/couronne` montre le classement et les îles connues les plus proches
   qui n'a pas son compte redevient libre.
 - À partir de **cinq îles**, le meneur est une cible : une prime tombe sur ses navires, et les autres
   équipages peuvent s'allier contre lui en rejoignant un blocus.
-- Une **saison** dure huit semaines. À la fin, le roi est couronné, son nom est gardé, et toutes les îles
-  se libèrent. Le meneur proclame une loi par semaine : `/couronne loi <texte>`.
+- Une **saison** dure huit semaines et finit un soir, à 21 h, annoncée une semaine avant. Les dernières
+  batailles se jouent, le roi est couronné, les îles se libèrent, et la suivante s'ouvre le lendemain.
+  Équipages, navires, doublons et bâtiments restent. Le nom du roi est gravé sur une **stèle** dans les deux
+  ports, et `/couronne palmares` les montre tous.
+- Le meneur proclame une loi par semaine : `/couronne loi <texte>`.
 
 **Protection.** Sur une île tenue, seul son équipage bâtit, casse et ouvre coffres et portes. La limite
 est celle de ses eaux, au bloc près. Pendant la bataille, les deux camps peuvent casser ce qui est bâti
@@ -311,6 +314,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval evenement pirate\|convoi\|tempete\|tresor [joueur]` | Lance un événement de mer autour d'un joueur |
 | `/naval evenement calme` | Arrête la tempête |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
+| `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
 | `/naval breach <id>` | Perce la première cale |
@@ -391,7 +395,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.22.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.23.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -468,6 +472,7 @@ n'est ouvert qu'à son équipe.
 | [La carte des mers](docs/superpowers/specs/2026-12-28-carte-en-jeu.md) | La carte en jeu : ce qu'elle montre et ce qu'elle tait |
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
+| [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |

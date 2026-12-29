@@ -31,6 +31,11 @@ public final class IsleCommands {
                 Isles.show(ctx.getSource().getPlayerOrException(), "", true);
                 return 1;
             })
+            .then(Commands.literal("palmares")
+                .executes(ctx -> {
+                    Isles.show(ctx.getSource().getPlayerOrException(), "", true, true);
+                    return 1;
+                }))
             .then(Commands.literal("loi")
                 .then(Commands.argument("texte", StringArgumentType.greedyString())
                     .executes(ctx -> ContractCommands.run(ctx.getSource(),

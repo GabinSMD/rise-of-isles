@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.isle;
 
+import com.mojang.authlib.GameProfile;
 import fr.gabinsimond.waterline.core.conquest.Conquest;
 import fr.gabinsimond.waterline.core.conquest.Conquest.Assault;
 import fr.gabinsimond.waterline.core.conquest.Conquest.Crown;
@@ -14,6 +15,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
@@ -21,10 +23,12 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 
@@ -39,7 +43,19 @@ public final class IsleLedger extends SavedData {
 
     private IsleLedger(MinecraftServer server) {
         conquest = new Conquest(id -> CrewLedger.of(server).roster().byId(id).map(Crew::name)
-            .orElse("un équipage dissous"));
+            .orElse("un équipage dissous"),
+            id -> CrewLedger.of(server).roster().byId(id).map(crew -> sailors(server, crew))
+                .orElse(List.of()));
+    }
+
+    /** Les noms connus d'un équipage, le capitaine d'abord. */
+    private static List<String> sailors(MinecraftServer server, Crew crew) {
+        return crew.members().stream().map(member -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(member);
+            return player != null ? player.getGameProfile().getName()
+                : server.getProfileCache() == null ? null
+                : server.getProfileCache().get(member).map(GameProfile::getName).orElse(null);
+        }).filter(Objects::nonNull).toList();
     }
 
     public static IsleLedger of(MinecraftServer server) {
@@ -102,8 +118,25 @@ public final class IsleLedger extends SavedData {
             isles.add(one);
         }
         tag.put("isles", isles);
+        ListTag undo = new ListTag();
+        restored.forEach((isle, window) -> {
+            CompoundTag one = new CompoundTag();
+            one.putString("isle", isle);
+            one.putLong("start", window.start());
+            one.putLong("end", window.end());
+            undo.add(one);
+        });
+        tag.put("restored", undo);
+        write(tag, conquest.remember());
+        if (conquest.closed() != null) {
+            CompoundTag closed = new CompoundTag();
+            write(closed, conquest.closed());
+            tag.put("closed", closed);
+        }
+        return tag;
+    }
 
-        Conquest.Memory memory = conquest.remember();
+    private static void write(CompoundTag tag, Conquest.Memory memory) {
         ListTag holds = new ListTag();
         memory.holds().forEach((isle, hold) -> {
             CompoundTag one = new CompoundTag();
@@ -138,15 +171,6 @@ public final class IsleLedger extends SavedData {
             assaults.add(one);
         }
         tag.put("assaults", assaults);
-        ListTag undo = new ListTag();
-        restored.forEach((isle, window) -> {
-            CompoundTag one = new CompoundTag();
-            one.putString("isle", isle);
-            one.putLong("start", window.start());
-            one.putLong("end", window.end());
-            undo.add(one);
-        });
-        tag.put("restored", undo);
         ListTag crews = new ListTag();
         memory.bountyPaid().forEach((crew, paid) -> {
             CompoundTag one = new CompoundTag();
@@ -161,6 +185,11 @@ public final class IsleLedger extends SavedData {
             one.putInt("season", crown.season());
             one.putString("crew", crown.crew());
             one.putInt("isles", crown.isles());
+            one.putInt("id", crown.id());
+            one.putLong("at", crown.at());
+            ListTag sailors = new ListTag();
+            crown.sailors().forEach(name -> sailors.add(StringTag.valueOf(name)));
+            one.put("sailors", sailors);
             crowns.add(one);
         }
         tag.put("crowns", crowns);
@@ -169,7 +198,8 @@ public final class IsleLedger extends SavedData {
         tag.putInt("week", memory.week());
         tag.putString("law", memory.law());
         tag.putInt("lawWeek", memory.lawWeek());
-        return tag;
+        tag.putInt("warned", memory.warned());
+        tag.putLong("opening", memory.opening());
     }
 
     private static IsleLedger load(MinecraftServer server, CompoundTag tag) {
@@ -181,6 +211,16 @@ public final class IsleLedger extends SavedData {
             ledger.masts.put(one.getString("id"), GlobalPos.of(ResourceKey.create(
                 Registries.DIMENSION, new ResourceLocation(one.getString("dimension"))), mast));
         }
+        for (CompoundTag one : list(tag, "restored")) {
+            ledger.restored.put(one.getString("isle"),
+                new IsleJournal.Window(one.getLong("start"), one.getLong("end")));
+        }
+        ledger.conquest.restore(memory(tag),
+            tag.contains("closed") ? memory(tag.getCompound("closed")) : null);
+        return ledger;
+    }
+
+    private static Conquest.Memory memory(CompoundTag tag) {
         Map<String, Hold> holds = new HashMap<>();
         for (CompoundTag one : list(tag, "holds")) {
             holds.put(one.getString("isle"), hold(one));
@@ -197,10 +237,6 @@ public final class IsleLedger extends SavedData {
             assaults.add(new Assault(one.getString("isle"), one.getInt("attacker"), hold(one),
                 one.getLong("start"), one.getLong("end"), one.getBoolean("won")));
         }
-        for (CompoundTag one : list(tag, "restored")) {
-            ledger.restored.put(one.getString("isle"),
-                new IsleJournal.Window(one.getLong("start"), one.getLong("end")));
-        }
         Map<Integer, Long> bountyPaid = new HashMap<>();
         for (CompoundTag one : list(tag, "crews")) {
             if (one.contains("bountyPaid")) {
@@ -209,12 +245,14 @@ public final class IsleLedger extends SavedData {
         }
         List<Crown> crowns = new ArrayList<>();
         for (CompoundTag one : list(tag, "crowns")) {
-            crowns.add(new Crown(one.getInt("season"), one.getString("crew"), one.getInt("isles")));
+            crowns.add(new Crown(one.getInt("season"), one.getString("crew"), one.getInt("isles"),
+                one.getInt("id"), one.getLong("at"), one.getList("sailors", Tag.TAG_STRING).stream()
+                    .map(Tag::getAsString).toList()));
         }
-        ledger.conquest.restore(new Conquest.Memory(holds, sieges, assaults, bountyPaid, crowns,
+        return new Conquest.Memory(holds, sieges, assaults, bountyPaid, crowns,
             tag.getInt("season"), tag.getLong("seasonStart"), tag.getInt("week"),
-            tag.getString("law"), tag.getInt("lawWeek")));
-        return ledger;
+            tag.getString("law"), tag.getInt("lawWeek"), tag.getInt("warned"),
+            tag.getLong("opening"));
     }
 
     private static void write(CompoundTag tag, Hold hold) {
