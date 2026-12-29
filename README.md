@@ -273,6 +273,11 @@ quai, à terre, ni autour des ports.
 | **Convoi** | Deux marchands passent, en route vers un port. Ils ne tirent pas | Les caisses sur leurs ponts, à revendre au comptoir |
 | **Tempête** | 45 secondes pour affaler, puis quatre minutes de vent et de houle. Une voile hissée se déchire peu à peu | On va plus vite, et des caisses dérivent ensuite |
 | **Trésor** | Une bouteille à la mer, avec une carte | Un coffre enterré sous la croix, sur une île que personne ne tient. Deux pirates le gardent |
+| **Kraken** | Rare. Des tentacules sortent le long de la coque, s'abattent sur le pont ou serrent jusqu'à ouvrir une voie d'eau. Quand ils sont tranchés, la tête monte par le travers | 60 doublons à chacun de ceux qui l'ont blessé, des caisses et une carte au trésor |
+
+Pour vaincre un **kraken** : quand une ombre cerclée apparaît sur le pont, en sortir, puis frapper le tentacule tant
+qu'il y repose. Celui qui serre la coque lâche si on le blesse assez. À la tête : canons, arcs, arbalètes. Trancher
+des tentacules suffit aussi à le vaincre, sans canon. Seul, on en affronte trois ; il en vient un de plus par marin.
 
 Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**aborder** et vaincre ses marins, puis
 **prendre la barre** d'un clic droit. Il est alors à vous. La prime est la même.
@@ -358,8 +363,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
-| `/naval evenement pirate\|convoi\|tempete\|tresor [joueur]` | Lance un événement de mer autour d'un joueur |
-| `/naval evenement calme` | Arrête la tempête |
+| `/naval evenement pirate\|convoi\|tempete\|tresor\|kraken [joueur]` | Lance un événement de mer autour d'un joueur |
+| `/naval evenement calme` | Arrête la tempête et renvoie le kraken |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
 | `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
@@ -469,6 +474,7 @@ mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
 Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
+Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
 Avec `--joueur --carte`, il ouvre la carte des mers, la déplace et y retrouve ses îles et son navire.
 
 ### Ouvrir la fenêtre du launcher
