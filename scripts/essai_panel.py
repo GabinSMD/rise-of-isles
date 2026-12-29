@@ -263,9 +263,11 @@ def at_sea(rcon, others):
     check("« Calmer » la chasse : une autre peut venir", log().count(gathered) == 2)
     essai_.press(*calm, 3)
     time.sleep(11)
+    # Le pirate peut venir deux fois : sa mise à l'eau fige le jeu, et le bouton est pressé encore.
+    launched = len(re.findall(r"mer : événement « \w+ » près de Essai : lancé", log())) + 2  # et deux fois « Calmer »
     kinds = [a["genre"] for a in Harbour.told("actions")]
     check("le registre du site a tout reçu", kinds[:4] == ["amener", "bannir", "gracier", "expulser"]
-          and kinds[4:] == ["evenement"] * 5, kinds)
+          and kinds[4:] == ["evenement"] * launched, kinds)
 
 
 # Le milieu de chaque onglet, mesuré sur les captures : la rangée est centrée et dépend des noms.
