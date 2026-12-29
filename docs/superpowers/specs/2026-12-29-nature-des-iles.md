@@ -21,7 +21,9 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - **Des rivières au niveau de la mer** au fond des vallées des îles de 200 blocs de rayon et plus : on les remonte
   en barque.
 - **Quelques très grandes îles**, de 780 à 1 050 blocs de rayon : 2,5 à 3 km² de terre, des sommets à 200 blocs
-  et de larges fleuves. Il y en a une par carré de 8 400 blocs, la plus proche entre 3 000 et 6 500 blocs du premier port.
+  et de larges fleuves. Elles sont jetées au hasard, au plus une par carré de 8 400 blocs, et un carré sur cinq n'en a pas.
+- **Une mer sans régularité** : des archipels serrés, où l'on passe d'île en île par des chenaux semés d'îlots, des îles
+  seules avec une large mer autour, et des îles simplement espacées. Rien ne s'aligne vu de haut.
 - **Des côtes découpées** : des criques où cacher un navire léger (six blocs d'eau au plus), des pitons
   dressés dans la mer, des corniches sur les pentes.
 - **Des rochers** : blocs moussus, arches, cheminées de fée dans les terres rouges, orgues de basalte au
@@ -34,9 +36,12 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 
 - **Un monde déjà créé ne change pas d'un bloc.** La `nature` du monde est écrite dans sa sauvegarde à sa
   création. Absente, elle vaut 0 : relief et arbres d'avant.
-- Les îles qui restent sont à la même place, avec le même nom et le même port, quelle que soit la nature.
-- Une très grande île prend la place de ses voisines trop proches (une île sur six disparaît). Celles qui restent ne
-  bougent pas, et les deux premiers ports ne sont jamais touchés. Autour d'elle, la prochaine côte est à sept minutes au plus.
+- Les deux premiers ports sont à la même place, quelle que soit la nature. Les autres îles d'un monde neuf ne sont plus
+  celles qu'aurait la même graine avec la nature 0.
+- Deux îles ne se touchent jamais : il reste toujours un chenal. La côte voisine est le plus souvent à 400 ou 500 blocs,
+  à moins de 1 250 blocs pour 95 îles sur 100, et la plus isolée des huit graines mesurées est à 2 700 blocs.
+- Une très grande île prend la place de ses voisines trop proches, jamais celle des deux premiers ports.
+- Deux îles voisines n'ont pas à la fois le même relief et la même végétation.
 - Ni crique ni piton près d'un port ou dans son chenal. Pas de piton autour des deux premiers ports : la place
   est à l'île de départ.
 - Autour d'un mât, 26 blocs sans arbre, puis de plus en plus : c'est là qu'on bâtit. Le nombre de parcelles
@@ -65,9 +70,13 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
   LGPL : aucune ligne n'est reprise, seulement des principes (bosquets d'une même famille, sous-bois fourni, sol
   par taches, vallées creusées). Il n'existe pas pour Minecraft 1.20.1.
 
+- **La mer se partage en groupes** (`Seas.Gathering`) : 40 % d'archipels, 20 % d'îles seules, 40 % d'îles éparses, demandé
+  par Gabin (« des fois un archipel, des fois une île seule, des fois des îles espacées »). Un archipel est resserré et
+  étiré dans une direction, une île seule écarte ses voisines, une zone éparse en perd une sur quatre.
+
 ## Essayer
 
 ```bash
-python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar
-MODS=dossier-des-trois-mods python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar
+python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.44.0.jar
+MODS=dossier-des-trois-mods python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.44.0.jar
 ```
