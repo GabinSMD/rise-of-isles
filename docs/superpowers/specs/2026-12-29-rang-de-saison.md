@@ -67,7 +67,8 @@ Calculé pour quatre heures par semaine : Légende en huit semaines. **C'est une
 ## Les voiles (0.25.0)
 
 Chaque voile est dessinée comme une seule toile gonflée, tendue sur ses blocs. Les blocs restent : collisions, poussée, usure et
-réparation ne changent pas. Les grandes voiles noires portent un crâne. [Valkyrien Sails](https://modrinth.com/mod/valkyrien-sails)
+réparation ne changent pas. Les grandes voiles noires portent un crâne. Hissée, la toile
+se déroule de la vergue en deux secondes et demie ; affalée, elle s'y enroule. Un clic manœuvre toute la vergue. [Valkyrien Sails](https://modrinth.com/mod/valkyrien-sails)
 (LGPL-3.0) existe, mais apporte sa propre navigation ; lu sur sa fiche, pas essayé.
 
 ## Sur le site et Discord (0.24.1)
