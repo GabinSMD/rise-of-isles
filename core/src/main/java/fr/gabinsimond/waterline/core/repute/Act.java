@@ -5,7 +5,7 @@ import java.time.Duration;
 /** Ce qui fait un nom, en bien ou en mal. */
 public enum Act {
 
-    MARINE("Navire de la Marine vaincu", -18),
+    MARINE("Navire royal vaincu", -18),
     MARCHAND("Marchand pillé", -12),
     INNOCENT("Marin honnête attaqué", -10),
     RECEL("Marchandises recelées", -3, Duration.ofMinutes(20)),

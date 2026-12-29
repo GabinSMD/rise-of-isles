@@ -14,15 +14,14 @@ import net.minecraft.network.FriendlyByteBuf;
  */
 public record ReputeView(int score, List<Line> lines, int favour, int price, boolean ready, String footer, boolean open) {
 
-    /** @param minutes depuis quand */
-    public record Line(String title, int change, int minutes) {
+    public record Line(String title, int change) {
 
         void write(FriendlyByteBuf buf) {
-            buf.writeUtf(title).writeVarInt(change).writeVarInt(minutes);
+            buf.writeUtf(title).writeVarInt(change);
         }
 
         static Line read(FriendlyByteBuf buf) {
-            return new Line(buf.readUtf(), buf.readVarInt(), buf.readVarInt());
+            return new Line(buf.readUtf(), buf.readVarInt());
         }
     }
 

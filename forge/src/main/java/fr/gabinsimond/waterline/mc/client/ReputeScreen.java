@@ -116,17 +116,11 @@ public final class ReputeScreen extends Screen {
         }
         int row = y + 25;
         for (ReputeView.Line line : view.lines()) {
-            Look.draw(graphics, Look.text(Look.clip(line.title(), HALF - 74)), x + 10, row, Look.SAIL);
-            Look.drawRight(graphics, Look.text(since(line.minutes())), x + HALF - 32, row, Palette.faint());
+            Look.draw(graphics, Look.text(Look.clip(line.title(), HALF - 46)), x + 10, row, Look.SAIL);
             Look.drawRight(graphics, Look.strong((line.change() > 0 ? "+" : "") + line.change()), x + HALF - 10, row,
                 line.change() > 0 ? Look.GREEN : Look.CORAL);
             row += 11;
         }
-    }
-
-    private static String since(int minutes) {
-        return minutes < 1 ? "là" : minutes < 60 ? minutes + " min" : minutes < 48 * 60 ? minutes / 60 + " h"
-            : minutes / (24 * 60) + " j";
     }
 
     /** Ce que ce nom change, tel que le jeu le fait vraiment. */
@@ -146,12 +140,12 @@ public final class ReputeScreen extends Screen {
         for (Harbour port : Harbour.values()) {
             int favour = standing.favour(port, view.favour());
             if (favour > 0) {
-                lines.add(port.title() + " vous fait " + favour + " % sur tout.");
+                lines.add(port.title() + " : prix " + favour + " % meilleurs.");
             }
         }
         switch (standing) {
-            case TERREUR -> lines.add("Les pirates vous laissent passer.");
-            case FORBAN -> lines.add("Les pirates vous attaquent deux fois moins.");
+            case TERREUR -> lines.add("Les pirates vous évitent.");
+            case FORBAN -> lines.add("Moitié moins de pirates.");
             case LIBRE -> lines.add("Rien : aucun port ne vous préfère.");
             default -> {}
         }
@@ -161,7 +155,7 @@ public final class ReputeScreen extends Screen {
             lines.add("Qui vous attaque y perd son nom.");
         }
         if (standing != Standing.LIBRE) {
-            lines.add("Ce nom suit le vôtre partout.");
+            lines.add("Ce nom suit le vôtre.");
         }
         return lines;
     }

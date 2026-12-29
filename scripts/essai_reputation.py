@@ -118,7 +118,7 @@ def ports(rcon):
     for _ in range(5):
         rcon("give Essai waterline:doubloon 60")
     screen(rcon, "reputation-7-grace")
-    sole("mousemove", "--window", WINDOWS["Essai"], 640, 344)
+    sole("mousemove", "--window", WINDOWS["Essai"], 638, 434)
     time.sleep(.5)
     sole("click", 1)
     time.sleep(1.5)

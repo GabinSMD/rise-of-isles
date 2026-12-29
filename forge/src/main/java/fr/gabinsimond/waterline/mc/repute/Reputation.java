@@ -231,7 +231,7 @@ public final class Reputation {
         Repute repute = ReputeLedger.of(player.server).peek(player.getUUID());
         long now = System.currentTimeMillis();
         List<ReputeView.Line> lines = repute.lines().stream()
-            .map(line -> new ReputeView.Line(line.act().title(), line.change(), (int) ((now - line.at()) / 60_000))).toList();
+            .map(line -> new ReputeView.Line(line.act().title(), line.change())).toList();
         int price = ReputeSettings.ACTIVE.get() ? repute.debt() * ReputeSettings.PARDON.get() : 0;
         boolean here = price > 0 && Goods.purse(player) >= price
             && Ports.nearby(player).filter(port -> port == Harbour.GALET).isPresent();
