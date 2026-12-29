@@ -26,6 +26,9 @@ import fr.gabinsimond.waterline.launcher.mojang.Os
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.server.Skins
+import java.awt.Color
+import java.awt.Component
+import java.awt.Container
 import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.GraphicsDevice
@@ -38,6 +41,8 @@ import java.net.URI
 import java.nio.file.Files
 import java.nio.file.Path
 import java.util.Base64
+import javax.swing.JComponent
+import javax.swing.JFrame
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -88,13 +93,31 @@ private val roundable by lazy {
         .isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)
 }
 
+/**
+ * Une fenêtre transparente sur Mac, sans l'option de Compose 1.6 : elle change l'ombre de la fenêtre
+ * hors du fil principal, et macOS 15 arrête alors le programme. Ici, Java s'en charge, sur le bon fil.
+ * Compose dessine déjà sur un fond transparent : il reste à effacer ce qu'il y a derrière.
+ */
+private fun seeThrough(window: JFrame) {
+    val clear = Color(0, 0, 0, 0)
+    fun clean(component: Component) {
+        if (component is JComponent) component.isOpaque = false
+        component.background = clear
+        if (component is Container) component.components.forEach(::clean)
+    }
+    // Sinon l'ombre garde la forme du rectangle de départ.
+    window.rootPane.putClientProperty("Window.shadow", false)
+    window.background = clear
+    clean(window.rootPane)
+}
+
 /** Ouvre la fenêtre sur le modèle donné. Les essais y branchent un pack et un dossier à eux. */
 fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     state = WindowState(position = WindowPosition(Alignment.Center), size = windowSize(availableScreen())),
     title = SERVER_NAME,
     icon = BitmapPainter(Picture.Icon),
     undecorated = true,
-    transparent = roundable,
+    transparent = roundable && Os.current() != Os.MACOS,
 ) {
     val scope = rememberCoroutineScope()
     val launcher = remember { model(scope) }
@@ -107,6 +130,8 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
         closing = true
         window.isMinimized = true
     }
+
+    if (roundable && Os.current() == Os.MACOS) remember { seeThrough(window) }
 
     LaunchedEffect(Unit) {
         window.minimumSize = Dimension(960, 540)

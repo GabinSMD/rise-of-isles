@@ -1,7 +1,6 @@
 package fr.gabinsimond.waterline.mc.isle;
 
 import fr.gabinsimond.waterline.core.conquest.Conquest.Crown;
-import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.port.PortBoardBlock;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
@@ -27,7 +26,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * La stèle des rois, à deux pas du tableau de chaque port : le dernier nom gravé dans la pierre, et
+ * La stèle des rois, à deux pas de chaque tableau : le dernier nom gravé dans la pierre, et
  * tous les autres d'un clic. Elle se dresse au premier couronnement.
  *
  * <p>Rien n'est retenu d'autre que les couronnes : la stèle se relit dans le monde, et se regrave
@@ -50,9 +49,8 @@ final class Stele {
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.END && event.player instanceof ServerPlayer player
                 && player.tickCount % 100 == 0) {
-            for (Harbour harbour : Harbour.values()) {
-                GlobalPos board = PortLedger.of(player.server).where(harbour).orElse(null);
-                if (board != null && board.dimension().equals(player.level().dimension())
+            for (GlobalPos board : PortLedger.of(player.server).boards()) {
+                if (board.dimension().equals(player.level().dimension())
                         && board.pos().closerToCenterThan(player.position(), SIGHT)) {
                     engrave(player.serverLevel(), board.pos());
                 }
@@ -62,13 +60,11 @@ final class Stele {
 
     /** Un port sans personne attend la première visite. */
     static void engrave(MinecraftServer server) {
-        for (Harbour harbour : Harbour.values()) {
-            PortLedger.of(server).where(harbour).ifPresent(board -> {
-                ServerLevel level = server.getLevel(board.dimension());
-                if (level != null) {
-                    engrave(level, board.pos());
-                }
-            });
+        for (GlobalPos board : PortLedger.of(server).boards()) {
+            ServerLevel level = server.getLevel(board.dimension());
+            if (level != null) {
+                engrave(level, board.pos());
+            }
         }
     }
 

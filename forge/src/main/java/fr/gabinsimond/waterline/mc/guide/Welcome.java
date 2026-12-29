@@ -15,7 +15,9 @@ import fr.gabinsimond.waterline.mc.net.WelcomeView.Offer;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.port.Ports.Desk;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.town.Islanders;
 import fr.gabinsimond.waterline.mc.town.Townsfolk;
 import java.util.List;
 import java.util.Map;
@@ -112,34 +114,16 @@ public final class Welcome {
         return Ports.yes(on ? "On vous guide de nouveau." : "Guide rangé. Pour le revoir : /guide reprendre");
     }
 
-    private static Optional<Harbour> nearest(ServerPlayer player) {
-        PortLedger ledger = PortLedger.of(player.server);
-        Harbour best = null;
-        double least = Double.MAX_VALUE;
-        for (Harbour harbour : Harbour.values()) {
-            var place = ledger.where(harbour).orElse(null);
-            if (place != null && place.dimension().equals(player.level().dimension())) {
-                double far = place.pos().distToCenterSqr(player.position());
-                if (far < least) {
-                    least = far;
-                    best = harbour;
-                }
-            }
-        }
-        return Optional.ofNullable(best);
-    }
-
     private static Optional<Target> board(ServerPlayer player) {
-        return nearest(player).map(harbour -> {
-            var pos = Ports.board(player.server, harbour);
-            return new Target("Tableau de " + harbour.title(), pos.getX(), pos.getZ());
-        });
+        return Ports.nearest(player).map(desk -> new Target(desk.relay() ? "Tableau de l'île"
+            : "Tableau de " + desk.title(), desk.board().getX(), desk.board().getZ()));
     }
 
     /** Un port sans habitants, posé par un opérateur, n'a personne à qui parler. */
     private static Optional<FirstStep> step(ServerPlayer player, Entry entry) {
         PortLedger ledger = PortLedger.of(player.server);
-        boolean deserted = nearest(player).map(ledger::works).map(List::isEmpty).orElse(true);
+        boolean deserted = Ports.nearest(player).map(desk -> desk.relay()
+            ? Islanders.host(player.serverLevel(), desk.board()).isEmpty() : ledger.works(desk.port()).isEmpty()).orElse(true);
         return new FirstSteps(entry.talked() || deserted, ledger.current(player.getUUID()).isPresent(),
             entry.afloat(), entry.chart(), ledger.honouredBy(player.getUUID()) > 0).current();
     }
@@ -151,7 +135,14 @@ public final class Welcome {
         }
         return switch (step) {
             case PARLER -> {
-                Harbour port = nearest(player).orElseThrow();
+                Desk desk = Ports.nearest(player).orElseThrow();
+                if (desk.relay()) {
+                    Target host = Islanders.host(player.serverLevel(), desk.board())
+                        .map(one -> new Target(one.getName().getString(), one.getBlockX(), one.getBlockZ())).orElseThrow();
+                    yield new StepView(step.number(), Component.literal("Allez voir " + host.name() + ". ")
+                        .append(Component.keybind("key.use")).append(" pour lui parler."), Optional.of(host));
+                }
+                Harbour port = desk.port();
                 Optional<Target> host = Townsfolk.find(player.serverLevel(), port, Dweller.MAITRE_DU_PORT)
                     .map(one -> new Target(one.getName().getString(), one.getBlockX(), one.getBlockZ()));
                 yield new StepView(step.number(), Component.literal("Allez voir "
@@ -159,7 +150,7 @@ public final class Welcome {
                     .append(Component.keybind("key.use")).append(" pour lui parler."), host.or(() -> board));
             }
             case CONTRAT -> new StepView(step.number(), Component.literal(
-                "Au tableau du quai, prenez le Courrier : il voyage en canot."), board);
+                "Au tableau, prenez le Courrier : il voyage en canot."), board);
             case CANOT -> new StepView(step.number(), Component.literal(
                 "Au même tableau, bouton Comptoir : le canot est offert."), board);
             case CARTE -> new StepView(step.number(), Component.literal("Ouvrez la carte avec ")
@@ -233,6 +224,26 @@ public final class Welcome {
             case CONTRAT -> "Le tableau est sur le quai. Prenez le courrier, rien ne presse.";
             case CANOT -> "Des lettres, et pas de canot ? Le comptoir vous en offre un.";
             case CARTE -> "Regardez la carte avant de partir. La mer ne prévient pas.";
+            case LIVRER -> Ports.errand(player);
+        });
+    }
+
+    /** Ce que dit celui qui accueille sur l'île de départ, ou vide si ce joueur n'est pas guidé. */
+    public static Optional<String> greet(ServerPlayer player) {
+        WelcomeLedger ledger = WelcomeLedger.of(player.server);
+        Entry entry = ledger.of(player.getUUID());
+        FirstStep step = entry.guide() == Guide.ON && WelcomeSettings.GUIDE.get()
+            ? step(player, entry).orElse(null) : null;
+        if (step == FirstStep.PARLER) {
+            ledger.write(player.getUUID(), entry.spoke());
+            follow(player);
+        }
+        return Optional.ofNullable(step).map(now -> switch (now) {
+            case PARLER -> "Te voilà réveillé, moussaillon. Le tableau est juste là : prends le courrier, "
+                + Dweller.MAITRE_DU_PORT.name(Harbour.BRAISE) + " l'attend à " + Harbour.BRAISE.title() + ".";
+            case CONTRAT -> "Le tableau, à côté de moi. Prends le courrier, rien ne presse.";
+            case CANOT -> "Au même tableau, le comptoir t'offre un canot.";
+            case CARTE -> "Regarde la carte avant de ramer. La mer ne prévient pas.";
             case LIVRER -> Ports.errand(player);
         });
     }

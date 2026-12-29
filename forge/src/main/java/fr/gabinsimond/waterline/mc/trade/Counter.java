@@ -79,7 +79,7 @@ public final class Counter {
     }
 
     public static Outcome supply(ServerPlayer player, Supply supply) {
-        if (Ports.nearby(player).isEmpty()) {
+        if (Ports.desk(player).isEmpty()) {
             return Ports.noPort();
         }
         if (supply == Supply.CANOT && player.getInventory().contains(ItemTags.BOATS)) {
@@ -102,10 +102,11 @@ public final class Counter {
     // ------------------------------------------------------------------ montrer
 
     public static void show(ServerPlayer player, BlockPos board, String message, boolean open) {
-        Harbour port = Ports.at(player, board).orElse(null);
-        if (port == null) {
+        Ports.Desk desk = Ports.desk(player, board).orElse(null);
+        if (desk == null) {
             return;
         }
+        Harbour port = desk.port();
         Exchange exchange = Exchange.of(player.server);
         int purse = Goods.purse(player);
         List<CounterView.Row> rows = new ArrayList<>();
@@ -113,7 +114,7 @@ public final class Counter {
         for (Harbour source : List.of(port, port.other())) {
             for (Commodity commodity : Commodity.values()) {
                 if (commodity.source() == source) {
-                    rows.add(row(player, board, port, commodity, exchange, purse));
+                    rows.add(row(player, desk, commodity, exchange, purse));
                 }
             }
         }
@@ -123,19 +124,21 @@ public final class Counter {
         }
         WaterlineNetwork.show(player, new CounterView(board, port.title(), port.other().title(), purse, rows, items,
             exchange.note(),
-            message.isEmpty() ? "Vendre : posez les caisses à bord, à quai." : message, open));
+            !message.isEmpty() ? message : desk.relay() ? "Ici, on lit les cours et on s'équipe. On commerce dans les ports."
+                : "Vendre : posez les caisses à bord, à quai.", open));
     }
 
-    private static CounterView.Row row(ServerPlayer player, BlockPos board, Harbour port, Commodity commodity,
-                                       Exchange exchange, int purse) {
+    private static CounterView.Row row(ServerPlayer player, Ports.Desk desk, Commodity commodity, Exchange exchange,
+                                       int purse) {
+        Harbour port = desk.port();
         int price = exchange.price(port, commodity);
         boolean sold = Market.sells(port, commodity);
-        int aboard = sold ? 0 : Goods.cargoAboard(player, board, commodity).size();
+        int aboard = sold || desk.relay() ? 0 : Goods.cargoAboard(player, desk.board(), commodity).size();
         int total = exchange.total(port, commodity, sold ? BULK : aboard);
         boolean news = exchange.news().filter(one -> one.goods() == commodity).isPresent();
         return new CounterView.Row(commodity.ordinal(), commodity.title(),
             Market.mood(exchange.glut(port, commodity)), price, total, exchange.price(port.other(), commodity),
-            exchange.trend(port, commodity), news, sold, aboard, sold ? purse >= price : aboard > 0,
-            sold && purse >= total);
+            exchange.trend(port, commodity), news, sold, aboard,
+            sold ? !desk.relay() && purse >= price : aboard > 0, sold && !desk.relay() && purse >= total);
     }
 }
