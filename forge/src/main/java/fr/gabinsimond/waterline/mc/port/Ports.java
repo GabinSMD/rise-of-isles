@@ -427,6 +427,25 @@ public final class Ports {
             !message.isEmpty() ? message : "Rien n'expire : prenez votre temps.", open));
     }
 
+    /** Ce qu'il reste à faire pour le contrat en cours, ou rien sans contrat. */
+    public static String errand(ServerPlayer player) {
+        PortLedger ledger = PortLedger.of(player.server);
+        PortLedger.Entry entry = ledger.contractOf(player.getUUID()).orElse(null);
+        if (entry == null) {
+            return "";
+        }
+        Contract c = entry.contract();
+        boolean arrived = nearby(player).filter(here -> here == c.to()).isPresent();
+        return advice(player, entry, arrived, arrived ? Math.min(c.missing(),
+            ready(player, ledger.where(c.to()).orElseThrow().pos(), true, c)) : 0);
+    }
+
+    /** Où mène le contrat en cours. */
+    public static Optional<Target> heading(ServerPlayer player) {
+        return PortLedger.of(player.server).contractOf(player.getUUID())
+            .flatMap(entry -> target(player, entry));
+    }
+
     private static String advice(ServerPlayer player, PortLedger.Entry entry, boolean arrived,
                                  int ready) {
         Contract c = entry.contract();

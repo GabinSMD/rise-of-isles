@@ -5,19 +5,21 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.21.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.23.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--accueil]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
 Avec --traversee à la place, il joue une cargaison entière, d'un port à l'autre, à la souris et au clavier.
 Avec --carte à la place, il ouvre la carte des mers, la déplace, la zoome, et y suit ses îles et son navire.
 Avec --mer à la place, un pirate l'attaque, un convoi passe, la tempête se lève et une carte mène à un trésor.
+Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
 """
 import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
+import essai_accueil
 import essai_mer
 import essai_serveur as essai
-from essai_serveur import HOME, PLAYER, check
+from essai_serveur import HOME, PLAYER, WELCOME, check
 
 CONQUEST = "--conquete" in sys.argv
 CROSSING = "--traversee" in sys.argv
@@ -634,9 +636,12 @@ def main():
         elif EVENTS:
             client = essai.join(rcon)
             essai_mer.trial(rcon)
+        elif WELCOME:
+            client = essai.join(rcon)
+            essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS):
+        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or WELCOME):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

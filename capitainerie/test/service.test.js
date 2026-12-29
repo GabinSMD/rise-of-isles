@@ -36,7 +36,7 @@ async function panel() {
 }
 
 test("avant tout rapport, les outils savent que le serveur n'a jamais été vu", async () => {
-  assert.deepEqual(await lire('/v1/etat'), { ouvert: false, joueurs: 0, max: null, version: null,
+  assert.deepEqual(await lire('/v1/etat'), { ouvert: false, joueurs: 0, max: null, navires: null, version: null,
     vuLe: null, maintenance: false, annonce: null });
   assert.deepEqual(await lire('/v1/equipages'), { equipages: [] });
   assert.deepEqual(await lire('/v1/journal'), { evenements: [] });

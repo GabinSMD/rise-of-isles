@@ -46,9 +46,14 @@ public enum Dweller {
         this.says = List.of(says);
     }
 
+    /** « Maëlle ». */
+    public String name(Harbour harbour) {
+        return harbour == Harbour.BRAISE ? braise : galet;
+    }
+
     /** « Maëlle, à la taverne ». */
     public String title(Harbour harbour) {
-        return (harbour == Harbour.BRAISE ? braise : galet) + ", " + place;
+        return name(harbour) + ", " + place;
     }
 
     /** Ce qu'il dit toujours ; les nouvelles du monde s'y ajoutent. */

@@ -69,6 +69,7 @@ interroger plus souvent.
 // GET /v1/etat
 { "ouvert": true,              // un rapport reçu depuis moins de 45 s, et pas de maintenance
   "joueurs": 3, "max": 20,
+  "navires": 4,                // chargés en ce moment ; null serveur fermé
   "version": "0.5.0",          // du mod, à comparer avec celle du launcher
   "vuLe": 1798402292000,       // dernier rapport, en ms ; null si jamais
   "maintenance": false,
@@ -118,6 +119,18 @@ Réponse : `{ "ordres": [ { "id": 12, "genre": "annonce", "texte": "…", "par":
 - Le `texte` d'un événement est rédigé par le jeu. Site, launcher et Discord l'affichent tel quel :
   c'est ce qui leur donne la même voix.
 
+### L'état de la machine
+
+`POST /v1/jeu/machine`, toutes les cinq minutes, avec `CLE_JEU`. C'est la vigie qui l'envoie, pas le jeu : elle parle
+encore quand il est tombé. Heures en ms, tailles en octets, tout champ peut être null.
+
+```jsonc
+{ "sauvegarde": { "reussie": 1798402292000, "erreur": null },
+  "ailleurs": null,            // pas de copie sur une autre machine
+  "disque": { "libre": 50000000000, "total": 100000000000 },
+  "relance": { "quand": 1798402292000, "raison": "le jeu ne répondait plus" } }
+```
+
 ### Pour ajouter quelque chose depuis le mod
 
 ```java
@@ -149,6 +162,23 @@ qui n'existent pas en jeu.
 Une annonce s'affiche aussi sur le site et dans le launcher, jusqu'à ce qu'on la retire. La
 maintenance prévient les outils que le serveur est fermé ; elle n'expulse personne. Chaque action du
 panel est notée dans un registre.
+
+## La veille
+
+Chaque minute, la capitainerie regarde si quelque chose cloche et l'écrit dans `#moderation`. Chaque souci est dit une
+fois, puis sa fin.
+
+| Alerte | Quand | Fin |
+|---|---|---|
+| Le serveur ne répond plus | 5 min sans rapport, hors maintenance | un rapport |
+| Le serveur rame | sous 16 tours par seconde pendant 5 min | 18 ou plus pendant 5 min |
+| Plus de sauvegarde | aucune réussie depuis 6 h | une réussie |
+| Plus de copie hors de la machine | aucune réussie depuis 50 h, si elle est réglée | une réussie |
+| Le disque est presque plein | moins de 10 % libres | plus de 12 % |
+| Serveur relancé tout seul | à chaque fois | |
+
+Une panne notifie le propriétaire du Discord, et lui seul. Ni les fins ni les relances ne notifient. **Passer en
+maintenance avant un arrêt voulu** : l'alerte se tait. Si Cloudflare tombe, personne n'alerte.
 
 ## La modération
 
@@ -282,13 +312,13 @@ attendent et partent au retour.
 | `#embarquer` | Le bouton pour relier son compte |
 | `#annonces` | Les annonces du panel et tout événement qui porte un `rendezvous`, avec « J'en suis » |
 | `#gazette` | Les autres événements, sauf `contrat-honore`, trop fréquent |
-| `#moderation` | Caché aux joueurs : signalements et sanctions. Créé au branchement |
+| `#moderation` | Caché aux joueurs : signalements, sanctions et pannes. Créé au branchement |
 | Commandes | `/lier`, `/delier`, `/serveur`, `/capitaine`, `/equipage`, `/iles` |
 | Rôles | **Marin** : compte relié. **Capitaine** : chef d'équipage. **Roi des mers** : chef de l'équipage couronné en dernier |
 
 - **Aucun rôle que le bot distribue ne donne de droit.** Un rôle du même nom qui en donnerait n'est jamais
   distribué. Les rôles de l'équipe sont à part, voir plus haut.
-- **Personne n'est notifié.** Un nom d'équipage ne peut ni mentionner, ni mettre un lien.
+- **Aucun joueur n'est notifié**, seulement le propriétaire en cas de panne (« La veille »). Un nom d'équipage ne peut ni mentionner, ni mettre un lien.
 - **« J'en suis » est ouvert à tous**, relié ou non ; relié, on compte pour son équipage. L'inscription
   n'engage à rien et le jeu ne la lit pas encore.
 - **Un genre inconnu s'affiche quand même**, sous un titre général : le mod peut en ajouter seul.
@@ -297,7 +327,7 @@ attendent et partent au retour.
 
 | Absent | Raison |
 |---|---|
-| Démarrer ou arrêter la machine | Le jeu appelle, donc un serveur éteint n'entend rien. À faire par `systemd` |
+| Démarrer ou arrêter la machine | Le jeu appelle, donc un serveur éteint n'entend rien. `systemd` et la vigie (`infra/serveur/`) le relancent |
 | Régler la conquête depuis le panel | Les règles ne sont pas tranchées |
 | « Voir la carte » et « Choisir son poste » depuis Discord | Le site n'est pas en ligne, le jeu n'a pas de postes |
 | Un salon par équipage | À voir quand il y aura des équipages |

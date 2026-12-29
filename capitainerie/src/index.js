@@ -8,6 +8,7 @@ import { partie, prouver, yggdrasil } from './maison.js';
 import { Refus, corps, exiger, json } from './outils.js';
 import { panel } from './panel.js';
 import { lecture } from './public.js';
+import { machine, veiller } from './veille.js';
 
 const OUVERT = { 'access-control-allow-origin': '*' };
 const PREALABLE = { ...OUVERT, 'access-control-allow-methods': 'GET, POST, DELETE',
@@ -26,6 +27,9 @@ async function v1(requete, env, ctx, chemin, maintenant) {
       ctx.waitUntil(suivre(env, maintenant));
       return reponse;
     }
+    case 'POST jeu/machine':
+      await exiger(requete, env.CLE_JEU);
+      return json(await machine(base, await corps(requete), maintenant));
     case 'POST jeu/lien':
       await exiger(requete, env.CLE_JEU);
       return json(await codeDeLien(base, await corps(requete), maintenant));
@@ -67,6 +71,8 @@ async function v1(requete, env, ctx, chemin, maintenant) {
 }
 
 export default {
+  /** Chaque minute, même quand le jeu s'est tu : c'est justement là qu'il faut le dire. */
+  async scheduled(_, env) { await veiller(env, Date.now()); },
   async fetch(requete, env, ctx) {
     const [racine, ...chemin] = new URL(requete.url).pathname.split('/').slice(1);
     const publique = racine === 'v1', ouverture = chemin[0] === 'moi' ? duSite(env) : OUVERT;

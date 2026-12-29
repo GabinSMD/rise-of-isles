@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.net;
 
 import fr.gabinsimond.waterline.mc.chart.Charts;
+import fr.gabinsimond.waterline.mc.guide.Welcome;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -38,6 +39,7 @@ public record ChartAsk(boolean news, List<Long> tiles) {
     void run(ServerPlayer player) {
         if (news) {
             Charts.refresh(player);
+            Welcome.read(player);
         }
         for (long tile : tiles) {
             Charts.draw(player, ChunkPos.getX(tile), ChunkPos.getZ(tile));

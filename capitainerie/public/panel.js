@@ -106,6 +106,8 @@ function dessiner(t) {
   $('chiffres').replaceChildren(...[
     ['Joueurs', t.vivant ? `${t.joueurs} sur ${t.max ?? '–'}` : '–'], ['Navires', chiffre(t.navires)],
     ['Cadence sur 20', chiffre(t.tps, 1)], ['Mod', t.version ?? '–'],
+    ...(t.machine ? [['Sauvegardé', t.machine.sauvegarde?.reussie ? depuis(t.machine.sauvegarde.reussie) : 'jamais'],
+      ['Disque libre', t.machine.disque ? `${chiffre(t.machine.disque.libre / 1e9)} Go` : '–']] : []),
   ].map(([nom, valeur]) => h('div', {}, h('dt', {}, nom), h('dd', {}, valeur))));
   $('maintenance').textContent = t.maintenance ? 'Rouvrir le serveur' : 'Passer en maintenance';
   $('maintenance').dataset.actif = t.maintenance ? '' : 'oui';
