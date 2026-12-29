@@ -17,6 +17,7 @@ Avec --kraken à la place, le kraken attaque son navire, et il en vient à bout.
 Avec --monstres à la place, il affronte le serpent, les noyés et le grand crabe, et parle à la sirène.
 Avec --pieces à la place, il porte ses récompenses de rang et hisse un pavillon en haut d'un mât.
 Avec --chantier à la place, il achète des plans de navires, les fait construire et prend la mer avec chacun.
+Avec --faune à la place, il croise les bêtes de passage, cueille, vend et cuisine ; MODS=<dossier> ajoute Alex's Mobs.
 Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
 Avec --panel à la place, l'équipe amène, bannit, gracie et expulse un second joueur, puis lance un événement en mer.
 """
@@ -24,6 +25,7 @@ import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
 import essai_accueil
 import essai_chantier
+import essai_faune
 import essai_marins
 import essai_mer
 import essai_kraken
@@ -42,6 +44,7 @@ PANEL = "--panel" in sys.argv
 HANDS = "--marins" in sys.argv
 PIECES = "--pieces" in sys.argv
 KRAKEN = "--kraken" in sys.argv
+FAUNA = "--faune" in sys.argv
 MONSTERS = next((arg.partition("=")[2] or ",".join(essai_monstres.PARTS)
                  for arg in sys.argv if arg.startswith("--monstres")), None)
 SEED = os.environ.get("GRAINE", "2017")
@@ -618,6 +621,8 @@ def main():
     properties.write_text(properties.read_text()
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
                           .replace("generate-structures=false", "generate-structures=true")
+                          # Le serveur efface tout animal quand cette ligne dit non.
+                          .replace("spawn-animals=false", f"spawn-animals={str(FAUNA).lower()}")
                           + f"view-distance={os.environ.get('VUE', '10')}\n")
     if PLAYER:
         threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
@@ -667,6 +672,10 @@ def main():
         elif MONSTERS:
             client = essai.join(rcon)
             essai_monstres.trial(rcon, parts=MONSTERS.split(","))
+        elif FAUNA:
+            chart = read_chart()
+            client = essai.join(rcon)
+            essai_faune.trial(rcon, chart["iles"])
         elif EVENTS:
             client = essai.join(rcon)
             essai_mer.trial(rcon)
@@ -685,7 +694,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL):
+        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

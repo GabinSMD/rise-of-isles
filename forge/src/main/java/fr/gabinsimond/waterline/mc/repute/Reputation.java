@@ -229,7 +229,6 @@ public final class Reputation {
 
     public static void show(ServerPlayer player, String message, boolean open) {
         Repute repute = ReputeLedger.of(player.server).peek(player.getUUID());
-        long now = System.currentTimeMillis();
         List<ReputeView.Line> lines = repute.lines().stream()
             .map(line -> new ReputeView.Line(line.act().title(), line.change())).toList();
         int price = ReputeSettings.ACTIVE.get() ? repute.debt() * ReputeSettings.PARDON.get() : 0;

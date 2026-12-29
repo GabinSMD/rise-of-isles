@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Les équipages, Rise of Isles</title>
 <meta name="description" content="Les équipages de Rise of Isles : leur pavillon, leurs marins et les îles qu’ils tiennent.">
-<meta name="theme-color" content="#b98d55">
+<meta name="theme-color" content="#151311">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Les équipages, Rise of Isles">
@@ -22,15 +22,15 @@
 
 <header class="tete">
   <a class="marque" href="./">Rise of Isles</a>
-  <a class="entrer" href="equipage">Tous les équipages</a>
+  <nav class="onglets" aria-label="Pages"><a href="./">Le jeu</a><a href="equipage" aria-current="page">Équipages</a></nav>
 </header>
 
 <main id="contenu" aria-busy="true">
-  <section class="tissu proue">
+  <section class="proue">
     <div class="cadre" id="proue">
       <div id="mat"></div>
       <div>
-        <h1 class="or" id="titre">Les équipages</h1>
+        <h1 id="titre">Les équipages</h1>
         <p class="chapeau" id="sous" role="status">On hisse les pavillons.</p>
         <p class="actions"><a class="bouton" id="action" href="equipage" hidden></a><button type="button" id="pause" aria-pressed="false" hidden>Pause</button></p>
         <noscript><p>Cette page a besoin de JavaScript.</p></noscript>
@@ -38,26 +38,26 @@
     </div>
   </section>
 
-  <section class="sombre" id="course" hidden>
+  <section id="course" hidden>
     <ol class="cadre rangs" id="rangs"></ol>
     <div class="cadre meilleurs" id="meilleurs" hidden>
-      <div class="feuille">
+      <div class="carte">
         <h2>Les marins de la saison <span id="saison"></span></h2>
         <ol class="lignes" id="classement"></ol>
       </div>
     </div>
   </section>
 
-  <section class="sombre" id="fiche" hidden>
+  <section id="fiche" hidden>
     <div class="cadre">
       <h2>Réputation</h2>
       <dl class="faits" id="faits"></dl>
       <div class="bord">
-        <div class="feuille">
+        <div class="carte">
           <h2>À bord</h2>
           <ul class="lignes" id="marins"></ul>
         </div>
-        <div class="cale">
+        <div class="carte">
           <h2>Îles tenues</h2>
           <ul class="lignes" id="iles"></ul>
         </div>
