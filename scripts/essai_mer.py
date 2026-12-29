@@ -85,11 +85,11 @@ def pirate(rcon, hull):
     essai.picture("mer-1-pirate")
     check("ses boulets abîment le navire", until(lambda: essai.mass(rcon, hull) != whole, 90, 5))
 
-    # Avant l'abordage, chacun est à son poste. Le timonier est celui du gaillard d'arrière : seule la vigie est
-    # plus haut. Sa place, vue du navire.
-    x, y, z = sorted(spots(rcon), key=lambda at: -at[1])[1]
+    # Avant l'abordage, chacun est à son poste, tiré au sort : seul le timonier y est toujours, sans qu'on sache
+    # lequel c'est. On garde donc leurs places, vues du navire, les plus hautes d'abord.
+    crew = sorted(spots(rcon), key=lambda at: -at[1])
     at, cap = pose(rcon, ship)
-    back = (x - at[0]) * math.sin(cap) - (z - at[1]) * math.cos(cap)
+    posts = [(y, (x - at[0]) * math.sin(cap) - (z - at[1]) * math.cos(cap)) for x, y, z in crew]
 
     # L'abordage : les marins meurent, le navire est à prendre.
     rcon(f"execute at {SAILOR} run tp Essai ~ ~ ~")
@@ -100,13 +100,16 @@ def pirate(rcon, hull):
     check("la prime est payée", essai.held(rcon, "waterline:doubloon") >= 40, essai.held(rcon, "waterline:doubloon"))
 
     time.sleep(12)  # il court encore sur son erre
-    at, cap = pose(rcon, ship)
-    x, z = at[0] + back * math.sin(cap), at[1] - back * math.cos(cap)
-    rcon(f"execute anchored eyes run tp Essai {x} {y + .2} {z} "
-         f"facing {x + math.sin(cap)} {y + .7} {z - math.cos(cap)}")
-    time.sleep(1)
-    essai.click()
-    time.sleep(1)
+    for y, back in posts:
+        at, cap = pose(rcon, ship)
+        x, z = at[0] + back * math.sin(cap), at[1] - back * math.cos(cap)
+        rcon(f"execute anchored eyes run tp Essai {x} {y + .2} {z} "
+             f"facing {x + math.sin(cap)} {y + .7} {z - math.cos(cap)}")
+        time.sleep(1)
+        essai.click()
+        time.sleep(1)
+        if "s'est emparé" in log():
+            break
     essai.picture("mer-3-prise")
     check("un clic sur la barre, et le navire est pris", "s'est emparé" in log())
     time.sleep(10)
