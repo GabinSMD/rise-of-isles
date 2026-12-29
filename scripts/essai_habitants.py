@@ -74,6 +74,8 @@ def crowd(rcon):
 
 
 def talking(rcon):
+    rcon.quiet(f"effect give {MASTER} minecraft:slowness 3 100 true")  # le temps de l'aborder, elle se promène
+    time.sleep(.5)
     x, _, z = numbers(rcon, MASTER, "Pos")
     look(rcon, x, 200, z + 2 if z < 5 else z - 2, MASTER)
     essai.click()
