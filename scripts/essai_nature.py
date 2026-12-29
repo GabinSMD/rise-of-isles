@@ -4,7 +4,7 @@
     python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar [dossier] [--joueur]
 
 Sans joueur : un monde neuf a nos arbres et ses hardes. Avec --joueur, un client les photographie d'île en île.
-INVITES=dossier ajoute les mods de ce dossier, Biomes O' Plenty par exemple.
+MODS=dossier ajoute les mods de ce dossier, Biomes O' Plenty par exemple.
 VUES="x,y,z,vers_x,vers_y,vers_z,nom;…" remplace les points de vue, pour la graine GRAINE (2017).
 """
 import http.server, os, re, subprocess, sys, threading, time
@@ -38,8 +38,8 @@ def lands(rcon):
         check(f"{name} : génération assez rapide pour naviguer", rate > 8, f"{rate:.0f}/s")
         rcon.quiet("forceload remove all")
     check("les îles sont habitées", beasts > 40, beasts)
-    # INVITES=dossier de mods : Biomes O' Plenty plante certaines îles, jamais les autres ; sans lui, aucune.
-    invited = bool(os.environ.get("INVITES"))
+    # MODS=dossier de mods : Biomes O' Plenty plante certaines îles, jamais les autres ; sans lui, aucune.
+    invited = bool(os.environ.get("MODS"))
     for name, x, z, expected in (("cerisiers", 1142, -1160, invited), ("jungle", 1041, 2220, False),
                                  ("Port-Braise", 0, 0, False)):
         rcon.quiet(f"forceload add {x} {z}")

@@ -38,5 +38,20 @@
   "key.categories.waterline": "Rise of Isles",
   "key.waterline.chart": "Sea chart",
   "block.waterline.great_flag": "Great Flag",
-  "entity.waterline.ship_monkey": "Ship Monkey"
+  "entity.waterline.ship_monkey": "Ship Monkey",
+  "block.waterline.ananas": "Pineapple",
+  "item.waterline.ananas": "Pineapple",
+  "block.waterline.piment": "Chili Pepper",
+  "item.waterline.piment": "Chili Pepper",
+  "block.waterline.tabac": "Tobacco",
+  "item.waterline.tabac": "Tobacco",
+  "block.waterline.indigo": "Indigo",
+  "item.waterline.indigo": "Indigo",
+  "block.waterline.cochleaire": "Scurvygrass",
+  "item.waterline.cochleaire": "Scurvygrass",
+  "item.waterline.ragout_du_boucanier": "Buccaneer's Stew",
+  "item.waterline.salade_du_gabier": "Topman's Salad",
+  "item.waterline.punch_des_iles": "Island Punch",
+  "entity.waterline.giant_tortoise": "Giant Tortoise",
+  "entity.waterline.humpback_whale": "Humpback Whale"
 }

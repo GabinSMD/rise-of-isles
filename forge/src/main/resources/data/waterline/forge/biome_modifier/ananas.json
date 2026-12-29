@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#waterline:pousse_ananas",
+  "features": "waterline:ananas",
+  "step": "vegetal_decoration"
+}
