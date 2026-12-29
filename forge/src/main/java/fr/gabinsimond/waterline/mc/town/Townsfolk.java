@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
 import fr.gabinsimond.waterline.mc.trade.Counter;
 import fr.gabinsimond.waterline.mc.trade.Exchange;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -175,6 +176,13 @@ public final class Townsfolk {
         }
         if (role == Dweller.MARCHAND || role == Dweller.TAVERNIER || role == Dweller.VIEUX_MARIN || role == Dweller.PECHEUR) {
             replies.add(Talk.ask("Quoi de neuf ?", who -> page(who, role, harbour, next(who, news(who, role)))));
+        }
+        // Fort-Galet n'a pas de charpentier : le maître du port y montre les plans aussi.
+        if (role == Dweller.CHARPENTIER || role == Dweller.MAITRE_DU_PORT) {
+            replies.add(new Talk.Reply("Voir les navires", role == Dweller.CHARPENTIER, who -> {
+                Shipyard.open(who);
+                return null;
+            }));
         }
         replies.add(Talk.ask(role == Dweller.MARCHAND ? "Que charger ?" : "Un conseil ?",
             who -> page(who, role, harbour, next(who, advice(role, harbour)))));

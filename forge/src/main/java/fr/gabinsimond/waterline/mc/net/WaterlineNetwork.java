@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.client.GuideClient;
 import fr.gabinsimond.waterline.mc.client.RankScreen;
+import fr.gabinsimond.waterline.mc.client.ShipyardScreen;
 import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
@@ -29,7 +30,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "14";
+    private static final String PROTOCOL = "15";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -224,6 +225,30 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(23, ShipyardView.class, ShipyardView::write, ShipyardView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ShipyardScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(24, ShipyardAction.class, ShipyardAction::write, ShipyardAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    public static void show(ServerPlayer player, ShipyardView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void ask(ShipyardAction action) {
+        CHANNEL.sendToServer(action);
     }
 
     public static void show(ServerPlayer player, TalkView view) {
