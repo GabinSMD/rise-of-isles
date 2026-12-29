@@ -1,0 +1,13 @@
+[Unit]
+Description=RCON réservé à cette machine
+Before=waterline-server.service
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=nft -f /etc/waterline-rcon.nft
+ExecStop=nft delete table inet waterline_rcon
+
+[Install]
+WantedBy=multi-user.target

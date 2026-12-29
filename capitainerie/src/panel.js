@@ -54,8 +54,8 @@ const LIGNE = 'n, quand, genre, nom, par, raison, fin, lieu, regle, regle_le';
 
 async function tout(env, qui, maintenant) {
   const base = env.BASE;
-  const [e, serveur, equipages, iles, evenements, ordres, bot, signalements] = await Promise.all([
-    etat(base, maintenant), lire(base, 'serveur'), lire(base, 'equipages'), lire(base, 'iles'),
+  const [e, serveur, machine, equipages, iles, evenements, ordres, bot, signalements] = await Promise.all([
+    etat(base, maintenant), lire(base, 'serveur'), lire(base, 'machine'), lire(base, 'equipages'), lire(base, 'iles'),
     journal(base, null),
     base.prepare('SELECT * FROM ordres ORDER BY id DESC LIMIT 30').all(),
     reglages(base),
@@ -67,7 +67,7 @@ async function tout(env, qui, maintenant) {
     moi: { nom: qui.nom, rang: qui.rang, jeu: qui.compte ? await pseudo(base, qui.compte) : null },
     presents: vivant ? serveur.valeur.joueurs : [],
     tps: vivant ? serveur.valeur.tps : null,
-    navires: vivant ? serveur.valeur.navires : null,
+    machine: machine?.valeur ?? null,
     discord: { jeton: !!env.DISCORD_JETON, serveur: bot.discord?.nom ?? null, souci: bot.gazette?.souci ?? null },
     equipages: equipages?.valeur ?? [], iles: iles?.valeur ?? [], journal: evenements,
     signalements: signalements.results,

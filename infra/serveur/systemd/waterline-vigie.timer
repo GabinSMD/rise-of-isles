@@ -1,0 +1,9 @@
+[Unit]
+Description=Tour de garde du serveur Minecraft, chaque minute
+
+[Timer]
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target
