@@ -34,7 +34,7 @@ et rester fluide. Pour une image plus fine, mettre `pleine_definition = true` so
 
 ### Les écrans du jeu
 
-Accueil, menu pause, inventaire, coffres, fours, établis, options : tout Minecraft prend les
+Accueil, menu pause, inventaire, coffres, fours, établis, options, chat, liste des joueurs : tout Minecraft prend les
 lettres du launcher. Des cartes sombres, le monde visible derrière, et les objets du jeu
 par-dessus. Rien à installer ni à régler.
 

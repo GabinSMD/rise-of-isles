@@ -87,6 +87,10 @@ public final class Look {
         draw(graphics, head(text), x, y - HEAD_RISE, SAIL);
     }
 
+    static void titleCentered(GuiGraphics graphics, String text, int middle, int y) {
+        title(graphics, text, middle - font().width(head(text)) / 2, y);
+    }
+
     /** La police à prendre quand le jeu demande la sienne : la nôtre, partout sauf dans le monde. */
     public static ResourceLocation instead(ResourceLocation asked) {
         // On écrit une pancarte avec ses vraies lettres : une ligne plus étroite ici serait coupée une fois posée.
