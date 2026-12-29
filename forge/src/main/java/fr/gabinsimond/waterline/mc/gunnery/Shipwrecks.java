@@ -41,6 +41,8 @@ public final class Shipwrecks {
     /** Après dix minutes sans coup au but, un naufrage n'est plus une victoire de personne. */
     private static final long CREDIT_TICKS = 10 * 60 * 20;
 
+    private static final long HOT_TICKS = 30 * 20;
+
     /** Abordé ou couché par une lame, un navire peut plonger un instant : on attend de voir s'il remonte. */
     private static final long DROWNED_TICKS = 80;
 
@@ -54,6 +56,12 @@ public final class Shipwrecks {
 
     static void hit(long ship, UUID gunner, long tick) {
         HITS.put(ship, new Hit(gunner, tick));
+    }
+
+    /** Vrai si un boulet vient de toucher ce navire : on n'échappe pas à un combat en mouillant. */
+    public static boolean underFire(long ship, long now) {
+        Hit hit = HITS.get(ship);
+        return hit != null && now - hit.tick() < HOT_TICKS;
     }
 
     /** En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant. */

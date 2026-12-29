@@ -16,6 +16,7 @@ import fr.gabinsimond.waterline.mc.gunnery.CannonBlockEntity;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.gunnery.Vectors;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.port.CrateBlockEntity;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
@@ -122,7 +123,7 @@ public final class Voyages {
      * Le navire que ce joueur a sous les pieds, ou sur lequel il est assis. Valkyrien Skies sait seulement qui un navire
      * emporte, et l'oublie dès qu'on saute, qu'on grimpe au mât ou qu'on ne bouge plus : on regarde donc les blocs.
      */
-    static Optional<LoadedServerShip> under(ServerPlayer player) {
+    public static Optional<LoadedServerShip> under(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
         if (player.getVehicle() != null) {
             return Optional.ofNullable(VSGameUtilsKt.getLoadedShipManagingPos(level, player.getVehicle().blockPosition()));
@@ -151,7 +152,7 @@ public final class Voyages {
         return Optional.empty();
     }
 
-    /** Vrai en mer, hors de l'abri des ports. */
+    /** Vrai en mer, hors de l'abri des ports et de la rade. */
     static boolean awayFromPorts(ServerLevel level, double x, double z) {
         PortLedger ports = PortLedger.of(level.getServer());
         for (Harbour harbour : Harbour.values()) {
@@ -160,7 +161,7 @@ public final class Voyages {
                 return false;
             }
         }
-        return true;
+        return !Roads.neutral(level, x, z);
     }
 
     // ------------------------------------------------------------------ partir

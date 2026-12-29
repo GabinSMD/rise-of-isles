@@ -35,7 +35,7 @@ import net.minecraftforge.fml.common.Mod;
  * dessine ensuite comme les siens : rien à ajouter au modpack.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-final class Sculpture {
+public final class Sculpture {
 
     private static final List<String> NAMES = List.of("singe", "flibustier", "manteau", "hampe");
 
@@ -65,7 +65,7 @@ final class Sculpture {
     // ------------------------------------------------------------------ lire
 
     /** Blockbench compte la hauteur vers le haut depuis le sol, le jeu vers le bas depuis la nuque. */
-    private static LayerDefinition read(String name) {
+    public static LayerDefinition read(String name) {
         JsonObject geometry;
         try (var in = new InputStreamReader(Sculpture.class.getResourceAsStream(
                 "/assets/" + Waterline.MOD_ID + "/modeles/" + name + ".json"), StandardCharsets.UTF_8)) {
