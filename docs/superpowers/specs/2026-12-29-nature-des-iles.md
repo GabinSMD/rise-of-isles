@@ -15,7 +15,9 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - **Des bosquets, puis des clairières** : on passe d'une futaie serrée, où une essence domine, à un pré semé de
   buissons. Au sol, des taches de terre, de mousse ou de gravier, des troncs abattus et des amas de rochers.
 - **Un relief qui se voit de la mer** : montagnes et volcans jusqu'à 200 blocs au-dessus de l'eau, falaises en
-  grands gradins, pains de sucre dans la jungle, dunes au désert. Les plaines, les atolls et les marais restent bas.
+  grands gradins, pains de sucre dans la jungle, plateaux et dunes au désert. Les massifs sont creusés par leurs
+  torrents : crêtes, ravins, et une pente qui vient mourir dans la plaine.
+- **La forêt monte à mi-pente**, puis viennent la neige, la roche mêlée et les éboulis. Les plaines, les atolls et les marais restent bas.
 - **Des rivières au niveau de la mer** au fond des vallées des îles de 200 blocs de rayon et plus : on les remonte
   en barque.
 - **Des côtes découpées** : des criques où cacher un navire léger (six blocs d'eau au plus), des pitons
@@ -36,13 +38,13 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - Autour d'un mât, 26 blocs sans arbre, puis de plus en plus : c'est là qu'on bâtit. Le nombre de parcelles
   promis par `ArchipelagoTest` tient toujours.
 - Aucune grotte ne vide une crique ni une rivière.
-- Rien ne dépasse le plafond du monde : les sommets s'arrêtent à 205 blocs au-dessus de la mer.
+- Rien ne dépasse le plafond du monde : le massif le plus haut vise 240 blocs au-dessus de la mer, et un arbre s'arrête au plafond.
 - Une feuille sait à quelle distance est son bois : un arbre abattu se déplume comme un autre.
 
 ## Les choix qui comptent
 
 - **Les formes sont dans `core.world.grove`**, sans Minecraft : elles se testent en une seconde. `Grove` dit
-  quoi pousse où, `Heights` dessine le relief,
+  quoi pousse où, `Heights` dit où la terre se soulève, `Erosion` la creuse,
   `Crags` taille les côtes et les rivières, `Wilds` pose les blocs, `Herds` lâche les bêtes.
 - **Rien que des blocs de Minecraft** : le bois de ces arbres se coupe, se scie et sert aux navires.
 - **Regions Unexplored** (MIT) a donné les proportions du palmier, du fromager, du baobab et du dragonnier.
