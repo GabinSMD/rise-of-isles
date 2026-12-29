@@ -13,7 +13,7 @@ import net.minecraft.nbt.CompoundTag;
  * @param until  la fin d'un silence en millisecondes, 0 pour toujours ou sans objet
  * @param place  où se tenait le joueur signalé, ou vide
  */
-record Entry(String id, long when, String kind, UUID player, String name, String by, String reason,
+public record Entry(String id, long when, String kind, UUID player, String name, String by, String reason,
              long until, String place) {
 
     static Entry of(String kind, UUID player, String name, String by, String reason, long until, String place) {

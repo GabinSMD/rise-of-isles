@@ -3,12 +3,15 @@ package fr.gabinsimond.waterline.mc.moderation;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -25,6 +28,8 @@ final class ModerationLedger extends SavedData {
     private final Map<UUID, Entry> muted = new ConcurrentHashMap<>();
     /** Les avertissements qu'un absent n'a pas encore lus. */
     private final List<Entry> unread = new ArrayList<>();
+    /** Les signalements réglés, par leur identifiant. */
+    private final Set<String> settled = new HashSet<>();
 
     static ModerationLedger of(MinecraftServer server) {
         return server.overworld().getDataStorage()
@@ -33,7 +38,7 @@ final class ModerationLedger extends SavedData {
 
     void write(Entry entry) {
         if (entries.size() == MAX_ENTRIES) {
-            entries.removeFirst();
+            settled.remove(entries.removeFirst().id());
         }
         entries.addLast(entry);
         setDirty();
@@ -81,6 +86,29 @@ final class ModerationLedger extends SavedData {
         return found;
     }
 
+    /** Les signalements que personne n'a réglés, le plus récent d'abord. */
+    List<Entry> reports() {
+        List<Entry> open = new ArrayList<>();
+        for (var all = entries.descendingIterator(); all.hasNext(); ) {
+            Entry entry = all.next();
+            if (entry.kind().equals("signaler") && !settled.contains(entry.id())) {
+                open.add(entry);
+            }
+        }
+        return open;
+    }
+
+    /** Règle un signalement et le rend, ou {@code null} s'il est inconnu ou déjà réglé. */
+    Entry settle(String id) {
+        for (Entry entry : entries) {
+            if (entry.id().equals(id) && entry.kind().equals("signaler") && settled.add(id)) {
+                setDirty();
+                return entry;
+            }
+        }
+        return null;
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         long now = System.currentTimeMillis();
@@ -88,6 +116,9 @@ final class ModerationLedger extends SavedData {
         tag.put("entries", list(entries));
         tag.put("muted", list(muted.values()));
         tag.put("unread", list(unread));
+        ListTag closed = new ListTag();
+        settled.forEach(id -> closed.add(StringTag.valueOf(id)));
+        tag.put("settled", closed);
         return tag;
     }
 
@@ -102,6 +133,7 @@ final class ModerationLedger extends SavedData {
         read(tag, "entries").forEach(ledger.entries::addLast);
         read(tag, "muted").forEach(entry -> ledger.muted.put(entry.player(), entry));
         ledger.unread.addAll(read(tag, "unread"));
+        tag.getList("settled", Tag.TAG_STRING).forEach(id -> ledger.settled.add(id.getAsString()));
         return ledger;
     }
 
