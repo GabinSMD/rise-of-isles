@@ -35,7 +35,7 @@ public final class RankScreen extends Screen {
     private static final int SHOW_WIDTH = WIDTH - SHOW_LEFT;
     private static final int TOP = Tabs.BAR + 8;
     private static final int LIST_TOP = TOP + 46;
-    private static final int ROW = 12;
+    private static final int ROW = 11;
     /** La liste des pièces donne sa hauteur à l'écran. */
     private static final int TALL = LIST_TOP - TOP + Reward.values().length * ROW + 6;
     private static final int FOOT = TOP + TALL + 6;
