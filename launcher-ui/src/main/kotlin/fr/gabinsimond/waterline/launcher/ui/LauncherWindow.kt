@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -31,7 +33,7 @@ import fr.gabinsimond.waterline.launcher.state.Settings
 
 val DESIGN_WIDTH = 1280.dp
 val DESIGN_HEIGHT = 720.dp
-private val HEADER = 64.dp
+private val HEADER = 80.dp
 
 /** Nos onglets à nous, parmi les adresses des pages du site. */
 const val ACCOUNT = "compte"
@@ -69,9 +71,13 @@ fun LauncherWindow(
     notes: String? = null,
     skin: Skin? = null,
     identity: Identity = Identity.Unknown,
+    photo: Photo? = null,
     startOn: String? = null,
+    rounded: Boolean = true,
     titleBar: @Composable (@Composable () -> Unit) -> Unit = { it() },
-) = BoxWithConstraints(Modifier.fillMaxSize().background(Ink.Night)) {
+) = BoxWithConstraints(
+    Modifier.fillMaxSize().clip(if (rounded) RoundedCornerShape(4) else RectangleShape).background(Ink.Night),
+) {
     val scale = minOf(maxWidth / DESIGN_WIDTH, maxHeight / DESIGN_HEIGHT)
     val density = LocalDensity.current
     var current by remember { mutableStateOf(startOn) }
@@ -79,29 +85,31 @@ fun LauncherWindow(
     val account = current == ACCOUNT && identity != Identity.Unknown
     val settings = current == SETTINGS
     val home = page == null && !account && !settings
-    val captain = (identity as? Identity.In)?.member?.capitaine
 
     CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) {
         if (page == null) Backdrop(quiet = !home)
         // Nos écrans passent sous la bande du haut ; une page du site commence après elle.
         when {
-            page != null -> Box(Modifier.fillMaxSize().padding(top = HEADER)) { SitePageView(page) }
+            // En retrait : une page web ne sait pas suivre les coins de la fenêtre.
+            page != null -> Box(Modifier.fillMaxSize().padding(start = 22.dp, end = 22.dp, top = HEADER, bottom = 22.dp)) { SitePageView(page) }
             account -> AccountScreen(identity, actions)
             settings -> SettingsScreen(options, game, actions)
-            else -> HomeScreen(game, sea, notes, skin, captain?.crewLine(), actions)
+            else -> HomeScreen(game, sea, notes, skin, photo, actions)
         }
         titleBar {
             Row(
-                Modifier.fillMaxWidth().height(HEADER).padding(start = 42.dp, end = 16.dp),
+                Modifier.fillMaxWidth().height(HEADER).padding(horizontal = 24.dp),
                 Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
             ) {
-                Tab("Jouer", home) { current = null }
-                for (tab in pages) Tab(tab.title, page == tab) { current = tab.url }
-                Tab("Réglages", settings) { current = SETTINGS }
+                Row(Modifier.background(Ink.Glass, CircleShape).padding(5.dp)) {
+                    Tab("Jouer", home) { current = null }
+                    for (tab in pages) Tab(tab.title, page == tab) { current = tab.url }
+                    Tab("Réglages", settings) { current = SETTINGS }
+                }
                 Spacer(Modifier.weight(1f))
                 if (identity != Identity.Unknown) {
                     if (skin != null && identity is Identity.In) {
-                        Portrait(skin, Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)))
+                        Portrait(skin, Modifier.size(26.dp).clip(CircleShape))
                     }
                     Tab((identity as? Identity.In)?.member?.nom ?: "Se connecter", account) { current = ACCOUNT }
                 }

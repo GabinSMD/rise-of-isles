@@ -16,10 +16,12 @@ import fr.gabinsimond.waterline.launcher.official.OfficialLauncherMissing
 import fr.gabinsimond.waterline.launcher.official.ServerList
 import fr.gabinsimond.waterline.launcher.plan.hasWork
 import fr.gabinsimond.waterline.launcher.server.Account
+import fr.gabinsimond.waterline.launcher.server.CaptainCard
 import fr.gabinsimond.waterline.launcher.server.Harbour
 import fr.gabinsimond.waterline.launcher.server.HarbourState
 import fr.gabinsimond.waterline.launcher.server.HousePass
 import fr.gabinsimond.waterline.launcher.server.HouseRefused
+import fr.gabinsimond.waterline.launcher.server.Isle
 import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.ServerPing
 import fr.gabinsimond.waterline.launcher.server.SignInFailed
@@ -65,6 +67,10 @@ data class Sea(
     val maintenance: Boolean = false,
     val announcement: String? = null,
     val log: List<LogEntry> = emptyList(),
+    val isles: List<Isle> = emptyList(),
+    val captain: CaptainCard? = null,
+    /** Le prochain événement qui donne une heure où venir. */
+    val meeting: LogEntry? = null,
 )
 
 /** L'installation de Forge, telle que la fenêtre s'en sert. */
@@ -119,6 +125,9 @@ class LauncherModel(
         private set
 
     var skin: Skin? by mutableStateOf(null)
+        private set
+
+    var photo: Photo? by mutableStateOf(null)
         private set
 
     private val settingsFile = gameDir.resolve("reglages.json")
@@ -304,6 +313,7 @@ class LauncherModel(
     /** À appeler de temps en temps. La capitainerie d'abord, le serveur lui-même à défaut. */
     suspend fun lookAtSea() {
         val manifest = pack ?: return
+        val player = skin?.name
         sea = io {
             val harbour = manifest.links.harbour?.let { Harbour(it) }
             val state = harbour?.state() ?: HarbourState()
@@ -313,12 +323,17 @@ class LauncherModel(
             } else {
                 null
             }
+            val log = harbour?.log().orEmpty()
+            val now = System.currentTimeMillis()
             Sea(
                 open = state.ouvert == true || ping != null,
                 players = if (state.ouvert == true) state.joueurs else ping?.players,
                 maintenance = state.maintenance,
                 announcement = state.annonce?.texte,
-                log = harbour?.log().orEmpty())
+                log = log,
+                isles = harbour?.isles().orEmpty(),
+                captain = player?.let { harbour?.captain(it) },
+                meeting = log.filter { (it.rendezvous ?: 0) > now }.minByOrNull { it.rendezvous!! })
         }
     }
 
@@ -343,6 +358,12 @@ class LauncherModel(
             tries = 3
             skin = seen
         }
+    }
+
+    /** La dernière capture d'écran du joueur. Relue seulement quand il y en a une nouvelle. */
+    suspend fun lookAtPhotos() {
+        val last = io { Photo.last(gameDir.resolve(Folder.SCREENSHOTS.path)) }
+        if (last != photo?.file) photo = last?.let { file -> io { Photo.read(file) } }
     }
 
     fun change(chosen: Settings) {

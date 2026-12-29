@@ -26,6 +26,7 @@ object Ink {
     val Green = Color(0xFF8FDC78)
     val Coral = Color(0xFFFF9A6B)
     val Line = Color(0x33F6ECD9)
+    val Glass = Color(0xB8101F19)
     val Veil = Color(0x14F6ECD9)
 }
 

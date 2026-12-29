@@ -9,13 +9,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,53 +41,51 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val DOCK = 132.dp
-
-/** L'onglet « Jouer ». Il ne montre que ce qui est vrai maintenant. */
+/** L'onglet « Jouer ». Il ne montre que ce qui est vrai maintenant : une carte sans rien à dire disparaît. */
 @Composable
-fun HomeScreen(game: Game, sea: Sea, notes: String?, skin: Skin?, crew: String?, actions: Actions) {
+fun HomeScreen(game: Game, sea: Sea, notes: String?, skin: Skin?, photo: Photo?, actions: Actions) {
     Box(Modifier.fillMaxSize()) {
         if (skin != null) {
-            // Coupé à mi-jambe par la bande du bas : il est au premier plan, pas posé dans un coin.
-            Box(Modifier.align(Alignment.BottomEnd).padding(bottom = DOCK).size(430.dp, 520.dp).clipToBounds()) {
-                Captain(skin, Modifier.align(Alignment.TopCenter).offset(x = 40.dp).size(430.dp, 620.dp))
+            // Coupé à mi-jambe par le bas de la fenêtre : il est au premier plan, pas posé dans un coin.
+            Box(Modifier.align(Alignment.BottomCenter).offset(x = 56.dp).size(400.dp, 600.dp).clipToBounds()) {
+                Captain(skin, Modifier.align(Alignment.TopCenter).requiredSize(400.dp, 600.dp).offset(y = 34.dp))
             }
+            NameTag(skin, actions.changeSkin, Modifier.align(Alignment.BottomCenter).offset(x = 56.dp).padding(bottom = 26.dp))
         }
-        Column(Modifier.fillMaxSize().padding(start = 56.dp, top = 92.dp, bottom = DOCK)) {
+        Column(Modifier.fillMaxHeight().padding(start = 52.dp, top = 88.dp, bottom = 24.dp).width(480.dp)) {
             Title(SERVER_NAME, 104)
-            Spacer(Modifier.size(10.dp))
+            Spacer(Modifier.size(8.dp))
             SeaLine(sea)
-            Spacer(Modifier.size(38.dp))
+            Spacer(Modifier.size(30.dp))
             News(sea)
+            Spacer(Modifier.weight(1f))
+            Beside(game, notes, actions.copy)
+            Spacer(Modifier.size(16.dp))
+            BigButton(game.button(), enabled = !game.isBusy(), Modifier.width(330.dp), actions.play)
+            Spacer(Modifier.size(18.dp))
+            BasicText(
+                "NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
+                style = text(11, Ink.Mist))
         }
-        Dock(Modifier.align(Alignment.BottomCenter), game, notes, skin, crew, actions)
+        Column(
+            Modifier.align(Alignment.TopEnd).padding(top = 92.dp, end = 28.dp).width(312.dp),
+            Arrangement.spacedBy(14.dp),
+        ) {
+            if (sea.isles.isNotEmpty()) IslesCard(sea.isles, sea.captain?.equipage)
+            sea.captain?.let { ServiceCard(it) }
+            photo?.let { PhotoCard(it) { actions.openFolder(Folder.SCREENSHOTS) } }
+        }
     }
 }
 
-/** La bande du bas : le bouton, où l'on en est, et qui l'on est. */
 @Composable
-private fun Dock(modifier: Modifier, game: Game, notes: String?, skin: Skin?, crew: String?, actions: Actions) {
-    Column(modifier.fillMaxWidth().height(DOCK).background(Ink.Night.copy(alpha = .92f)).padding(horizontal = 56.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(top = 18.dp).height(76.dp),
-            Arrangement.spacedBy(28.dp), Alignment.CenterVertically,
-        ) {
-            BigButton(game.button(), enabled = !game.isBusy(), Modifier.width(330.dp), actions.play)
-            Beside(game, notes, actions.copy, Modifier.weight(1f))
-            if (skin != null) {
-                Column(horizontalAlignment = Alignment.End) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        crew?.let { BasicText(it, style = text(16, Ink.Mist), maxLines = 1) }
-                        BasicText(skin.name, style = text(20, bold = true), maxLines = 1)
-                    }
-                    Link("Changer de skin", actions.changeSkin)
-                }
-            }
-        }
-        Spacer(Modifier.size(8.dp))
-        BasicText(
-            "NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.",
-            style = text(12, Ink.Mist))
+private fun NameTag(skin: Skin, onChange: () -> Unit, modifier: Modifier) {
+    Row(
+        modifier.background(Ink.Glass, CircleShape).padding(horizontal = 20.dp, vertical = 5.dp),
+        Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+    ) {
+        BasicText(skin.name, style = text(18, bold = true), maxLines = 1)
+        Link("Changer de skin", onChange)
     }
 }
 
@@ -106,7 +105,8 @@ fun Backdrop(quiet: Boolean = false) {
         drawRect(Brush.horizontalGradient(
             0f to Ink.Night.copy(alpha = dark), .30f to Ink.Night.copy(alpha = if (quiet) .92f else .52f),
             (if (quiet) .9f else .58f) to if (quiet) Ink.Night.copy(alpha = .78f) else Color.Transparent))
-        drawRect(Brush.verticalGradient(0f to Ink.Night.copy(alpha = .62f), .16f to Color.Transparent))
+        drawRect(Brush.verticalGradient(
+            0f to Ink.Night.copy(alpha = .62f), .16f to Color.Transparent, .55f to Color.Transparent, 1f to Ink.Night.copy(alpha = .6f)))
     }
 }
 
@@ -131,11 +131,18 @@ private fun SeaLine(sea: Sea) {
 /** Rien à raconter : rien du tout. Un cadre vide n'apprend rien à personne. */
 @Composable
 private fun News(sea: Sea) {
-    Column(Modifier.width(470.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
         sea.announcement?.let {
             BasicText(it, style = text(24, Ink.Glow, bold = true), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-        for (entry in sea.log.take(if (sea.announcement == null) 4 else 3)) LogLine(entry)
+        sea.meeting?.let {
+            Column(Modifier.background(Ink.Glass, RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 14.dp)) {
+                BasicText(meetingTime(it.rendezvous!!), style = text(22, Ink.Gold, bold = true))
+                BasicText(it.texte, style = text(17), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        val room = 3 - listOfNotNull(sea.announcement, sea.meeting).size
+        for (entry in sea.log.filter { it != sea.meeting }.take(room)) LogLine(entry)
     }
 }
 
@@ -155,11 +162,24 @@ fun shortDate(
     return moment.format(DateTimeFormatter.ofPattern(if (moment.toLocalDate() == today) "HH:mm" else "dd/MM"))
 }
 
-/** À droite du bouton : l'état du jeu, en une ou deux lignes. */
+/** « Aujourd'hui, 21:00 ». */
+fun meetingTime(
+    millis: Long, zone: ZoneId = ZoneId.systemDefault(), today: LocalDate = LocalDate.now(zone),
+): String {
+    val moment = Instant.ofEpochMilli(millis).atZone(zone)
+    val day = when (moment.toLocalDate()) {
+        today -> "Aujourd'hui"
+        today.plusDays(1) -> "Demain"
+        else -> "Le ${moment.format(DateTimeFormatter.ofPattern("dd/MM"))}"
+    }
+    return "$day, ${moment.format(DateTimeFormatter.ofPattern("HH:mm"))}"
+}
+
+/** Au-dessus du bouton : l'état du jeu, en une ou deux lignes. */
 @Composable
-private fun Beside(game: Game, notes: String?, onCopy: (Problem) -> Unit, modifier: Modifier) {
+private fun Beside(game: Game, notes: String?, onCopy: (Problem) -> Unit) {
     Column(
-        modifier.widthIn(max = 560.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         Arrangement.spacedBy(2.dp),
     ) {
         when (game) {

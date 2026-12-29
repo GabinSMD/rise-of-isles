@@ -27,7 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -45,7 +44,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 
-private val Corner = RoundedCornerShape(6.dp)
+private val Corner = RoundedCornerShape(14.dp)
 
 /** Ce qui se clique partagé par tous : main au survol, cadre clair au clavier. */
 @Composable
@@ -70,8 +69,8 @@ fun BigButton(label: String, enabled: Boolean, modifier: Modifier = Modifier, on
     Box(
         modifier.height(72.dp)
             .offset(y = if (pressed) 2.dp else 0.dp)
-            .pressable(source, enabled, Role.Button, onClick = onClick)
-            .background(fill, Corner),
+            .pressable(source, enabled, Role.Button, CircleShape, onClick)
+            .background(fill, CircleShape),
         Alignment.Center,
     ) { BasicText(label, style = gothic(36, if (enabled) Ink.Bark else Ink.Mist)) }
 }
@@ -95,15 +94,13 @@ fun Tab(label: String, current: Boolean, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val hovered by source.collectIsHoveredAsState()
     Box(
-        Modifier.height(44.dp)
-            .pressable(source, true, Role.Tab, onClick = onClick)
+        Modifier.height(40.dp)
+            .pressable(source, true, Role.Tab, CircleShape, onClick)
             .semantics { selected = current }
-            .drawBehind {
-                if (current) drawRect(Ink.Gold, Offset(14.dp.toPx(), size.height - 5.dp.toPx()), Size(size.width - 28.dp.toPx(), 3.dp.toPx()))
-            }
-            .padding(horizontal = 14.dp),
+            .background(if (current) Ink.Sail else Color.Transparent, CircleShape)
+            .padding(horizontal = 18.dp),
         Alignment.Center,
-    ) { BasicText(label, style = text(18, if (current || hovered) Ink.Sail else Ink.Mist, bold = true)) }
+    ) { BasicText(label, style = text(17, if (current) Ink.Night else if (hovered) Ink.Sail else Ink.Mist, bold = true)) }
 }
 
 /** Une action secondaire : un mot, jamais un second gros bouton. */
