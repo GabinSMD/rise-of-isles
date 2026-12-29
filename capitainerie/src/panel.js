@@ -100,10 +100,12 @@ async function ordonner(base, qui, demande, maintenant) {
   }
   if (genre === 'regler') {
     const { results: [clos] } = await base.prepare(`UPDATE dossier SET regle = ?, regle_le = ?
-      WHERE n = ? AND genre = 'signaler' AND regle_le IS NULL RETURNING nom`)
+      WHERE n = ? AND genre = 'signaler' AND regle_le IS NULL RETURNING nom, id`)
       .bind(qui.nom ?? 'Clé de secours', maintenant, nombre(demande.n)).all();
     if (!clos) throw new Refus(409, "Ce signalement est déjà réglé.");
-    await noter(base, qui, genre, { joueur: clos.nom }, maintenant).run();
+    // Le jeu tient la même liste : il le ferme aussi.
+    await base.prepare("INSERT INTO ordres (genre, details, quand, limite, etat, par) VALUES (?, ?, ?, ?, 'attente', ?)")
+      .bind(genre, JSON.stringify({ joueur: clos.nom, signalement: clos.id }), maintenant, maintenant + LONG, qui.nom).run();
     return { fait: true };
   }
   const modele = Object.hasOwn(ORDRES, genre) ? ORDRES[genre] : null;
