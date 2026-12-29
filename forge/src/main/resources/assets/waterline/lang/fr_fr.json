@@ -38,5 +38,20 @@
   "key.categories.waterline": "Rise of Isles",
   "key.waterline.chart": "Carte des mers",
   "block.waterline.great_flag": "Grand pavillon",
-  "entity.waterline.ship_monkey": "Singe de gabier"
+  "entity.waterline.ship_monkey": "Singe de gabier",
+  "block.waterline.ananas": "Ananas",
+  "item.waterline.ananas": "Ananas",
+  "block.waterline.piment": "Piment",
+  "item.waterline.piment": "Piment",
+  "block.waterline.tabac": "Tabac",
+  "item.waterline.tabac": "Tabac",
+  "block.waterline.indigo": "Indigo",
+  "item.waterline.indigo": "Indigo",
+  "block.waterline.cochleaire": "Cochléaire",
+  "item.waterline.cochleaire": "Cochléaire",
+  "item.waterline.ragout_du_boucanier": "Ragoût du boucanier",
+  "item.waterline.salade_du_gabier": "Salade du gabier",
+  "item.waterline.punch_des_iles": "Punch des îles",
+  "entity.waterline.giant_tortoise": "Tortue géante",
+  "entity.waterline.humpback_whale": "Baleine à bosse"
 }

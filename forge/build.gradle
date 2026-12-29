@@ -90,6 +90,15 @@ dependencies {
     // LuckPerms (MIT) tient les droits en jeu. Il reste facultatif, et n'est pas embarqué.
     compileOnly 'net.luckperms:api:5.4'
 
+    // Pour les essais seulement : -PmodsEssai=<dossier> ajoute au client les mods du pack rangés là.
+    if (project.hasProperty('modsEssai')) {
+        repositories { flatDir { dirs project.property('modsEssai') } }
+        file(project.property('modsEssai')).list().findAll { it.endsWith('.jar') }.each {
+            def (all, name, version) = (it =~ /^(.+?)-(\d.*)\.jar$/)[0]
+            runtimeOnly fg.deobf("essai:$name:$version")
+        }
+    }
+
     // Sans ce processeur, aucun refmap n'est généré : le mixin s'applique en développement
     // (noms Mojang) et échoue silencieusement sur un serveur en noms SRG.
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
