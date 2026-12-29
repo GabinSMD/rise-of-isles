@@ -137,10 +137,12 @@ public final class CounterScreen extends Screen {
         // Sur sa propre carte : dans une petite fenêtre, la barre d'objets passe juste derrière.
         Look.card(graphics, left, top + LEDGER_TOP + LEDGER_TALL + 5, LEDGER_WIDTH, 28);
         int y = top + LEDGER_TOP + LEDGER_TALL + 9;
-        int lines = view.news().isEmpty() ? 0
-            : Look.wrap(graphics, Look.strong(view.news()), left + 10, y, LEDGER_WIDTH - 14, 2, Look.GOLD);
-        Look.wrap(graphics, Look.text(view.footer()), left + 10, y + lines * 11, LEDGER_WIDTH - 14, 2 - lines,
-            Look.MIST);
+        // La réponse à un achat passe avant la nouvelle, que sa ligne dorée montre déjà.
+        int room = LEDGER_WIDTH - 14;
+        boolean brief = font.split(Look.text(view.footer()), room).size() < 2;
+        int lines = view.news().isEmpty() || !brief ? 0
+            : Look.wrap(graphics, Look.strong(view.news()), left + 10, y, room, 1, Look.GOLD);
+        Look.wrap(graphics, Look.text(view.footer()), left + 10, y + lines * 11, room, 2 - lines, Look.MIST);
         super.render(graphics, mouseX, mouseY, partial);
         explain(graphics, mouseX, mouseY);
     }
