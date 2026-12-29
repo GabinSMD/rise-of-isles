@@ -36,6 +36,10 @@ public final class RigAttachment implements ShipPhysicsListener {
     private static volatile double wind = 1.0;
     private static volatile double swell;
 
+    /** Ce qui tire le navire vers l'eau d'un côté : le bras de levier, en mètres, vers l'est et vers le sud du monde. */
+    @JsonIgnore private volatile double dragEast;
+    @JsonIgnore private volatile double dragSouth;
+
     /** Persisté : la barre reste où le timonier l'a laissée. */
     private volatile double rudderAngle;
 
@@ -70,6 +74,12 @@ public final class RigAttachment implements ShipPhysicsListener {
 
     public void limitSpeed(double metresPerSecond) {
         speedLimit = metresPerSecond;
+    }
+
+    /** Un monstre pèse sur ce bord. Zéro et zéro quand il lâche. */
+    public void drag(double east, double south) {
+        dragEast = east;
+        dragSouth = south;
     }
 
     public static void weather(double wind, double swell) {
@@ -123,6 +133,10 @@ public final class RigAttachment implements ShipPhysicsListener {
         }
 
         rock(physShip);
+        double weight = physShip.getMass() * GRAVITY;
+        if (dragEast != 0.0 || dragSouth != 0.0) {
+            physShip.applyInvariantTorque(new Vector3d(dragSouth * weight, 0.0, -dragEast * weight));
+        }
 
         // La masse et l'état de sommeil disent d'un coup d'œil pourquoi un navire ne bouge
         // pas : un corps endormi ne reçoit rien, et 2 700 N sur vingt tonnes ne se voient
