@@ -31,13 +31,15 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 /**
  * L'île de départ : une construction reprise d'un vieux monde par {@code scripts/importer_ile.py}, posée en pleine mer
- * entre les deux premiers ports. Sans ses fichiers dans le jar, rien ne se passe.
+ * entre les deux premiers ports. Elle n'est jamais dans le jar : c'est un paquet de données, posé dans le dossier du
+ * monde. Sans lui, rien ne se passe.
  *
  * <p>Elle n'est à personne : on n'y casse rien, et elle ne se prend pas.
  */
@@ -69,7 +71,7 @@ public final class StartIsle {
 
     // ------------------------------------------------------------------ bâtir
 
-    /** Vrai si cette version du mod contient l'île. */
+    /** Vrai si le paquet de l'île est posé dans ce monde. */
     public static boolean known(MinecraftServer server) {
         return index(server).isPresent();
     }
@@ -82,7 +84,7 @@ public final class StartIsle {
         }
         Plan plan = plan(server).orElse(null);
         if (plan == null) {
-            return Ports.no("Cette version du mod ne contient pas d'île de départ.");
+            return Ports.no("Ce monde ne contient pas d'île de départ : son paquet de données manque.");
         }
         Ledger ledger = Ledger.of(server);
         if (ledger.box != null) {
@@ -92,14 +94,12 @@ public final class StartIsle {
         if (site == null) {
             return Ports.no("Aucune place pour l'île de départ entre les deux ports : elle est trop grande.");
         }
-        List<StructureTemplate> templates = new ArrayList<>();
-        for (int[] tile : plan.tiles) {
-            Optional<StructureTemplate> found = server.getStructureManager().get(
-                new ResourceLocation(Waterline.MOD_ID, FOLDER + "_" + tile[0] + "_" + tile[1]));
-            if (found.isEmpty()) {
+        List<ResourceLocation> pieces = plan.tiles.stream().map(tile ->
+            new ResourceLocation(Waterline.MOD_ID, FOLDER + "_" + tile[0] + "_" + tile[1])).toList();
+        for (ResourceLocation piece : pieces) {
+            if (server.getResourceManager().getResource(piece.withPath("structures/" + piece.getPath() + ".nbt")).isEmpty()) {
                 return Ports.no("Il manque un morceau de l'île de départ : rien n'est bâti.");
             }
-            templates.add(found.get());
         }
         ServerLevel level = server.overworld();
         BoundingBox box = plan.around(site);
@@ -109,10 +109,13 @@ public final class StartIsle {
         }
         long started = System.currentTimeMillis();
         IsleJournal.unrecorded(() -> {
-            for (int i = 0; i < templates.size(); i++) {
+            StructureTemplateManager manager = server.getStructureManager();
+            for (int i = 0; i < pieces.size(); i++) {
                 int[] tile = plan.tiles.get(i);
-                raise(level, templates.get(i), new BlockPos(
+                raise(level, manager.getOrCreate(pieces.get(i)), new BlockPos(
                     box.minX() + tile[0] * plan.tile, box.minY(), box.minZ() + tile[1] * plan.tile));
+                // Une grande île pèse lourd, et elle ne se bâtit qu'une fois : rien n'en reste en mémoire.
+                manager.remove(pieces.get(i));
             }
             return 0;
         });
@@ -135,21 +138,14 @@ public final class StartIsle {
         // Sinon l'eau entrerait dans les dalles et les clôtures qu'on pose à sa place.
         StructurePlaceSettings settings = new StructurePlaceSettings().setKeepLiquids(false).setKnownShape(true);
         template.placeInWorld(level, origin, origin, settings, level.getRandom(), CLIENTS);
-        // Le vieux monde n'avait pas nos fonds : le socle descend jusqu'à eux.
+        // Le vieux monde n'avait pas nos fonds : l'outil marque le pied de chaque colonne, le socle descend de là.
         BlockPos.MutableBlockPos under = new BlockPos.MutableBlockPos();
-        for (int dx = 0; dx < template.getSize().getX(); dx++) {
-            for (int dz = 0; dz < template.getSize().getZ(); dz++) {
-                under.set(origin.getX() + dx, origin.getY(), origin.getZ() + dz);
-                BlockState foot = level.getBlockState(under);
-                if (foot.canBeReplaced()) {
-                    continue;
-                }
+        for (StructureTemplate.StructureBlockInfo foot : template.filterBlocks(origin, settings, Blocks.STRUCTURE_VOID)) {
+            under.set(foot.pos());
+            do {
+                level.setBlock(under, Blocks.STONE.defaultBlockState(), CLIENTS);
                 under.move(0, -1, 0);
-                while (under.getY() > level.getMinBuildHeight() && level.getBlockState(under).canBeReplaced()) {
-                    level.setBlock(under, Blocks.STONE.defaultBlockState(), CLIENTS);
-                    under.move(0, -1, 0);
-                }
-            }
+            } while (under.getY() > level.getMinBuildHeight() && level.getBlockState(under).canBeReplaced());
         }
     }
 
