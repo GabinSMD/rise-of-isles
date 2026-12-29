@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:bowl"
+    },
+    {
+      "item": "waterline:cochleaire"
+    },
+    {
+      "item": "waterline:cochleaire"
+    },
+    {
+      "item": "waterline:ananas"
+    }
+  ],
+  "result": {
+    "item": "waterline:salade_du_gabier"
+  }
+}

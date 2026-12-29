@@ -15,6 +15,7 @@ import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.state.Settings
 import fr.gabinsimond.waterline.launcher.server.Isle
+import fr.gabinsimond.waterline.launcher.state.Tint
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
@@ -290,8 +291,8 @@ class LauncherModelTest {
     @Test
     fun `marks the site pages and never leaves the site`() {
         val home = URI("https://site.fr/equipage")
-        assertEquals("https://site.fr/equipage?dans=launcher", address(home))
-        assertEquals("https://site.fr/e?a=1&dans=launcher#b", address(URI("https://site.fr/e?a=1#b")))
+        assertEquals("https://site.fr/equipage?dans=launcher&couleur=goudron", address(home, Tint.GOUDRON))
+        assertEquals("https://site.fr/e?a=1&dans=launcher&couleur=rhum#b", address(URI("https://site.fr/e?a=1#b"), Tint.RHUM))
         assertTrue(staysOnSite(home, "https://site.fr/carte"))
         for (away in listOf("https://site.fr.mal.fr/", "http://site.fr/", "file:///etc/passwd", "https://x@mal.fr/")) {
             assertFalse(staysOnSite(home, away), away)
