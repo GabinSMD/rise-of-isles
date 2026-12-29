@@ -1127,7 +1127,7 @@ def join(rcon, name="Essai"):
     run.mkdir(exist_ok=True)
     (run / "options.txt").write_text(
         "onboardAccessibility:false\nskipMultiplayerWarning:true\npauseOnLostFocus:false\n"
-        f"tutorialStep:none\nrenderDistance:{os.environ.get('VUE', '8')}\nmaxFps:30\ngraphicsMode:0\n"
+        f"tutorialStep:none\nrenderDistance:{os.environ.get('VUE', '8')}\nmaxFps:30\ngraphicsMode:{os.environ.get('GRAPHISMES', '0')}\n"
         f"guiScale:{os.environ.get('ECHELLE', '2')}\n")
     if name == "Essai":  # ce que laisse le launcher à un joueur connecté à Discord
         (run / "waterline-passe").write_text(f"127.0.0.1:25565\n{PASS}\n")

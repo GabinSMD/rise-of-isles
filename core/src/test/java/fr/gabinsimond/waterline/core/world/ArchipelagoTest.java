@@ -155,7 +155,7 @@ class ArchipelagoTest {
                 }
             }
             int wanted = isle.radius() >= 350 ? 300 : isle.radius() >= 240 ? 130 : isle.radius() >= 165 ? 60 : 30;
-            assertTrue(plots >= wanted, isle.title() + " : " + plots + " parcelles");
+            assertTrue(plots >= wanted, isle.title() + " (" + isle.kind() + " " + isle.radius() + ") : " + plots + " parcelles");
             // Le terrain du port ondule comme le reste : c'était un carré de soixante blocs.
             PortSite port = isle.port();
             assertTrue(spread(world, port.flagX() - 30, port.flagZ() - 30, 60) > 0,

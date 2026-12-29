@@ -39,13 +39,24 @@ public record Grove(double trees, int rocks, Essence[] kinds, int[] shares) {
         return Archipelago.smooth(CLEARING, WOODS, Archipelago.length(x - port.flagX(), z - port.flagZ()));
     }
 
-    /** L'essence tirée ici, selon les préférences de l'île. */
-    public Essence draw(Isle isle, Random random) {
+    /** Ce qui pousse encore dans une clairière, en part de ce que porte un bosquet : une jungle ne s'ouvre pas autant. */
+    public double thickness(double stand) {
+        double open = trees >= 4 ? 0.3 : 0.12;
+        return open + (1.75 - open) * stand;
+    }
+
+    /**
+     * L'essence tirée ici, selon les préférences de l'île.
+     *
+     * @param family le tirage du bosquet : une essence y domine
+     */
+    public Essence draw(Isle isle, long family, Random random) {
+        int chief = kinds.length == 0 ? 0 : (int) ((family >>> 20 & 0xFFFF) % kinds.length);
         double[] weights = new double[kinds.length];
         double total = 0;
         for (int i = 0; i < kinds.length; i++) {
             long taste = Noise.mix((isle == null ? 0 : isle.salt()) * 0x9E3779B97F4A7C15L + kinds[i].ordinal());
-            total += weights[i] = shares[i] * (0.35 + 1.3 * (taste >>> 40 & 1023) / 1023.0);
+            total += weights[i] = shares[i] * (0.35 + 1.3 * (taste >>> 40 & 1023) / 1023.0) * (i == chief ? 4 : 1);
         }
         double pick = random.nextDouble() * total;
         int i = 0;

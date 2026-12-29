@@ -80,7 +80,7 @@ Une mer sans fin, une île toutes les deux à cinq minutes de voile, de 270 à 1
 a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
 désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
 1.20.1 y sont. Les arbres sont d'ici : cocotiers penchés, fromagers à contreforts, baobabs, saules pleureurs,
-pins couchés par le vent. Les côtes ont des criques où cacher un navire, des pitons en mer et des arches, et
+pins couchés par le vent, en bosquets et en clairières. Des rivières remontent au fond des vallées. Les côtes ont des criques où cacher un navire, des pitons en mer et des arches, et
 chaque île a deux espèces de bêtes bien à elle. **Toutes les îles sont à prendre** : leur mât se dresse quand on approche.
 
 **Port-Braise** et **Fort-Galet** sont déjà bâtis sur deux îles voisines, et restent à tout le monde.

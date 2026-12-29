@@ -39,13 +39,13 @@ class GroveTest {
                 Plant.Cell at = next.remove();
                 for (int[] side : new int[][] {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}) {
                     Plant.Cell beside = new Plant.Cell(at.x() + side[0], at.y() + side[1], at.z() + side[2]);
-                    if (far.get(at) < 6 && cells.get(beside) == Part.FEUILLES && far.putIfAbsent(beside, far.get(at) + 1) == null) {
+                    if (far.get(at) < 6 && cells.containsKey(beside) && cells.get(beside).leaf() && far.putIfAbsent(beside, far.get(at) + 1) == null) {
                         next.add(beside);
                     }
                 }
             }
-            long leaves = cells.values().stream().filter(part -> part == Part.FEUILLES).count();
-            long held = far.keySet().stream().filter(cell -> cells.get(cell) == Part.FEUILLES).count();
+            long leaves = cells.values().stream().filter(Part::leaf).count();
+            long held = far.keySet().stream().filter(cell -> cells.get(cell).leaf()).count();
             assertTrue(held >= 0.9 * leaves, essence + " perd " + (leaves - held) + " feuilles sur " + leaves);
         }
     }
@@ -65,10 +65,10 @@ class GroveTest {
 
     private static void fits(Plant plant, String name) {
         assertTrue(plant.cells().size() > 1, name + " est vide");
-        assertTrue(plant.cells().size() < 6000, name + " : " + plant.cells().size() + " cases");
+        assertTrue(plant.cells().size() < 9000, name + " : " + plant.cells().size() + " cases");
         for (Plant.Cell cell : plant.cells().keySet()) {
             assertTrue(Math.max(Math.abs(cell.x()), Math.abs(cell.z())) <= Plant.REACH, name);
-            assertTrue(cell.y() >= -12 && cell.y() < 45, name + " monte à " + cell.y());
+            assertTrue(cell.y() >= -12 && cell.y() < 56, name + " monte à " + cell.y());
         }
     }
 
@@ -96,7 +96,7 @@ class GroveTest {
             int[] count = new int[Essence.values().length];
             Random random = new Random(1);
             for (int i = 0; i < 600; i++) {
-                count[Grove.of(Clime.PRAIRIE, Zone.TEMPERE).draw(isle, random).ordinal()]++;
+                count[Grove.of(Clime.PRAIRIE, Zone.TEMPERE).draw(isle, i / 20 * 0x9E3779B97F4A7C15L, random).ordinal()]++;
             }
             int best = 0;
             for (int i = 0; i < count.length; i++) {

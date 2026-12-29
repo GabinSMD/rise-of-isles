@@ -6,6 +6,8 @@ public enum Part {
     /** Du bois tout en écorce : une souche, un contrefort. Descend jusqu'au sol s'il est au pied. */
     ECORCE,
     FEUILLES,
+    /** Le dessous d'un feuillage, plus sombre. */
+    OMBRE,
     /** Une noix de coco, contre le haut du tronc. */
     FRUIT,
     /** Un tapis de mousse, sur un tronc couché. */
@@ -14,5 +16,9 @@ public enum Part {
 
     public boolean trunk() {
         return compareTo(ECORCE) <= 0;
+    }
+
+    public boolean leaf() {
+        return this == FEUILLES || this == OMBRE;
     }
 }

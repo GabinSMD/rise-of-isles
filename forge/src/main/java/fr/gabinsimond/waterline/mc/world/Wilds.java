@@ -37,8 +37,10 @@ import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 /** Plante les arbres et pose les rochers de {@link Grove}, à la place des arbres de Minecraft. */
 final class Wilds {
 
-    private static final int TRIES = 16;
-    private static final int UNDERGROWTH = 14;
+    private static final int TRIES = 22;
+    private static final int UNDERGROWTH = 30;
+    /** Les buissons d'un tronçon, au plus fourni : la lisière et les clairières. */
+    private static final int SHRUBS = 4;
     /** Jusqu'où une racine ou un rocher descend chercher le sol. */
     private static final int FOOTING = 7;
     /** Dernière distance au bois avant qu'une feuille ne tombe. */
@@ -73,21 +75,24 @@ final class Wilds {
     private record Spot(int x, int z, int girth) {}
 
     private void grow() {
-        rock();
+        rocks();
         List<Spot> taken = new ArrayList<>();
         for (int i = 0; i < TRIES; i++) {
             int x = corner.getX() + random.nextInt(16);
             int z = corner.getZ() + random.nextInt(16);
             Terrain here = isles.at(x, z);
             Grove grove = Grove.at(isles, here, x, z);
-            if (random.nextDouble() * TRIES >= grove.trees() * Grove.wildness(here, x, z)) {
+            if (random.nextDouble() * TRIES >= grove.trees() * grove.thickness(isles.stand(x, z)) * Grove.wildness(here, x, z)) {
                 continue;
             }
-            Essence essence = grove.draw(here.isle(), random);
+            Essence essence = grove.draw(here.isle(), isles.family(x, z), random);
             if (taken.stream().allMatch(spot -> apart(spot, x, z, essence.girth()))
                     && slope(here, x, z) <= essence.steepest() && plant(essence, here, x, z)) {
                 taken.add(new Spot(x, z, essence.girth()));
             }
+        }
+        for (int i = 0; i < SHRUBS; i++) {
+            shrub(corner.getX() + random.nextInt(16), corner.getZ() + random.nextInt(16));
         }
         for (int i = 0; i < UNDERGROWTH; i++) {
             undergrowth(corner.getX() + random.nextInt(16), corner.getZ() + random.nextInt(16));
@@ -129,7 +134,10 @@ final class Wilds {
             BlockPos pos = foot.offset(at.x(), at.y(), at.z());
             Part part = cell.getValue();
             BlockState state = wood.state(part);
-            if (part == Part.FEUILLES) {
+            if (level.isOutsideBuildHeight(pos)) {
+                continue;
+            }
+            if (part.leaf()) {
                 if (free(pos)) {
                     leaves.put(pos, state);
                 }
@@ -240,14 +248,26 @@ final class Wilds {
 
     // ------------------------------------------------------------------ un rocher
 
-    private void rock() {
+    /** Un rocher va rarement seul : ceux d'à côté sont tombés avec lui. */
+    private void rocks() {
         int x = corner.getX() + random.nextInt(16);
         int z = corner.getZ() + random.nextInt(16);
         Terrain here = isles.at(x, z);
-        if (random.nextInt(1000) >= Grove.at(isles, here, x, z).rocks() * Grove.wildness(here, x, z)) {
+        if (random.nextInt(1000) >= 1.4 * Grove.at(isles, here, x, z).rocks() * Grove.wildness(here, x, z)) {
             return;
         }
         Rock rock = Grove.rock(here.isle(), random);
+        rock(rock, x, z);
+        for (int i = random.nextInt(4); rock == Rock.BLOC && i > 0; i--) {
+            rock(rock, x + random.nextInt(13) - 6, z + random.nextInt(13) - 6);
+        }
+    }
+
+    private void rock(Rock rock, int x, int z) {
+        Terrain here = isles.at(x, z);
+        if (here.port() || here.height() < Archipelago.SEA_LEVEL) {
+            return;
+        }
         Stone stone = Stone.of(here, isles.clime(here, x, z));
         BlockPos foot = new BlockPos(x, here.height() + 1, z);
         for (Map.Entry<Plant.Cell, Part> cell : rock.grow(random).cells().entrySet()) {
@@ -262,6 +282,16 @@ final class Wilds {
     }
 
     // ------------------------------------------------------------------ au ras du sol
+
+    private void shrub(int x, int z) {
+        Terrain here = isles.at(x, z);
+        Grove grove = Grove.at(isles, here, x, z);
+        // Peu d'arbres sur une plage ou un sommet : peu de buissons aussi.
+        double much = Math.min(1, 0.2 + grove.trees() / 3) * Grove.wildness(here, x, z) * (1 - 0.6 * isles.stand(x, z));
+        if (grove.trees() > 0.25 && random.nextDouble() < much && slope(here, x, z) <= Essence.BUISSON.steepest()) {
+            plant(random.nextInt(14) == 0 ? Essence.TRONC_COUCHE : Essence.BUISSON, here, x, z);
+        }
+    }
 
     private void undergrowth(int x, int z) {
         Terrain here = isles.at(x, z);
@@ -321,20 +351,32 @@ final class Wilds {
     }
 
     /** De quoi un arbre est fait. */
-    private record Wood(Block log, Block bark, Block leaves, boolean creepers) {
+    private record Wood(Block log, Block bark, Block leaves, Block shade, boolean creepers) {
 
-        private static final Wood JUNGLE = new Wood(Blocks.JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.JUNGLE_LEAVES, false);
-        private static final Wood LIANAS = new Wood(Blocks.JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.JUNGLE_LEAVES, true);
-        private static final Wood ACACIA = new Wood(Blocks.ACACIA_LOG, Blocks.ACACIA_WOOD, Blocks.ACACIA_LEAVES, false);
-        private static final Wood DRAGON = new Wood(Blocks.ACACIA_LOG, Blocks.ACACIA_WOOD, Blocks.AZALEA_LEAVES, false);
-        private static final Wood OAK = new Wood(Blocks.OAK_LOG, Blocks.OAK_WOOD, Blocks.OAK_LEAVES, false);
-        private static final Wood WILLOW = new Wood(Blocks.OAK_LOG, Blocks.OAK_WOOD, Blocks.MANGROVE_LEAVES, true);
-        private static final Wood DARK = new Wood(Blocks.DARK_OAK_LOG, Blocks.DARK_OAK_WOOD, Blocks.DARK_OAK_LEAVES, false);
-        private static final Wood BIRCH = new Wood(Blocks.BIRCH_LOG, Blocks.BIRCH_WOOD, Blocks.BIRCH_LEAVES, false);
-        private static final Wood CHERRY = new Wood(Blocks.CHERRY_LOG, Blocks.CHERRY_WOOD, Blocks.CHERRY_LEAVES, false);
-        private static final Wood SPRUCE = new Wood(Blocks.SPRUCE_LOG, Blocks.SPRUCE_WOOD, Blocks.SPRUCE_LEAVES, false);
-        private static final Wood DEAD = new Wood(Blocks.ACACIA_WOOD, Blocks.ACACIA_WOOD, Blocks.ACACIA_LEAVES, false);
-        private static final Wood FLOWERS = new Wood(Blocks.OAK_LOG, Blocks.OAK_WOOD, Blocks.FLOWERING_AZALEA_LEAVES, false);
+        private static final Wood JUNGLE = new Wood(Blocks.JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.JUNGLE_LEAVES,
+            Blocks.DARK_OAK_LEAVES, false);
+        private static final Wood LIANAS = new Wood(Blocks.JUNGLE_LOG, Blocks.JUNGLE_WOOD, Blocks.JUNGLE_LEAVES,
+            Blocks.DARK_OAK_LEAVES, true);
+        private static final Wood ACACIA = new Wood(Blocks.ACACIA_LOG, Blocks.ACACIA_WOOD, Blocks.ACACIA_LEAVES,
+            Blocks.OAK_LEAVES, false);
+        private static final Wood DRAGON = new Wood(Blocks.ACACIA_LOG, Blocks.ACACIA_WOOD, Blocks.AZALEA_LEAVES,
+            Blocks.AZALEA_LEAVES, false);
+        private static final Wood OAK = new Wood(Blocks.OAK_LOG, Blocks.OAK_WOOD, Blocks.OAK_LEAVES,
+            Blocks.DARK_OAK_LEAVES, false);
+        private static final Wood WILLOW = new Wood(Blocks.OAK_LOG, Blocks.OAK_WOOD, Blocks.MANGROVE_LEAVES,
+            Blocks.OAK_LEAVES, true);
+        private static final Wood DARK = new Wood(Blocks.DARK_OAK_LOG, Blocks.DARK_OAK_WOOD, Blocks.DARK_OAK_LEAVES,
+            Blocks.DARK_OAK_LEAVES, false);
+        private static final Wood BIRCH = new Wood(Blocks.BIRCH_LOG, Blocks.BIRCH_WOOD, Blocks.BIRCH_LEAVES,
+            Blocks.BIRCH_LEAVES, false);
+        private static final Wood CHERRY = new Wood(Blocks.CHERRY_LOG, Blocks.CHERRY_WOOD, Blocks.CHERRY_LEAVES,
+            Blocks.CHERRY_LEAVES, false);
+        private static final Wood SPRUCE = new Wood(Blocks.SPRUCE_LOG, Blocks.SPRUCE_WOOD, Blocks.SPRUCE_LEAVES,
+            Blocks.SPRUCE_LEAVES, false);
+        private static final Wood DEAD = new Wood(Blocks.ACACIA_WOOD, Blocks.ACACIA_WOOD, Blocks.ACACIA_LEAVES,
+            Blocks.ACACIA_LEAVES, false);
+        private static final Wood FLOWERS = new Wood(Blocks.OAK_LOG, Blocks.OAK_WOOD, Blocks.FLOWERING_AZALEA_LEAVES,
+            Blocks.FLOWERING_AZALEA_LEAVES, false);
 
         static Wood of(Essence essence, Clime clime, Isle isle, Random random) {
             Zone zone = isle == null ? Zone.TEMPERE : isle.flora().zone();
@@ -355,7 +397,8 @@ final class Wilds {
                     case FORET_SOMBRE -> DARK;
                     case SAVANE, PLATEAU_DE_SAVANE, SAVANE_VENTEUSE -> ACACIA;
                     case FLEURS, CERISIERS, ALPAGE, TOURNESOLS -> random.nextBoolean() ? FLOWERS : OAK;
-                    default -> zone == Zone.CHAUD ? JUNGLE : zone == Zone.TEMPERE ? OAK : SPRUCE;
+                    default -> zone == Zone.CHAUD ? random.nextInt(3) == 0 ? OAK : JUNGLE
+                        : random.nextInt(3) == 0 ? DARK : zone == Zone.TEMPERE ? OAK : SPRUCE;
                 };
             };
         }
@@ -367,6 +410,7 @@ final class Wilds {
                 case TRONC_Z -> along(bark, Direction.Axis.Z);
                 case TRONC_Y -> along(log, Direction.Axis.Y);
                 case ECORCE -> bark.defaultBlockState();
+                case OMBRE -> shade.defaultBlockState();
                 default -> leaves.defaultBlockState();
             };
         }

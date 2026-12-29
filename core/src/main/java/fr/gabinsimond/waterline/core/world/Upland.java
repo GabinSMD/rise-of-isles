@@ -20,19 +20,30 @@ final class Upland {
     private final int north;
     private final int size;
     private final float[] heights;
+    /** Le tracé des vallées, ou {@code null} : voir {@link Heights}. */
+    private final Noise valleys;
+    private final boolean river;
+    private final int middleX;
+    private final int middleZ;
 
     /** Position par rapport à la côte, en rayons d'île : voir {@link Archipelago#coastline}. */
     interface Coast {
         double inland(double x, double z);
     }
 
-    Upland(Isle isle, long seed, Coast coast) {
+    /** @param wild le relief des mondes neufs : voir {@link Heights} */
+    Upland(Isle isle, long seed, Coast coast, boolean wild) {
         int half = isle.reach() / STEP + 8;
         size = 2 * half + 1;
         west = isle.x() - half * STEP;
         north = isle.z() - half * STEP;
         heights = new float[size * size];
-        Recipe recipe = recipe(isle, new Reliefs((int) seed));
+        middleX = isle.x();
+        middleZ = isle.z();
+        river = wild && Heights.river(isle);
+        valleys = wild ? new Reliefs((int) (seed >>> 32)).valleys() : null;
+        Reliefs reliefs = new Reliefs((int) seed);
+        Recipe recipe = wild ? Heights.recipe(isle, reliefs, valleys) : recipe(isle, reliefs);
         IntStream.range(0, size).parallel().forEach(row -> {
             int z = north + row * STEP;
             for (int column = 0; column < size; column++) {
@@ -57,8 +68,13 @@ final class Upland {
         return Math.max(Archipelago.WATER_TOP, near + fz * (far - near));
     }
 
+    /** 1 au milieu d'une rivière, 0 dès qu'on est loin de toute vallée. */
+    double valley(int x, int z) {
+        return !river ? 0 : valleys.compute(x - middleX, z - middleZ);
+    }
+
     /** Les coordonnées partent du centre de l'île : au bout du monde, un {@code float} perd ses blocs. */
-    private interface Recipe {
+    interface Recipe {
         double height(double inland, int x, int z);
     }
 
@@ -66,7 +82,7 @@ final class Upland {
      * Une plage, puis des terres basses où bâtir, puis le massif. Le massif garde le milieu de l'île :
      * {@code inland} vaut 0 sur le rivage et 1 au centre.
      */
-    private static Recipe recipe(Isle isle, Reliefs reliefs) {
+    static Recipe recipe(Isle isle, Reliefs reliefs) {
         double radius = isle.radius();
         Noise plains = reliefs.plains();
         Noise edge = reliefs.plains();
@@ -76,7 +92,7 @@ final class Upland {
                 yield (inland, x, z) -> {
                     double away = Math.hypot(x, z) / radius;
                     double down = Math.max(0, (away - Archipelago.CRATER) / 0.46);
-                    double cone = down >= 1 ? 0 : (Archipelago.rim(isle) - Archipelago.SEA_LEVEL)
+                    double cone = down >= 1 ? 0 : 0.27 * radius
                         * Math.pow(1 - down, 1.9);
                     double ground = lowland(inland, radius, 11 * plains.compute(x, z)
                         + 4 * foot.compute(x, z));
@@ -151,7 +167,7 @@ final class Upland {
     }
 
     /** Une plage de seize blocs, puis un sol qui monte doucement de {@code swell} blocs. */
-    private static double lowland(double inland, double radius, double swell) {
+    static double lowland(double inland, double radius, double swell) {
         double blocks = inland * radius;
         return Archipelago.WATER_TOP + 2.2 * Math.min(1, blocks / 16) + (1 + swell) * smooth(12, 70, blocks);
     }

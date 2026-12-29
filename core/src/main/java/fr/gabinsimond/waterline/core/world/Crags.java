@@ -18,6 +18,10 @@ final class Crags {
     private static final int OFFSHORE = 62;
     private static final int CREEK_DEPTH = 6;
     private static final int LEDGE = 9;
+    /** La berge d'une rivière, sur l'échelle de {@link Upland#valley}. */
+    private static final double BANK = 0.95;
+    /** D'où la pente descend vers elle. */
+    private static final double SLOPE = 0.86;
 
     private final long seed;
     private final Noise creeks;
@@ -34,8 +38,8 @@ final class Crags {
     // ------------------------------------------------------------------ à terre
 
     /** La terre, une fois creusée et cassée en corniches. */
-    double carve(Isle isle, double inland, int x, int z, double height) {
-        double carved = ledge(isle, x, z, height);
+    double carve(Isle isle, double inland, int x, int z, double height, double valley) {
+        double carved = river(isle, ledge(isle, x, z, height), x, z, valley);
         double creek = creek(isle, inland, x, z);
         if (creek >= 1) {
             return carved;
@@ -44,6 +48,22 @@ final class Crags {
             + grain.at(x / 13.0, z / 13.0);
         double wall = Archipelago.smooth(0.55, 1, creek);
         return Math.min(carved, bed + wall * (carved - bed));
+    }
+
+    /** Au fond d'une vallée, une rivière au niveau de la mer : on la remonte en barque jusqu'au cœur de l'île. */
+    private double river(Isle isle, double height, int x, int z, double valley) {
+        double ragged = valley + 0.012 * grain.at(x / 9.0, z / 9.0);
+        // Dans les falaises, une gorge ; ailleurs, le pré descend jusqu'à l'eau.
+        double slope = isle.kind() == IsleKind.FALAISES ? 0.93 : SLOPE;
+        if (ragged < slope) {
+            return height;
+        }
+        double town = Archipelago.length(x - isle.port().flagX(), z - isle.port().flagZ());
+        double here = Archipelago.smooth(110, 180, town);
+        double meadow = Archipelago.SEA_LEVEL + 0.6 + 0.8 * grain.at(x / 17.0, z / 17.0);
+        double bank = height + here * Archipelago.smooth(slope, BANK, ragged) * Math.min(0, meadow - height);
+        double bed = Archipelago.WATER_TOP - 3.5 + grain.at(x / 13.0, z / 13.0);
+        return bank + here * Archipelago.smooth(BANK, 0.972, ragged) * Math.min(0, bed - bank);
     }
 
     /** L'écart au milieu de la crique la plus proche : 0 au milieu, 1 au bord, davantage au sec. */
@@ -67,7 +87,10 @@ final class Crags {
     }
 
     /** Vrai si une grotte ouverte ici viderait une crique. */
-    boolean nearCreek(Isle isle, double shore, int x, int z) {
+    boolean nearCreek(Isle isle, double shore, int x, int z, double valley) {
+        if (valley > SLOPE) {
+            return true;
+        }
         double width = width(isle, shore / isle.radius() - 0.03, x, z);
         return width > 0 && Math.abs(creeks.at(x / 140.0, z / 140.0)) < width + 0.035;
     }
@@ -83,11 +106,14 @@ final class Crags {
         if (above <= 0 || strength == 0) {
             return height;
         }
-        strength *= Archipelago.smooth(0, 10, above)
-            * Archipelago.smooth(-0.1, 0.25, patches.fractal(x / 110.0, z / 110.0, 2));
-        double step = above / LEDGE + 0.8 * grain.at(x / 60.0, z / 60.0);
+        // Les falaises sont en gradins partout : de grandes marches, où une ville tient sur chacune.
+        boolean cliffs = isle.kind() == IsleKind.FALAISES;
+        double tread = cliffs ? 19 : LEDGE;
+        strength *= Archipelago.smooth(0, cliffs ? 4 : 10, above)
+            * (cliffs ? 1 : Archipelago.smooth(-0.1, 0.25, patches.fractal(x / 110.0, z / 110.0, 2)));
+        double step = above / tread + (cliffs ? 0.2 : 0.8) * grain.at(x / 60.0, z / 60.0);
         double part = step - Math.floor(step);
-        return height + strength * LEDGE * (Archipelago.smooth(0.55, 0.95, part) - part);
+        return height + strength * tread * (Archipelago.smooth(cliffs ? 0.76 : 0.55, 0.95, part) - part);
     }
 
     // ------------------------------------------------------------------ au large
@@ -141,7 +167,8 @@ final class Crags {
 
     /** Sous les arbres, l'herbe laisse la place par taches. */
     Ground litter(Clime clime, int x, int z) {
-        if (grain.fractal(x / 14.0, z / 14.0, 2) < 0.2) {
+        // De grandes taches, au bord déchiqueté.
+        if (patches.fractal(x / 52.0, z / 52.0, 2) + 0.35 * grain.at(x / 7.0, z / 7.0) < 0.12) {
             return Ground.HERBE;
         }
         return switch (clime) {
@@ -150,6 +177,23 @@ final class Crags {
             case SAVANE, PLATEAU_DE_SAVANE, SAVANE_VENTEUSE, MESA_BOISEE -> Ground.TERRE_SECHE;
             default -> Ground.HERBE;
         };
+    }
+
+    /** Une veine de roche dans une pente d'herbe. */
+    boolean vein(int x, int z, int slope) {
+        return slope >= 2 && grain.fractal(x / 21.0, z / 21.0, 2) > (slope > 2 ? -0.25 : 0.22);
+    }
+
+    /** L'épaisseur du bois : 0 dans une clairière, 1 au cœur d'un bosquet. */
+    double stand(int x, int z) {
+        return Archipelago.smooth(-0.14, 0.16, patches.fractal(x / 105.0 + 300, z / 105.0, 2));
+    }
+
+    /** Un bosquet est d'une même famille : ce tirage est le même pour tous ses arbres. */
+    long family(int x, int z) {
+        double bendX = x + 22 * grain.at(x / 40.0, z / 40.0);
+        double bendZ = z + 22 * grain.at(x / 40.0 + 90, z / 40.0);
+        return Noise.mix(seed + (long) Math.floor(bendX / 72) * 341873128712L + (long) Math.floor(bendZ / 72) * 132897987541L);
     }
 
     /** Vrai dans une fissure encore chaude, en haut d'un volcan. */

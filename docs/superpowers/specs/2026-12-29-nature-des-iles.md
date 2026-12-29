@@ -8,9 +8,16 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 
 - **Des arbres à nous**, à la place de ceux de Minecraft : cocotier penché avec ses noix, fromager à
   contreforts, baobab, dragonnier, vieux chêne, saule aux rideaux de feuilles, pin parasol, cyprès, sapin
-  géant, pin couché par le vent. Chacun pousse autrement à chaque fois. Palétuviers, bambous, cerisiers et
+  géant, pin couché par le vent. Chacun a ses racines, ses branches et un feuillage en plusieurs masses, et pousse
+  autrement à chaque fois : du jeune plant au géant, un sur quinze, qui dépasse la forêt. Palétuviers, bambous, cerisiers et
   champignons géants de Minecraft restent.
 - **Chaque île a ses arbres préférés** : deux îles du même climat ne se ressemblent pas.
+- **Des bosquets, puis des clairières** : on passe d'une futaie serrée, où une essence domine, à un pré semé de
+  buissons. Au sol, des taches de terre, de mousse ou de gravier, des troncs abattus et des amas de rochers.
+- **Un relief qui se voit de la mer** : montagnes et volcans jusqu'à 200 blocs au-dessus de l'eau, falaises en
+  grands gradins, pains de sucre dans la jungle, dunes au désert. Les plaines, les atolls et les marais restent bas.
+- **Des rivières au niveau de la mer** au fond des vallées des îles de 200 blocs de rayon et plus : on les remonte
+  en barque.
 - **Des côtes découpées** : des criques où cacher un navire léger (six blocs d'eau au plus), des pitons
   dressés dans la mer, des corniches sur les pentes.
 - **Des rochers** : blocs moussus, arches, cheminées de fée dans les terres rouges, orgues de basalte au
@@ -28,17 +35,22 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
   est à l'île de départ.
 - Autour d'un mât, 26 blocs sans arbre, puis de plus en plus : c'est là qu'on bâtit. Le nombre de parcelles
   promis par `ArchipelagoTest` tient toujours.
-- Aucune grotte ne vide une crique.
+- Aucune grotte ne vide une crique ni une rivière.
+- Rien ne dépasse le plafond du monde : les sommets s'arrêtent à 205 blocs au-dessus de la mer.
 - Une feuille sait à quelle distance est son bois : un arbre abattu se déplume comme un autre.
 
 ## Les choix qui comptent
 
 - **Les formes sont dans `core.world.grove`**, sans Minecraft : elles se testent en une seconde. `Grove` dit
-  quoi pousse où, `Crags` taille les côtes, `Wilds` pose les blocs, `Herds` lâche les bêtes.
+  quoi pousse où, `Heights` dessine le relief,
+  `Crags` taille les côtes et les rivières, `Wilds` pose les blocs, `Herds` lâche les bêtes.
 - **Rien que des blocs de Minecraft** : le bois de ces arbres se coupe, se scie et sert aux navires.
 - **Regions Unexplored** (MIT) a donné les proportions du palmier, du fromager, du baobab et du dragonnier.
   Le mod entier ne convenait pas : ses biomes se glissent dans le monde normal, pas dans notre archipel.
   Biomes O' Plenty et Terralith ne permettent pas la reprise.
+- **Realistic Terrain Generation** est le niveau visé, demandé par Gabin. Son code est en GPL-3.0, le nôtre en
+  LGPL : aucune ligne n'est reprise, seulement des principes (bosquets d'une même famille, sous-bois fourni, sol
+  par taches, vallées creusées). Il n'existe pas pour Minecraft 1.20.1.
 
 ## Essayer
 

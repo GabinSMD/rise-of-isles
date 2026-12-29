@@ -294,7 +294,7 @@ public final class Archipelago {
             double inland = coastline(isle, x, z);
             double local = inland >= 0 ? land(spot, inland, x, z) : seabed(isle, inland, x, z);
             if (crags != null) {
-                local = inland >= 0 ? crags.carve(isle, inland, x, z, local)
+                local = inland >= 0 ? crags.carve(isle, inland, x, z, local, upland(spot).valley(x, z))
                     : crags.stack(stacks(spot), x, z, local);
             }
             if (local > height) {
@@ -375,8 +375,8 @@ public final class Archipelago {
         return at(x, z).depth();
     }
 
-    static double rim(Isle isle) {
-        return SEA_LEVEL + 0.27 * isle.radius();
+    private double rim(Isle isle) {
+        return SEA_LEVEL + (wild() ? Heights.cone(isle) : 0.27 * isle.radius());
     }
 
     private List<Crags.Stack> stacks(Spot spot) {
@@ -391,6 +391,15 @@ public final class Archipelago {
         return known;
     }
 
+    private double valley(Isle isle, int x, int z) {
+        for (Spot spot : patch(x, z).spots) {
+            if (spot.isle.equals(isle)) {
+                return upland(spot).valley(x, z);
+            }
+        }
+        return 0;
+    }
+
     private Upland upland(Spot spot) {
         Upland known = spot.upland;
         if (known != null) {
@@ -401,7 +410,7 @@ public final class Archipelago {
                 return spot.upland;
             }
             Isle isle = spot.isle;
-            known = new Upland(isle, Noise.mix(seed + 31L * isle.salt()), (x, z) -> coastline(isle, x, z));
+            known = new Upland(isle, Noise.mix(seed + 31L * isle.salt()), (x, z) -> coastline(isle, x, z), wild());
             spot.upland = known;
         }
         synchronized (raised) {
@@ -420,7 +429,7 @@ public final class Archipelago {
             case ATOLL -> inland <= LAGOON ? ground
                 : WATER_TOP - 7 * smooth(0, 0.16, inland - LAGOON) + detail.at(x / 19.0, z / 19.0);
             case AIGUILLES -> ground + smooth(0.3, 0.55, inland)
-                * 74 * Math.pow(Math.max(0, detail.at(x / 37.0, z / 37.0) - 0.22), 0.75);
+                * (wild() ? 118 : 74) * Math.pow(Math.max(0, detail.at(x / 37.0, z / 37.0) - 0.22), 0.75);
             case CALDEIRA -> {
                 double lake = LAKE - length(x - isle.x(), z - isle.z()) / isle.radius()
                     + 0.02 * detail.at(x / 23.0, z / 23.0);
@@ -429,6 +438,16 @@ public final class Archipelago {
             case MARAIS -> ground + 1.3 * detail.fractal(x / 15.0, z / 15.0, 2);
             default -> ground;
         };
+    }
+
+    /** L'épaisseur du bois en ce point d'un monde neuf : 0 dans une clairière, 1 au cœur d'un bosquet. */
+    public double stand(int x, int z) {
+        return crags.stand(x, z);
+    }
+
+    /** Le même tirage pour tous les arbres d'un bosquet. */
+    public long family(int x, int z) {
+        return crags.family(x, z);
     }
 
     private double seabed(Isle isle, double inland, int x, int z) {
@@ -448,7 +467,9 @@ public final class Archipelago {
      */
     private double town(Isle isle, int x, int z, double height) {
         double off = length(x - isle.port().flagX(), z - isle.port().flagZ());
-        double calm = 1 - smooth(TOWN, TOWN + TOWN_BLEND, off + 40 * detail.at(x / 61.0, z / 61.0));
+        // Au pied de reliefs plus hauts, une ville prend plus de place avant la pente.
+        double town = crags != null ? TOWN + 40 : TOWN;
+        double calm = 1 - smooth(town, town + TOWN_BLEND, off + 40 * detail.at(x / 61.0, z / 61.0));
         if (isle.kind() == IsleKind.VOLCAN) {
             // Une ville au pied du cône ne l'entame pas : le cratère se viderait.
             calm *= smooth(0.2, 0.45, length(x - isle.x(), z - isle.z()) / isle.radius());
@@ -534,6 +555,10 @@ public final class Archipelago {
                 default -> here.isle().flora().baked() ? Ground.TERRE_CUITE : Ground.ROCHE;
             };
         }
+        if (crags != null && here.shore() > 24 && crags.vein(x, z, slope)) {
+            return kind == IsleKind.VOLCAN || kind == IsleKind.CALDEIRA ? Ground.BASALTE
+                : here.isle().flora().baked() ? Ground.TERRE_CUITE : Ground.ROCHE;
+        }
         if (beach(here) && kind != IsleKind.MARAIS) {
             return kind == IsleKind.CALDEIRA ? Ground.CENDRE : rocky(kind) ? Ground.GALETS : Ground.SABLE;
         }
@@ -569,7 +594,8 @@ public final class Archipelago {
 
     /** La hauteur d'un point, en rayons d'île, brouillée pour qu'aucune limite ne soit une ligne. */
     private double rise(Terrain here, int x, int z) {
-        return (here.height() - SEA_LEVEL - 9 * detail.at(x / 27.0, z / 27.0)) / here.isle().radius();
+        double blocks = here.height() - SEA_LEVEL - 9 * detail.at(x / 27.0, z / 27.0);
+        return blocks / (wild() ? Heights.scale(here.isle()) : here.isle().radius());
     }
 
     /** Ce qui pousse sur une pente, ou {@code null} si elle est trop basse pour changer de climat. */
@@ -621,6 +647,10 @@ public final class Archipelago {
         }
         if (kind == IsleKind.MARAIS && here.height() >= WATER_TOP - 2 && here.shore() > 0) {
             return here.isle().flora().at(0);
+        }
+        if (crags != null && here.height() < WATER_TOP && here.shore() > 24 && kind != IsleKind.CALDEIRA
+                && kind != IsleKind.ATOLL) {
+            return here.isle().flora().zone() == Zone.GLACE ? Clime.CHENAL_GELE : Clime.CHENAL;
         }
         if (here.height() < WATER_TOP) {
             if (kind == IsleKind.CALDEIRA && here.shore() > 0.5 * here.isle().radius()) {
@@ -676,7 +706,7 @@ public final class Archipelago {
     public boolean hollow(Terrain here, int x, int y, int z) {
         if (here.port() || here.lava() || here.height() < SEA_LEVEL + 5 || here.shore() < 16
                 || y < -40 || y > Math.min(here.height(), CAVES_TOP) || nearCrater(here, x, z)
-                || crags != null && here.isle() != null && crags.nearCreek(here.isle(), here.shore(), x, z)) {
+                || crags != null && here.isle() != null && crags.nearCreek(here.isle(), here.shore(), x, z, valley(here.isle(), x, z))) {
             return false;
         }
         double a = caveA.at(x / 34.0, y / 22.0, z / 34.0);

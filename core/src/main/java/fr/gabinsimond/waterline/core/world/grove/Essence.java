@@ -41,60 +41,57 @@ public enum Essence {
         }
     },
     /** Le géant de la jungle : des contreforts plus hauts qu'un homme, des étages de feuillage. */
-    FROMAGER(6, 2) {
+    FROMAGER(7, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 22 + random.nextInt(9);
-            plant.bole(height, 1.6, 1.05);
-            plant.buttresses(5, 4, 8, turn(random));
-            double first = turn(random);
-            int limbs = 6 + random.nextInt(2);
-            for (int i = 0; i < limbs; i++) {
-                limbed(plant, random, height - 2 - i * 1.6, first + i * 2.4, 5 + random.nextInt(4),
-                    2 + random.nextInt(2), 3.6 + random.nextDouble(), 1.7);
-            }
-            plant.foliage(0, height + 1.5, 0, 5.5, 2.4);
+            double size = size(random);
+            int height = (int) (23 * size);
+            plant.bole(height, 1.9 * size, 1.1);
+            plant.buttresses(6, 5, 8 * size, turn(random));
+            plant.roots(5, 3, 6, 1.5);
+            canopy(plant, random, height, 0.42, 9, 9, 2.5, 4, 2.2, 0.5);
+            plant.cloud(0, height + 1.8, 0, 5.4, 3);
         }
     },
-    BOIS_DE_JUNGLE(4, 2) {
+    BOIS_DE_JUNGLE(5, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 9 + random.nextInt(6);
-            double[] top = plant.lean(height, turn(random), random.nextDouble() * 2.5, 1.5);
-            double first = turn(random);
-            for (int i = 0; i < 3; i++) {
-                limbed(plant, random, top[0] * 0.6, height - 3 - i, top[1] * 0.6, first + i * 2.1,
-                    3 + random.nextInt(2), 2, 2.6, 1.5);
-            }
-            plant.foliage(top[0], height + 1, top[1], 3.4, 2);
+            double size = size(random);
+            int height = (int) (11 * size);
+            plant.bole(height, 1.05 * size, size > 1.2 ? 1.05 : 0.5);
+            plant.roots(4, 1, 2.6, 1.6);
+            canopy(plant, random, height, 0.4, 6, 5.6, 1.8, 3, 1.8, 0.3);
+            plant.cloud(0, height + 1.4, 0, 3.8, 2.5);
         }
     },
     /** Un tronc comme une tour, et presque rien dessus. */
-    BAOBAB(7, 1) {
+    BAOBAB(8, 1) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 9 + random.nextInt(5);
-            plant.bole(height, 3.1, 1.9);
+            double size = size(random);
+            int height = (int) (10 * size);
+            plant.bole(height, 3.3 * Math.min(1.35, size), 1.9);
+            plant.roots(8, 3, 3.5, 2.5);
             double first = turn(random);
-            for (int i = 0; i < 7; i++) {
-                limbed(plant, random, height - i % 3, first + i * 0.9, 4 + random.nextInt(3),
-                    3 + random.nextInt(2), 2.4 + random.nextDouble() * 0.6, 1.1);
+            for (int i = 0; i < 8; i++) {
+                double[] end = plant.bough(0, height - i % 3, 0, first + i * 0.8, 6 + random.nextInt(4), 2 + random.nextInt(4), 0.5);
+                plant.cloud(end[0], end[1] + 0.6, end[2], 2.7 + random.nextDouble(), 1.6);
             }
         }
     },
-    PARASOL(5, 2) {
+    PARASOL(6, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 5 + random.nextInt(3);
+            double size = size(random);
+            int height = (int) (5 * size);
             double angle = turn(random);
             double[] top = plant.lean(height, angle, 1 + random.nextDouble() * 2, 1.6);
-            for (int i = 0; i < 2 + random.nextInt(2); i++) {
-                double way = angle + (i - 0.5) * 2.2;
-                double x = top[0] + Math.cos(way) * 3.5;
-                double z = top[1] + Math.sin(way) * 3.5;
-                double y = height + 2 + random.nextInt(3);
-                plant.limb(top[0], height, top[1], x, y, z);
-                plant.foliage(x, y + 0.6, z, 4.2 + random.nextDouble(), 0.9);
+            plant.roots(4, 0.6, 2.2, 1.8);
+            int arms = 3 + random.nextInt(2);
+            for (int i = 0; i < arms; i++) {
+                double[] end = plant.bough(top[0], height, top[1], angle + i * 2 * Math.PI / arms, 4 + random.nextInt(3),
+                    2 + i * 1.6 * size, 0.3);
+                plant.cloud(end[0], end[1] + 0.5, end[2], 4 + random.nextDouble() * 1.4, 1.2);
             }
         }
     },
@@ -125,138 +122,149 @@ public enum Essence {
 
     // ------------------------------------------------------------------ les terres tempérées
 
-    CHENE(4, 2) {
+    CHENE(5, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 5 + random.nextInt(4);
-            double[] top = plant.lean(height, turn(random), random.nextDouble() * 1.6, 1.4);
-            double first = turn(random);
-            for (int i = 0; i < 2 + random.nextInt(2); i++) {
-                limbed(plant, random, top[0] * 0.5, height - 2 - i % 2, top[1] * 0.5, first + i * 2.2,
-                    2 + random.nextInt(2), 1, 2.2, 1.5);
-            }
-            plant.foliage(top[0], height + 0.8, top[1], 3, 2.2);
+            double size = size(random);
+            int height = (int) (8 * size);
+            plant.bole(height, 1.05 * size, size > 1.25 ? 1.05 : 0.5);
+            plant.roots(4, 0.8, 2.2, 1.7);
+            canopy(plant, random, height, 0.4, 6, 5, 1.6, 2.7, 1.9, 0.35);
+            plant.cloud(0, height + 1.6, 0, 3.4, 2.8);
         }
     },
     /** Celui sous lequel on enterre un coffre. */
-    VIEUX_CHENE(7, 1) {
+    VIEUX_CHENE(8, 1) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 6 + random.nextInt(4);
-            plant.bole(height, 1.9, 1.05);
-            plant.buttresses(5, 3, 2.4, turn(random));
-            double first = turn(random);
-            for (int i = 0; i < 7; i++) {
-                limbed(plant, random, height - i % 3, first + i * 2.4, 4 + random.nextInt(4),
-                    1 + random.nextInt(3), 2.9 + random.nextDouble() * 0.8, 1.8);
-            }
-            plant.foliage(0, height + 2.4, 0, 4.2, 2.3);
+            double size = size(random);
+            int height = (int) (10 * size);
+            plant.bole(height, 2.3 * Math.min(1.3, size), 1.2);
+            plant.roots(8, 1.8, 5, 3);
+            canopy(plant, random, height, 0.4, 9, 10, 2.4, 3.3, 2.2, 0.8);
+            plant.cloud(0, height + 3, 0, 4.4, 3.4);
         }
     },
-    CHENE_NOIR(5, 1) {
+    CHENE_NOIR(6, 1) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 7 + random.nextInt(4);
-            plant.bole(height, 1.5, 1.05);
-            plant.buttresses(4, 2, 2, turn(random));
-            double first = turn(random);
-            for (int i = 0; i < 5; i++) {
-                limbed(plant, random, height - 1 - i % 2, first + i * 1.3, 4 + random.nextInt(2),
-                    1 + random.nextInt(2), 3.3, 1.4);
-            }
-            plant.foliage(0, height + 1.3, 0, 4.4, 1.6);
+            double size = size(random);
+            int height = (int) (9 * size);
+            plant.bole(height, 1.7 * size, 1.1);
+            plant.roots(6, 1.2, 4, 2.6);
+            canopy(plant, random, height, 0.55, 7, 7, 2, 3.5, 2, 0.6);
+            plant.cloud(0, height + 1.8, 0, 4.6, 2.7);
         }
     },
     BOULEAU(3, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 9 + random.nextInt(6);
-            plant.lean(height, turn(random), random.nextDouble(), 2);
-            column(plant, random, height * 2 / 5, height + 2, 2.4);
+            double size = size(random);
+            int height = (int) (11 * size);
+            double[] top = plant.lean(height, turn(random), random.nextDouble() * 1.5, 2);
+            plant.roots(3, 0.4, 1.4, 1.4);
+            double first = turn(random);
+            for (int y = height * 2 / 5, i = 0; y < height; y += 2, i++) {
+                double left = (double) (height - y) / height;
+                double[] end = plant.bough(top[0] * 0.3, y, top[1] * 0.3, first + i * 2.4, 1.2 + 2.6 * left, 1, 0);
+                plant.cloud(end[0], end[1] + 0.4, end[2], 2 + 1.1 * left, 1.6);
+            }
+            plant.cloud(top[0], height + 0.8, top[1], 2, 2.8);
         }
     },
     CYPRES(3, 3) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 10 + random.nextInt(7);
+            double size = size(random);
+            int height = (int) (12 * size);
             plant.limb(0, 0, 0, 0, height, 0);
-            column(plant, random, 1, height + 2, 1.75);
+            plant.roots(3, 0.4, 1.2, 1.2);
+            column(plant, random, 2, height + 2, 1.7 + 0.5 * size);
         }
     },
-    PIN_PARASOL(5, 3) {
+    PIN_PARASOL(6, 3) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 9 + random.nextInt(5);
+            double size = size(random);
+            int height = (int) (10 * size);
             double[] top = plant.lean(height, turn(random), random.nextDouble() * 3, 1.3);
+            plant.roots(4, 0.6, 2.4, 1.8);
             double first = turn(random);
-            for (int i = 0; i < 4; i++) {
-                double way = first + i * 1.6;
-                plant.limb(top[0], height - 1, top[1], top[0] + Math.cos(way) * 3, height + 1,
-                    top[1] + Math.sin(way) * 3);
+            for (int i = 0; i < 5; i++) {
+                double[] end = plant.bough(top[0], height - 1 - i % 2, top[1], first + i * 1.26, 4 + random.nextDouble() * 2,
+                    2 + i % 3, 0.2);
+                plant.cloud(end[0], end[1] + 0.5, end[2], 2.9 + random.nextDouble() * 0.6, 1.5);
             }
-            plant.foliage(top[0], height + 1.7, top[1], 5 + random.nextDouble(), 1.6);
+            plant.cloud(top[0], height + 2.6, top[1], 3, 1.7);
         }
     },
     /** Ses rideaux tombent presque jusqu'à l'eau. */
-    SAULE(6, 1) {
+    SAULE(7, 1) {
         @Override
         void grow(Plant plant, Random random) {
-            weeping(plant, random, 6 + random.nextInt(3), 4.8, 26, 5);
+            weeping(plant, random, 5);
         }
     },
-    CERISIER_PLEUREUR(6, 1) {
+    CERISIER_PLEUREUR(7, 1) {
         @Override
         void grow(Plant plant, Random random) {
-            weeping(plant, random, 6 + random.nextInt(3), 5, 22, 4);
+            weeping(plant, random, 4);
         }
     },
 
     // ------------------------------------------------------------------ les terres froides
 
-    SAPIN(3, 3) {
+    SAPIN(4, 3) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 10 + random.nextInt(8);
+            double size = size(random);
+            int height = (int) (13 * size);
+            plant.bole(height * 2 / 3, 0.9 * size, 0.5);
             plant.limb(0, 0, 0, 0, height, 0);
-            tiers(plant, random, 2, height + 2, 3.4);
+            plant.roots(4, 0.5, 1.8, 1.5);
+            tiers(plant, random, 2 + random.nextInt(2), height + 2, 3.4 + 1.3 * size);
         }
     },
-    SAPIN_GEANT(5, 2) {
+    SAPIN_GEANT(6, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 22 + random.nextInt(9);
-            plant.bole(height - 5, 1.5, 1.05);
+            double size = size(random);
+            int height = (int) (25 * size);
+            plant.bole(height - 5, 1.9 * Math.min(1.3, size), 1.05);
             plant.limb(0, 0, 0, 0, height, 0);
-            plant.buttresses(4, 2, 3, turn(random));
-            tiers(plant, random, 6, height + 2, 5.6);
+            plant.roots(7, 1.4, 4, 3.4);
+            tiers(plant, random, 6 + random.nextInt(4), height + 2, 6.6);
         }
     },
-    PIN_HAUT(4, 2) {
+    PIN_HAUT(5, 2) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 14 + random.nextInt(8);
-            double[] top = plant.lean(height, turn(random), random.nextDouble() * 1.5, 2);
+            double size = size(random);
+            int height = (int) (17 * size);
+            plant.bole(height * 3 / 4, 1.05 * size, 0.5);
+            plant.limb(0, 0, 0, 0, height, 0);
+            plant.roots(5, 0.8, 2.6, 2);
             double first = turn(random);
-            for (int i = 0; i < 5; i++) {
-                limbed(plant, random, top[0] * 0.6, height - 1 - i * 1.4, top[1] * 0.6, first + i * 2.4,
-                    2 + random.nextInt(2), 1, 2.1, 0.9);
+            for (int i = 0; i < 6; i++) {
+                double[] end = plant.bough(0, height * (0.5 + 0.085 * i), 0, first + i * 2.4, 5.6 - 0.6 * i, 1, 0);
+                plant.cloud(end[0], end[1] + 0.5, end[2], 2.9 - 0.15 * i, 1.4);
             }
-            plant.foliage(top[0], height + 1, top[1], 2.4, 1.4);
+            plant.cloud(0, height + 0.8, 0, 2.7, 2);
         }
     },
     /** Couché par le vent du large, toujours du même côté. */
-    PIN_TORDU(4, 6) {
+    PIN_TORDU(5, 6) {
         @Override
         void grow(Plant plant, Random random) {
-            int height = 5 + random.nextInt(4);
+            double size = size(random);
+            int height = (int) (6 * size);
             double angle = 0.6 + (random.nextDouble() - 0.5) * 0.5;
             double[] top = plant.lean(height, angle, 3 + random.nextDouble() * 3, 1.5);
-            for (int i = 0; i < 3; i++) {
-                double x = top[0] * (0.55 + 0.4 * i) + random.nextDouble();
-                double z = top[1] * (0.55 + 0.4 * i) + random.nextDouble();
-                double y = height - 2 + i * 1.2;
-                plant.limb(top[0] * 0.7, height - 2, top[1] * 0.7, x, y, z);
-                plant.foliage(x, y + 0.7, z, 2.6, 0.95);
+            plant.roots(4, 0.6, 2.6, 1.8);
+            for (int i = 0; i < 4; i++) {
+                double[] end = plant.bough(top[0] * (0.5 + 0.16 * i), height - 3 + i, top[1] * (0.5 + 0.16 * i),
+                    angle + (i % 2 == 0 ? 0.7 : -0.7), 2 + random.nextInt(3), 1, 0);
+                plant.cloud(end[0], end[1] + 0.5, end[2], 2.6, 1.3);
             }
         }
     },
@@ -282,14 +290,14 @@ public enum Essence {
         @Override
         void grow(Plant plant, Random random) {
             plant.put(0, 0, 0, Part.ECORCE);
-            plant.foliage(random.nextDouble() - 0.5, 0.5, random.nextDouble() - 0.5,
-                1.5 + random.nextDouble(), 1.2 + random.nextDouble() * 0.5);
+            double wide = 1.3 + 2.2 * Math.pow(random.nextDouble(), 1.6);
+            plant.cloud(random.nextDouble() - 0.5, 0.4, random.nextDouble() - 0.5, wide, 1 + random.nextDouble() * 0.9);
         }
     },
     TRONC_COUCHE(3, 1) {
         @Override
         void grow(Plant plant, Random random) {
-            fallen(plant, random, 4 + random.nextInt(4), true);
+            fallen(plant, random, 5 + random.nextInt(7), true);
         }
     },
     BOIS_FLOTTE(3, 1) {
@@ -338,19 +346,38 @@ public enum Essence {
         return random.nextDouble() * 2 * Math.PI;
     }
 
-    private static void limbed(Plant plant, Random random, double from, double way, double length, double rise,
-                               double wide, double tall) {
-        limbed(plant, random, 0, from, 0, way, length, rise, wide, tall);
+    /** La taille d'un arbre : beaucoup de jeunes, et de loin en loin un ancêtre qui dépasse la forêt. */
+    private static double size(Random random) {
+        double drawn = random.nextDouble();
+        return drawn > 0.93 ? 1.5 + 0.2 * random.nextDouble() : 0.72 + 0.62 * Math.pow(drawn, 1.3);
     }
 
-    /** Une branche et son bouquet. */
-    private static void limbed(Plant plant, Random random, double x, double from, double z, double way,
-                               double length, double rise, double wide, double tall) {
-        double angle = way + (random.nextDouble() - 0.5) * 0.5;
-        double toX = x + Math.cos(angle) * length;
-        double toZ = z + Math.sin(angle) * length;
-        plant.limb(x, from, z, toX, from + rise, toZ);
-        plant.foliage(toX, from + rise + 0.6, toZ, wide, tall);
+    /**
+     * Des branches maîtresses en vis autour du tronc, chacune avec son nuage de feuilles. Les plus basses vont le
+     * plus loin ; entre deux nuages, on voit le bois et le ciel.
+     *
+     * @param from   où elles commencent, en part de la hauteur
+     * @param reach  la longueur des plus basses
+     * @param fork   la chance qu'une branche se dédouble
+     */
+    private static void canopy(Plant plant, Random random, int height, double from, int boughs, double reach,
+                               double rise, double wide, double tall, double fork) {
+        double first = turn(random);
+        for (int i = 0; i < boughs; i++) {
+            double up = (i + 0.4 * random.nextDouble()) / boughs;
+            double way = first + i * 2.4 + (random.nextDouble() - 0.5) * 0.5;
+            double length = reach * (1 - 0.45 * up) * (0.75 + 0.4 * random.nextDouble());
+            double y = height * (from + (1 - from) * up);
+            double[] end = plant.bough(0, y, 0, way, length, rise, 0.45);
+            double leaves = wide * (0.8 + 0.4 * random.nextDouble());
+            plant.cloud(end[0], end[1] + 0.6, end[2], leaves, tall);
+            if (random.nextDouble() < fork) {
+                double half = length * 0.55;
+                double[] twig = plant.bough(Math.cos(way) * half, y + rise * 0.35, Math.sin(way) * half,
+                    way + (random.nextBoolean() ? 1 : -1), length * 0.5, rise + 1, 0);
+                plant.cloud(twig[0], twig[1] + 0.6, twig[2], leaves * 0.75, tall * 0.8);
+            }
+        }
     }
 
     /** Une colonne de feuilles, ventrue puis pointue. */
@@ -363,17 +390,42 @@ public enum Essence {
         }
     }
 
-    /** Des étages de branches qui retombent. */
+    /** Des étages de branches qui retombent, avec le tronc à nu entre deux. */
     private static void tiers(Plant plant, Random random, int from, int to, double wide) {
-        for (int y = from; y <= to; y++) {
-            double t = (double) (to - y) / (to - from);
-            double shelf = switch ((to - y) % 3) {
-                case 0 -> 0.55;
-                case 1 -> 0.8;
-                default -> 1.05;
-            };
-            double radius = 0.4 + wide * Math.pow(t, 0.85) * shelf;
-            layer(plant, random, y, y <= to - 2 ? Math.max(1, radius) : radius);
+        int y = to;
+        layer(plant, random, y--, 0.5);
+        layer(plant, random, y--, 1);
+        while (y >= from) {
+            double t = Math.pow((double) (to - y) / (to - from), 0.8);
+            double radius = 1 + wide * t * (0.85 + 0.25 * random.nextDouble());
+            int arms = 5 + random.nextInt(3);
+            double first = turn(random);
+            int reach = (int) Math.ceil(radius);
+            for (int x = -reach; x <= reach; x++) {
+                for (int z = -reach; z <= reach; z++) {
+                    double away = Math.sqrt(x * x + z * z);
+                    double edge = radius * (0.8 + 0.2 * Math.cos(arms * (Math.atan2(z, x) - first)));
+                    if (away > Math.max(1, edge)) {
+                        continue;
+                    }
+                    // Le bout des branches pend d'une case.
+                    int sag = away > 0.6 * radius && radius > 2 ? 1 : 0;
+                    if (sag > 0) {
+                        plant.put(x, y - 1, z, Part.OMBRE);
+                    }
+                    if (away < 0.85 * radius) {
+                        plant.put(x, y, z, Part.FEUILLES);
+                    }
+                    if (away < 0.5 * radius) {
+                        plant.put(x, y + 1, z, Part.FEUILLES);
+                    }
+                }
+            }
+            for (int i = 0; radius > 2.7 && i < 4; i++) {
+                double way = first + i * Math.PI / 2;
+                plant.limb(0, y, 0, Math.cos(way) * (radius - 1.8), y, Math.sin(way) * (radius - 1.8));
+            }
+            y -= radius > 3.4 ? 4 : 3;
         }
     }
 
@@ -389,23 +441,34 @@ public enum Essence {
         }
     }
 
-    private static void weeping(Plant plant, Random random, int height, double wide, int strands, int longest) {
-        plant.bole(height, 1.4, 1.05);
+    /** Un tronc court, des branches en ombrelle, et de chacune un rideau qui tombe. */
+    private static void weeping(Plant plant, Random random, int longest) {
+        double size = size(random);
+        int height = (int) (6.5 * size);
+        plant.bole(height, 1.6 * size, 1.05);
+        plant.roots(6, 1.1, 3.6, 2.4);
         double first = turn(random);
         for (int i = 0; i < 6; i++) {
-            double way = first + i * Math.PI / 3;
-            plant.limb(0, height - 1, 0, Math.cos(way) * 3.6, height + 1, Math.sin(way) * 3.6);
+            double[] end = plant.bough(0, height - 1 - i % 2, 0, first + i * Math.PI / 3, 4.4 + random.nextDouble() * 2.4,
+                2 + i % 3 * 0.8, 0.4);
+            plant.cloud(end[0], end[1] + 0.6, end[2], 2.8, 1.8);
+            plant.curtain(end[0], end[1] + 0.4, end[2], 2.8, 10, longest);
         }
-        plant.foliage(0, height + 1.4, 0, wide, 2.3);
-        plant.curtain(0, height + 0.6, 0, wide, strands, longest);
+        plant.cloud(0, height + 2.4, 0, 3.4, 2.4);
     }
 
     private static void fallen(Plant plant, Random random, int length, boolean mossy) {
         boolean east = random.nextBoolean();
+        boolean thick = length > 7; // un ancêtre abattu par le vent
         for (int i = 0; i < length; i++) {
             plant.put(east ? i : 0, 0, east ? 0 : i, east ? Part.TRONC_X : Part.TRONC_Z);
+            if (thick) {
+                plant.put(east ? i : 1, 0, east ? 1 : i, east ? Part.TRONC_X : Part.TRONC_Z);
+                plant.put(east ? i : 0, 1, east ? 0 : i, east ? Part.TRONC_X : Part.TRONC_Z);
+                plant.put(east ? i : 1, 1, east ? 1 : i, east ? Part.TRONC_X : Part.TRONC_Z);
+            }
             if (mossy && random.nextInt(2) == 0) {
-                plant.put(east ? i : 0, 1, east ? 0 : i, Part.MOUSSE);
+                plant.put(east ? i : 0, thick ? 2 : 1, east ? 0 : i, Part.MOUSSE);
             }
         }
         if (mossy) {

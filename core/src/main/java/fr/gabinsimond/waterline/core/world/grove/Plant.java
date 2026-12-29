@@ -29,7 +29,7 @@ public final class Plant {
             return;
         }
         Cell cell = new Cell(x, y, z);
-        if (part.trunk()) {
+        if (part.trunk() || part == Part.FEUILLES && cells.get(cell) == Part.OMBRE) {
             cells.put(cell, part);
         } else {
             cells.putIfAbsent(cell, part);
@@ -104,6 +104,95 @@ public final class Plant {
                 int top = round(tall * Math.pow(1 - d / (length + 1), 1.4));
                 for (int y = 0; y <= top; y++) {
                     put(x, y, z, Part.ECORCE);
+                }
+            }
+        }
+    }
+
+    /**
+     * Une branche qui part à plat puis se redresse. Épaisse, elle s'affine en route.
+     *
+     * @return son bout, en x, y, z
+     */
+    double[] bough(double x, double y, double z, double way, double length, double rise, double thick) {
+        double bend = (random.nextDouble() - 0.5) * 0.7;
+        int steps = Math.max(2, (int) Math.ceil(length + Math.abs(rise)) * 2);
+        double beforeX = x;
+        double beforeY = y;
+        double beforeZ = z;
+        for (int i = 1; i <= steps; i++) {
+            double t = (double) i / steps;
+            double angle = way + bend * t;
+            double toX = x + Math.cos(angle) * length * t;
+            double toY = y + rise * Math.pow(t, 1.6);
+            double toZ = z + Math.sin(angle) * length * t;
+            limb(beforeX, beforeY, beforeZ, toX, toY, toZ);
+            if (t < thick) {
+                limb(beforeX, beforeY - 1, beforeZ, toX, toY - 1, toZ);
+            }
+            beforeX = toX;
+            beforeY = toY;
+            beforeZ = toZ;
+        }
+        return new double[] {beforeX, beforeY, beforeZ};
+    }
+
+    /** Des racines qui rampent autour du pied et s'abaissent vers la terre. */
+    void roots(int count, double foot, double length, double tall) {
+        double first = random.nextDouble() * 2 * Math.PI;
+        for (int i = 0; i < count; i++) {
+            double angle = first + (i + random.nextDouble() * 0.5) * 2 * Math.PI / count;
+            double bend = (random.nextDouble() - 0.5) * 0.16;
+            double far = length * (0.6 + 0.6 * random.nextDouble());
+            double x = Math.cos(angle) * foot;
+            double z = Math.sin(angle) * foot;
+            for (double d = 0; d <= far; d += 0.5) {
+                int top = round(tall * Math.pow(1 - d / (far + 0.5), 2.6) - 0.3);
+                for (int y = 0; y <= Math.max(0, top); y++) {
+                    put(round(x), y, round(z), Part.ECORCE);
+                }
+                x += Math.cos(angle) * 0.5;
+                z += Math.sin(angle) * 0.5;
+                angle += bend;
+            }
+        }
+    }
+
+    /**
+     * Un nuage de feuilles : bombé dessus, creux dessous, avec des bosses. Plusieurs côte à côte laissent passer le jour.
+     */
+    void cloud(double cx, double cy, double cz, double wide, double tall) {
+        dome(cx, cy, cz, wide, tall);
+        int bumps = (int) Math.round(wide);
+        double first = random.nextDouble() * 2 * Math.PI;
+        for (int i = 0; i < bumps; i++) {
+            double angle = first + i * 2 * Math.PI / bumps;
+            double off = wide * (0.55 + 0.25 * random.nextDouble());
+            double size = 0.4 + 0.22 * random.nextDouble();
+            dome(cx + Math.cos(angle) * off, cy + tall * (0.7 * random.nextDouble() - 0.35), cz + Math.sin(angle) * off,
+                wide * size, Math.max(1, tall * size * 1.3));
+            // Un rameau dans chaque bosse : sans lui, ses feuilles seraient trop loin du bois et tomberaient.
+            if (wide > 2.2) {
+                double y = tall < 1.6 ? cy - 0.6 : cy; // sous une galette, le bois ne doit pas percer
+                limb(cx, y, cz, cx + Math.cos(angle) * off * 0.75, y, cz + Math.sin(angle) * off * 0.75);
+            }
+        }
+        limb(cx, cy - 0.6, cz, cx, cy, cz);
+    }
+
+    private void dome(double cx, double cy, double cz, double wide, double tall) {
+        double under = Math.max(0.6, tall * 0.45);
+        for (int x = (int) Math.ceil(cx - wide); x <= cx + wide; x++) {
+            for (int z = (int) Math.ceil(cz - wide); z <= cz + wide; z++) {
+                double away = ((x - cx) * (x - cx) + (z - cz) * (z - cz)) / (wide * wide);
+                for (int y = (int) Math.ceil(cy - under); y <= cy + tall; y++) {
+                    double high = (y - cy) / (y > cy ? tall : under);
+                    double out = away + high * high;
+                    // Le dessous se creuse sous le milieu : on y voit les branches.
+                    boolean hollow = y < cy && away < 0.3 && wide > 2.4;
+                    if (out <= 1 && !hollow && (out < 0.7 || random.nextInt(4) > 0)) {
+                        put(x, y, z, y < cy - 0.3 ? Part.OMBRE : Part.FEUILLES);
+                    }
                 }
             }
         }
