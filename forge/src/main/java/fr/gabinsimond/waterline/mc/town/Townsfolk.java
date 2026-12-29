@@ -9,6 +9,7 @@ import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
@@ -37,6 +38,7 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.living.LivingEvent;
@@ -61,6 +63,9 @@ public final class Townsfolk {
 
     /** Au-delà, on le ramène chez lui : un villageois tombé à l'eau dérive sans fin. */
     private static final double STRAY = 72;
+
+    /** Aussi loin du tableau qu'une maison peut l'être. */
+    private static final double ABOUT = 160;
 
     /** Combien de fois chacun a parlé : à chaque clic, la phrase suivante. */
     private static final Map<ServerPlayer, Integer> HEARD = new WeakHashMap<>();
@@ -110,6 +115,14 @@ public final class Townsfolk {
         return entity instanceof Villager && entity.getTags().contains(TAG);
     }
 
+    /** Quelqu'un de ce port, s'il est en vue. */
+    public static Optional<Villager> find(ServerLevel level, Harbour harbour, Dweller role) {
+        return PortLedger.of(level.getServer()).where(harbour)
+            .filter(place -> place.dimension().equals(level.dimension()))
+            .flatMap(place -> level.getEntitiesOfClass(Villager.class, new AABB(place.pos()).inflate(ABOUT),
+                one -> ours(one) && one.getPersistentData().getString(ROLE).equals(role.name())).stream().findFirst());
+    }
+
     // ------------------------------------------------------------------ parler
 
     @SubscribeEvent
@@ -130,13 +143,15 @@ public final class Townsfolk {
         if (role == null || harbour == null) {
             return;
         }
-        List<String> lines = lines(player, role, harbour);
-        int turn = HEARD.merge(player, 1, Integer::sum) - 1;
+        String said = Welcome.counsel(player, role, harbour).orElseGet(() -> {
+            List<String> lines = lines(player, role, harbour);
+            return lines.get((HEARD.merge(player, 1, Integer::sum) - 1) % lines.size());
+        });
         one.getLookControl().setLookAt(player);
         one.playSound(SoundEvents.VILLAGER_AMBIENT, 1, one.getVoicePitch());
         player.sendSystemMessage(Component.empty()
             .append(one.getName().copy().withStyle(ChatFormatting.GOLD))
-            .append(Component.literal(" : « " + lines.get(turn % lines.size()) + " »")));
+            .append(Component.literal(" : « " + said + " »")));
     }
 
     private static List<String> lines(ServerPlayer player, Dweller role, Harbour harbour) {
