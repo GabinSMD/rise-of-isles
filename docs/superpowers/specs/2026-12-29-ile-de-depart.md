@@ -1,6 +1,6 @@
 # L'île de départ
 
-**Date** : 2026-12-29
+**Date** : 2026-12-29 · **Version** : 0.26.0
 **But** : reprendre l'île de départ d'un ancien monde, en faire le lieu où l'on naît et où tout le monde passe.
 
 L'île appartient à ses auteurs et n'est pas publiée. Ce dépôt ne contient que l'outil et le code qui l'accueille.
@@ -11,7 +11,7 @@ L'île appartient à ses auteurs et n'est pas publiée. Ce dépôt ne contient q
   constructions, ses personnages. `importer` en découpe un rectangle et l'écrit en structures 1.20.1.
 - **Une île posée en pleine mer**, au plus près du milieu entre Port-Braise et Fort-Galet. Dans un monde neuf, elle naît
   avec lui. Dans un monde ouvert, un opérateur la demande : `/naval depart batir confirmer`.
-- **Une île à personne** : on n'y casse et n'y pose rien, le canon n'y mord pas, et elle ne se prend pas.
+- **Une île à personne** : on n'y casse et n'y pose rien, le canon et le feu n'y mordent pas, et elle ne se prend pas.
 - **Le lieu où l'on naît**, et où l'on revient sans lit. Quelqu'un y accueille le nouveau venu et mène au tableau.
 - **Un relais** : son tableau donne des contrats, son comptoir équipe et montre les cours. On livre et on commerce
   dans les vrais ports, sinon la traversée ne servirait à rien. Son courrier part pour Port-Braise.

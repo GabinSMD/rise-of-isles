@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Essai de l'île de départ sur un vrai serveur Forge, dans un monde Rise of Isles.
 
-    python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.23.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
+    python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.26.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
 
 « --ile » est le paquet de données qu'a écrit scripts/importer_ile.py : il se pose dans le dossier du monde.
 Sans « --ouvert », le monde naît avec l'île. Avec, il s'ouvre d'abord sans elle, puis un opérateur la fait bâtir.
@@ -85,6 +85,11 @@ def guarded(rcon, index, cells, left, top):
     subprocess.run(["xdotool", "mousedown", "1", "sleep", "4", "mouseup", "1"], check=False)
     time.sleep(1)
     essai.picture("depart-casser")
+    rcon("item replace entity Essai weapon.mainhand with minecraft:lava_bucket")
+    time.sleep(1)
+    subprocess.run(["xdotool", "click", "3"], check=False)
+    time.sleep(1)
+    check("ni y vider un seau de lave", passed(rcon, f"block {x} {y + 1} {z} minecraft:air"), (x, y + 1, z))
     check("un joueur ne peut rien y casser", passed(rcon, f"block {x} {y} {z} {cells[at][0]}"), (x, y, z))
 
 
