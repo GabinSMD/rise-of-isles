@@ -1,159 +1,186 @@
 #!/usr/bin/env python3
-"""Peint la peau du kraken. Tout est fait ici : rien ne vient de Minecraft, d'un autre mod, d'un film ni d'un jeu.
+"""Peint la peau du kraken, à gros pixels. Tout est fait ici : rien ne vient de Minecraft, d'un autre mod, d'un film ni
+d'un jeu.
 
     python3 scripts/peindre_kraken.py
 
-La forme, elle, est calculée par le jeu (`KrakenClient`). Un point vaut à peu près un seizième de bloc, comme ailleurs.
+Les cubes sont dans `KrakenClient` : chaque planche en suit le dépliage, aux mêmes places et aux mêmes tailles.
 """
-import math, pathlib, random
+import pathlib, random
 
 from PIL import Image
 
 OUT = pathlib.Path(__file__).resolve().parents[1] / "forge/src/main/resources/assets/waterline/textures/entity/kraken"
 
-# Du fond de mer à la lumière. Peu de teintes, franches : c'est ce qui fait tenir la peau avec le reste du jeu.
-BACK = [0x1B0D18, 0x28111F, 0x381627, 0x4A1D2E, 0x5F2835, 0x77373D, 0x934E49]
-BELLY = [0x5B3A3C, 0x7B5450, 0x9C7064, 0xB98E7B, 0xD2AE97, 0xE4CBB2]
+# Peu de teintes, franches, comme les créatures du jeu. Le dos a le bleu sombre des grands fonds.
+BACK = [0x26304A, 0x32405F, 0x405175, 0x4F638A, 0x60779F]
+SPOT = [0x56919B, 0x7DC0B4]
+BELLY = [0x8A6A78, 0xA98391, 0xC6A0A6, 0xDDBDB8]
+SHELL = [0x7D7A6C, 0xA8A491, 0xCFCBB4, 0x3B3A38]
+HORN = [0x6E6257, 0x968775, 0xC2B299]
+EYE = [0x7A2E0B, 0xC9600F, 0xF2A21E, 0xFFD75A]
+INK = 0x0B0A12
 
 
 def rgb(value):
-    return value >> 16 & 255, value >> 8 & 255, value & 255
+    return (value >> 16 & 255, value >> 8 & 255, value & 255, 255)
 
 
-def shade(ramp, k, dither=0.):
-    """La teinte de la rampe pour une clarté de 0 à 1."""
-    return rgb(ramp[max(0, min(len(ramp) - 1, int(k * len(ramp) + dither)))])
+class Face:
+    """Une face d'un cube, posée sur la planche."""
+
+    def __init__(self, sheet, x, y, wide, tall):
+        self.sheet, self.x, self.y, self.wide, self.tall = sheet, x, y, wide, tall
+
+    def dot(self, x, y, colour):
+        if 0 <= x < self.wide and 0 <= y < self.tall:
+            self.sheet.putpixel((self.x + x, self.y + y), rgb(colour))
+
+    def fill(self, ramp, dice, light=0., grain=1.):
+        """De petites plaques de quelques pixels, plus sombres vers le bas : pas de dégradé."""
+        cells = {}
+        for y in range(self.tall):
+            for x in range(self.wide):
+                patch = cells.setdefault((x // 3, (y + x // 3 % 2) // 2), dice.random())
+                k = .46 + light + .44 * grain * (patch - .5) + .14 * grain * (dice.random() - .5) - .22 * y / self.tall
+                self.dot(x, y, ramp[max(0, min(len(ramp) - 1, int(k * len(ramp))))])
+
+    def rim(self, colour):
+        for x in range(self.wide):
+            self.dot(x, self.tall - 1, colour)
+
+    def spots(self, dice, count):
+        """Des taches carrées, un cœur clair dans un anneau."""
+        for _ in range(count):
+            size = dice.choice((2, 3, 3, 4))
+            x, y = dice.randrange(1, max(2, self.wide - size)), dice.randrange(1, max(2, self.tall - size))
+            for i in range(size):
+                for j in range(size):
+                    if size > 2 and i in (0, size - 1) and j in (0, size - 1):
+                        continue
+                    heart = size > 2 and 0 < i < size - 1 and 0 < j < size - 1
+                    self.dot(x + i, y + j, SPOT[heart])
 
 
-class Clouds:
-    """Des taches douces, qui se raccordent d'un bord à l'autre."""
-
-    def __init__(self, seed, wide, tall, cell):
-        dice = random.Random(seed)
-        self.cell, self.columns = cell, max(1, wide // cell)
-        self.grid = [[dice.random() for _ in range(self.columns)] for _ in range(tall // cell + 2)]
-
-    def at(self, x, y):
-        gx, gy = x / self.cell, y / self.cell
-        i, j = int(gx), int(gy)
-        fx, fy = (f * f * (3 - 2 * f) for f in (gx - i, gy - j))
-        pick = lambda a, b: self.grid[min(b, len(self.grid) - 1)][a % self.columns]
-        top = pick(i, j) * (1 - fx) + pick(i + 1, j) * fx
-        low = pick(i, j + 1) * (1 - fx) + pick(i + 1, j + 1) * fx
-        return top * (1 - fy) + low * fy
+def unfold(sheet, u, v, wide, tall, deep):
+    """Le dépliage d'un cube du jeu."""
+    return {"top": Face(sheet, u + deep, v, wide, deep), "bottom": Face(sheet, u + deep + wide, v, wide, deep),
+            "right": Face(sheet, u, v + deep, deep, tall), "front": Face(sheet, u + deep, v + deep, wide, tall),
+            "left": Face(sheet, u + deep + wide, v + deep, deep, tall),
+            "back": Face(sheet, u + 2 * deep + wide, v + deep, wide, tall)}
 
 
-def spots(seed, wide, tall, count, least, most):
-    """Des ocelles : un cœur sombre dans un anneau clair."""
-    dice = random.Random(seed)
-    return [(dice.randrange(wide), dice.randrange(tall), dice.uniform(least, most)) for _ in range(count)]
+def hide(sheet, dice, u, v, wide, tall, deep, spots):
+    faces = unfold(sheet, u, v, wide, tall, deep)
+    for name, face in faces.items():
+        face.fill(BACK, dice, {"top": .16, "bottom": -.2}.get(name, .06))
+        if name != "bottom":
+            face.spots(dice, round(spots * face.wide * face.tall / 400))
+        if name not in ("top", "bottom"):
+            face.rim(BACK[0])
+    return faces
 
 
-def ringed(marks, wide, x, y):
-    for sx, sy, size in marks:
-        gap = abs(x - sx)
-        far = math.hypot(min(gap, wide - gap), y - sy)
-        if far < size:
-            return -.22 if far < size * .55 else .24
-    return 0
+# Où chaque largeur de tentacule est peinte : les mêmes places que `KrakenClient.Limb.SHEET`.
+LIMB = {12: (0, 0), 11: (48, 0), 9: (92, 0), 10: (0, 24), 8: (40, 24), 7: (72, 24), 6: (100, 24),
+        5: (0, 46), 4: (20, 46), 3: (36, 46), 2: (48, 46)}
 
 
 def tentacle():
-    """128 de tour, 448 de long, la racine en haut. Le dessous est au milieu. En bas, une ventouse."""
-    wide, tall = 128, 448
-    image = Image.new("RGBA", (128, 512))
-    broad, fine = Clouds(1, wide, tall, 32), Clouds(2, wide, tall, 8)
-    marks = spots(3, wide, tall, 60, 3, 6)
+    """Un cube par largeur. La face de devant porte les ventouses."""
     dice = random.Random(4)
-    for y in range(tall):
-        for x in range(wide):
-            under = abs(x - 64) / 64  # 0 dessous, 1 sur le dos
-            grain = dice.random() - .5
-            edge = .36 + .06 * math.sin(y * .21) + .05 * (fine.at(x, y) - .5)
-            if under < edge:
-                k = .35 + .5 * (1 - under / edge) + .3 * (broad.at(x, y) - .5) + .08 * math.sin(y * .8)
-                colour = shade(BELLY, k, grain * .8)
+    sheet = Image.new("RGBA", (128, 64))
+    for wide, (u, v) in LIMB.items():
+        faces = unfold(sheet, u, v, wide, 12, wide)
+        for name, face in faces.items():
+            if name == "front":
+                face.fill(BELLY, dice, .12, .8)
+                for y in range(12):  # la peau du dos mord sur les bords
+                    if wide > 4:
+                        face.dot(0, y, BACK[1 + y % 2])
+                        face.dot(wide - 1, y, BACK[1 + (y + 1) % 2])
+                    if y % 6 == 5:
+                        for x in range(1, wide - 1):
+                            face.dot(x, y, BELLY[0])
             else:
-                # Des plis en travers, comme une trompe.
-                fold = .1 * math.sin(y * .55 + 3 * fine.at(x, y))
-                k = .25 + .38 * broad.at(x, y) + .22 * fine.at(x, y) + fold - .16 * (under - edge)
-                k += ringed(marks, wide, x, y) if under > edge + .1 else 0
-                colour = shade(BACK, k, grain * .7)
-            image.putpixel((x, y), colour + (255,))
-    for y in range(64):
-        for x in range(64):
-            far = math.hypot(x - 31.5, y - 31.5) / 32
-            way = math.atan2(y - 31.5, x - 31.5)
-            k = .95 if far > .8 else .7 if far > .62 else .12 + .3 * far + .06 * math.cos(way * 12)
-            image.putpixel((x, 448 + y), shade(BELLY, k, (dice.random() - .5) * .5) + (255,))
-    image.save(OUT / "tentacule.png", optimize=True)
+                face.fill(BACK, dice, .1)
+                if name in ("back", "left", "right") and wide > 5:
+                    face.spots(dice, 1 + (name == "back"))
+                if name not in ("top", "bottom"):
+                    for x in range(face.wide):  # un pli à chaque cube
+                        face.dot(x, 11, BACK[0])
+    for u, size in ((64, 3), (72, 2)):
+        for name, face in unfold(sheet, u, 46, size, size, 1).items():
+            for y in range(face.tall):
+                for x in range(face.wide):
+                    face.dot(x, y, BELLY[3] if name == "front" else BELLY[1])
+            if name == "front":
+                if size == 3:
+                    face.dot(1, 1, INK)
+                else:
+                    face.dot(1, 1, BELLY[0])
+    sheet.save(OUT / "tentacule.png", optimize=True)
 
 
-def mantle():
-    """512 de tour, 384 de haut, la gorge en haut de l'image. Le milieu regarde le navire."""
-    wide, tall = 512, 384
-    image = Image.new("RGBA", (wide, tall))
-    broad, mid, fine = Clouds(5, wide, tall, 64), Clouds(6, wide, tall, 16), Clouds(7, wide, tall, 4)
-    marks = spots(8, wide, tall, 130, 4, 11)
-    dice = random.Random(9)
-    # De vieilles balafres, celles de navires qui se sont défendus.
-    scars = [(dice.randrange(150, 360), dice.randrange(90, 300), dice.uniform(-.6, .6), dice.randrange(30, 70))
-             for _ in range(7)]
-    for y in range(tall):
-        for x in range(wide):
-            front = max(0., 1 - abs(x - 256) / 150)
-            grain = dice.random() - .5
-            k = .2 + .42 * broad.at(x, y) + .2 * mid.at(x, y) + .14 * fine.at(x, y)
-            k += .07 * math.cos((x - 256) * 2 * math.pi / 64)      # les plis du manteau
-            k += ringed(marks, wide, x, y)
-            throat = max(0., 1 - y / 120) * front                  # la gorge est plus pâle
-            if throat > .45 + .25 * (mid.at(x, y) - .5):
-                colour = shade(BELLY, .1 + .55 * throat + .3 * (mid.at(x, y) - .5), grain * .7)
-            else:
-                colour = shade(BACK, k, grain * .6)
-            for sx, sy, lean, long in scars:
-                if 0 <= y - sy < long:
-                    off = abs(x - sx - lean * (y - sy) - 2 * math.sin((y - sy) * .3))
-                    if off < 1.5:
-                        colour = rgb(0xC79A86)
-                    elif off < 3:
-                        colour = rgb(0x24101C)
-            image.putpixel((x, y), colour + (255,))
-    image.save(OUT / "manteau.png", optimize=True)
+def head():
+    dice = random.Random(11)
+    sheet = Image.new("RGBA", (256, 128))
+    glow = Image.new("RGBA", (256, 128), (0, 0, 0, 255))
+    face = hide(sheet, dice, 0, 0, 30, 30, 28, .8)["front"]
+    for y in range(19, 30):  # la gorge, plus pâle, en marches
+        for x in range(4 + max(0, 23 - y), 26 - max(0, 23 - y)):
+            face.dot(x, y, BELLY[max(0, min(3, int(1.2 + 1.6 * dice.random() - (y > 27))))])
+    mantle = hide(sheet, dice, 0, 58, 40, 28, 36, 1.4)
+    for sx, sy, long in ((11, 5, 12), (15, 6, 10), (19, 8, 7)):  # trois vieilles balafres
+        for i in range(long):
+            mantle["front"].dot(sx + i // 3, sy + i, BELLY[3 if 0 < i < long - 1 else 1])
+            mantle["front"].dot(sx + i // 3 + 1, sy + i, BACK[0])
+    hide(sheet, dice, 116, 0, 30, 18, 28, 1.4)
+    hide(sheet, dice, 152, 58, 16, 12, 16, 1.)
 
+    for u, wide, tall in ((152, 14, 22), (220, 10, 14)):  # la nageoire : le corps, puis la palme plus claire
+        for name, side in unfold(sheet, u, 86, wide, tall, 2).items():
+            side.fill(BACK, dice, .22 if wide == 10 else .1)
+            for y in range(side.tall if name in ("front", "back") else 0):
+                for x in range(wide):
+                    out = x if name == "front" else wide - 1 - x  # zéro contre le corps
+                    if out % 5 == 4:
+                        side.dot(x, y, BACK[0])  # les rayons
+                    if wide == 10 and out > 7:
+                        side.dot(x, y, SPOT[0])
 
-def eye():
-    """L'œil, et à part ce qui luit la nuit."""
-    size = 64
-    plain, glow = Image.new("RGBA", (size, size)), Image.new("RGBA", (size, size), (0, 0, 0, 255))
-    dice = random.Random(10)
-    for y in range(size):
-        for x in range(size):
-            dx, dy = (x - 31.5) / 32, (y - 31.5) / 32
-            far, way = math.hypot(dx, dy), math.atan2(dy, dx)
-            slit = abs(dy) / .16 + abs(dx) / .62  # une fente couchée, comme chez les pieuvres
-            iris = far < .74
-            if slit < 1:
-                colour = rgb(0x0A0508)
-            elif iris:
-                k = 1 - far / .74 + .22 * math.sin(way * 17) * far + .2 * (dice.random() - .5)
-                ramp = [0x6E2A0E, 0xA84A10, 0xD97B16, 0xF2AE2E, 0xFFE07A]
-                colour = shade(ramp, .15 + .75 * k)
-                if far > .68:
-                    colour = rgb(0x3A140A)
-            else:
-                colour = shade(BACK, .25 + .2 * dice.random())
-            plain.putpixel((x, y), colour + (255,))
-            if iris and slit >= 1 and far < .68:
-                glow.putpixel((x, y), tuple(round(c * .5) for c in colour) + (255,))
-            if math.hypot(dx + .3, dy + .34) < .1:
-                plain.putpixel((x, y), (255, 246, 220, 255))
-    plain.save(OUT / "oeil.png", optimize=True)
-    glow.save(OUT / "oeil_lueur.png", optimize=True)
+    ball = unfold(sheet, 188, 86, 9, 9, 6)
+    shine = unfold(glow, 188, 86, 9, 9, 6)["front"]
+    for name, side in ball.items():
+        for y in range(side.tall):
+            for x in range(side.wide):
+                side.dot(x, y, BACK[0] if name != "front" else EYE[0])
+    for y in range(1, 8):
+        for x in range(1, 8):
+            ring = max(abs(x - 4), abs(y - 4))
+            slit = abs(y - 4) <= 1 and abs(x - 4) <= 2 or y == 4 and ring <= 3  # une fente couchée, celle des poulpes
+            colour = INK if slit else EYE[1] if ring == 3 else EYE[2] if y > 3 else EYE[3]
+            ball["front"].dot(x, y, colour)
+            if not slit:
+                shine.sheet.putpixel((shine.x + x, shine.y + y), tuple(c * 6 // 10 for c in rgb(colour)[:3]) + (255,))
+    ball["front"].dot(2, 2, 0xFFF6DC)
+
+    for side in unfold(sheet, 152, 110, 12, 4, 9).values():
+        side.fill(BACK, dice, -.04)
+    for name, side in unfold(sheet, 194, 110, 3, 8, 3).items():
+        for y in range(side.tall):
+            for x in range(side.wide):
+                side.dot(x, y, HORN[2 if name == "top" or y < 2 else 1 if y < 5 else 0])
+    for name, side in unfold(sheet, 206, 110, 4, 4, 2).items():
+        side.fill(SHELL[:3], dice, .2)
+        if name == "front":
+            for x, y in ((1, 1), (2, 1), (1, 2), (2, 2)):
+                side.dot(x, y, SHELL[3])
+    sheet.save(OUT / "tete.png", optimize=True)
+    glow.save(OUT / "tete_lueur.png", optimize=True)
 
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     tentacle()
-    mantle()
-    eye()
+    head()

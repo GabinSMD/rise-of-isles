@@ -9,8 +9,12 @@ import fr.gabinsimond.waterline.mc.sea.Beast;
 import fr.gabinsimond.waterline.mc.sea.KrakenArm;
 import fr.gabinsimond.waterline.mc.sea.KrakenHead;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
-import java.util.ArrayList;
-import java.util.List;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -25,19 +29,23 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.Matrix3f;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
- * Le corps du kraken. Des boîtes ne se tordent pas : il est fait de tubes, calculés à chaque image, avec la peau peinte
- * par {@code scripts/peindre_kraken.py}. Rien à ajouter au modpack.
+ * Le corps du kraken, bâti comme une créature de Minecraft : des cubes, et une peau à gros pixels peinte par
+ * {@code scripts/peindre_kraken.py}. Un tentacule est une file de cubes qui suit la courbe de {@link Tentacle}.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class KrakenClient {
 
     private static final ResourceLocation ARM = sheet("tentacule");
-    private static final ResourceLocation MANTLE = sheet("manteau");
-    private static final ResourceLocation EYE = sheet("oeil");
-    private static final ResourceLocation GLOW = sheet("oeil_lueur");
+    private static final ResourceLocation HEAD = sheet("tete");
+    private static final ResourceLocation GLOW = sheet("tete_lueur");
+
+    /** Le côté d'un pixel de sa peau, en blocs : celui du ghast, l'autre géant du jeu. */
+    private static final float PIXEL = 4.5f / 16;
 
     private KrakenClient() {}
 
@@ -49,113 +57,6 @@ public final class KrakenClient {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(SeaRegistry.KRAKEN_ARM.get(), ArmRenderer::new);
         event.registerEntityRenderer(SeaRegistry.KRAKEN.get(), HeadRenderer::new);
-    }
-
-    // ------------------------------------------------------------------ la chair
-
-    /** Une ligne de l'espace, d'un paramètre entre 0 et 1. */
-    private interface Line {
-        Vector3f at(float u);
-    }
-
-    private interface Girth {
-        float at(float u);
-    }
-
-    /** Où l'on dessine, et sous quelle lumière. */
-    private record Brush(PoseStack.Pose pose, VertexConsumer ink, int light, int overlay) {
-        void dot(Vector3f at, Vector3f normal, float u, float v) {
-            ink.vertex(pose.pose(), at.x, at.y, at.z).color(255, 255, 255, 255).uv(u, v).overlayCoords(overlay)
-                .uv2(light).normal(pose.normal(), normal.x, normal.y, normal.z).endVertex();
-        }
-    }
-
-    /** Un anneau du tube : son centre, le côté du dessous et le côté droit. */
-    private record Ring(Vector3f middle, Vector3f under, Vector3f right, float radius) {
-        Vector3f out(float angle) {
-            return new Vector3f(under).mul(Mth.cos(angle)).add(new Vector3f(right).mul(Mth.sin(angle)));
-        }
-
-        Vector3f rim(float angle, float flat, float bulge) {
-            return new Vector3f(under).mul(Mth.cos(angle) * radius * flat * bulge)
-                .add(new Vector3f(right).mul(Mth.sin(angle) * radius * bulge)).add(middle);
-        }
-    }
-
-    /** @param right une direction en travers de la courbe, constante : le dessous ne tourne donc jamais d'un coup */
-    private static Ring ring(Line line, Girth girth, Vector3f right, float u) {
-        Vector3f way = line.at(Math.min(1, u + 0.01f)).sub(line.at(Math.max(0, u - 0.01f))).normalize();
-        Vector3f under = new Vector3f(way).cross(right).normalize();
-        return new Ring(line.at(u), under, new Vector3f(under).cross(way).normalize(), girth.at(u));
-    }
-
-    private static float hide(int side, int sides) {
-        return Mth.TWO_PI * side / sides - Mth.PI;
-    }
-
-    private static void tentacle(Brush brush, Line line, Girth girth, Vector3f right, int rings, int sides) {
-        Ring[] body = new Ring[rings + 1];
-        for (int i = 0; i <= rings; i++) {
-            body[i] = ring(line, girth, right, (float) i / rings);
-        }
-        for (int i = 0; i < rings; i++) {
-            for (int side = 0; side < sides; side++) {
-                for (int[] corner : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}}) {
-                    Ring one = body[i + corner[0]];
-                    float angle = hide(side + corner[1], sides);
-                    brush.dot(one.rim(angle, 1, 1), one.out(angle), (float) (side + corner[1]) / sides,
-                        0.875f * (i + corner[0]) / rings);
-                }
-            }
-        }
-        // La pointe n'est jamais tout à fait fermée : trop fine pour qu'on y voie.
-        float u = 0.2f;
-        for (int n = 0; u < 0.96f; n++) {
-            Ring one = ring(line, girth, right, u);
-            float size = 0.36f * one.radius();
-            for (int row = -1; row <= 1; row += 2) {
-                sucker(brush, one, row * 0.48f, size);
-            }
-            Vector3f here = one.middle();
-            float next = u + 0.004f;
-            while (next < 1 && line.at(next).distance(here) < 2.5f * size + 0.05f) {
-                next += 0.004f;
-            }
-            u = next;
-        }
-    }
-
-    private static void sucker(Brush brush, Ring ring, float angle, float size) {
-        Vector3f out = ring.out(angle);
-        Vector3f root = ring.rim(angle, 1, 0.96f);
-        Vector3f a = new Vector3f(ring.under()).cross(ring.right()).normalize();
-        Vector3f b = new Vector3f(out).cross(a).normalize();
-        Vector3f lip = new Vector3f(out).mul(size * 0.55f).add(root);
-        Vector3f pit = new Vector3f(out).mul(size * 0.12f).add(root);
-        int sides = size > 0.2f ? 8 : 6;
-        for (int i = 0; i < sides; i++) {
-            float from = Mth.TWO_PI * i / sides;
-            float to = Mth.TWO_PI * (i + 1) / sides;
-            Vector3f one = new Vector3f(a).mul(Mth.cos(from)).add(new Vector3f(b).mul(Mth.sin(from)));
-            Vector3f two = new Vector3f(a).mul(Mth.cos(to)).add(new Vector3f(b).mul(Mth.sin(to)));
-            float edge = 0.48f;
-            wedge(brush, one, two, root, size * 1.15f, lip, size, from, to, edge, edge * 0.8f, null);
-            wedge(brush, one, two, lip, size, pit, 0, from, to, edge * 0.8f, 0, out);
-        }
-    }
-
-    private static void wedge(Brush brush, Vector3f one, Vector3f two, Vector3f low, float wide, Vector3f high,
-                              float narrow, float from, float to, float outer, float inner, Vector3f normal) {
-        float cu = 0.25f;
-        float cv = 480f / 512;
-        for (int i = 0; i < 4; i++) {
-            Vector3f way = i == 0 || i == 3 ? one : two;
-            float angle = i == 0 || i == 3 ? from : to;
-            boolean bottom = i < 2;
-            float r = bottom ? outer : inner;
-            brush.dot(new Vector3f(way).mul(bottom ? wide : narrow).add(bottom ? low : high),
-                normal == null ? way : normal, cu + 0.5f * r * Mth.cos(angle), cv + 0.125f * r * Mth.sin(angle));
-        }
     }
 
     /** Sous l'eau il ferait noir : on prend la lumière qui tombe sur les vagues, au-dessus. */
@@ -170,7 +71,75 @@ public final class KrakenClient {
 
     // ------------------------------------------------------------------ les tentacules
 
+    /** Une ligne de l'espace, d'un paramètre entre 0 et 1. */
+    private interface Line {
+        Vector3f at(float u);
+    }
+
+    /** Une file de cubes, de plus en plus minces, ventouses dessous. */
+    private static final class Limb {
+
+        private static final int WIDEST = 12;
+        /** La longueur d'un cube sur la planche. En jeu il s'étire un peu pour rejoindre le suivant. */
+        private static final int LONG = 12;
+        /** Où chaque largeur est peinte, de 0 à 12. Les mêmes places que dans {@code peindre_kraken.py}. */
+        private static final int[][] SHEET = {{}, {}, {48, 46}, {36, 46}, {20, 46}, {0, 46}, {100, 24}, {72, 24}, {40, 24},
+            {92, 0}, {0, 24}, {48, 0}, {0, 0}};
+
+        private final ModelPart[] cubes = new ModelPart[WIDEST + 1];
+
+        Limb() {
+            for (int wide = 2; wide <= WIDEST; wide++) {
+                MeshDefinition mesh = new MeshDefinition();
+                CubeListBuilder cube = CubeListBuilder.create().texOffs(SHEET[wide][0], SHEET[wide][1])
+                    .addBox(-wide / 2f, -LONG, -wide / 2f, wide, LONG, wide);
+                if (wide >= 5) {
+                    int cup = wide >= 9 ? 3 : 2;
+                    cube.texOffs(cup == 3 ? 64 : 72, 46);
+                    for (int row = 0; row < 2; row++) {
+                        for (int side = -1; side <= 1; side += 2) {
+                            cube.addBox(side * wide / 4f - cup / 2f, -LONG + 1.5f + 6 * row, -wide / 2f - 1, cup, cup, 1);
+                        }
+                    }
+                }
+                mesh.getRoot().addOrReplaceChild("cube", cube, PartPose.ZERO);
+                cubes[wide] = LayerDefinition.create(mesh, 128, 64).bakeRoot();
+            }
+        }
+
+        /**
+         * @param girth la largeur à la racine, en blocs
+         * @param right une direction en travers de la courbe, constante : le dessous ne tourne donc jamais d'un coup
+         */
+        void draw(PoseStack pose, VertexConsumer ink, int light, int overlay, Line line, float girth, Vector3f right, int count) {
+            Vector3f from = line.at(0);
+            for (int i = 0; i < count; i++) {
+                Vector3f to = line.at((i + 1f) / count);
+                Vector3f way = new Vector3f(to).sub(from);
+                float gap = way.length();
+                way.normalize();
+                float broad = girth * (float) (Tentacle.radius((i + 0.5) / count) / Tentacle.radius(0));
+                int wide = Mth.clamp(Math.round(broad / PIXEL), 2, WIDEST);
+                float reach = gap + 0.3f * broad; // il mord sur ses voisins, pour que les coudes ne bâillent pas
+                Vector3f under = new Vector3f(way).cross(right).normalize();
+
+                pose.pushPose();
+                pose.translate(from.x - 0.15f * broad * way.x, from.y - 0.15f * broad * way.y, from.z - 0.15f * broad * way.z);
+                Vector3f down = new Vector3f(way).negate();
+                Vector3f back = new Vector3f(under).negate();
+                pose.mulPose(new Quaternionf().setFromNormalized(new Matrix3f(new Vector3f(down).cross(back), down, back)));
+                float across = broad * 16 / wide;
+                pose.scale(across, reach * 16 / LONG, across);
+                cubes[wide].render(pose, ink, light, overlay);
+                pose.popPose();
+                from = to;
+            }
+        }
+    }
+
     private static final class ArmRenderer extends EntityRenderer<KrakenArm> {
+
+        private final Limb limb = new Limb();
 
         ArmRenderer(EntityRendererProvider.Context context) {
             super(context);
@@ -189,8 +158,8 @@ public final class KrakenClient {
                 float ripple = 0.55f * u * u * Mth.sin(age * 0.11f - u * 9);
                 return new Vector3f((float) at[0] + ripple * right.x, (float) at[1], (float) at[2] + ripple * right.z);
             };
-            tentacle(new Brush(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(ARM)), daylight(arm), bruise(arm)),
-                line, u -> (float) Tentacle.radius(u), right, 36, 12);
+            limb.draw(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(ARM)), daylight(arm), bruise(arm), line,
+                2 * (float) Tentacle.radius(0), right, 18);
         }
 
         @Override
@@ -203,22 +172,56 @@ public final class KrakenClient {
 
     private static final class HeadRenderer extends EntityRenderer<KrakenHead> {
 
-        /** Le dos, de la gorge à la crête : y vers le haut, z vers le navire. */
-        private static final float[][] SPINE = {{-4, 1.2f, 2.7f}, {0, 0.8f, 3.0f}, {3, 0.4f, 3.3f}, {6, -0.6f, 4.4f},
-            {9.5f, -2, 4.8f}, {13, -3.8f, 4.2f}, {16, -6, 2.7f}, {18.2f, -8.4f, 0.25f}};
-        private static final int RINGS = 30;
-        private static final int SIDES = 28;
-        private static final Vector3f RIGHT = new Vector3f(-1, 0, 0);
+        private final Limb limb = new Limb();
+        private final ModelPart body;
+        private final ModelPart mantle;
+        private final ModelPart crest;
+        private final ModelPart[] fins;
+        private final ModelPart[] eyes;
+        private final ModelPart[] brows;
 
         HeadRenderer(EntityRendererProvider.Context context) {
             super(context);
+            ModelPart root = plans().bakeRoot();
+            body = root.getChild("body");
+            mantle = body.getChild("mantle");
+            crest = mantle.getChild("crest");
+            fins = new ModelPart[] {crest.getChild("fin_right"), crest.getChild("fin_left")};
+            eyes = new ModelPart[] {root.getChild("eye_right"), root.getChild("eye_left")};
+            brows = new ModelPart[] {body.getChild("brow_right"), body.getChild("brow_left")};
         }
 
-        private static float spine(float u, int axis) {
-            float t = u * (SPINE.length - 1);
-            int i = Math.min(SPINE.length - 2, (int) t);
-            return Mth.catmullrom(t - i, SPINE[Math.max(0, i - 1)][axis], SPINE[i][axis], SPINE[i + 1][axis],
-                SPINE[Math.min(SPINE.length - 1, i + 2)][axis]);
+        /** Comme les plans du jeu : en pixels, le haut vers les y négatifs, le visage vers les z négatifs. */
+        private static LayerDefinition plans() {
+            MeshDefinition mesh = new MeshDefinition();
+            PartDefinition root = mesh.getRoot();
+            PartDefinition body = root.addOrReplaceChild("body", CubeListBuilder.create()
+                .texOffs(0, 0).addBox(-15, -26, -14, 30, 30, 28), PartPose.ZERO);
+            PartDefinition mantle = body.addOrReplaceChild("mantle", CubeListBuilder.create()
+                .texOffs(0, 58).addBox(-20, -28, -18, 40, 28, 36)
+                // Des bernaches.
+                .texOffs(206, 110).addBox(9, -9, -20, 4, 4, 2).addBox(13, -14, -20, 4, 4, 2)
+                .addBox(-17, -23, -20, 4, 4, 2).addBox(5, -20, -20, 4, 4, 2),
+                PartPose.offsetAndRotation(0, -25, 2, -0.16f, 0, 0));
+            for (int i = -2; i <= 2; i++) {
+                mantle.addOrReplaceChild("spike" + i, CubeListBuilder.create().texOffs(194, 110).addBox(-1.5f, -7, -1.5f, 3, 8, 3),
+                    PartPose.offsetAndRotation(i * 8, -28, -15, 0.35f, 0, i * 0.14f));
+            }
+            PartDefinition crest = mantle.addOrReplaceChild("crest", CubeListBuilder.create()
+                .texOffs(116, 0).addBox(-15, -18, -14, 30, 18, 28), PartPose.offsetAndRotation(0, -27, 2, -0.16f, 0, 0));
+            crest.addOrReplaceChild("tip", CubeListBuilder.create()
+                .texOffs(152, 58).addBox(-8, -12, -8, 16, 12, 16), PartPose.offsetAndRotation(0, -17, 2, -0.2f, 0, 0));
+            for (int side = -1; side <= 1; side += 2) {
+                String name = side < 0 ? "_right" : "_left";
+                crest.addOrReplaceChild("fin" + name, CubeListBuilder.create().texOffs(152, 86).mirror(side < 0)
+                    .addBox(side < 0 ? -14 : 0, -18, -1, 14, 22, 2)
+                    .texOffs(220, 86).addBox(side < 0 ? -24 : 14, -14, -1, 10, 14, 2), PartPose.offset(side * 14, 0, 0));
+                root.addOrReplaceChild("eye" + name, CubeListBuilder.create().texOffs(188, 86).mirror(side < 0)
+                    .addBox(-4.5f, -4.5f, -3, 9, 9, 6), PartPose.offsetAndRotation(side * 9, -15, -13.5f, 0, -side * 0.2f, 0));
+                body.addOrReplaceChild("brow" + name, CubeListBuilder.create().texOffs(152, 110)
+                    .addBox(-6, -4, -4.5f, 12, 4, 9), PartPose.offsetAndRotation(side * 9, -18, -14.5f, 0, -side * 0.2f, 0));
+            }
+            return LayerDefinition.create(mesh, 256, 128);
         }
 
         @Override
@@ -228,127 +231,61 @@ public final class KrakenClient {
                 return;
             }
             float age = head.tickCount + partial;
-            pose.pushPose();
-            pose.translate(0, -depth + 0.25 * Mth.sin(age * 0.05f), 0);
-            pose.mulPose(Axis.YP.rotationDegrees(-Mth.rotLerp(partial, head.yRotO, head.getYRot())));
-            pose.mulPose(Axis.ZP.rotationDegrees(2.5f * Mth.sin(age * 0.037f)));
-            pose.scale(KrakenHead.SCALE, KrakenHead.SCALE, KrakenHead.SCALE);
             int day = daylight(head);
             int bruise = bruise(head);
+            pose.pushPose();
+            pose.translate(0, -depth + 0.3 * Mth.sin(age * 0.05f), 0);
+            pose.mulPose(Axis.YP.rotationDegrees(180 - Mth.rotLerp(partial, head.yRotO, head.getYRot())));
+            pose.mulPose(Axis.ZP.rotationDegrees(2.5f * Mth.sin(age * 0.037f)));
 
-            Brush skin = new Brush(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(MANTLE)), day, bruise);
-            mantle(skin, age);
-            thorns(skin);
-            for (int side = -1; side <= 1; side += 2) {
-                fin(skin, side, age);
-                lid(skin, side, age);
-            }
-            Brush limbs = new Brush(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(ARM)), day, bruise);
+            VertexConsumer skin = buffers.getBuffer(RenderType.entityCutoutNoCull(ARM));
             for (int i = 0; i < 8; i++) {
-                limb(limbs, i, age);
+                limb(pose, skin, day, bruise, i, age);
             }
-            Brush eyes = new Brush(pose.last(), buffers.getBuffer(RenderType.entityCutoutNoCull(EYE)), day, bruise);
-            eye(eyes, -1, 1.2f);
-            eye(eyes, 1, 1.2f);
+
+            breathe(age);
+            pose.scale(-16 * PIXEL, -16 * PIXEL, 16 * PIXEL);
+            VertexConsumer hide = buffers.getBuffer(RenderType.entityCutoutNoCull(HEAD));
+            body.render(pose, hide, day, bruise);
+            for (ModelPart eye : eyes) {
+                eye.render(pose, hide, day, bruise);
+            }
             if (!head.isDeadOrDying()) {
-                Brush glow = new Brush(pose.last(), buffers.getBuffer(RenderType.eyes(GLOW)), LightTexture.FULL_BRIGHT,
-                    OverlayTexture.NO_OVERLAY);
-                eye(glow, -1, 1.21f);
-                eye(glow, 1, 1.21f);
+                VertexConsumer glow = buffers.getBuffer(RenderType.eyes(GLOW));
+                for (ModelPart eye : eyes) {
+                    eye.render(pose, glow, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+                }
             }
             pose.popPose();
         }
 
-        private static void mantle(Brush brush, float age) {
-            Line line = u -> new Vector3f(0, spine(u, 0), spine(u, 1));
+        /** Le manteau se gonfle, les nageoires battent, les paupières clignent. */
+        private void breathe(float age) {
             float breath = Mth.sin(age * 0.06f);
-            // Il respire par vagues, de la gorge à la crête.
-            Girth girth = u -> spine(u, 2) * (1 + 0.035f * Mth.sin(age * 0.06f - u * 3) * (1 - u) + 0.01f * breath);
-            Ring[] body = new Ring[RINGS + 1];
-            for (int i = 0; i <= RINGS; i++) {
-                body[i] = ring(line, girth, RIGHT, (float) i / RINGS);
-            }
-            for (int i = 0; i < RINGS; i++) {
-                for (int side = 0; side < SIDES; side++) {
-                    for (int[] corner : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}}) {
-                        Ring one = body[i + corner[0]];
-                        float u = (float) (i + corner[0]) / RINGS;
-                        float angle = hide(side + corner[1], SIDES); // zéro regarde le navire
-                        float fold = 1 + 0.045f * Mth.cos(7 * angle) * Mth.sin(Mth.PI * u);
-                        brush.dot(one.rim(angle, 0.88f, fold), one.out(angle), (float) (side + corner[1]) / SIDES, u);
-                    }
-                }
-            }
-        }
-
-        /** Des épines émoussées, en couronne au-dessus des yeux puis le long du dos. */
-        private static void thorns(Brush brush) {
-            Line line = u -> new Vector3f(0, spine(u, 0), spine(u, 1));
-            Girth girth = u -> spine(u, 2);
-            for (int row = 0; row < 7; row++) {
-                float u = 0.36f + 0.075f * row;
-                Ring ring = ring(line, girth, RIGHT, u);
-                int pairs = row == 0 ? 3 : 2;
-                for (int i = 0; i < pairs; i++) {
-                    for (int side = -1; side <= 1; side += 2) {
-                        float angle = side * (0.3f + 0.5f * i + 0.12f * (row % 2));
-                        float size = (row == 0 ? 0.62f : 0.46f) * (1 - 0.06f * row);
-                        thorn(brush, ring, angle, size, size * (row == 0 ? 2.1f : 1.6f), 0.3f + 0.05f * row);
-                    }
-                }
-            }
-        }
-
-        private static void thorn(Brush brush, Ring ring, float angle, float wide, float tall, float v) {
-            Vector3f out = ring.out(angle);
-            Vector3f root = ring.rim(angle, 0.86f, 1);
-            Vector3f a = new Vector3f(out).cross(new Vector3f(0, 1, 0)).normalize();
-            Vector3f b = new Vector3f(a).cross(out).normalize();
-            // La pointe se recourbe vers le haut.
-            Vector3f tip = new Vector3f(out).mul(tall).add(root).add(new Vector3f(b).mul(tall * 0.45f));
-            for (int i = 0; i < 6; i++) {
-                Vector3f[] way = new Vector3f[2];
-                for (int k = 0; k < 2; k++) {
-                    float turn = Mth.TWO_PI * (i + k) / 6;
-                    way[k] = new Vector3f(a).mul(Mth.cos(turn)).add(new Vector3f(b).mul(Mth.sin(turn)));
-                }
-                float u = 0.05f + 0.012f * i;
-                brush.dot(new Vector3f(way[0]).mul(wide).add(root), way[0], u, v);
-                brush.dot(new Vector3f(way[1]).mul(wide).add(root), way[1], u + 0.012f, v);
-                brush.dot(new Vector3f(way[1]).mul(wide * 0.12f).add(tip), way[1], u + 0.012f, v + 0.05f);
-                brush.dot(new Vector3f(way[0]).mul(wide * 0.12f).add(tip), way[0], u, v + 0.05f);
-            }
-        }
-
-        /** Deux voiles de chair au sommet, qui battent lentement. */
-        private static void fin(Brush brush, int side, float age) {
-            int along = 10;
-            int out = 5;
-            for (int i = 0; i < along; i++) {
-                for (int j = 0; j < out; j++) {
-                    for (int[] corner : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}}) {
-                        float s = (float) (i + corner[0]) / along;
-                        float t = (float) (j + corner[1]) / out;
-                        float u = 0.56f + 0.42f * s;
-                        float reach = 5.2f * Mth.sin(Mth.PI * Math.min(1, 0.12f + 0.88f * s)) * (0.8f + 0.2f * Mth.cos(s * 12));
-                        float wave = Mth.sin(age * 0.08f - t * 2 - s * 3) * t;
-                        Vector3f at = new Vector3f(side * (spine(u, 2) * 0.86f + reach * t), spine(u, 0) + 0.7f * wave - 0.8f * t,
-                            spine(u, 1) - 1.6f * t + 1.1f * wave);
-                        brush.dot(at, new Vector3f(side * 0.25f, 0.35f, 0.9f), 0.2f + 0.2f * t, 0.45f + 0.4f * s);
-                    }
-                }
+            mantle.xScale = mantle.zScale = 1 + 0.02f * breath;
+            mantle.xRot = -0.16f + 0.02f * breath;
+            crest.xRot = -0.16f + 0.03f * Mth.sin(age * 0.06f - 1);
+            float beat = age % 130;
+            float shut = beat < 8 ? Mth.sin(Mth.PI * beat / 8) : 0;
+            for (int i = 0; i < 2; i++) {
+                int side = 2 * i - 1;
+                fins[i].yRot = side * (0.12f + 0.28f * Mth.sin(age * 0.08f));
+                // Bas vers le nez : c'est ce qui lui donne l'air mauvais.
+                brows[i].zRot = side * -0.3f * (1 - shut);
+                brows[i].y = -17.5f + 7 * shut;
             }
         }
 
         /** Les bras autour de la bouche. Ils plongent, et leur pointe ressort en se tordant. */
-        private static void limb(Brush brush, int rank, float age) {
+        private void limb(PoseStack pose, VertexConsumer ink, int light, int overlay, int rank, float age) {
             float way = Mth.TWO_PI * (rank + 0.5f) / 8;
             float dx = Mth.sin(way);
             float dz = Mth.cos(way);
             float sway = Mth.sin(age * 0.05f + rank * 1.9f);
             float lift = Mth.sin(age * 0.036f + rank * 2.7f);
             Vector3f right = new Vector3f(-dz, 0, dx);
-            float[][] points = {{1.4f, 0.6f, 0}, {6.5f, 5.2f + lift, sway}, {9, -6, 2.5f * sway}, {13 + sway, 6.5f + 2.5f * lift, -4 * sway}};
+            float[][] points = {{2.5f, 0.2f, 0}, {9, 6 + 1.3f * lift, 1.3f * sway}, {12, -8, 3.4f * sway},
+                {17.5f + 1.3f * sway, 8.5f + 3.4f * lift, -5.4f * sway}};
             Line line = u -> {
                 float v = 1 - u;
                 float[] weight = {v * v * v, 3 * v * v * u, 3 * v * u * u, u * u * u};
@@ -360,78 +297,14 @@ public final class KrakenClient {
                     up += weight[i] * points[i][1];
                     aside += weight[i] * points[i][2];
                 }
-                return new Vector3f(dx * toward + right.x * aside, up, 0.8f + dz * toward + right.z * aside);
+                return new Vector3f(dx * toward + right.x * aside, up, dz * toward + right.z * aside);
             };
-            tentacle(brush, line, u -> 1.25f * (0.08f + 0.92f * (float) Math.pow(1 - u, 0.9)), right, 24, 10);
-        }
-
-        private static final float EYE_X = 2.75f;
-        private static final float EYE_Y = 3.6f;
-        private static final float EYE_Z = 1.75f;
-
-        /** Le regard, un peu vers l'avant et vers le pont. */
-        private static Vector3f gaze(int side) {
-            return new Vector3f(side * 0.62f, -0.06f, 0.78f).normalize();
-        }
-
-        private static Vector3f dome(Vector3f gaze, float polar, float turn) {
-            Vector3f right = new Vector3f(0, 1, 0).cross(gaze).normalize();
-            Vector3f up = new Vector3f(gaze).cross(right).normalize();
-            return new Vector3f(gaze).mul(Mth.cos(polar)).add(right.mul(Mth.sin(polar) * Mth.cos(turn)))
-                .add(up.mul(Mth.sin(polar) * Mth.sin(turn)));
-        }
-
-        private static void eye(Brush brush, int side, float size) {
-            Vector3f gaze = gaze(side);
-            Vector3f middle = new Vector3f(side * EYE_X, EYE_Y, EYE_Z);
-            int polar = 6;
-            int turns = 16;
-            for (int i = 0; i < polar; i++) {
-                for (int j = 0; j < turns; j++) {
-                    for (int[] corner : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}}) {
-                        float p = Mth.HALF_PI * 1.1f * (i + corner[0]) / polar;
-                        float t = Mth.TWO_PI * (j + corner[1]) / turns;
-                        Vector3f out = dome(gaze, p, t);
-                        float r = 0.49f * Math.min(1, p / 1.25f);
-                        brush.dot(new Vector3f(out).mul(size).add(middle), out, 0.5f + r * Mth.cos(t), 0.5f - r * Mth.sin(t));
-                    }
-                }
-            }
-        }
-
-        /** La paupière : une calotte de peau, basse vers le nez, qui lui donne l'air mauvais. Elle cligne parfois. */
-        private static void lid(Brush brush, int side, float age) {
-            Vector3f gaze = gaze(side);
-            Vector3f middle = new Vector3f(side * EYE_X, EYE_Y, EYE_Z);
-            float beat = age % 130;
-            float shut = beat < 8 ? Mth.sin(Mth.PI * beat / 8) : 0;
-            float tilt = side * 0.5f;
-            int across = 12;
-            int down = 6;
-            for (int i = 0; i < across; i++) {
-                for (int j = 0; j < down; j++) {
-                    for (int[] corner : new int[][] {{0, 0}, {0, 1}, {1, 1}, {1, 0}}) {
-                        // Un quartier de sphère qui tourne autour de l'axe de l'œil, du sommet vers la pupille.
-                        float a = Mth.PI * (i + corner[0]) / across;
-                        float b = Mth.lerp((float) (j + corner[1]) / down, 2.5f, Mth.lerp(shut, 0.72f, -0.5f));
-                        Vector3f right = new Vector3f(0, 1, 0).cross(gaze).normalize();
-                        Vector3f up = new Vector3f(gaze).cross(right).normalize();
-                        Vector3f hinge = new Vector3f(right).mul(Mth.cos(tilt)).add(new Vector3f(up).mul(Mth.sin(tilt)));
-                        Vector3f above = new Vector3f(gaze).cross(hinge).normalize();
-                        Vector3f out = new Vector3f(hinge).mul(Mth.cos(a))
-                            .add(new Vector3f(gaze).mul(Mth.sin(a) * Mth.cos(b)))
-                            .add(new Vector3f(above).mul(Mth.sin(a) * Mth.sin(b)));
-                        float thick = 1.36f + 0.16f * (j + corner[1] == down ? 1 : 0);
-                        brush.dot(new Vector3f(out).mul(thick).add(middle), out, 0.62f + 0.08f * (i + corner[0]) / across,
-                            0.4f + 0.05f * (j + corner[1]) / down);
-                    }
-                }
-            }
+            limb.draw(pose, ink, light, overlay, line, 2.8f, right, 14);
         }
 
         @Override
         public ResourceLocation getTextureLocation(KrakenHead head) {
-            return MANTLE;
+            return HEAD;
         }
     }
 }

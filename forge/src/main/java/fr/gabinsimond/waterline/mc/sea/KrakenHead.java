@@ -13,9 +13,6 @@ import net.minecraft.world.level.Level;
 /** La tête du kraken. Sa vie est celle du monstre ; on ne l'atteint que quand elle sort de l'eau. */
 public final class KrakenHead extends Beast {
 
-    /** Sa taille, par rapport à ses plans. */
-    public static final float SCALE = 1.35f;
-
     /** De combien elle descend quand elle plonge. */
     private static final double DEEP = 30;
     private static final EntityDataAccessor<Boolean> SURFACED =
@@ -29,9 +26,9 @@ public final class KrakenHead extends Beast {
 
     public KrakenHead(EntityType<? extends KrakenHead> type, Level level) {
         super(type, level);
-        face = new BeastPart(this, 6.5f * SCALE, 5 * SCALE);
-        mantle = new BeastPart(this, 8 * SCALE, 7 * SCALE);
-        crest = new BeastPart(this, 5 * SCALE, 5 * SCALE);
+        face = new BeastPart(this, 8.4f, 7.3f);
+        mantle = new BeastPart(this, 11.2f, 8);
+        crest = new BeastPart(this, 8.4f, 8);
         grow(face, mantle, crest);
     }
 
@@ -64,12 +61,13 @@ public final class KrakenHead extends Beast {
         depthO = depth;
         // Elle monte vite et freine en haut ; vaincue, elle s'enfonce lentement.
         depth += surfaced() ? -depth * 0.07 : (DEEP - depth) * (isDeadOrDying() ? 0.02 : 0.06);
+        // Les trois gros cubes de `KrakenClient`.
         double back = Math.toRadians(getYRot());
-        double bx = SCALE * Math.sin(back);
-        double bz = -SCALE * Math.cos(back);
-        face.follow(position().add(0, 2.2 * SCALE - depth, 0));
-        mantle.follow(position().add(1.6 * bx, 7.8 * SCALE - depth, 1.6 * bz));
-        crest.follow(position().add(4.2 * bx, 13 * SCALE - depth, 4.2 * bz));
+        double bx = Math.sin(back);
+        double bz = -Math.cos(back);
+        face.follow(position().add(0, 3.6 - depth, 0));
+        mantle.follow(position().add(1.2 * bx, 10.9 - depth, 1.2 * bz));
+        crest.follow(position().add(3.2 * bx, 18.4 - depth, 3.2 * bz));
     }
 
     @Override
