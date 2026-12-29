@@ -6,7 +6,7 @@
 Sans joueur : un monde neuf a nos arbres et ses hardes. Avec --joueur, un client les photographie d'île en île.
 VUES="x,y,z,vers_x,vers_y,vers_z,nom;…" remplace les points de vue, pour la graine GRAINE (2017).
 """
-import os, re, subprocess, sys, time
+import http.server, os, re, subprocess, sys, threading, time
 
 import essai_serveur as essai
 from essai_serveur import HOME, PLAYER, check
@@ -58,6 +58,8 @@ def main():
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
                           .replace("spawn-animals=false", "spawn-animals=true")
                           + f"view-distance={os.environ.get('VUE', '10')}\n")
+    threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
+                     daemon=True).start()
     server = essai.start()
     client = None
     try:
