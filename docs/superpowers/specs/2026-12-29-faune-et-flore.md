@@ -32,6 +32,8 @@ Sans Alex's Mobs, il n'y a ni mouette ni singe, et rien ne casse. L'île de dép
 **Tortue géante.** 40 points de vie. Frappée, ou si quelqu'un court près d'elle, elle rentre dans sa carapace et ne
 prend plus qu'un cinquième des coups. Elle suit qui tient un ananas, une pastèque, un cactus ou une herbe marine, et
 fait des petits. Les plus vieilles portent de la mousse.
+Dans un monde neuf, elle compte aussi parmi les espèces qui peuvent être chez elles sur une île de jungle ou de savane
+(`Herds`).
 
 **Baleine.** Elle nage le long du bord, souffle, plonge, puis saute. Elle garde toujours 17 blocs entre elle et la coque,
 ne blesse personne, ne casse rien, et s'en va si on la frappe ou si le fond remonte. Elle n'est pas sauvegardée.
