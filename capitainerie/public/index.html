@@ -5,17 +5,19 @@
 <title>Capitainerie · Rise of Isles</title>
 <link rel="icon" href="favicon.svg">
 <link rel="stylesheet" href="style.css">
-<script src="titres.js" defer></script>
 <script src="panel.js" type="module"></script>
 
 <header class="tete">
   <span class="marque">Rise of Isles</span>
+  <nav id="onglets" class="onglets" aria-label="Parties du panel" hidden>
+    <a href="#serveur">Serveur</a><a href="#joueurs">Joueurs</a><a href="#signalements">Signalements<b id="combien"></b></a><a href="#mer">Mer</a><a href="#discord" class="admin">Discord</a><a href="#registre">Registre</a>
+  </nav>
   <div id="moi" class="moi" hidden><span id="qui"></span><button id="sortir" class="discret" type="button">Sortir</button></div>
 </header>
 <p id="alerte" role="status" hidden></p>
 
 <main id="porte" class="cadre" hidden>
-  <div id="entrer" class="feuille">
+  <div id="entrer" class="carte">
     <h1>Capitainerie</h1>
     <p>Réservée à l'équipe de Rise of Isles.</p>
     <a class="bouton" href="/entrer?pour=panel">Se connecter avec Discord</a>
@@ -31,8 +33,8 @@
 </main>
 
 <main id="pont" class="cadre" hidden>
-  <section class="serveur" aria-labelledby="t-serveur">
-    <h1 id="t-serveur" class="or">Le serveur</h1>
+  <section class="carte" data-onglet="serveur" aria-labelledby="t-serveur">
+    <h1 id="t-serveur">Le serveur</h1>
     <p id="etat" class="etat"></p>
     <dl id="chiffres" class="chiffres"></dl>
     <div class="actions admin">
@@ -41,12 +43,12 @@
     </div>
   </section>
 
-  <form id="annoncer" class="feuille">
+  <form id="annoncer" class="carte" data-onglet="serveur">
     <h2>Annonce</h2>
     <p id="affichee"></p>
-    <label for="texte">Dite en jeu, puis affichée sur le site, le launcher et Discord</label>
+    <label for="texte">Dite en jeu, dans le launcher et sur Discord</label>
     <textarea id="texte" rows="3" maxlength="200" required></textarea>
-    <label for="rendezvous">Rendez-vous, facultatif. Discord ajoute « J'en suis »</label>
+    <label for="rendezvous">Rendez-vous, facultatif</label>
     <input id="rendezvous" type="datetime-local">
     <div class="actions">
       <button class="bouton">Annoncer</button>
@@ -54,24 +56,24 @@
     </div>
   </form>
 
-  <section class="large" aria-labelledby="t-charge">
-    <h2 id="t-charge" class="or">Dernières 24 heures</h2>
+  <section class="large" data-onglet="serveur" aria-labelledby="t-charge">
+    <h2 id="t-charge">Dernières 24 heures</h2>
     <div id="courbes" class="courbes"></div>
     <details id="heures"><summary>Voir les chiffres heure par heure</summary><div class="defile"></div></details>
   </section>
 
-  <section class="large" aria-labelledby="t-signalements">
-    <h2 id="t-signalements" class="or">Signalements</h2>
-    <ul id="signalements" class="lignes"></ul>
+  <section class="carte large" data-onglet="signalements" aria-labelledby="t-signalements">
+    <h2 id="t-signalements">Signalements</h2>
+    <ul id="a-regler" class="lignes"></ul>
   </section>
 
-  <section aria-labelledby="t-joueurs">
-    <h2 id="t-joueurs" class="or">À bord</h2>
+  <section class="carte" data-onglet="joueurs" aria-labelledby="t-joueurs">
+    <h2 id="t-joueurs">À bord</h2>
     <ul id="presents" class="lignes"></ul>
   </section>
 
-  <section aria-labelledby="t-chercher">
-    <h2 id="t-chercher" class="or">Un joueur</h2>
+  <section class="carte" data-onglet="joueurs" aria-labelledby="t-chercher">
+    <h2 id="t-chercher">Un joueur</h2>
     <form id="joueur">
       <label for="pseudo">Pseudo Minecraft</label>
       <input id="pseudo" maxlength="16" pattern="[A-Za-z0-9_]{1,16}" autocomplete="off" autocapitalize="off" spellcheck="false" required>
@@ -90,9 +92,9 @@
     <ol id="dossier" class="lignes longue" aria-labelledby="t-dossier"></ol>
   </section>
 
-  <section class="admin" aria-labelledby="t-discord">
-    <h2 id="t-discord" class="or">Discord</h2>
-    <p id="discord"></p>
+  <section class="carte large admin" data-onglet="discord" aria-labelledby="t-discord">
+    <h2 id="t-discord">Discord</h2>
+    <p id="branche"></p>
     <p id="a-declarer" hidden>Connexion : ajoute <code id="retour"></code> dans <a id="portail" target="_blank" rel="noopener">les Redirects de La Gazette</a>, puis appuie encore.</p>
     <div class="actions">
       <a id="inviter" class="bouton" target="_blank" rel="noopener" hidden>Inviter le bot</a>
@@ -100,28 +102,28 @@
     </div>
   </section>
 
-  <section aria-labelledby="t-equipages">
-    <h2 id="t-equipages" class="or">Équipages</h2>
+  <section class="carte" data-onglet="mer" aria-labelledby="t-equipages">
+    <h2 id="t-equipages">Équipages</h2>
     <ul id="equipages" class="lignes"></ul>
   </section>
 
-  <section aria-labelledby="t-iles">
-    <h2 id="t-iles" class="or">Les îles</h2>
+  <section class="carte" data-onglet="mer" aria-labelledby="t-iles">
+    <h2 id="t-iles">Les îles</h2>
     <ul id="iles" class="lignes"></ul>
   </section>
 
-  <section aria-labelledby="t-journal">
-    <h2 id="t-journal" class="or">Journal</h2>
-    <ol id="journal" class="lignes longue"></ol>
+  <section class="carte large" data-onglet="mer" aria-labelledby="t-journal">
+    <h2 id="t-journal">Journal</h2>
+    <ol id="nouvelles" class="lignes longue"></ol>
   </section>
 
-  <section aria-labelledby="t-ordres">
-    <h2 id="t-ordres" class="or">Registre</h2>
+  <section class="carte large" data-onglet="registre" aria-labelledby="t-ordres">
+    <h2 id="t-ordres">Registre</h2>
     <ol id="ordres" class="lignes longue"></ol>
   </section>
 </main>
 
-<dialog id="confirmer" class="feuille" aria-labelledby="question">
+<dialog id="confirmer" class="carte" aria-labelledby="question">
   <form method="dialog">
     <h2 id="question"></h2>
     <div id="bloc-raison"><label for="raison">Raison, montrée au joueur</label><input id="raison" maxlength="200"></div>
