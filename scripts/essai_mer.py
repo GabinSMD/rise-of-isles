@@ -85,6 +85,17 @@ def pirate(rcon, hull):
     essai.picture("mer-1-pirate")
     check("ses boulets abîment le navire", until(lambda: essai.mass(rcon, hull) != whole, 90, 5))
 
+    seize(rcon, ship)
+    essai.picture("mer-3-prise")
+    time.sleep(10)
+    speed = essai.speed(rcon(f"naval debug {ship}"))
+    check("il obéit à son nouveau maître", 1 < speed < 12, speed)
+    rcon("ride Essai dismount")
+    return ship
+
+
+def seize(rcon, ship):
+    """Le joueur tue l'équipage et prend la barre."""
     # Avant l'abordage, chacun est à son poste, tiré au sort : seul le timonier y est toujours, sans qu'on sache
     # lequel c'est. On garde donc leurs places, vues du navire, les plus hautes d'abord.
     crew = sorted(spots(rcon), key=lambda at: -at[1])
@@ -110,13 +121,7 @@ def pirate(rcon, hull):
         time.sleep(1)
         if "s'est emparé" in log():
             break
-    essai.picture("mer-3-prise")
     check("un clic sur la barre, et le navire est pris", "s'est emparé" in log())
-    time.sleep(10)
-    speed = essai.speed(rcon(f"naval debug {ship}"))
-    check("il obéit à son nouveau maître", 1 < speed < 12, speed)
-    rcon("ride Essai dismount")
-    return ship
 
 
 def convoy(rcon):

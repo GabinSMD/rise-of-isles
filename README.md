@@ -271,8 +271,8 @@ Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur l
 
 Contrats, commerce, trésors, pirates, batailles : tout ce qu'on réussit en mer donne de l'expérience, de
 **Mousse** à **Légende**. Se répéter rapporte moins. `/rang` montre l'échelle et ses pièces en 3D : de
-grands pavillons à hisser en haut d'un mât, un singe qui suit son maître, une tenue de flibustier, un manteau de capitaine et un
-perroquet d'or. **De la décoration seulement.** Le rang repart de zéro à chaque saison ;
+grands pavillons à hisser en haut d'un mât, un singe qui suit son maître, une tenue de flibustier, un manteau de capitaine, un
+perroquet d'or, et trois livrées qui repeignent un navire et ses voiles. **De la décoration seulement.** Le rang repart de zéro à chaque saison ;
 les pièces restent, portent son numéro et ne se regagnent plus. L'équipage du roi reçoit son propre pavillon.
 Le site classe les marins de la saison ; sur Discord, `/capitaine` donne le rang et la Gazette annonce les Légendes.
 
@@ -387,7 +387,7 @@ horizontalité, et la navigation à la voile.
 | **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
 | **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
-| **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
+| **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau, livrées de navire. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
 
 ## Cible technique
 

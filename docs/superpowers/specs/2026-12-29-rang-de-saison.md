@@ -25,10 +25,10 @@ serveur, par `scripts/modeler_recompenses.py`, `scripts/coudre_pavillons.py` et 
 | Mousse | 0 | |
 | Matelot | 100 | Grand pavillon |
 | Gabier | 300 | Singe de gabier |
-| Bosco | 650 | Pavillon galonné |
+| Bosco | 650 | Pavillon galonné, livrée sang et or |
 | Lieutenant | 1200 | Tenue de flibustier |
-| Capitaine | 2000 | Manteau de capitaine |
-| Légende | 3200 | Pavillon de légende, perroquet d'or |
+| Capitaine | 2000 | Manteau de capitaine, livrée nuit d'encre |
+| Légende | 3200 | Pavillon de légende, perroquet d'or, livrée fantôme |
 | Équipage du roi | | Pavillon du roi |
 
 Calculé pour quatre heures par semaine : Légende en huit semaines. **C'est une estimation**, à corriger avec `vitesse`.
@@ -70,6 +70,19 @@ Chaque voile est dessinée comme une seule toile gonflée, tendue sur ses blocs.
 réparation ne changent pas. Les grandes voiles noires portent un crâne. Hissée, la toile
 se déroule de la vergue en deux secondes et demie ; affalée, elle s'y enroule. Un clic manœuvre toute la vergue. [Valkyrien Sails](https://modrinth.com/mod/valkyrien-sails)
 (LGPL-3.0) existe, mais apporte sa propre navigation ; lu sur sa fiche, pas essayé.
+
+## Les livrées de navire (0.33.0)
+
+Une livrée repeint les bois et les voiles d'un navire. Chaque client la dessine : les blocs, leur poids, leur dureté et la vitesse
+ne changent pas, et un navire sans livrée ne coûte rien de plus.
+
+- **Une par navire**, choisie à bord, par celui qui en est le maître ou par son équipage. L'écran du rang montre le navire
+  où l'on se tient, en trois dimensions ; à terre, un marchand. « En grand » le fait tourner à la souris.
+- **Elle reste au navire.** Pris par un autre, il la garde jusqu'à ce que son nouveau maître la retire. Une prise se voit.
+- **Tous les bois comptent**, ceux des autres mods aussi : sombres pour la coque, clairs pour le bordage, puis rondins, barrières et
+  trappes, puis mâts et vergues. Pierre, métal, verre et laine restent tels quels.
+- **Une livrée sombre ne porte pas de crâne** : on ne la confond pas avec un pirate de la mer.
+- Dessins faits par `scripts/peindre_livrees.py`. Essai : `COURT=livrees essai_monde.py --joueur --pieces`.
 
 ## Sur le site et Discord (0.24.1)
 

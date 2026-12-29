@@ -9,11 +9,13 @@ import fr.gabinsimond.waterline.mc.client.dress.LookButton;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
 import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.client.dress.Tabs;
+import fr.gabinsimond.waterline.mc.client.sail.ShipModel;
 import fr.gabinsimond.waterline.mc.client.season.Showcase;
 import fr.gabinsimond.waterline.mc.net.RankAction;
 import fr.gabinsimond.waterline.mc.net.RankAction.Verb;
 import fr.gabinsimond.waterline.mc.net.RankView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
@@ -33,7 +35,7 @@ public final class RankScreen extends Screen {
     private static final int SHOW_WIDTH = WIDTH - SHOW_LEFT;
     private static final int TOP = Tabs.BAR + 8;
     private static final int LIST_TOP = TOP + 46;
-    private static final int ROW = 14;
+    private static final int ROW = 12;
     /** La liste des pièces donne sa hauteur à l'écran. */
     private static final int TALL = LIST_TOP - TOP + Reward.values().length * ROW + 6;
     private static final int FOOT = TOP + TALL + 6;
@@ -46,6 +48,9 @@ public final class RankScreen extends Screen {
     private Reward chosen;
     private int left;
     private int top;
+    /** Le navire à l'essai, tant qu'on regarde une livrée. */
+    private ShipModel model;
+    private Reward painted;
 
     private RankScreen(RankView view) {
         super(Component.literal("Votre rang"));
@@ -116,11 +121,19 @@ public final class RankScreen extends Screen {
             turn(left + LIST_WIDTH - 24, "›", 1);
         }
         LookButton act = new LookButton(left + SHOW_LEFT, top + FOOT, BUTTON_WIDTH, 20, Kind.MAIN,
-            chosen.kind() == Reward.Kind.FLAG ? "Prendre" : worn() ? "Ranger" : "Porter",
+            switch (chosen.kind()) {
+                case FLAG -> "Prendre";
+                case LIVERY -> worn() ? "Retirer" : "Habiller";
+                default -> worn() ? "Ranger" : "Porter";
+            },
             () -> WaterlineNetwork.ask(new RankAction(chosen.kind() == Reward.Kind.FLAG ? Verb.TAKE
                 : worn() ? Verb.STOW : Verb.WEAR, season(), chosen)));
         act.active = owned(chosen);
         addRenderableWidget(act);
+        if (chosen.kind() == Reward.Kind.LIVERY) {
+            addRenderableWidget(new LookButton(left + SHOW_LEFT + SHOW_WIDTH / 2 - 34, top + TOP + TALL - 21, 68, 15, Kind.QUIET,
+                "En grand", () -> minecraft.setScreen(new ShipScreen(this, chosen))));
+        }
     }
 
     private void turn(int x, String label, int step) {
@@ -158,7 +171,7 @@ public final class RankScreen extends Screen {
             } else if (isHoveredOrFocused()) {
                 graphics.fill(getX(), getY(), getX() + width, getY() + height, Palette.glass(0x1C, Palette.SAIL));
             }
-            int y = getY() + 3;
+            int y = getY() + 2;
             Look.draw(graphics, Look.text(name(reward)), getX() + 6, y, won ? Palette.mist() : Palette.faint());
             Look.draw(graphics, Look.text(reward.title()), getX() + 66, y, won ? Look.SAIL : Palette.faint());
             if (won) {
@@ -197,7 +210,34 @@ public final class RankScreen extends Screen {
         String words = view.footer().isEmpty() ? advice(rank, next) : view.footer();
         Look.footer(graphics, words, left, top + FOOT, LIST_WIDTH, Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
+        if (chosen.kind() == Reward.Kind.LIVERY) {
+            ship(graphics);
+            return;
+        }
         Showcase.draw(graphics, left + SHOW_LEFT, top + TOP, SHOW_WIDTH, TALL, new Worn(season(), chosen));
+    }
+
+    private void ship(GuiGraphics graphics) {
+        if (painted != chosen) {
+            drop();
+            model = ShipModel.of(chosen);
+            painted = chosen;
+        }
+        model.draw(graphics, left + SHOW_LEFT + 4, top + TOP + 4, SHOW_WIDTH - 8, TALL - 28,
+            25 + 20 * (float) Math.sin(Util.getMillis() / 2500.0), 14, 1.2f);
+    }
+
+    private void drop() {
+        if (model != null) {
+            model.close();
+        }
+        model = null;
+        painted = null;
+    }
+
+    @Override
+    public void removed() {
+        drop();
     }
 
     private void bar(GuiGraphics graphics, int experience, Rank rank, Rank next) {

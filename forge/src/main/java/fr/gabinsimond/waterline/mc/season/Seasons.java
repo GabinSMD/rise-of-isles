@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.core.conquest.Isle;
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.season.Career;
 import fr.gabinsimond.waterline.core.season.Career.Page;
+import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.season.Rank;
 import fr.gabinsimond.waterline.core.season.Reward;
@@ -211,6 +212,10 @@ public final class Seasons {
 
     public static Outcome wear(ServerPlayer player, int season, Reward reward) {
         SeasonLedger ledger = SeasonLedger.of(player.server);
+        if (reward.kind() == Reward.Kind.LIVERY) {
+            return ledger.of(player.getUUID()).owns(season, reward) ? Liveries.dress(player, new Worn(season, reward))
+                : Ports.no("Vous n'avez pas gagné cette pièce.");
+        }
         if (!ledger.of(player.getUUID()).wear(season, reward)) {
             return Ports.no("Vous n'avez pas gagné cette pièce.");
         }
@@ -224,6 +229,9 @@ public final class Seasons {
     }
 
     public static Outcome stow(ServerPlayer player, Reward.Kind kind) {
+        if (kind == Reward.Kind.LIVERY) {
+            return Liveries.undress(player);
+        }
         SeasonLedger ledger = SeasonLedger.of(player.server);
         ledger.of(player.getUUID()).stow(kind);
         ledger.setDirty();
@@ -249,7 +257,9 @@ public final class Seasons {
         });
         leaves.add(new RankView.Leaf(now, career.page(now)));
         leaves.sort(Comparator.comparingInt(RankView.Leaf::season));
-        WaterlineNetwork.show(player, new RankView(now, leaves, career.worn(), message, open));
+        List<Worn> worn = new ArrayList<>(career.worn());
+        Liveries.aboard(player).ifPresent(worn::add);
+        WaterlineNetwork.show(player, new RankView(now, leaves, worn, message, open));
     }
 
     /** Les noms de ce qu'un joueur possède, pour compléter une commande. */
@@ -286,6 +296,7 @@ public final class Seasons {
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             WaterlineNetwork.showAround(player, finery(player));
+            Liveries.greet(player);
         }
     }
 

@@ -14,6 +14,7 @@ import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
 import fr.gabinsimond.waterline.mc.client.season.Finery;
+import fr.gabinsimond.waterline.mc.client.season.Livery;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import java.util.Optional;
@@ -30,7 +31,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "15";
+    private static final String PROTOCOL = "16";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -225,13 +226,19 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        CHANNEL.registerMessage(23, ShipyardView.class, ShipyardView::write, ShipyardView::read,
+        CHANNEL.registerMessage(23, LiveryView.class, LiveryView::write, LiveryView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> Livery.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(24, ShipyardView.class, ShipyardView::write, ShipyardView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> ShipyardScreen.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        CHANNEL.registerMessage(24, ShipyardAction.class, ShipyardAction::write, ShipyardAction::read,
+        CHANNEL.registerMessage(25, ShipyardAction.class, ShipyardAction::write, ShipyardAction::read,
             (action, context) -> {
                 ServerPlayer player = context.get().getSender();
                 context.get().enqueueWork(() -> {
@@ -265,6 +272,15 @@ public final class WaterlineNetwork {
 
     public static void show(ServerPlayer player, FineryView view) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, LiveryView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    /** À tous : un navire se voit de loin. */
+    public static void showAll(LiveryView view) {
+        CHANNEL.send(PacketDistributor.ALL.noArg(), view);
     }
 
     /** À ce joueur et à tous ceux qui le voient. */
