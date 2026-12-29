@@ -1,6 +1,6 @@
 # Des interfaces à nous
 
-**Date** : 2026-12-29 · **Version** : 0.28.0
+**Date** : 2026-12-29 · **Version** : 0.29.0
 **Demande** : des écrans propres à Rise of Isles, sans la police de Minecraft, sans dénaturer le jeu et
 sans l'air d'un MMORPG. D'abord la pause, le contrat et le comptoir ; puis, l'allure approuvée, tout le reste.
 

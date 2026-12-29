@@ -321,6 +321,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval port braise` ou `galet` | Fonde le port aux pieds du joueur, ou le déménage |
 | `/naval port batir` | Élève les deux villes, dans un monde Rise of Isles ouvert avant la 0.11.0 |
 | `/naval port rebatir confirmer` | Démonte les deux villes et les rebâtit dans leur dernière version |
+| `/naval depart batir confirmer` | Pose l'île de départ en mer entre les deux ports, si son paquet de données est dans le monde |
 | `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
@@ -412,13 +413,17 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.28.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.29.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
 ne le ralentit pas. Avec `--joueur`, comme la CI à chaque PR, un vrai client rejoint le serveur, puis
 lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit être libre.
 Avec `--joueur --rang`, il monte en rang, hisse ses pavillons, porte un singe et change de saison.
+
+`scripts/importer_ile.py` reprend une construction d'un vieux monde (1.7.10 compris) pour en faire l'île de départ :
+un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt ni dans le jar.
+`scripts/essai_import.py` et `scripts/essai_depart.py` l'essaient.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.

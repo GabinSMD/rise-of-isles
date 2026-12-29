@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.town.StartIsle;
 import fr.gabinsimond.waterline.mc.town.Town;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -104,9 +105,11 @@ public final class ArchipelWorld {
     public static void onStarted(ServerStartedEvent event) {
         MinecraftServer server = event.getServer();
         of(server).ifPresent(world -> {
+            boolean virgin = true;
             for (Harbour harbour : Harbour.values()) {
                 Isle isle = world.isle(harbour);
                 boolean fresh = found(server, harbour, isle.port());
+                virgin &= fresh;
                 raise(server, isle);
                 if (fresh) {
                     Waterline.LOGGER.info("port : {}", Town.build(server, harbour, true).message());
@@ -116,6 +119,10 @@ public final class ArchipelWorld {
                         harbour.title());
                 }
             }
+            if (virgin && StartIsle.known(server)) {
+                Waterline.LOGGER.info("départ : {}", StartIsle.build(server, true).message());
+            }
+            StartIsle.recall(server);
             Path folder = folder(server);
             if (Files.notExists(folder.resolve("iles.json"))) {
                 Util.ioPool().execute(() -> print(world, folder));
