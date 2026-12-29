@@ -23,6 +23,7 @@ import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
 import fr.gabinsimond.waterline.mc.sea.SeaSettings;
+import fr.gabinsimond.waterline.mc.quest.QuestRegistry;
 import fr.gabinsimond.waterline.mc.season.RankReport;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
 import fr.gabinsimond.waterline.mc.season.SeasonSettings;
@@ -58,6 +59,7 @@ public final class Waterline {
         IsleRegistry.register();
         SeaRegistry.register(bus);
         FolkRegistry.register(bus);
+        QuestRegistry.register(bus);
         HandsRegistry.register(bus);
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);

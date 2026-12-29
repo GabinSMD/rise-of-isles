@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Desk;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import fr.gabinsimond.waterline.mc.town.Islanders;
 import fr.gabinsimond.waterline.mc.town.Townsfolk;
 import java.util.List;
@@ -128,6 +129,21 @@ public final class Welcome {
             entry.afloat(), entry.chart(), ledger.honouredBy(player.getUUID()) > 0).current();
     }
 
+    private static StepView card(FirstStep step, Component hint, Optional<Target> target) {
+        return new StepView("Premiers pas", step.number(), FirstStep.values().length, hint, target);
+    }
+
+    /** Vrai si le guide des premiers pas accompagne ce joueur. */
+    public static boolean guided(ServerPlayer player) {
+        return WelcomeSettings.GUIDE.get()
+            && WelcomeLedger.of(player.server).of(player.getUUID()).guide() == Guide.ON;
+    }
+
+    /** À appeler quand ce que montre le coin de l'écran vient de changer. */
+    public static void refresh(ServerPlayer player) {
+        follow(player);
+    }
+
     private static StepView view(ServerPlayer player, FirstStep step) {
         Optional<Target> board = board(player);
         if (board.isEmpty()) {
@@ -139,24 +155,24 @@ public final class Welcome {
                 if (desk.relay()) {
                     Target host = Islanders.host(player.serverLevel(), desk.board())
                         .map(one -> new Target(one.getName().getString(), one.getBlockX(), one.getBlockZ())).orElseThrow();
-                    yield new StepView(step.number(), Component.literal("Allez voir " + host.name() + ". ")
+                    yield card(step, Component.literal("Allez voir " + host.name() + ". ")
                         .append(Component.keybind("key.use")).append(" pour lui parler."), Optional.of(host));
                 }
                 Harbour port = desk.port();
                 Optional<Target> host = Townsfolk.find(player.serverLevel(), port, Dweller.MAITRE_DU_PORT)
                     .map(one -> new Target(one.getName().getString(), one.getBlockX(), one.getBlockZ()));
-                yield new StepView(step.number(), Component.literal("Allez voir "
+                yield card(step, Component.literal("Allez voir "
                     + Dweller.MAITRE_DU_PORT.name(port) + ", à la capitainerie. ")
                     .append(Component.keybind("key.use")).append(" pour lui parler."), host.or(() -> board));
             }
-            case CONTRAT -> new StepView(step.number(), Component.literal(
+            case CONTRAT -> card(step, Component.literal(
                 "Au tableau, prenez le Courrier : il voyage en canot."), board);
-            case CANOT -> new StepView(step.number(), Component.literal(
+            case CANOT -> card(step, Component.literal(
                 "Au même tableau, bouton Comptoir : le canot est offert."), board);
-            case CARTE -> new StepView(step.number(), Component.literal("Ouvrez la carte avec ")
+            case CARTE -> card(step, Component.literal("Ouvrez la carte avec ")
                 .append(Component.keybind("key.waterline.chart")).append(" et repérez l'autre port."),
                 Optional.empty());
-            case LIVRER -> new StepView(step.number(), Component.literal(Ports.errand(player)),
+            case LIVRER -> card(step, Component.literal(Ports.errand(player)),
                 Ports.heading(player));
         };
     }
@@ -178,6 +194,9 @@ public final class Welcome {
             } else {
                 view = view(player, step);
             }
+        }
+        if (!due(player)) { // une histoire commencée passe devant : elle finit par mener au même tableau
+            view = Quests.reminder(player).orElse(view);
         }
         if (!view.equals(SHOWN.getOrDefault(player, StepView.NOTHING))) {
             SHOWN.put(player, view);
