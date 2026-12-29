@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
+import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -95,15 +96,15 @@ public final class HavenGuard {
             && CrewLedger.of(level.getServer()).masterOf(ship.getId()).isPresent();
     }
 
-    /** Vrai sur le quai d'un port et à bord d'un navire qui y est amarré : on n'y tire pas. */
+    /** Vrai sur le quai d'un port, à bord d'un navire qui y est amarré, et partout dans la rade : on n'y tire pas. */
     public static boolean inHaven(ServerLevel level, BlockPos pos) {
         LoadedServerShip ship = VSGameUtilsKt.getLoadedShipManagingPos(level, pos);
-        return ship == null ? onQuay(level, pos) : docked(level, ship);
+        return ship == null ? onQuay(level, pos) : docked(level, ship) || Roads.within(level, ship);
     }
 
-    /** Vrai pour un navire dont le bord est à portée de livraison d'un port. */
+    /** Vrai pour un navire dont le bord est à portée de livraison d'un port, ou à l'ancre dans la rade de l'île de départ. */
     public static boolean docked(ServerLevel level, LoadedServerShip ship) {
-        return Ports.boardWithin(level,
+        return Roads.moored(level, ship) || Ports.boardWithin(level,
             board -> Goods.distance(ship.getWorldAABB(), board) <= Goods.DOCKSIDE).isPresent();
     }
 

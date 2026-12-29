@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.StartSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
+import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -116,6 +117,7 @@ public final class StartIsle {
             return 0;
         });
         ledger.built(box, site);
+        Roads.survey(level, box);
         world.settle(site);
         Waterline.LOGGER.info("départ : île bâtie en {} ms", System.currentTimeMillis() - started);
         return Ports.yes("L'île de départ est bâtie en " + site.x() + ", " + site.z() + ".");
