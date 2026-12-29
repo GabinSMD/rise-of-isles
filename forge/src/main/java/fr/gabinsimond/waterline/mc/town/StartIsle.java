@@ -4,12 +4,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.StartSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.mooring.Ferryman;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
+import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -18,6 +20,7 @@ import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -205,9 +208,16 @@ public final class StartIsle {
 
     /** Ce qui empêche de bâtir là, ou {@code null}. */
     private static String taken(ServerLevel level, BoundingBox box) {
+        PortLedger ledger = PortLedger.of(level.getServer());
+        List<BoundingBox> works = Stream.of(Harbour.values()).flatMap(harbour -> ledger.works(harbour).stream())
+            .filter(box::intersects).toList();
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
                 box.maxX(), box.maxY(), box.maxZ())) {
             BlockState state = level.getBlockState(pos);
+            // Nos propres ports débordent sur la place : le phare de Port-Braise se dresse dans un coin.
+            if (!state.isAir() && works.stream().anyMatch(work -> work.isInside(pos))) {
+                continue;
+            }
             // Les coins de la place peuvent mordre sur le rivage d'une île voisine.
             if (!Town.natural(state) && pos.getY() > level.getSeaLevel() - SHALLOW
                     && !state.is(Tags.Blocks.ORES) && !ArchipelWorld.bedded(level, pos, state)) {
