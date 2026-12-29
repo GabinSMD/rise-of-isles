@@ -1,6 +1,6 @@
 # La rade et la barque
 
-**Date** : 2026-12-29
+**Date** : 2026-12-29 · **Version** : 0.27.0
 **But** : les navires mouillent en pleine mer, et l'on gagne l'île de départ à la rame. L'île reste un lieu neutre, où tout le monde passe.
 
 ## Ce qui existait déjà
