@@ -1,7 +1,7 @@
 package fr.gabinsimond.waterline.mc.mooring;
 
-import java.util.HashSet;
-import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -50,8 +50,11 @@ public final class Barque extends Boat {
     private long ship;
     private int idle;
 
-    /** Ceux qui sont montés accroupis, depuis l'ancre, et n'ont pas encore relâché la touche : elle fait aussi descendre. */
-    private final Set<UUID> crouched = new HashSet<>();
+    /** Sans demander à descendre pendant ce temps, on a relâché la touche, en ticks. */
+    private static final int RELEASED = 10;
+
+    /** Ceux qui sont montés accroupis, depuis l'ancre, et la dernière fois que la touche a demandé à descendre. */
+    private final Map<UUID, Integer> crouched = new HashMap<>();
 
     public Barque(EntityType<? extends Boat> type, Level level) {
         super(type, level);
@@ -76,8 +79,6 @@ public final class Barque extends Boat {
         }
         if (!level().isClientSide && level() instanceof ServerLevel server) {
             idle = isVehicle() ? 0 : idle + 1;
-            crouched.removeIf(one -> getPassengers().stream()
-                .noneMatch(rower -> rower.getUUID().equals(one) && rower.isShiftKeyDown()));
             if (tickCount % 10 == 0 && Barques.done(server, this, idle)) {
                 discard();
             }
@@ -92,16 +93,24 @@ public final class Barque extends Boat {
 
     void seat(ServerPlayer player) {
         if (player.isShiftKeyDown()) {
-            crouched.add(player.getUUID());
+            crouched.put(player.getUUID(), tickCount);
         }
         if (player.startRiding(this, true)) {
             player.resetFallDistance();
         }
     }
 
-    /** Vrai tant que la touche qui a mis la barque à l'eau est encore enfoncée. */
+    /**
+     * Demandé à chaque descente : vrai tant que la touche qui a mis la barque à l'eau n'a pas été relâchée. Minecraft
+     * redemande à chaque tick où elle est enfoncée.
+     */
     boolean holds(Entity rower) {
-        return !isRemoved() && crouched.contains(rower.getUUID()) && rower.isShiftKeyDown();
+        Integer last = crouched.remove(rower.getUUID());
+        if (isRemoved() || last == null || !rower.isShiftKeyDown() || tickCount - last > RELEASED) {
+            return false;
+        }
+        crouched.put(rower.getUUID(), tickCount);
+        return true;
     }
 
     @Override

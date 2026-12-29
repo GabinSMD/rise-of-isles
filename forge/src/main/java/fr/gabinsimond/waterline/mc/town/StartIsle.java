@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.StartSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
+import fr.gabinsimond.waterline.mc.mooring.Ferryman;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
@@ -16,8 +17,10 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -55,8 +58,12 @@ public final class StartIsle {
 
     private StartIsle() {}
 
+    /** Où se tient un passeur, depuis le coin nord-ouest de l'île, et le large qu'il regarde. */
+    private record Pontoon(int x, int y, int z, Direction seaward) {}
+
     /** Ce qu'écrit l'outil d'import. {@code low} est la hauteur de la première couche, la mer étant à la nôtre. */
-    private record Plan(int width, int depth, int low, int high, int tile, List<int[]> tiles) {
+    private record Plan(int width, int depth, int low, int high, int tile, List<int[]> tiles,
+                        List<Pontoon> pontoons) {
 
         int radius() {
             return (Math.max(width, depth) + 1) / 2;
@@ -121,6 +128,11 @@ public final class StartIsle {
         });
         ledger.built(box, site);
         Roads.survey(level, box);
+        for (Pontoon one : plan.pontoons) {
+            BlockPos at = new BlockPos(box.minX() + one.x, one.y, box.minZ() + one.z);
+            // L'index peut donner la planche ou ce qui est dessus.
+            Ferryman.settle(server, level.getBlockState(at).blocksMotion() ? at.above() : at, one.seaward.toYRot());
+        }
         world.settle(site);
         Waterline.LOGGER.info("départ : île bâtie en {} ms", System.currentTimeMillis() - started);
         return Ports.yes("L'île de départ est bâtie en " + site.x() + ", " + site.z() + ".");
@@ -197,9 +209,15 @@ public final class StartIsle {
                     JsonArray place = one.getAsJsonArray();
                     tiles.add(new int[] {place.get(0).getAsInt(), place.get(1).getAsInt()});
                 }
+                List<Pontoon> pontoons = new ArrayList<>();
+                for (JsonElement one : GsonHelper.getAsJsonArray(root, "pontons", new JsonArray())) {
+                    JsonArray place = one.getAsJsonArray();
+                    pontoons.add(new Pontoon(place.get(0).getAsInt(), place.get(1).getAsInt(), place.get(2).getAsInt(),
+                        Objects.requireNonNullElse(Direction.byName(place.get(3).getAsString()), Direction.NORTH)));
+                }
                 return Optional.of(new Plan(GsonHelper.getAsInt(root, "largeur"),
                     GsonHelper.getAsInt(root, "profondeur"), GsonHelper.getAsInt(root, "bas"),
-                    GsonHelper.getAsInt(root, "haut"), GsonHelper.getAsInt(root, "carreau"), tiles));
+                    GsonHelper.getAsInt(root, "haut"), GsonHelper.getAsInt(root, "carreau"), tiles, pontoons));
             } catch (IOException | JsonParseException | IllegalStateException e) {
                 Waterline.LOGGER.warn("départ : index de l'île illisible", e);
                 return Optional.empty();
