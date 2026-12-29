@@ -114,28 +114,34 @@ class GroveTest {
         assertEquals(0, Grove.wildness(world.at(port.flagX(), port.flagZ()), port.flagX(), port.flagZ()));
     }
 
-    /** Un monde neuf a des criques et des pitons ; ses îles restent où elles étaient. */
+    /** Un monde neuf a des rivières au milieu des terres et des pitons dressés dans l'eau. */
     @Test
-    void aNewWorldIsWilderButItsIslesStay() {
+    void aNewWorldIsWilder() {
         Archipelago before = new Archipelago(4, Archipelago.BEFORE);
         Archipelago wild = new Archipelago(4);
-        // Aucune ne bouge ; une très grande île, au bord de la carte, a pu prendre la place de quelques-unes.
-        assertTrue(before.isles().containsAll(wild.isles()), "une île a bougé");
-        assertTrue(wild.isles().size() >= before.isles().size() - 4, "trop d'îles disparues");
+        assertNotEquals(before.isles(), wild.isles());
         int creeks = 0;
         int stacks = 0;
         for (Isle isle : wild.isles()) {
             for (int x = isle.x() - isle.reach(); x < isle.x() + isle.reach(); x += 7) {
                 for (int z = isle.z() - isle.reach(); z < isle.z() + isle.reach(); z += 7) {
-                    Terrain old = before.at(x, z);
                     Terrain now = wild.at(x, z);
-                    creeks += old.height() > Archipelago.SEA_LEVEL && now.depth() > 3 ? 1 : 0;
-                    stacks += old.depth() > 3 && now.height() > Archipelago.SEA_LEVEL + 4 ? 1 : 0;
+                    creeks += now.depth() > 2 && rises(wild, x, z, 40, true) ? 1 : 0;
+                    stacks += now.isle() != null && now.height() > Archipelago.SEA_LEVEL + 4 && rises(wild, x, z, 16, false) ? 1 : 0;
                 }
             }
         }
         assertTrue(creeks > 300, creeks + " points de crique");
         assertTrue(stacks > 100, stacks + " points de piton");
         assertNotEquals(before.wild(), wild.wild());
+    }
+
+    /** Vrai si, à cette distance, il n'y a que de la terre sur deux rives opposées, ou que de l'eau tout autour. */
+    private static boolean rises(Archipelago world, int x, int z, int far, boolean land) {
+        boolean east = world.at(x + far, z).height() > Archipelago.WATER_TOP;
+        boolean west = world.at(x - far, z).height() > Archipelago.WATER_TOP;
+        boolean south = world.at(x, z + far).height() > Archipelago.WATER_TOP;
+        boolean north = world.at(x, z - far).height() > Archipelago.WATER_TOP;
+        return land ? east && west || south && north : !east && !west && !south && !north;
     }
 }
