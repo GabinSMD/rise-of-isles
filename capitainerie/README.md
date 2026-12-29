@@ -4,7 +4,7 @@ Le service qui relie le jeu, le site, le launcher et Discord, et le panel de Gab
 d'échange est dans [la spec](../docs/superpowers/specs/2026-12-27-capitainerie.md).
 
 - **`src/`** : le Worker. `jeu.js` reçoit les rapports, `public.js` répond aux outils, `connexion.js`
-  ouvre les sessions avec Discord, `comptes.js` relie Minecraft, `maison.js` tient les comptes maison, `panel.js` donne les ordres, `veille.js` alerte quand le serveur tombe, `discord/` est le bot. Aucune dépendance.
+  ouvre les sessions avec Discord, `comptes.js` relie Minecraft, `maison.js` tient les comptes maison, `panel.js` donne les ordres et tient le registre, `veille.js` alerte quand le serveur tombe, `discord/` est le bot. Aucune dépendance.
 - **`public/`** : le panel. Mêmes matières, polices et titres que le site ; ses fichiers sont des copies.
 - **`migrations/`** : la base D1. On n'édite jamais une migration déjà appliquée, on en ajoute une.
 

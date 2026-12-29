@@ -28,6 +28,21 @@ function ligne(d, maintenant) {
     raison: texte(d.raison, 200), fin: nombre(d.fin), lieu: texte(d.lieu, 80) };
 }
 
+/** Ce que l'équipe peut faire en jeu. Tout autre genre est ignoré. */
+const ACTIONS = ['annonce', 'avertir', 'muet', 'parole', 'expulser', 'bannir', 'gracier', 'regler', 'aller', 'amener',
+  'observer', 'evenement', 'meteo', 'heure', 'reglage', 'sauvegarder'];
+function action(a, maintenant) {
+  const par = texte(a.par, 64);
+  if (!identifiant(a.id) || !ACTIONS.includes(a.genre) || !par) return null;
+  const details = Object.fromEntries(Object.entries({ joueur: estNom(a.joueur) ? a.joueur : null,
+    duree: texte(a.duree, 16), raison: texte(a.raison, 200), texte: texte(a.texte, 200) }).filter(([, v]) => v));
+  return { id: a.id, quand: Math.min(nombre(a.quand) ?? maintenant, maintenant), genre: a.genre, par,
+    details: JSON.stringify(details), dite: details.texte, signalement: identifiant(a.signalement) };
+}
+
+/** Une annonce faite en jeu s'affiche partout, comme celle du panel. Trop vieille, elle reste au registre. */
+const FRAICHE = 600_000;
+
 /**
  * Le rapport du jeu. Tout s'écrit d'un bloc : soit le rapport compte en entier, soit le jeu le
  * renvoie. Les listes passent par json_each, pour ne faire qu'une requête quelle que soit leur taille.
@@ -76,6 +91,24 @@ export async function rapport(base, r, maintenant) {
     lot.push(base.prepare(`INSERT OR IGNORE INTO dossier (id, quand, genre, joueur, nom, par, raison, fin, lieu)
       SELECT value ->> 'id', value ->> 'quand', value ->> 'genre', value ->> 'joueur', value ->> 'nom', value ->> 'par',
         value ->> 'raison', value ->> 'fin', value ->> 'lieu' FROM json_each(?)`).bind(JSON.stringify(dossier)));
+  }
+  const actions = liste(r.actions, 500)?.map(a => action(a, maintenant)).filter(Boolean);
+  if (actions?.length) {
+    const lu = JSON.stringify(actions);
+    lot.push(base.prepare(`INSERT OR IGNORE INTO ordres (genre, details, quand, limite, etat, fini, par, jeu)
+      SELECT value ->> 'genre', value ->> 'details', value ->> 'quand', value ->> 'quand', 'fait', value ->> 'quand',
+        value ->> 'par', value ->> 'id' FROM json_each(?)`).bind(lu),
+    base.prepare(`UPDATE dossier SET regle = a.value ->> 'par', regle_le = a.value ->> 'quand' FROM json_each(?) a
+      WHERE dossier.id = a.value ->> 'signalement' AND a.value ->> 'genre' = 'regler' AND dossier.genre = 'signaler'
+        AND regle_le IS NULL`).bind(lu));
+    const dite = actions.findLast(a => a.genre === 'annonce' && a.dite && maintenant - a.quand < FRAICHE);
+    if (dite) {
+      // Un rapport renvoyé ne ramène pas une annonce retirée entre-temps.
+      lot.push(base.prepare(`INSERT INTO etat SELECT 'annonce', ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM evenements WHERE id = ?3)
+          ON CONFLICT (cle) DO UPDATE SET valeur = ?1, quand = ?2`).bind(JSON.stringify(dite.dite), dite.quand, dite.id),
+        base.prepare('INSERT OR IGNORE INTO evenements (id, quand, genre, texte) VALUES (?, ?, ?, ?)')
+          .bind(dite.id, dite.quand, 'annonce', dite.dite));
+    }
   }
   for (const { ordre, reussi, message } of liste(r.resultats, 50) ?? []) {
     if (Number.isInteger(ordre)) {

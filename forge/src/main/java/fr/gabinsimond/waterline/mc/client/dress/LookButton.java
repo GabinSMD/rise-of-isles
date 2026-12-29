@@ -35,7 +35,7 @@ public class LookButton extends Button {
     }
 
     /** L'onglet de l'écran affiché. */
-    LookButton chosen() {
+    public LookButton chosen() {
         chosen = true;
         active = false;
         return this;
