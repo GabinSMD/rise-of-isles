@@ -4,12 +4,14 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
+import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.StartSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.mooring.Ferryman;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
+import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -18,6 +20,7 @@ import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -31,6 +34,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -38,6 +42,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.Tags;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 /**
@@ -202,15 +207,30 @@ public final class StartIsle {
         }
     }
 
+    /** Le coffre d'une épave ou le gravier d'une ruine, que personne n'a encore ouvert : Minecraft l'a semé là. */
+    private static boolean unopened(BlockEntity block) {
+        return block != null && block.saveWithoutMetadata().contains("LootTable");
+    }
+
     /** Ce qui empêche de bâtir là, ou {@code null}. */
     private static String taken(ServerLevel level, BoundingBox box) {
+        PortLedger ledger = PortLedger.of(level.getServer());
+        List<BoundingBox> works = Stream.of(Harbour.values()).flatMap(harbour -> ledger.works(harbour).stream())
+            .filter(box::intersects).toList();
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
                 box.maxX(), box.maxY(), box.maxZ())) {
             BlockState state = level.getBlockState(pos);
-            if (!Town.natural(state) && pos.getY() > level.getSeaLevel() - SHALLOW) {
+            // Nos propres ports débordent sur la place : le phare de Port-Braise se dresse dans un coin, fondations comprises.
+            if (!state.isAir() && works.stream().anyMatch(work -> pos.getY() <= work.maxY()
+                    && work.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()))) {
+                continue;
+            }
+            // Les coins de la place peuvent mordre sur le rivage d'une île voisine.
+            if (!Town.natural(state) && pos.getY() > level.getSeaLevel() - SHALLOW
+                    && !state.is(Tags.Blocks.ORES) && !ArchipelWorld.bedded(level, pos, state)) {
                 return state.getBlock().getName().getString() + " en " + pos.toShortString();
             }
-            if (state.hasBlockEntity()) {
+            if (state.hasBlockEntity() && !unopened(level.getBlockEntity(pos))) {
                 return "un coffre ou une machine en " + pos.toShortString();
             }
         }
