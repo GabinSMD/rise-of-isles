@@ -76,7 +76,7 @@ def trial(rcon):
     check("le guide attend qu'on parle à quelqu'un", not done(rcon, "talked"))
 
     # Aliénor, là où elle se trouve vraiment.
-    host = '@e[type=minecraft:villager,name="Aliénor, capitainerie",limit=1]'
+    host = '@e[type=waterline:townsman,name="Aliénor, capitainerie",limit=1]'
     for _ in range(5):  # elle se promène : on la rejoint, comme le ferait un joueur
         rcon(f"execute as Essai at {host} run tp Essai ^ ^ ^1.6")
         time.sleep(1)
@@ -86,7 +86,9 @@ def trial(rcon):
         time.sleep(1)
         if done(rcon, "talked"):
             break
+        key("Escape")  # quelqu'un d'autre passait devant elle
     essai.picture("accueil-4-alienor")
+    key("Escape")
     check("Aliénor lui répond et le guide avance", done(rcon, "talked"))
 
     at_board(rcon, "Port-Braise")
