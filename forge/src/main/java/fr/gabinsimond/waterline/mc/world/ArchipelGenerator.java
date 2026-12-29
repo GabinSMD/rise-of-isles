@@ -28,6 +28,7 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
+import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeGenerationSettings;
 import net.minecraft.world.level.biome.BiomeManager;
@@ -49,13 +50,15 @@ import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 
 /**
- * Pose le monde de {@link Archipelago} en blocs. Les arbres, les coraux, les minerais et les bêtes
- * viennent des biomes de Minecraft ; le relief, le sol et les ports, d'ici.
+ * Pose le monde de {@link Archipelago} en blocs. Les coraux, les minerais, les herbes et la plupart des
+ * bêtes viennent des biomes de Minecraft ; le relief, le sol, les ports et les arbres, d'ici. Un monde
+ * créé avant la 0.38.0 n'a pas de {@code nature} dans sa sauvegarde : il garde les arbres de Minecraft.
  */
 public final class ArchipelGenerator extends ChunkGenerator {
 
     public static final Codec<ArchipelGenerator> CODEC = RecordCodecBuilder.create(instance ->
-        instance.group(RegistryOps.retrieveGetter(Registries.BIOME))
+        instance.group(RegistryOps.retrieveGetter(Registries.BIOME),
+                Codec.INT.optionalFieldOf("nature", Archipelago.BEFORE).forGetter(sea -> sea.nature))
             .apply(instance, instance.stable(ArchipelGenerator::new)));
 
     static final int MIN_Y = -64;
@@ -70,21 +73,24 @@ public final class ArchipelGenerator extends ChunkGenerator {
         BuiltinStructureSets.SHIPWRECKS, BuiltinStructureSets.OCEAN_RUINS,
         BuiltinStructureSets.BURIED_TREASURES);
 
+    private final int nature;
     private volatile Archipelago world;
 
-    ArchipelGenerator(HolderGetter<Biome> biomes) {
-        super(new ArchipelBiomes(biomes), ArchipelGenerator::withoutLava);
+    ArchipelGenerator(HolderGetter<Biome> biomes, int nature) {
+        super(new ArchipelBiomes(biomes), biome -> kept(biome, nature));
+        this.nature = nature;
     }
 
     /** Un lac ou une source de lave brûlerait un port, ou toute la forêt d'une petite île. */
-    private static BiomeGenerationSettings withoutLava(Holder<Biome> biome) {
+    private static BiomeGenerationSettings kept(Holder<Biome> biome, int nature) {
         BiomeGenerationSettings all = biome.value().getGenerationSettings();
         BiomeGenerationSettings.PlainBuilder kept = new BiomeGenerationSettings.PlainBuilder();
         List<HolderSet<PlacedFeature>> steps = all.features();
         for (int step = 0; step < steps.size(); step++) {
             for (Holder<PlacedFeature> feature : steps.get(step)) {
                 if (!feature.is(MiscOverworldPlacements.LAKE_LAVA_SURFACE)
-                        && !feature.is(MiscOverworldPlacements.SPRING_LAVA)) {
+                        && !feature.is(MiscOverworldPlacements.SPRING_LAVA)
+                        && (nature == Archipelago.BEFORE || !Wilds.replaces(feature))) {
                     kept.addFeature(step, feature);
                 }
             }
@@ -110,7 +116,7 @@ public final class ArchipelGenerator extends ChunkGenerator {
     @Override
     public ChunkGeneratorStructureState createState(HolderLookup<StructureSet> structures,
                                                     RandomState random, long seed) {
-        world = new Archipelago(seed);
+        world = new Archipelago(seed, nature);
         ((ArchipelBiomes) biomeSource).sail(world);
         Stream<Holder<StructureSet>> kept = structures.listElements()
             .filter(set -> STRUCTURES.contains(set.key())).map(set -> set);
@@ -233,6 +239,14 @@ public final class ArchipelGenerator extends ChunkGenerator {
     }
 
     @Override
+    public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structures) {
+        super.applyBiomeDecoration(level, chunk, structures);
+        if (world().wild()) {
+            Wilds.grow(level, world(), chunk.getPos());
+        }
+    }
+
+    @Override
     public void applyCarvers(WorldGenRegion region, long seed, RandomState random,
                              BiomeManager biomes, StructureManager structures, ChunkAccess chunk,
                              GenerationStep.Carving step) {
@@ -248,6 +262,9 @@ public final class ArchipelGenerator extends ChunkGenerator {
             new LegacyRandomSource(RandomSupport.generateUniqueSeed()));
         random.setDecorationSeed(region.getSeed(), centre.getMinBlockX(), centre.getMinBlockZ());
         NaturalSpawner.spawnMobsForChunkGeneration(region, biome, centre, random);
+        if (world().wild()) {
+            Herds.settle(region, world());
+        }
     }
 
     @Override

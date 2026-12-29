@@ -105,4 +105,25 @@ public final class Reliefs {
     public Noise lowlands() {
         return warp(ridge(next(), scaled(150), 3), next(), 30, 1, 30);
     }
+
+    /** Le tracé des vallées : 1 au fond, puis de moins en moins à mesure qu'on s'en éloigne. */
+    public Noise valleys() {
+        return warp(warp(ridge(next(), scaled(430), 1), next(), scaled(170), 1, 110 * SCALE), next(), 22, 1, 12);
+    }
+
+    /** Des dunes : un long dos, puis une crête vive, par paquets. */
+    public Noise dunes() {
+        Noise crests = powCurve(warp(ridge(next(), 105, 1), next(), 90, 1, 50), 1.5F);
+        return mul(crests, map(clampNoise(perlin(next(), 150, 1), 0.4F, 0.65F), 0, 1));
+    }
+
+    /** De grands plateaux au bord découpé. */
+    public Noise tables() {
+        return warp(warp(perlin(next(), scaled(190), 2), next(), 70, 1, 40), next(), 18, 2, 10);
+    }
+
+    /** Des pains de sucre : presque rien entre eux, puis une paroi. */
+    public Noise towers() {
+        return warp(perlin(next(), 78, 2), next(), 26, 2, 18);
+    }
 }

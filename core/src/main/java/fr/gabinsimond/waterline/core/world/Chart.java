@@ -76,6 +76,9 @@ public final class Chart {
             }
             return DEEP;
         }
+        if (secret && here.height() < Archipelago.WATER_TOP && here.shore() > 0 && world.wild()) {
+            return BLANK; // l'entrée d'une crique : sa côte s'interrompt
+        }
         for (int next : new int[] {i - 1, i + 1, i - width, i + width}) {
             if (cells[next].height() < Archipelago.WATER_TOP && !cells[next].lava() && !secret(cells[next], known)) {
                 return OUTLINE;
@@ -92,7 +95,7 @@ public final class Chart {
             case SABLE -> 0xDCC487;
             case GALETS -> 0xB3AC9C;
             case ROCHE -> 0x93887C;
-            case BASALTE -> 0x57505A;
+            case BASALTE, COULEE -> 0x57505A;
             case BOUE -> 0x6B6243;
             case NEIGE -> 0xEEF2F4;
             case CENDRE -> 0x7A7672;

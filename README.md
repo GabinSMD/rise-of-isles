@@ -79,7 +79,9 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 Une mer sans fin, une île toutes les deux à cinq minutes de voile, de 270 à 1 000 blocs de large. Chacune
 a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
 désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
-1.20.1 y sont. **Toutes les îles sont à prendre** : leur mât se dresse quand on approche.
+1.20.1 y sont. Les arbres sont d'ici : cocotiers penchés, fromagers à contreforts, baobabs, saules pleureurs,
+pins couchés par le vent, en bosquets et en clairières. Des rivières remontent au fond des vallées. Les côtes ont des criques où cacher un navire, des pitons en mer et des arches, et
+chaque île a deux espèces de bêtes bien à elle. **Toutes les îles sont à prendre** : leur mât se dresse quand on approche.
 
 **Port-Braise** et **Fort-Galet** sont déjà bâtis sur deux îles voisines, et restent à tout le monde.
 Port-Braise est le repaire : maisons de bois aux étages en surplomb, taverne sous un mât de navire, chantier
@@ -470,7 +472,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.38.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.39.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -588,6 +590,10 @@ LGPL complète la GPL, dont le texte est dans [COPYING](COPYING).
 
 Le relief des îles est adapté de [ReTerraForged](https://github.com/racoonman2/ReTerraForged), sous
 licence MIT : [texte](core/src/main/resources/META-INF/LICENSE-ReTerraForged.txt).
+
+Les proportions de quatre arbres viennent de
+[Regions Unexplored](https://github.com/Apollounknowndev/RegionsUnexplored), sous licence MIT :
+[texte](core/src/main/resources/META-INF/LICENSE-RegionsUnexplored.txt).
 
 Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates et marchands et l'habit de leurs
 marins viennent de
