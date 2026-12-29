@@ -54,6 +54,11 @@ public final class Livery {
     /** Force une livrée, là où il n'y a pas de navire : la maquette de l'écran. */
     public static final ModelProperty<Reward> WORN = new ModelProperty<>();
 
+    /** De combien la maquette a descendu le navire : ses bandes tombent aux mêmes hauteurs qu'en mer. */
+    public static final ModelProperty<Integer> LOWERED = new ModelProperty<>();
+
+    private static final ModelProperty<Look> LOOK = new ModelProperty<>();
+
     /** Lu par les fils qui préparent les blocs. */
     private static final Map<Long, Reward> SHIPS = new ConcurrentHashMap<>();
 
@@ -67,7 +72,29 @@ public final class Livery {
     private static final int MOST = 4096;
 
     /** Ce qu'une livrée distingue sur un navire. */
-    private enum Part { COQUE, BORDAGE, LISSE, MAT }
+    private enum Part { COQUE, BORDAGE, LISSE, MEMBRURE, MAT }
+
+    /** Une peinture. Celles en OR portent un filet doré, en haut pour les planches, en bague pour les fûts. */
+    private enum Look {
+        COQUE, COQUE_OR, BORDAGE, BORDAGE_OR, BANDE, BANDE_OR, FRISE, PONT, LISSE, MAT, MAT_OR;
+
+        /** Les flancs en bandes de couleur selon la hauteur, leur bord libre souligné d'or. */
+        static Look of(Part part, int height, boolean open) {
+            int band = Math.floorMod(height, 6);
+            return switch (part) {
+                case LISSE -> LISSE;
+                case MEMBRURE -> MAT_OR;
+                case MAT -> band % 3 == 0 ? MAT_OR : MAT;
+                case COQUE -> band == 5 ? FRISE : band == 4 ? open ? BANDE_OR : BANDE : open ? COQUE_OR : COQUE;
+                case BORDAGE -> band == 5 ? FRISE : band == 4 ? open ? COQUE_OR : COQUE : open ? BORDAGE_OR : BORDAGE;
+            };
+        }
+
+        /** Ce qu'on foule est un pont, quelle que soit la bande. */
+        Look facing(Direction side) {
+            return side == Direction.UP && ordinal() < PONT.ordinal() ? PONT : this;
+        }
+    }
 
     private Livery() {}
 
@@ -114,8 +141,10 @@ public final class Livery {
         if (state.is(WaterlineBlocks.MAST.get()) || block instanceof YardBlock) {
             return Part.MAT;
         }
-        if (block instanceof RotatedPillarBlock || block instanceof FenceBlock || block instanceof FenceGateBlock
-                || block instanceof TrapDoorBlock) {
+        if (block instanceof RotatedPillarBlock) {
+            return Part.MEMBRURE;
+        }
+        if (block instanceof FenceBlock || block instanceof FenceGateBlock || block instanceof TrapDoorBlock) {
             return Part.LISSE;
         }
         if (block instanceof StairBlock || block instanceof SlabBlock
@@ -156,14 +185,18 @@ public final class Livery {
     private static final class Painted extends BakedModelWrapper<BakedModel> {
 
         private final Part part;
-        private final Map<Reward, Map<BakedQuad, BakedQuad>> done = new EnumMap<>(Reward.class);
+        private final Map<Reward, Map<Look, Map<BakedQuad, BakedQuad>>> done = new EnumMap<>(Reward.class);
 
         Painted(BakedModel model, Part part) {
             super(model);
             this.part = part;
             for (Reward one : Reward.values()) {
                 if (one.kind() == Reward.Kind.LIVERY) {
-                    done.put(one, new ConcurrentHashMap<>());
+                    Map<Look, Map<BakedQuad, BakedQuad>> looks = new EnumMap<>(Look.class);
+                    for (Look look : Look.values()) {
+                        looks.put(look, new ConcurrentHashMap<>());
+                    }
+                    done.put(one, looks);
                 }
             }
         }
@@ -171,8 +204,13 @@ public final class Livery {
         @Override
         public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData data) {
             ModelData known = super.getModelData(level, pos, state, data);
-            Reward livery = at(pos);
-            return livery == null ? known : known.derive().with(WORN, livery).build();
+            Reward livery = known.has(WORN) ? known.get(WORN) : at(pos);
+            if (livery == null) {
+                return known;
+            }
+            int height = pos.getY() + (known.has(LOWERED) ? known.get(LOWERED) : 0);
+            return known.derive().with(WORN, livery)
+                .with(LOOK, Look.of(part, height, level.getBlockState(pos.above()).isAir())).build();
         }
 
         @Override
@@ -182,11 +220,14 @@ public final class Livery {
             if (livery == null) {
                 return quads;
             }
-            Map<BakedQuad, BakedQuad> known = done.get(livery);
+            Look worn = data.has(LOOK) ? data.get(LOOK) : Look.of(part, 0, false);
+            Map<Look, Map<BakedQuad, BakedQuad>> looks = done.get(livery);
             return quads.stream().map(quad -> {
+                Look look = worn.facing(quad.getDirection());
+                Map<BakedQuad, BakedQuad> known = looks.get(look);
                 BakedQuad painted = known.get(quad);
                 if (painted == null) {
-                    painted = paint(quad, livery);
+                    painted = paint(quad, livery, look);
                     if (known.size() < MOST) {
                         known.put(quad, painted);
                     }
@@ -195,11 +236,11 @@ public final class Livery {
             }).toList();
         }
 
-        private BakedQuad paint(BakedQuad quad, Reward livery) {
+        private BakedQuad paint(BakedQuad quad, Reward livery, Look look) {
             TextureAtlasSprite old = quad.getSprite();
             TextureAtlasSprite now = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(
                 new ResourceLocation(Waterline.MOD_ID, "block/" + livery.id().replace('-', '_') + "_"
-                    + part.name().toLowerCase(Locale.ROOT)));
+                    + look.name().toLowerCase(Locale.ROOT)));
             int[] points = quad.getVertices().clone();
             for (int i = 0; i < 4; i++) {
                 int at = i * points.length / 4 + 4;

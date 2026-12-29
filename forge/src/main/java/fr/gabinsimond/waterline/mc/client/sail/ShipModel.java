@@ -70,7 +70,7 @@ public final class ShipModel implements AutoCloseable {
     private final Reward livery;
     private final Vector3f size;
 
-    private ShipModel(Map<BlockPos, BlockState> cells, Vector3f size, Reward livery) {
+    private ShipModel(Map<BlockPos, BlockState> cells, Vector3f size, int lowered, Reward livery) {
         this.shelf = new Shelf(cells);
         this.size = size;
         this.livery = livery;
@@ -81,7 +81,7 @@ public final class ShipModel implements AutoCloseable {
             }
         });
         sails = cloth.isEmpty() ? List.of() : Sails.split(shelf, cloth);
-        build();
+        build(lowered);
     }
 
     /** @param livery ce qu'il porte, ou rien pour son bois */
@@ -115,7 +115,7 @@ public final class ShipModel implements AutoCloseable {
         Map<BlockPos, BlockState> home = new HashMap<>();
         cells.forEach((at, state) -> home.put(at.offset(-low[0], -low[1], -low[2]), state));
         return new ShipModel(home, cells.isEmpty() ? new Vector3f(1)
-            : new Vector3f(high[0] - low[0] + 1, high[1] - low[1] + 1, high[2] - low[2] + 1), livery);
+            : new Vector3f(high[0] - low[0] + 1, high[1] - low[1] + 1, high[2] - low[2] + 1), cells.isEmpty() ? 0 : low[1], livery);
     }
 
     private static ClientShip aboard(ClientLevel level) {
@@ -184,7 +184,7 @@ public final class ShipModel implements AutoCloseable {
         return cells;
     }
 
-    private void build() {
+    private void build(int lowered) {
         BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();
         Map<RenderType, BufferBuilder> open = new LinkedHashMap<>();
         PoseStack pose = new PoseStack();
@@ -194,7 +194,8 @@ public final class ShipModel implements AutoCloseable {
                 return;
             }
             var model = blocks.getBlockModel(state);
-            ModelData data = livery == null ? ModelData.EMPTY : ModelData.builder().with(Livery.WORN, livery).build();
+            ModelData data = livery == null ? ModelData.EMPTY : model.getModelData(shelf, at, state,
+                ModelData.builder().with(Livery.WORN, livery).with(Livery.LOWERED, lowered).build());
             random.setSeed(state.getSeed(at));
             for (RenderType type : model.getRenderTypes(state, random, data)) {
                 BufferBuilder buffer = open.computeIfAbsent(type, one -> {
