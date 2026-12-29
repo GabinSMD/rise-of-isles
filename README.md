@@ -112,6 +112,18 @@ Règles, avis et prime se règlent dans `serverconfig/waterline-accueil.toml`, d
 arrêté. Augmenter `edition` fait accepter les règles de nouveau à tout le monde. L'avis sur ce que le serveur
 note n'apparaît que si GriefLogger est installé.
 
+### La rade et la barque
+
+Autour de l'île de départ, les navires restent au large et l'on finit à la rame. On jette l'ancre dans **la rade**,
+où personne ne tire et où le navire est protégé. Plus près, un courant le ramène en mer.
+
+Accroupi, un clic sur l'ancre, mains vides, met **la barque** à l'eau : cinq places, plus rapide à deux rameurs.
+Vide le long du bord, elle est hissée toute seule. Sans navire, le **passeur** du ponton prête une barque, ou mène à
+Port-Braise et en ramène, sans marchandises.
+
+Distances, places et traversée se règlent dans `serverconfig/waterline-mouillage.toml`, dans le dossier du monde,
+serveur arrêté.
+
 ### Ports et contrats
 
 Pour essayer tout de suite : `/naval testhull ports`, comme au point 4 ci-dessus. La commande pose
@@ -305,7 +317,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -318,6 +330,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval port batir` | Élève les deux villes, dans un monde Rise of Isles ouvert avant la 0.11.0 |
 | `/naval port rebatir confirmer` | Démonte les deux villes et les rebâtit dans leur dernière version |
 | `/naval depart batir confirmer` | Pose l'île de départ en mer entre les deux ports, si son paquet de données est dans le monde |
+| `/naval passeur poser` ou `retirer` | Place un passeur aux pieds du joueur, sur un ponton de l'île de départ, ou retire le plus proche |
 | `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
@@ -409,7 +422,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.26.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.27.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -420,6 +433,8 @@ Avec `--joueur --rang`, il monte en rang, hisse ses pavillons, porte un singe et
 `scripts/importer_ile.py` reprend une construction d'un vieux monde (1.7.10 compris) pour en faire l'île de départ :
 un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt ni dans le jar.
 `scripts/essai_import.py` et `scripts/essai_depart.py` l'essaient.
+
+`scripts/essai_barque.py`, avec `--joueur`, essaie la rade, la barque et le passeur autour d'une île inventée.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.
@@ -493,6 +508,7 @@ n'est ouvert qu'à son équipe.
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
+| [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
