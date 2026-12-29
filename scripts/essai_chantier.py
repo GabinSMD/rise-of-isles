@@ -152,3 +152,8 @@ def trial(rcon):
         # Il quitte la baie : sinon le suivant viendrait s'y frotter.
         rcon.quiet("ride Essai dismount")
         rcon.quiet(f"naval scuttle {boat.ship}")
+    fort = until(lambda: re.search(r"Fort-Galet fondé en (-?\d+), (-?\d+), (-?\d+)", log()), 5)
+    quay(rcon, tuple(map(int, fort.groups())))
+    rcon.quiet("give Essai waterline:doubloon 1000")
+    check("Fort-Galet : un trois-mâts y trouve sa place",
+          "À l'ancre" in essai.sailor(rcon, "chantier construire trois_mats"))
