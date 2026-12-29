@@ -1,0 +1,73 @@
+name: Launcher Windows
+
+# L'installeur ne se construit et ne s'essaie que sous Windows. À part : il ne sert à rien d'y passer
+# quand seul le mod a changé.
+on:
+  push:
+    branches: [main]
+    paths: ['launcher/**', 'launcher-ui/**', 'build.gradle', 'settings.gradle', 'gradle/**', '.github/workflows/launcher-windows.yml']
+  pull_request:
+    paths: ['launcher/**', 'launcher-ui/**', 'build.gradle', 'settings.gradle', 'gradle/**', '.github/workflows/launcher-windows.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Installeur Windows
+    # Forgejo n'a pas de machine Windows. 2022, et non `latest` : NSIS n'est plus dans l'image 2025.
+    if: github.server_url == 'https://github.com'
+    runs-on: windows-2022
+    timeout-minutes: 30
+    env:
+      WATERLINE_SANS_FORGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Le Java à embarquer
+        id: jre
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-package: jre
+          java-version: '17'
+
+      - name: JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a  # v4
+
+      - name: Tests du launcher sous Windows
+        shell: bash
+        run: ./gradlew -Dorg.gradle.jvmargs=-Xmx2g --continue :launcher:test :launcher-ui:test
+
+      # Sans adresse de pack : elle se met dans le jar au moment de publier, jamais ici.
+      - name: Installeur
+        shell: pwsh
+        run: |
+          ./gradlew -D'org.gradle.jvmargs=-Xmx2g' :launcher-ui:jarUnique -Pcible=windows-x64
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory sortie | Out-Null
+          launcher-ui/windows/construire.ps1 launcher-ui/build/libs/rise-of-isles-launcher-windows-x64.jar '${{ steps.jre.outputs.path }}' sortie
+
+      - name: Installer, ouvrir, mettre à jour, désinstaller
+        shell: pwsh
+        run: launcher-ui/windows/essayer.ps1 (Get-Item sortie/*.exe).FullName "$env:RUNNER_TEMP\captures"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launcher-windows
+          path: |
+            sortie/*.exe
+            ${{ runner.temp }}/captures/*.png
+            launcher*/build/reports/tests/**

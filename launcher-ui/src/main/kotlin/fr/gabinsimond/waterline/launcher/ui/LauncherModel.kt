@@ -245,7 +245,8 @@ class LauncherModel(
     private suspend fun handOver(manifest: PackManifest, proof: String?) {
         step = Step.LAUNCH
         if (!io { official.isPresent() }) throw OfficialLauncherMissing()
-        io { official.refuseIfOpenElsewhere() }
+        val version = "${manifest.minecraft.version}-forge-${manifest.minecraft.forge}"
+        io { official.refuseIfOpenElsewhere(version) }
 
         installMods(manifest)
 
@@ -263,8 +264,8 @@ class LauncherModel(
             ServerList.ensure(gameDir, SERVER_NAME, "${manifest.server.host}:${manifest.server.port}")
             official.writeProfile(
                 GameProfile(
-                    SERVER_NAME, "${manifest.minecraft.version}-forge-${manifest.minecraft.forge}",
-                    gameDir, manifest.java.args, profileIcon, settings.memory?.let { "${it}G" }))
+                    SERVER_NAME, version, gameDir, manifest.java.args, profileIcon,
+                    settings.memory?.let { "${it}G" }))
             leavePass(manifest)
             leaveProof(manifest, proof)
             official.open()
