@@ -41,6 +41,8 @@ et le parchemin du serveur. Rien à installer ni à régler.
   joueurs y sont.
 - Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage** et le **rang**. L'inventaire
   montre aussi la bourse.
+- La **pause**, le **contrat** et le **comptoir** ont l'allure du launcher : ses lettres et ses couleurs, des
+  cartes sombres, et le monde visible derrière. Les autres écrans suivront.
 - Un pack de ressources du joueur peut passer devant : le placer au-dessus de « Rise of Isles » dans
   *Options, Packs de ressources*.
 
@@ -407,7 +409,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.24.1.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.25.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

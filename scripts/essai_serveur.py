@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.24.1.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.25.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -403,7 +403,7 @@ def counter(rcon, deck):
     screen_click(316, 201)
     time.sleep(1)
     picture("11-comptoir")
-    screen_click(225, 66)
+    screen_click(247, 67)
     time.sleep(1)
     picture("12-sucre-achete")
     spent = 200 - held(rcon, "waterline:doubloon")
@@ -521,9 +521,9 @@ def ports(rcon):
     check("des lettres remises", held(rcon, "waterline:letter") == 5)
     sailor(rcon, "contrat")
     time.sleep(2)
-    screen_click(326, 202)
+    screen_click(259, 203)
     check("un seul clic n'abandonne rien", held(rcon, "waterline:letter") == 5)
-    screen_click(326, 202)
+    screen_click(259, 203)
     check("abandonner reprend les lettres", held(rcon, "waterline:letter") == 0)
     picture("14-sans-contrat")
     subprocess.run(["xdotool", "key", "Escape"], check=False)

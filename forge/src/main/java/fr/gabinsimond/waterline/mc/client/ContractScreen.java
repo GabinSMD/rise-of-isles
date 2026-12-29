@@ -1,46 +1,40 @@
 package fr.gabinsimond.waterline.mc.client;
 
-import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.port.ContractKind;
 import fr.gabinsimond.waterline.core.port.WreckSite;
-import fr.gabinsimond.waterline.mc.Waterline;
-import fr.gabinsimond.waterline.mc.client.dress.Dress;
+import fr.gabinsimond.waterline.mc.client.dress.Look;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
 import fr.gabinsimond.waterline.mc.client.dress.Tabs;
 import fr.gabinsimond.waterline.mc.net.ContractAction;
 import fr.gabinsimond.waterline.mc.net.ContractAction.Verb;
 import fr.gabinsimond.waterline.mc.net.ContractView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Le contrat en cours : la feuille à gauche, le cap à suivre à droite.
+ * Le contrat en cours : ce qu'il reste à livrer à gauche, le cap à suivre à droite.
  *
  * <p>Le serveur rédige. Seul le cap se calcule ici, pour suivre le navire pendant qu'on lit.
  */
 public final class ContractScreen extends Screen {
 
-    private static final ResourceLocation TEXTURE =
-        new ResourceLocation(Waterline.MOD_ID, "textures/gui/journal.png");
-
     private static final int WIDTH = 316;
-    private static final int HEIGHT = 204;
-    private static final int SHEET_LEFT = 14;
-    private static final int SHEET_WIDTH = 172;
-    private static final int COMPASS_LEFT = 192;
-    private static final int COMPASS_WIDTH = 110;
-    private static final int TOP = 42;
-    private static final int TALL = 126;
-    private static final int ROSE = 66;
-    private static final int CRATE = 16;
-
-    private static final int FADED_INK = 0xFF5B3B1A;
-    private static final int RULE = 0xFF7C5C36;
+    private static final int HEIGHT = 190;
+    private static final int SHEET_WIDTH = 200;
+    private static final int COMPASS_WIDTH = WIDTH - SHEET_WIDTH - 6;
+    private static final int TOP = Tabs.BAR + 8;
+    private static final int TALL = 134;
+    private static final int BUTTON_WIDTH = 72;
+    private static final int COMPASS = 64;
 
     /** Plus près, un cap ne veut plus rien dire. */
     private static final double THERE = 8;
@@ -70,17 +64,17 @@ public final class ContractScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
-        Tabs.above(left, top, Tabs.CONTRACT, this::addRenderableWidget);
+        Tabs.bar(left + WIDTH / 2, top, Tabs.CONTRACT, this::addRenderableWidget);
         if (view.kind().isEmpty()) {
             return;
         }
-        int second = left + WIDTH - 14 - PlankButton.WIDTH;
-        PlankButton deliver = new PlankButton(second - PlankButton.WIDTH - 4, top + 176, "Livrer",
-            () -> WaterlineNetwork.ask(new ContractAction(Verb.DELIVER)));
+        int y = top + TOP + TALL + 6;
+        LookButton deliver = new LookButton(left + WIDTH - BUTTON_WIDTH, y, BUTTON_WIDTH, 20, Kind.MAIN,
+            "Livrer", () -> WaterlineNetwork.ask(new ContractAction(Verb.DELIVER)));
         deliver.active = view.ready();
         addRenderableWidget(deliver);
-        addRenderableWidget(new PlankButton(second, top + 176, sure ? "Vraiment ?" : "Abandonner",
-            this::abandon));
+        addRenderableWidget(new LookButton(left + WIDTH - 2 * BUTTON_WIDTH - 4, y, BUTTON_WIDTH, 20,
+            Kind.LOOSE, sure ? "Vraiment ?" : "Abandonner", this::abandon));
     }
 
     /** Les marchandises disparaissent avec le contrat : on le demande deux fois. */
@@ -95,97 +89,89 @@ public final class ContractScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        renderBackground(graphics);
-        Dress.panel(graphics, left, top, WIDTH, HEIGHT);
-        graphics.drawString(font, title.copy().withStyle(Dress.TITLE), left + 15, top + 10,
-            Dress.GOLD);
-        graphics.drawString(font, switch (view.honoured()) {
-            case 0 -> "Aucun contrat honoré pour l'instant";
-            case 1 -> "Un contrat honoré";
-            default -> view.honoured() + " contrats honorés";
-        }, left + 15, top + 29, Dress.CREAM);
-        sheet(graphics, left + SHEET_LEFT, top + TOP);
-        heading(graphics, left + COMPASS_LEFT, top + TOP);
-        int room = view.kind().isEmpty() ? WIDTH - 30 : 112;
-        String footer = sure ? "Les marchandises seront perdues." : view.footer();
-        var lines = font.split(Component.literal(footer), room);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            graphics.drawString(font, lines.get(i), left + 15, top + 175 + i * 10, Dress.CREAM);
-        }
+        Look.dusk(graphics, width, height);
+        Tabs.backdrop(graphics, left + WIDTH / 2, top);
+        sheet(graphics, left, top + TOP);
+        heading(graphics, left + SHEET_WIDTH + 6, top + TOP);
+        int room = view.kind().isEmpty() ? WIDTH - 8 : WIDTH - 2 * BUTTON_WIDTH - 16;
+        Look.wrap(graphics, Look.text(sure ? "Les marchandises seront perdues." : view.footer()),
+            left + 4, top + TOP + TALL + 12, room, 2, sure ? Look.CORAL : Look.MIST);
         super.render(graphics, mouseX, mouseY, partial);
     }
 
-    // ------------------------------------------------------------------ la feuille
+    // ------------------------------------------------------------------ le contrat
 
     private void sheet(GuiGraphics graphics, int x, int y) {
-        Dress.paper(graphics, x, y, SHEET_WIDTH, TALL);
-        graphics.drawString(font, view.title(), x + (SHEET_WIDTH - font.width(view.title())) / 2,
-            y + 8, Dress.INK, false);
-        graphics.fill(x + 8, y + 20, x + SHEET_WIDTH - 8, y + 21, RULE);
-        var text = font.split(Component.literal(view.text()), SHEET_WIDTH - 18);
-        for (int i = 0; i < Math.min(5, text.size()); i++) {
-            graphics.drawString(font, text.get(i), x + 9, y + 27 + i * 10, FADED_INK, false);
-        }
+        Look.card(graphics, x, y, SHEET_WIDTH, TALL);
+        Look.title(graphics, view.title(), x + 12, y + 14);
+        Look.wrap(graphics, Look.text(view.text()), x + 12, y + 35, SHEET_WIDTH - 24, 3, Look.MIST);
         if (view.kind().isEmpty()) {
+            if (view.honoured() > 0) {
+                Look.draw(graphics, Look.text(view.honoured() == 1 ? "Un contrat honoré"
+                    : view.honoured() + " contrats honorés"), x + 12, y + 114, Look.GOLD);
+            }
             return;
         }
         ItemStack goods = new ItemStack(view.kind().get() == ContractKind.COURRIER
             ? PortRegistry.LETTER.get() : PortRegistry.CRATE_ITEM.get());
-        int row = Math.min(view.quantity(), 10);
-        int step = Math.min(CRATE + 2, (SHEET_WIDTH - 18 - CRATE) / Math.max(1, row - 1));
+        int row = Math.min(view.quantity(), 9);
         for (int i = 0; i < row; i++) {
-            int at = x + 9 + i * step;
-            graphics.renderItem(goods, at, y + 80);
-            if (i >= view.delivered()) { // pas encore livrée : à demi effacée
+            int at = x + 12 + i * 19;
+            boolean done = i < view.delivered();
+            Look.slot(graphics, at, y + 76, done);
+            graphics.renderItem(goods, at + 1, y + 77);
+            if (!done) { // pas encore livrée : à demi effacée
                 graphics.pose().pushPose();
                 graphics.pose().translate(0, 0, 200);
-                graphics.fill(at, y + 80, at + CRATE, y + 80 + CRATE, 0x90E6D4A8);
+                graphics.fill(at + 1, y + 77, at + 17, y + 93, 0x90101F19);
                 graphics.pose().popPose();
             }
         }
-        graphics.fill(x + 8, y + 102, x + SHEET_WIDTH - 8, y + 103, RULE);
-        graphics.drawString(font, "Livré : " + view.delivered() + " sur " + view.quantity(), x + 9,
-            y + 110, Dress.INK, false);
-        String reward = String.valueOf(view.reward());
-        graphics.renderItem(new ItemStack(PortRegistry.DOUBLOON.get()), x + SHEET_WIDTH - 25,
-            y + 105);
-        graphics.drawString(font, reward, x + SHEET_WIDTH - 28 - font.width(reward), y + 110,
-            Dress.INK, false);
+        graphics.fill(x + 12, y + 104, x + SHEET_WIDTH - 12, y + 105, 0x28F6ECD9);
+        Look.draw(graphics, Look.text(view.delivered() + " sur " + view.quantity()), x + 12, y + 114,
+            Look.SAIL);
+        graphics.renderItem(new ItemStack(PortRegistry.DOUBLOON.get()), x + SHEET_WIDTH - 28, y + 110);
+        Look.drawRight(graphics, Look.strong(String.valueOf(view.reward())), x + SHEET_WIDTH - 31, y + 114,
+            Look.GOLD);
     }
 
     // ------------------------------------------------------------------ le cap
 
     private void heading(GuiGraphics graphics, int x, int y) {
-        graphics.fill(x, y, x + COMPASS_WIDTH, y + TALL, Dress.DARK_CLOTH);
-        graphics.fill(x, y, x + COMPASS_WIDTH, y + 1, 0xFF0A1710);
+        Look.card(graphics, x, y, COMPASS_WIDTH, TALL);
         int middle = x + COMPASS_WIDTH / 2;
-        int rose = y + 6;
-        graphics.blit(TEXTURE, middle - ROSE / 2, rose, 0, 0, ROSE, ROSE, 256, 128);
         ContractView.Target target = view.target().orElse(null);
         if (target == null) {
-            graphics.drawCenteredString(font, "Aucun port", middle, y + 77, Dress.GOLD);
-            graphics.drawCenteredString(font, "dans ce monde", middle, y + 89, Dress.CREAM);
+            compass(graphics, middle, y + 8, 0);
+            Look.drawCentered(graphics, Look.strong("Aucun port"), middle, y + 82, Look.GOLD);
+            Look.drawCentered(graphics, Look.text("dans ce monde"), middle, y + 94, Look.SAIL);
             return;
         }
         double dx = target.x() + 0.5 - minecraft.player.getX();
         double dz = target.z() + 0.5 - minecraft.player.getZ();
         boolean there = Math.hypot(dx, dz) < THERE;
-        if (!there) {
-            graphics.pose().pushPose();
-            graphics.pose().translate(middle, rose + ROSE / 2f, 0);
-            graphics.pose().mulPose(Axis.ZP.rotationDegrees((float) Math.toDegrees(Math.atan2(dx, -dz))));
-            graphics.pose().translate(-4.5, -25.5, 0);
-            graphics.blit(TEXTURE, 0, 0, 70, 0, 9, 51, 256, 128);
-            graphics.pose().popPose();
-        }
-        graphics.drawCenteredString(font, target.name(), middle, y + 77, Dress.GOLD);
-        var lines = font.split(Component.literal(there ? "Vous y êtes."
-            : WreckSite.direction((int) Math.round(dx), (int) Math.round(dz))), COMPASS_WIDTH - 8);
+        compass(graphics, middle, y + 8, there ? 0
+            : Math.toDegrees(Math.atan2(dx, -dz)) - minecraft.player.getYRot() - 180);
+        Look.drawCentered(graphics, Look.strong(target.name()), middle, y + 80, Look.GOLD);
+        var lines = font.split(Look.text(there ? "Vous y êtes."
+            : WreckSite.direction((int) Math.round(dx), (int) Math.round(dz))), COMPASS_WIDTH - 10);
         for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            graphics.drawCenteredString(font, lines.get(i), middle, y + 89 + i * 10, Dress.CREAM);
+            graphics.drawString(font, lines.get(i), middle - font.width(lines.get(i)) / 2, y + 93 + i * 11,
+                Look.SAIL, false);
         }
-        graphics.drawCenteredString(font, target.x() + ", " + target.z(), middle, y + 113,
-            Dress.PALE);
+        Look.drawCentered(graphics, Look.text(target.x() + ", " + target.z()), middle, y + 116, Look.MIST);
+    }
+
+    /**
+     * La boussole du jeu, en grand : l'aiguille vers le haut, c'est droit devant soi.
+     *
+     * @param degrees l'angle du but, dans le sens des aiguilles d'une montre
+     */
+    private void compass(GuiGraphics graphics, int middle, int y, double degrees) {
+        int needle = Math.floorMod((int) Math.round(degrees * 32 / 360) + 16, 32);
+        var sprite = minecraft.getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(
+            new ResourceLocation(String.format(Locale.ROOT, "item/compass_%02d", needle)));
+        graphics.blit(middle - COMPASS / 2, y, 0, COMPASS, COMPASS, sprite);
     }
 
     @Override
