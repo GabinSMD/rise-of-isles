@@ -214,8 +214,9 @@ public final class StartIsle {
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
                 box.maxX(), box.maxY(), box.maxZ())) {
             BlockState state = level.getBlockState(pos);
-            // Nos propres ports débordent sur la place : le phare de Port-Braise se dresse dans un coin.
-            if (!state.isAir() && works.stream().anyMatch(work -> work.isInside(pos))) {
+            // Nos propres ports débordent sur la place : le phare de Port-Braise se dresse dans un coin, fondations comprises.
+            if (!state.isAir() && works.stream().anyMatch(work -> pos.getY() <= work.maxY()
+                    && work.intersects(pos.getX(), pos.getZ(), pos.getX(), pos.getZ()))) {
                 continue;
             }
             // Les coins de la place peuvent mordre sur le rivage d'une île voisine.
