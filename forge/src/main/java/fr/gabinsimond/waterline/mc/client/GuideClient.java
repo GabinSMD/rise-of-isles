@@ -1,7 +1,6 @@
 package fr.gabinsimond.waterline.mc.client;
 
 import com.mojang.math.Axis;
-import fr.gabinsimond.waterline.core.guide.FirstStep;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.client.dress.Look;
@@ -22,7 +21,7 @@ import net.minecraftforge.client.gui.overlay.ForgeGui;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Les premiers pas, dans le coin de l'écran : quoi faire, et de quel côté. */
+/** Les premiers pas, ou la quête suivie, dans le coin de l'écran : quoi faire, et de quel côté. */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT)
 public final class GuideClient {
 
@@ -40,7 +39,7 @@ public final class GuideClient {
     private GuideClient() {}
 
     public static void receive(StepView view) {
-        if (view.number() > step.number()) {
+        if (view.number() > 0 && (view.number() != step.number() || !view.title().equals(step.title()))) {
             Minecraft.getInstance().getSoundManager()
                 .play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN, 1));
         }
@@ -69,8 +68,8 @@ public final class GuideClient {
         int y = 4;
         int tall = 22 + hint.size() * 11 + (target == null ? 4 : 28);
         Look.card(graphics, x, y, WIDTH, tall);
-        Look.draw(graphics, Look.strong("Premiers pas"), x + MARGIN, y + 7, Look.GOLD);
-        Look.drawRight(graphics, Look.text(step.number() + " sur " + FirstStep.values().length),
+        Look.draw(graphics, Look.strong(Look.clip(step.title(), WIDTH - 56)), x + MARGIN, y + 7, Look.GOLD);
+        Look.drawRight(graphics, Look.text(step.of() == 0 ? "" : step.number() + " sur " + step.of()),
             x + WIDTH - MARGIN, y + 7, Palette.mist());
         int line = y + 20;
         for (var text : hint) {
