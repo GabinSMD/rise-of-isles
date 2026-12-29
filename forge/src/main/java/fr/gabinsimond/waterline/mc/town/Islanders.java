@@ -3,14 +3,19 @@ package fr.gabinsimond.waterline.mc.town;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import fr.gabinsimond.waterline.core.folk.Attire;
+import fr.gabinsimond.waterline.core.folk.Garb;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
+import fr.gabinsimond.waterline.mc.folk.Talk;
+import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
+import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.tavern.Smugglers;
 import fr.gabinsimond.waterline.mc.tavern.Tavern;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
-import java.util.WeakHashMap;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -22,12 +27,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerType;
@@ -55,13 +58,10 @@ public final class Islanders {
     /** Celui qui accueille se tient près du tableau. */
     private static final double ABOUT = 48;
 
-    /** Combien de fois chacun a parlé : à chaque clic, la phrase suivante. */
-    private static final Map<ServerPlayer, Integer> HEARD = new WeakHashMap<>();
-
     private Islanders() {}
 
     static void settle(ServerLevel level, BlockPos at, JsonObject who) {
-        Villager one = EntityType.VILLAGER.create(level);
+        Townsman one = FolkRegistry.TOWNSMAN.get().create(level);
         if (one == null) {
             return;
         }
@@ -74,7 +74,9 @@ public final class Islanders {
         one.setYBodyRot(gaze);
         one.setVillagerData(new VillagerData(VillagerType.byBiome(level.getBiome(at)), BuiltInRegistries
             .VILLAGER_PROFESSION.get(new ResourceLocation(GsonHelper.getAsString(who, "metier", "none"))), 2));
-        one.setCustomName(Component.literal(GsonHelper.getAsString(who, "nom")));
+        String name = GsonHelper.getAsString(who, "nom");
+        one.wear(attire(who, name));
+        one.setCustomName(Component.literal(name));
         one.setNoAi(true);
         one.setInvulnerable(true);
         one.setPersistenceRequired();
@@ -87,6 +89,18 @@ public final class Islanders {
         one.getPersistentData().putBoolean(HOST, GsonHelper.getAsBoolean(who, "accueil", false));
         one.getPersistentData().putString(TRADE, GsonHelper.getAsString(who, "commerce", ""));
         level.addFreshEntity(one);
+    }
+
+    /** Le paquet peut dire la tenue (« corsaire ») et s'il s'agit d'une femme ; sinon, le métier en décide. */
+    private static Attire attire(JsonObject who, String name) {
+        Attire guess = Garb.guess(name);
+        return new Attire(Garb.byId(GsonHelper.getAsString(who, "tenue", "")).orElse(guess.garb()),
+            GsonHelper.getAsBoolean(who, "femme", guess.woman()), guess.face());
+    }
+
+    /** L'allure d'un de nos gens, ou vide si ce n'en est pas un. */
+    static Optional<Attire> attire(Villager one) {
+        return ours(one) ? Optional.of(Garb.guess(one.getName().getString())) : Optional.empty();
     }
 
     private static boolean ours(Entity entity) {
@@ -106,25 +120,42 @@ public final class Islanders {
         }
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
-        if (event.getHand() != InteractionHand.MAIN_HAND) {
+        if (event.getHand() != InteractionHand.MAIN_HAND || !(event.getTarget() instanceof Townsman one)) {
             return;
         }
-        Villager one = (Villager) event.getTarget();
         CompoundTag data = one.getPersistentData();
-        ListTag says = data.getList(SAYS, Tag.TAG_STRING);
-        String said = (data.getBoolean(HOST) ? Welcome.greet(player) : Optional.<String>empty()).orElseGet(() ->
-            says.isEmpty() ? "" : says.getString((HEARD.merge(player, 1, Integer::sum) - 1) % says.size()));
-        one.playSound(SoundEvents.VILLAGER_AMBIENT, 1, one.getVoicePitch());
-        if (!said.isEmpty()) {
-            player.sendSystemMessage(Component.literal(one.getName().getString() + " : ").withStyle(ChatFormatting.GOLD)
-                .append(Component.literal(said.replace("@p", player.getGameProfile().getName()))
-                    .withStyle(ChatFormatting.WHITE)));
+        List<String> says = new ArrayList<>();
+        if (data.getBoolean(HOST)) {
+            Welcome.greet(player).ifPresent(says::add);
         }
+        for (Tag line : data.getList(SAYS, Tag.TAG_STRING)) {
+            says.add(line.getAsString().replace("@p", player.getGameProfile().getName()));
+        }
+        if (says.isEmpty()) {
+            List<String> idle = one.attire().garb().idle();
+            says.add(idle.get(player.getRandom().nextInt(idle.size())));
+        }
+        Talk.show(player, one, page(player, data, says, 0));
+    }
+
+    /** Une phrase, et de quoi entendre la suivante jusqu'à la dernière. */
+    private static Talk.Page page(ServerPlayer player, CompoundTag data, List<String> says, int at) {
+        List<Talk.Reply> replies = new ArrayList<>();
         switch (data.getString(TRADE)) {
-            case "taverne" -> Tavern.open(player);
-            case "marche-noir" -> Smugglers.open(player);
+            case "taverne" -> replies.add(Talk.main("Voir les avis", Tavern::open));
+            case "marche-noir" -> replies.add(new Talk.Reply("Voir la marchandise", true, who ->
+                Smugglers.open(who).map(no -> new Talk.Page(no, List.of(Talk.bye()))).orElse(null)));
             default -> { }
         }
+        if (data.getBoolean(HOST)) {
+            Ports.desk(player).ifPresent(desk ->
+                replies.add(Talk.main("Voir les contrats", who -> Ports.open(who, desk.board()))));
+        }
+        if (at + 1 < says.size()) {
+            replies.add(Talk.ask("Et ensuite ?", who -> page(who, data, says, at + 1)));
+        }
+        replies.add(Talk.bye());
+        return new Talk.Page(says.get(at), replies);
     }
 
     /** On n'enlève personne en canot. */

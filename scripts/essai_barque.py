@@ -172,17 +172,19 @@ def mooring(rcon, west, north):
 def ferry(rcon, west, north):
     """Le passeur : une barque prêtée, et la traversée."""
     rcon(f"tp Essai {west + 85.5} 64 {north + PONTOON + .5} -90 5")
-    there = "execute positioned {} 64 {} if entity @e[type=villager,tag=waterline_passeur,distance=..4]"
+    there = "execute positioned {} 64 {} if entity @e[type=waterline:townsman,tag=waterline_passeur,distance=..4]"
     check("un passeur tient le ponton de l'île", until(
         lambda: "passed" in rcon.quiet(there.format(west + 88, north + PONTOON)), 30))
     time.sleep(2)
     click()
+    time.sleep(1.5)  # abordé de dos, il se retourne
     picture("barque-3-passeur")
-    rcon("execute as Essai run barque traverser")
+    for one in ("Tab", "Tab", "Return"):  # sa deuxième réponse : l'autre rive
+        key(one)
     time.sleep(6)
     check("il mène à Port-Braise", abs(numbers(rcon, "Essai", "Pos")[0] - west) > 100)
     check("il est aussi à Port-Braise", until(lambda: "passed" in rcon.quiet(
-        "execute at Essai if entity @e[type=villager,tag=waterline_passeur,distance=..4]"), 30))
+        "execute at Essai if entity @e[type=waterline:townsman,tag=waterline_passeur,distance=..4]"), 30))
     rcon("give Essai waterline:crate")
     before = numbers(rcon, "Essai", "Pos")
     rcon("execute as Essai run barque traverser")

@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.29.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--pieces] [--accueil]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.30.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--pieces] [--accueil]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -69,7 +69,7 @@ def look(rcon, isles, homes):
         if founded:
             check(f"{isle['nom']} : un mât libre", free(rcon, masts()[isle["nom"]]))
             check(f"{isle['nom']} : des habitants", passed(
-                rcon, f"entity @e[type=villager,tag=waterline_habitant,x={x},y={y},z={z},distance=..90,limit=1]"))
+                rcon, f"entity @e[type=waterline:townsman,tag=waterline_habitant,x={x},y={y},z={z},distance=..90,limit=1]"))
         # Le quai est ferme, et rien n'a poussé à hauteur d'homme devant le tableau.
         check(f"{isle['nom']} : sol du port", not passed(rcon, f"block {x} {y - 1} {z} minecraft:air")
               and not passed(rcon, f"block {x} {y - 1} {z} minecraft:water"))
