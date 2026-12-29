@@ -7,7 +7,9 @@ import fr.gabinsimond.waterline.mc.command.HandsCommands;
 import fr.gabinsimond.waterline.mc.command.IsleCommands;
 import fr.gabinsimond.waterline.mc.command.NavalCommands;
 import fr.gabinsimond.waterline.mc.command.RankCommands;
+import fr.gabinsimond.waterline.mc.command.ShipyardCommands;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.season.Liveries;
 import fr.gabinsimond.waterline.mc.gunnery.Shipwrecks;
 import fr.gabinsimond.waterline.mc.hands.HandsLedger;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
@@ -158,6 +160,7 @@ public final class NavalTicker {
             }
             PAINTERS.keySet().retainAll(alive);
             CrewLedger.of(level.getServer()).retainShips(alive);
+            Liveries.of(level.getServer()).retainShips(alive);
             HandsLedger.of(level.getServer()).retainShips(alive);
         }
     }
@@ -181,6 +184,7 @@ public final class NavalTicker {
         HandsCommands.register(event.getDispatcher());
         IsleCommands.register(event.getDispatcher());
         RankCommands.register(event.getDispatcher());
+        ShipyardCommands.register(event.getDispatcher());
     }
 
     @SubscribeEvent

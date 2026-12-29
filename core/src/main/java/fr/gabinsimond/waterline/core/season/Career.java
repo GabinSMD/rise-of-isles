@@ -101,7 +101,7 @@ public final class Career {
 
     /** Porte une pièce gagnée, à la place de celle de même sorte. Faux si elle ne l'est pas. */
     public boolean wear(int season, Reward reward) {
-        if (reward.kind() == Reward.Kind.FLAG || !owns(season, reward)) {
+        if (!reward.kind().worn() || !owns(season, reward)) {
             return false;
         }
         worn.put(reward.kind(), new Worn(season, reward));

@@ -2,6 +2,7 @@
 import contextlib, math, os, re, shutil, subprocess, time
 
 import essai_mer
+import essai_rang
 import essai_serveur as essai
 from essai_serveur import check, number
 
@@ -270,13 +271,113 @@ def screen(rcon):
     rcon("gamemode creative Essai")
     essai.sailor(rcon, "rang")
     time.sleep(2)
-    for row, name in enumerate(("pavillon", "singe", "galonne", "flibustier", "manteau")):
-        essai.screen_click(155, 92 + 14 * row)
+    for row, name in enumerate(essai_rang.ROWS):
+        essai.screen_click(155, 85 + 11 * row)
         essai.picture(f"pieces-12-ecran-{name}")
     key("Escape")
     key("e", 2)
     essai.picture("pieces-13-inventaire")
     key("Escape")
+
+
+PLANS = {"pirate": (7, 15, 28), "marchand": (7, 10, 35)}  # leur barre
+
+
+def launched(rcon, kind, x, z):
+    """Un navire de nos plans, à flot, dont Essai prend la barre."""
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x + 7} 90 {z + 20}")
+    time.sleep(12)
+    rcon(f"fill {x - 3} 49 {z - 3} {x + 17} 62 {z + 46} water")  # une algue suffit à l'amarrer au fond
+    rcon(f"place template waterline:mer/{kind} {x} {KEEL} {z}")
+    for low in range(KEEL, KEEL + 43, 20):
+        rcon(f"fill {x} {low} {z} {x + 14} {low + 19} {z + 45} air replace minecraft:structure_block")
+    dx, dy, dz = PLANS[kind]
+    rcon(f"fill {x + dx} {KEEL + dy - 3} {z + dz} {x + dx} {KEEL + dy - 1} {z + dz} dark_oak_planks replace air")
+    rcon("gamemode creative Essai")
+    aim(rcon, x + dx + .5, KEEL + dy, z + dz + 2, (x + dx + .5, KEEL + dy + .5, z + dz + .5))
+    time.sleep(2)
+    essai.click()
+    essai.picture(f"livrees-0-barre-{kind}")
+    time.sleep(3)
+    rcon("gamemode spectator Essai")
+    check(f"un {kind} est à flot, et à Essai", "passed" in rcon.quiet(
+        f"execute unless block {x + dx} {KEEL + dy} {z + dz} waterline:helm"))
+
+
+def liveries(rcon):
+    """Les livrées : l'écran et sa maquette, un pirate pris et rhabillé en route, puis une flotte."""
+    x, z = SEA
+    names = "sang", "nuit", "fantome"
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x} 90 {z}")
+    time.sleep(12)
+    check("à terre, rien à habiller", "à bord" in essai.sailor(rcon, "rang porter livree-sang"))
+    check("un pirate prend la mer", essai_mer.order(rcon, "pirate"))
+    ship = essai_mer.voyagers(rcon)[-1]
+    time.sleep(8)
+    (at, along), _ = essai_mer.pose(rcon, ship)
+    rcon(f"tp Essai {at} 74 {along}")
+    check("pas celui d'un autre", "pas à vous" in essai.sailor(rcon, "rang porter livree-sang"))
+    rcon("gamemode creative Essai")
+    essai_mer.seize(rcon, ship)
+    rcon("ride Essai dismount")
+    rcon("gamemode spectator Essai")
+
+    def beside():
+        (at, along), _ = essai_mer.pose(rcon, ship)
+        rcon(f"tp Essai {at} 74 {along} 0 0")
+
+    def wear(order, word):
+        beside()
+        return word in essai.sailor(rcon, f"rang {order}")
+
+    beside()
+    time.sleep(3)
+    essai.sailor(rcon, "rang")
+    time.sleep(2)
+    for name in names:
+        essai.screen_click(155, 85 + 11 * essai_rang.ROWS.index(name))
+        time.sleep(1)
+        essai.picture(f"livrees-1-ecran-{name}")
+    beside()
+    time.sleep(1)
+    essai.screen_click(323, 223)
+    time.sleep(1)
+    essai.picture("livrees-1-habille")
+    check("le bouton habille le navire", "livrée : Livrée fantôme" in rcon.quiet(f"naval debug {ship}"))
+    essai.screen_click(323, 193)
+    widen()
+    essai.picture("livrees-2-grand")
+    key("Escape")
+    key("Escape")
+    key("F1")
+
+    def shots(name):
+        time.sleep(3)
+        for n, (ahead, side, up) in enumerate(((34, 26, 12), (-30, -26, 16), (10, 9, 10))):
+            (at, along), cap = essai_mer.pose(rcon, ship)
+            fx, fz = math.sin(cap), -math.cos(cap)
+            look(rcon, at + ahead * fx - side * fz, 66 + up, along + ahead * fz + side * fx, (at, 76 if n < 2 else 70, along))
+            essai.picture(f"livrees-3-{name}-{n}")
+    for name in names:
+        check(f"la livrée {name} s'enfile", wear(f"porter livree-{name}", "allure"))
+        shots(name)
+    check("elle se retire", wear("ranger livree-nuit", "bois"))
+    shots("bois")
+    wear("porter livree-nuit", "allure")
+    for n in range(6):  # bâtis à la va-vite, ils coulent : assez longtemps pour être vus ensemble
+        launched(rcon, "marchand" if n == 2 else "pirate", x - 25 * n, z)
+        rcon(f"tp Essai {x + 7 - 25 * n} 74 {z + 20} 0 0")
+        time.sleep(1)
+        check(f"navire {n + 2} habillé", "allure" in essai.sailor(rcon, f"rang porter livree-{names[n % 3]}"))
+    look(rcon, x - 10, 96, z - 50, (x - 55, 70, z + 20))
+    time.sleep(6)
+    essai.picture("livrees-5-flotte")
+    key("F1")
+    key("F3", 3)
+    essai.picture("livrees-5-flotte-mesure")
+    key("F3")
 
 
 def trial(rcon):
@@ -285,6 +386,9 @@ def trial(rcon):
     rcon("weather clear")
     if os.environ.get("COURT"):
         rcon("naval experience Essai 3300")
+        if os.environ["COURT"] == "livrees":
+            liveries(rcon)
+            return
         widen()
     else:
         ashore(rcon)
