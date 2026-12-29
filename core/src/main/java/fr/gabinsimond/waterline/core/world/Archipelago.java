@@ -115,7 +115,7 @@ public final class Archipelago {
         plants = new Noise(seed, 5);
         caveA = new Noise(seed, 6);
         caveB = new Noise(seed, 7);
-        seas = new Seas(seed, this);
+        seas = new Seas(seed, this, nature >= WILD);
         isles = seas.isles(0, 0, 0, 0, WORLD_RADIUS).stream()
             .filter(isle -> Math.max(Math.abs(isle.x()), Math.abs(isle.z())) + isle.reach() < WORLD_RADIUS)
             .sorted(Comparator.comparingDouble(isle -> length(isle.x(), isle.z()))).toList();
@@ -155,7 +155,7 @@ public final class Archipelago {
 
     /** L'île dont ce point occupe les eaux ou les terres. */
     public Optional<Isle> watersAt(double x, double z) {
-        return isles(x, z, Seas.CELL).stream().filter(isle -> isle.holds(x, z)).findFirst();
+        return isles(x, z, seas.farthest()).stream().filter(isle -> isle.holds(x, z)).findFirst();
     }
 
     private Patch patch(int x, int z) {
@@ -179,7 +179,7 @@ public final class Archipelago {
         double z = north + PATCH / 2.0;
         double corner = PATCH * 0.71;
         List<Spot> spots = new ArrayList<>();
-        for (Isle isle : seas.isles(x, z, x, z, Seas.CELL)) {
+        for (Isle isle : seas.isles(x, z, x, z, seas.farthest())) {
             if (touches(isle, x, z, corner)) {
                 spots.add(found.computeIfAbsent(isle, Spot::new));
             }

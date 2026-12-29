@@ -59,7 +59,8 @@ class ArchipelagoTest {
         Archipelago world = world(seed);
         for (int[] where : new int[][] {{0, 0}, {400_000, -90_000}}) {
             List<Isle> isles = world.isles(where[0], where[1], 8000);
-            assertTrue(isles.size() > 150, "une mer semée d'îles : " + isles.size());
+            // Les très grandes îles en remplacent une vingtaine.
+            assertTrue(isles.size() > 125, "une mer semée d'îles : " + isles.size());
             for (Isle isle : isles) {
                 assertEquals(isle, world.watersAt(isle.port().x(), isle.port().z()).orElseThrow());
                 assertTrue(isle.radius() >= 110, isle + " ne porterait rien");
@@ -72,7 +73,10 @@ class ArchipelagoTest {
                     }
                 }
                 boolean edge = Math.max(Math.abs(isle.x() - where[0]), Math.abs(isle.z() - where[1])) > 6500;
-                assertTrue(edge || nearest >= 300 && nearest <= 1000, isle + " : voisine à " + nearest);
+                // Une très grande île mérite un peu plus de large autour d'elle : jusqu'à sept minutes.
+                boolean great = isles.stream().anyMatch(one -> one.radius() > 600
+                    && Archipelago.distance(one, isle) < 4000);
+                assertTrue(edge || nearest >= 300 && nearest <= (great ? 1250 : 1000), isle + " : voisine à " + nearest);
             }
         }
         Isle first = world.isle(Harbour.BRAISE);
@@ -545,5 +549,50 @@ class ArchipelagoTest {
         PortSite port = world.isles().get(0).port();
         assertTrue(world.inGround(port.flagX(), PortSite.Y - 1, port.flagZ()));
         assertFalse(world.inGround(port.flagX(), PortSite.Y, port.flagZ()));
+    }
+
+    @Test
+    void quelquesTresGrandesIlesSansToucherAuxAutres() {
+        for (long seed : new long[] {2017, 3, 77}) {
+            Archipelago world = new Archipelago(seed);
+            List<Isle> isles = world.isles(0, 0, 14_000);
+            List<Isle> before = new Archipelago(seed, Archipelago.BEFORE).isles(0, 0, 14_000);
+            assertTrue(before.stream().noneMatch(isle -> isle.radius() > 600), "un monde d'avant n'en a pas");
+            List<Isle> great = isles.stream().filter(isle -> isle.radius() > 600).toList();
+            assertTrue(great.size() >= 6 && great.size() <= isles.size() / 15, great.size() + " très grandes îles");
+            for (Isle isle : isles) {
+                assertTrue(great.contains(isle) || before.contains(isle), isle + " a changé");
+            }
+            assertEquals(new Archipelago(seed, Archipelago.BEFORE).isle(Harbour.BRAISE), world.isle(Harbour.BRAISE));
+            for (Isle isle : great) {
+                for (Isle other : isles) {
+                    assertTrue(isle == other || Archipelago.distance(isle, other)
+                        >= isle.reach() + other.reach() + Archipelago.STRAIT - 2, isle + " touche " + other);
+                }
+                // Ses eaux et sa côte la plus lointaine sont bien à elle.
+                assertEquals(isle, world.watersAt(isle.x() + isle.reach(), isle.z()).orElseThrow());
+            }
+        }
+    }
+
+    @Test
+    void uneTresGrandeIleAUneChaineDeSommetsEtDeLaPlace() {
+        Archipelago world = new Archipelago(3);
+        for (Isle isle : world.isles(0, 0, 5000).stream().filter(one -> one.radius() > 600).toList()) {
+            int top = 0;
+            int flat = 0;
+            for (int x = isle.x() - isle.reach(); x < isle.x() + isle.reach(); x += 16) {
+                for (int z = isle.z() - isle.reach(); z < isle.z() + isle.reach(); z += 16) {
+                    int here = world.at(x, z).height();
+                    top = Math.max(top, here);
+                    if (here > Archipelago.SEA_LEVEL && Math.abs(world.at(x + 12, z).height() - here) <= 2
+                            && Math.abs(world.at(x, z + 12).height() - here) <= 2) {
+                        flat++;
+                    }
+                }
+            }
+            assertTrue(top > 170 && top < 305, isle.title() + " culmine à " + top);
+            assertTrue(flat > 1500, isle.title() + " : " + flat + " terrains");
+        }
     }
 }
