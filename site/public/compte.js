@@ -26,6 +26,8 @@ function montrer({ nom, capitaine }) {
     $('pseudo').textContent = capitaine.nom;
     $('rang').textContent = capitaine.equipageNom
       ? `${capitaine.role === 'capitaine' ? 'Capitaine' : 'Marin'}, ${capitaine.equipageNom}` : 'Sans équipage';
+    $('bord').hidden = !capitaine.equipageNom;
+    $('bord').href = `equipage?id=${encodeURIComponent(capitaine.equipage)}`;
     const n = capitaine.contratsHonores ?? 0;
     $('contrats').textContent = n > 1 ? `${n} contrats honorés` : n ? 'Un contrat honoré' : 'Pas encore de contrat honoré';
   }

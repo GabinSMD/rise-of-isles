@@ -25,7 +25,7 @@
 <header class="tete">
   <a class="marque" href="#haut">Rise of Isles</a>
   <nav aria-label="Sections">
-    <a href="#jeu">Le jeu</a><a href="#naufrage">Le naufrage</a><a href="#pavillons">Les pavillons</a><a href="#couronne">La couronne</a><a href="#avancee">L’avancée</a>
+    <a href="#jeu">Le jeu</a><a href="#naufrage">Le naufrage</a><a href="#pavillons">Les pavillons</a><a href="#couronne">La couronne</a><a href="#avancee">L’avancée</a><a href="equipage">Équipages</a>
   </nav>
   <a class="entrer" id="entrer" href="https://capitainerie.gabin-simond.fr/entrer?pour=site">Se connecter</a>
 </header>
@@ -60,6 +60,7 @@
           <h3 id="pseudo"></h3>
           <p id="rang"></p>
           <p id="contrats"></p>
+          <p><a class="bouton" id="bord" hidden>Voir mon équipage</a></p>
         </div>
         <form id="lier" hidden>
           <h3>Relie ton Minecraft</h3>
@@ -135,6 +136,7 @@
       <h2 class="or">Roi des mers</h2>
       <p class="chapeau">Tiens le plus d’îles, et la couronne est à toi.</p>
       <p class="etat">Prévu, règles à régler pendant les essais</p>
+      <p class="actions"><a class="bouton" href="equipage">Voir les équipages</a></p>
     </div>
     <div class="cadre essai carte">
       <canvas class="tableau" id="archipel" role="img" aria-label="Une carte de douze îles, colorées selon l’équipage qui les tient."></canvas>
@@ -222,6 +224,7 @@
   </div>
 </footer>
 <script src="navire.js"></script>
+<script src="commun.js"></script>
 <script src="page.js"></script>
 <script src="compte.js"></script>
 </body>
