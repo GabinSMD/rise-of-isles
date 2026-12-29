@@ -22,8 +22,9 @@ repeintes par `Dresser`, que le jeu recharge aussitôt. L'or et le crème ne cha
 fond sur lequel un texte se lirait mal.
 
 Le choix est écrit dans `config/waterline-client.toml`, clé `couleur` sous `[affichage]` : `GOUDRON`,
-`BORDEAUX`, `RHUM` ou `VERT`. Le jeu le lit à son démarrage. Le launcher pourra le lire et l'écrire au même
-endroit ; le fichier n'existe pas avant la première partie. Le site garde la couleur de départ.
+`BORDEAUX`, `RHUM` ou `VERT`. Le jeu le lit à son démarrage. Le launcher le lit et l'écrit au même
+endroit (`state.Tint`), et transmet la couleur aux pages du site qu'il affiche. Ailleurs, le site et la capitainerie
+gardent la couleur de départ.
 
 ## Les écrans du jeu
 

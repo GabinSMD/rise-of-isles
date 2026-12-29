@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#waterline:pousse_piment",
+  "features": "waterline:piment",
+  "step": "vegetal_decoration"
+}
