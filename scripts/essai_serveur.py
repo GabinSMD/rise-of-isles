@@ -47,6 +47,8 @@ JAR = pathlib.Path(ARGS[0]).resolve()
 HOME = pathlib.Path(ARGS[1] if len(ARGS) > 1 else "essai-serveur").resolve()
 MANIFEST = json.loads((ROOT / "infra/manifest/manifest.json").read_text())
 PASS = "5a" * 32
+# D'autres mods du pack, posés sur le serveur et chez le client : MODS=<dossier de jars>.
+MODS = pathlib.Path(os.environ["MODS"]).resolve() if "MODS" in os.environ else None
 failures = []
 
 
@@ -120,6 +122,8 @@ def install():
         if mod["id"] != "waterline":
             fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])
     shutil.copy(JAR, HOME / "mods")
+    for mod in MODS.glob("*.jar") if MODS else ():
+        shutil.copy(mod, HOME / "mods")
     if TEAM_ONLY:
         fetch(LUCKPERMS[0], HOME / "mods/luckperms.jar", LUCKPERMS[1])
     (HOME / "eula.txt").write_text("eula=true\n")
@@ -1133,7 +1137,7 @@ def join(rcon, name="Essai"):
         (run / "waterline-passe").write_text(f"127.0.0.1:25565\n{PASS}\n")
     client = subprocess.Popen(
         ["./gradlew", ":forge:runClient", "-Prejoindre=127.0.0.1:25565",
-         f"-Pmarin={name}"], cwd=ROOT,
+         f"-Pmarin={name}"] + ([f"-PmodsEssai={MODS}"] if MODS else []), cwd=ROOT,
         stdout=open(HOME / f"client-{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
     for _ in range(420):
         if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
