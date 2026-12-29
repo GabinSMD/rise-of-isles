@@ -28,6 +28,8 @@ import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.server.Skins
 import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import java.awt.desktop.AppForegroundEvent
 import java.awt.desktop.AppForegroundListener
 import java.lang.management.ManagementFactory
@@ -70,9 +72,18 @@ private fun microsoftClientId(): String? =
     (System.getProperty("waterline.microsoft")
         ?: Picture::class.java.getResource("/microsoft-client-id.txt")?.readText())?.trim()?.ifEmpty { null }
 
+/** La taille prévue ou, sur un petit écran, la plus grande de même forme qui y tienne. */
+internal fun windowSize(screen: Rectangle): DpSize {
+    val scale = minOf(1f, screen.width / DESIGN_WIDTH.value, screen.height / DESIGN_HEIGHT.value)
+    return DpSize(DESIGN_WIDTH * scale, DESIGN_HEIGHT * scale)
+}
+
+/** L'écran, sans la barre des tâches. */
+private fun availableScreen() = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+
 /** Ouvre la fenêtre sur le modèle donné. Les essais y branchent un pack et un dossier à eux. */
 fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
-    state = WindowState(position = WindowPosition(Alignment.Center), size = DpSize(DESIGN_WIDTH, DESIGN_HEIGHT)),
+    state = WindowState(position = WindowPosition(Alignment.Center), size = windowSize(availableScreen())),
     title = SERVER_NAME,
     icon = BitmapPainter(Picture.Icon),
     undecorated = true,

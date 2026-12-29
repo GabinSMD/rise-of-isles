@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.DisabledOnOs
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 
 class OfficialLauncherTest {
@@ -99,6 +102,7 @@ class OfficialLauncherTest {
         OfficialLauncher(dir, listOf(listOf("commande-qui-n-existe-pas"), listOf("true"))).open()
 
     @Test
+    @DisabledOnOs(OS.WINDOWS, disabledReason = "le micro ne se règle ainsi que sur Mac")
     fun `starts the launcher itself and follows it until it ends`(@TempDir dir: Path) {
         val launcher = OfficialLauncher(dir, listOf(listOf("true")), fakeProgram(dir))
         assertFalse(launcher.isPlaying())
@@ -123,6 +127,7 @@ class OfficialLauncherTest {
     }
 
     @Test
+    @DisabledOnOs(OS.WINDOWS, disabledReason = "le micro ne se règle ainsi que sur Mac")
     fun `refuses a launcher someone else opened`(@TempDir dir: Path) {
         val updated = Files.createDirectories(dir.resolve("launcher")).resolve("launcher")
         // Un interpréteur, et non `sleep` : selon le système, celui-ci refuse de changer de nom.
@@ -136,6 +141,33 @@ class OfficialLauncherTest {
             OfficialLauncher(dir, listOf(listOf("true"))).refuseIfOpenElsewhere() // ailleurs que sur Mac
         } finally {
             other.destroy()
+        }
+    }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun `on windows, refuses an open launcher that does not know us yet`(@TempDir dir: Path) {
+        val file = dir.resolve("launcher_profiles.json")
+        Files.writeString(file, existing)
+        // Un programme de Windows qui attend, sous le nom du lanceur.
+        val fake = dir.resolve("MinecraftLauncher.exe")
+        Files.copy(Path.of(System.getenv("SystemRoot"), "System32", "cmd.exe"), fake)
+        val launcher = OfficialLauncher(dir, emptyList(), names = setOf("minecraftlauncher.exe"))
+        launcher.refuseIfOpenElsewhere("1.20.1-forge-47.4.2")
+
+        val other = ProcessBuilder(fake.toString(), "/k").start()
+        try {
+            assertThrows(OfficialLauncherAlreadyOpen::class.java) {
+                launcher.refuseIfOpenElsewhere("1.20.1-forge-47.4.2")
+            }
+            launcher.writeProfile(profile(dir))
+            launcher.refuseIfOpenElsewhere("1.20.1-forge-47.4.2")
+            assertThrows(OfficialLauncherAlreadyOpen::class.java) {
+                launcher.refuseIfOpenElsewhere("1.20.1-forge-47.5.0")
+            }
+        } finally {
+            other.destroy()
+            other.waitFor()
         }
     }
 
