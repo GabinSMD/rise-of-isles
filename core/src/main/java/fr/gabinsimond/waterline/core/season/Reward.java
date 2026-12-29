@@ -12,15 +12,24 @@ public enum Reward {
     PAVILLON("pavillon", "Grand pavillon", Kind.FLAG, Rank.MATELOT),
     SINGE("singe", "Singe de gabier", Kind.FAMILIAR, Rank.GABIER),
     PAVILLON_GALONNE("pavillon-galonne", "Pavillon galonné", Kind.FLAG, Rank.BOSCO),
+    LIVREE_SANG("livree-sang", "Livrée sang et or", Kind.LIVERY, Rank.BOSCO),
     FLIBUSTIER("flibustier", "Tenue de flibustier", Kind.OUTFIT, Rank.LIEUTENANT),
     MANTEAU("manteau", "Manteau de capitaine", Kind.COAT, Rank.CAPITAINE),
+    LIVREE_NUIT("livree-nuit", "Livrée nuit d'encre", Kind.LIVERY, Rank.CAPITAINE),
     PAVILLON_LEGENDE("pavillon-legende", "Pavillon de légende", Kind.FLAG, Rank.LEGENDE),
     PERROQUET_OR("perroquet-or", "Perroquet d'or", Kind.FAMILIAR, Rank.LEGENDE),
+    LIVREE_FANTOME("livree-fantome", "Livrée fantôme", Kind.LIVERY, Rank.LEGENDE),
     /** À l'équipage du roi, quel que soit le rang de chacun. */
     PAVILLON_ROI("pavillon-roi", "Pavillon du roi", Kind.FLAG, null);
 
-    /** Un pavillon se hisse. Le reste se porte, une pièce de chaque sorte à la fois. */
-    public enum Kind { FLAG, FAMILIAR, OUTFIT, COAT }
+    /** Un pavillon se hisse, une livrée habille un navire. Le reste se porte, une pièce de chaque sorte à la fois. */
+    public enum Kind { FLAG, FAMILIAR, OUTFIT, COAT, LIVERY;
+
+        /** Vrai pour ce que le joueur a sur lui. */
+        public boolean worn() {
+            return this != FLAG && this != LIVERY;
+        }
+    }
 
     private final String id;
     private final String title;

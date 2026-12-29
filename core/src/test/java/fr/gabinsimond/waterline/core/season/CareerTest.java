@@ -81,6 +81,9 @@ class CareerTest {
     void aFlagIsNotWornOnTheShoulder() {
         career.add(1, Rank.LEGENDE.needs());
         assertFalse(career.wear(1, Reward.PAVILLON));
+        career.add(1, Rank.LEGENDE.needs());
+        assertTrue(career.owns(1, Reward.LIVREE_FANTOME));
+        assertFalse(career.wear(1, Reward.LIVREE_FANTOME), "une livrée habille un navire, pas un marin");
     }
 
     @Test

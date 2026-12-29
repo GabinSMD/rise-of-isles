@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.mc.NavalTicker;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.season.Liveries;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
@@ -232,6 +233,8 @@ public final class NavalCommands {
             ? "aucun" : rigging.rig().panels().size() + " pan(s), "
                 + rigging.rig().hoistedCount() + " hissé(s) · " + rigging.forceTrace());
         source.sendSuccess(() -> Component.literal(rig), false);
+        Liveries.of(source.getServer()).worn(ship.getId()).ifPresent(livery -> source.sendSuccess(() ->
+            Component.literal("  livrée : " + livery.reward().title() + ", saison " + livery.season()), false));
         String sailing = "  marche : " + sailingDescription(ship, rigging);
         source.sendSuccess(() -> Component.literal(sailing), false);
 
