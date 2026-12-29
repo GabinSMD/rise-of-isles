@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.38.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.40.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -17,6 +17,7 @@ canons, de la pompe et du naufrage ; avec --iles, seul celui des îles et de la 
 celui de la barre.
 Avec --equipe, LuckPerms est ajouté, et seuls les droits tirés des rôles Discord et la modération sont
 essayés.
+Avec --panel, un second client rejoint aussi : le panel de l'équipe est joué à la souris, en modérateur puis en admin.
 Avec --reveil, le serveur redémarre sur un monde où la boîte d'un navire est fausse : les navires doivent
 se réveiller à flot, avec leur eau.
 Avec --bataille, un second client rejoint : blocus puis bataille entre deux équipages, et une maison détruite
@@ -39,6 +40,7 @@ BATTLE = "--bataille" in sys.argv
 WELCOME = "--accueil" in sys.argv
 TEAM_ONLY = "--equipe" in sys.argv
 RANK_ONLY = "--rang" in sys.argv
+PANEL = "--panel" in sys.argv
 LUCKPERMS = ("https://cdn.modrinth.com/data/Vebnzrzj/versions/AudvOzqV/LuckPerms-Forge-5.4.102.jar",
              "935beff65a4d248880e004ccb5fc2f1cc5d63d3f24870ff8d472cbefa31016da")
 WAKE_ONLY = PLAYER and "--reveil" in sys.argv
@@ -124,7 +126,7 @@ def install():
     shutil.copy(JAR, HOME / "mods")
     for mod in MODS.glob("*.jar") if MODS else ():
         shutil.copy(mod, HOME / "mods")
-    if TEAM_ONLY:
+    if TEAM_ONLY or PANEL:
         fetch(LUCKPERMS[0], HOME / "mods/luckperms.jar", LUCKPERMS[1])
     (HOME / "eula.txt").write_text("eula=true\n")
     (HOME / "server.properties").write_text(
@@ -1125,8 +1127,8 @@ def chest_contents(rcon):
     return "coffre introuvable"
 
 
-def join(rcon, name="Essai"):
-    """Lance le client de développement et attend qu'il soit en jeu."""
+def open_client(name="Essai"):
+    """Lance le client de développement, qui rejoint le serveur tout seul."""
     run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
     run.mkdir(exist_ok=True)
     (run / "options.txt").write_text(
@@ -1135,10 +1137,16 @@ def join(rcon, name="Essai"):
         f"guiScale:{os.environ.get('ECHELLE', '2')}\n")
     if name == "Essai":  # ce que laisse le launcher à un joueur connecté à Discord
         (run / "waterline-passe").write_text(f"127.0.0.1:25565\n{PASS}\n")
-    client = subprocess.Popen(
+    return subprocess.Popen(
         ["./gradlew", ":forge:runClient", "-Prejoindre=127.0.0.1:25565",
          f"-Pmarin={name}"] + ([f"-PmodsEssai={MODS}"] if MODS else []), cwd=ROOT,
         stdout=open(HOME / f"client-{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def join(rcon, name="Essai"):
+    """Lance un client et attend qu'il soit en jeu."""
+    run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
+    client = open_client(name)
     for _ in range(420):
         if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
             break
@@ -1246,10 +1254,15 @@ def main():
         else:
             asleep(rcon)
         if PLAYER and not WAKE_ONLY:
-            if BATTLE:
+            if BATTLE or PANEL:
                 clients.append(join(rcon, "Rival"))
             clients.append(join(rcon))
-            (team if TEAM_ONLY else trial)(rcon)
+            if PANEL:
+                sys.modules["essai_serveur"] = sys.modules[__name__]  # lancé en direct, ce module s'appelle __main__
+                import essai_panel
+                essai_panel.trial(rcon)
+            else:
+                (team if TEAM_ONLY else trial)(rcon)
         check("le serveur tourne toujours", server.poll() is None)
     finally:
         for client in clients:

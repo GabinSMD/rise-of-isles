@@ -54,6 +54,17 @@ class OutboxTest {
     }
 
     @Test
+    void repeatsATeamActionUntilTheReportArrives() {
+        outbox.act(json("{'id':'a'}"));
+        assertTrue(outbox.waiting());
+        report();
+        Outbox.Report again = report();
+        assertEquals(1, again.body().getAsJsonArray("actions").size());
+        outbox.received(again, new JsonObject());
+        assertFalse(report().body().has("actions"));
+    }
+
+    @Test
     void forgetsTheOldestEventsOfALongOutage() {
         for (int i = 0; i < Outbox.MAX_EVENTS + 3; i++) {
             outbox.tell(json("{'id':'" + i + "'}"));
