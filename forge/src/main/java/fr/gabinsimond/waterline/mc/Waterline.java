@@ -6,6 +6,7 @@ import fr.gabinsimond.waterline.mc.client.RetinaWindow;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
+import fr.gabinsimond.waterline.mc.guide.WelcomeSettings;
 import fr.gabinsimond.waterline.mc.isle.ConquestSettings;
 import fr.gabinsimond.waterline.mc.isle.IsleRegistry;
 import fr.gabinsimond.waterline.mc.isle.IsleReport;
@@ -55,6 +56,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeaSettings.SPEC, "waterline-mer.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
         bus.addListener(Waterline::setup);

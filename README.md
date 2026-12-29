@@ -102,6 +102,16 @@ le jeu :
 ./gradlew :core:carte --args="2017 /tmp/carte"
 ```
 
+### L'arrivée d'un nouveau joueur
+
+Sur un serveur, on accepte d'abord **les règles**, puis le maître du port guide jusqu'à la première paie : lui
+parler, prendre un courrier, recevoir un canot, ouvrir la carte, livrer. L'étape du moment et une flèche restent
+dans un coin de l'écran. `/guide` relit les règles, `/guide ranger` et `/guide reprendre` cachent ou rendent le guide.
+
+Règles, avis et prime se règlent dans `serverconfig/waterline-accueil.toml`, dans le dossier du monde, serveur
+arrêté. Augmenter `edition` fait accepter les règles de nouveau à tout le monde. L'avis sur ce que le serveur
+note n'apparaît que si GriefLogger est installé.
+
 ### Ports et contrats
 
 Pour essayer tout de suite : `/naval testhull ports`, comme au point 4 ci-dessus. La commande pose
@@ -277,11 +287,11 @@ donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, 
 Pour savoir qui a cassé un bloc ou vidé un coffre, à terre ou à bord, ajouter
 [GriefLogger 2.0.1](https://modrinth.com/mod/grieflogger) côté serveur seulement, avec ses deux bibliothèques Knot 2.1.2 et YAML
 Config 2.1.0 : `/grieflogger inspect` puis cliquer, ou `/grieflogger lookup user.Rival time.1h`. Il note aussi le chat
-et les commandes, à dire aux joueurs.
+et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -381,7 +391,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.20.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.22.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
