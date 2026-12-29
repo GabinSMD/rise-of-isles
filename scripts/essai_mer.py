@@ -114,13 +114,13 @@ def seize(rcon, ship):
     for y, back in posts:
         at, cap = pose(rcon, ship)
         x, z = at[0] + back * math.sin(cap), at[1] - back * math.cos(cap)
-        rcon(f"execute anchored eyes run tp Essai {x} {y + .2} {z} "
-             f"facing {x + math.sin(cap)} {y + .7} {z - math.cos(cap)}")
-        time.sleep(1)
-        essai.click()
-        time.sleep(1)
-        if "s'est emparé" in log():
-            break
+        for aim in .7, -.4:  # selon la gîte, la roue est devant lui ou presque à ses pieds
+            if "s'est emparé" not in log():
+                rcon(f"execute anchored eyes run tp Essai {x} {y + .2} {z} "
+                     f"facing {x + math.sin(cap)} {y + aim} {z - math.cos(cap)}")
+                time.sleep(1)
+                essai.click()
+                time.sleep(1)
     check("un clic sur la barre, et le navire est pris", "s'est emparé" in log())
 
 

@@ -9,23 +9,35 @@ from PIL import Image
 
 from modeler_recompenses import ASSETS, lit, mix, noise, rgb
 
-# coque (bois sombres), bordage (bois clairs), lisse (rondins, barrières, trappes), mât, toile, rayure, or, mousse
+# Les bois : coque et bordage (planches sombres et claires), bande et frise (leurs ceintures), pont, lisse, mât.
+# La toile : fond, rayure, ceinture. L'or passe partout, en filets.
 LIVERIES = {
-    "sang": dict(coque=0x7A1F1C, bordage=0xC08A3E, lisse=0xD3A33C, mat=0x9C6B34, toile=0xE4D5AF, rayure=0x8E2520),
-    "nuit": dict(coque=0x1E1C26, bordage=0x35303F, lisse=0xB98A35, mat=0x2A2630, toile=0x3A3644, rayure=0x24212C),
-    "fantome": dict(coque=0x4A5B55, bordage=0x76857A, lisse=0x9BAA98, mat=0x5C6A62, toile=0xA9BFB0, rayure=0x8DA698),
+    "sang": dict(coque=0x7E1F1D, bordage=0xB4552F, bande=0xE2D2A8, frise=0x1F2A3C, pont=0xB07A45, lisse=0xDDAE3E,
+                 mat=0x5A3522, or_=0xF0C24B, toile=0xE9DCB8, rayure=0x8E2520, ceinture=0x1F2A3C),
+    "nuit": dict(coque=0x1D1B26, bordage=0x3B2C4A, bande=0x23427A, frise=0x4A1C3C, pont=0x5B4334, lisse=0xCF9D3A,
+                 mat=0x2A2630, or_=0xE9B949, toile=0x25232E, rayure=0x1F3766, ceinture=0x4A1C3C),
+    "fantome": dict(coque=0x35564F, bordage=0x6F8478, bande=0xC3CBB4, frise=0x23343B, pont=0x7F8878, lisse=0xA8935A,
+                    mat=0x4E5A55, or_=0xB9A262, toile=0xC2CFBD, rayure=0x5E9484, ceinture=0x23343B),
 }
 
+LYING = "coque", "bordage", "bande", "pont"
 
-def wood(name, part, colour):
-    """Quatre planches couchées, ou un fût veiné pour les pièces de bout."""
+
+def gold(colours, x, shade=0):
+    """Un filet d'or : des éclats réguliers, comme une dorure à la feuille."""
+    return lit(rgb(colours["or_"]), shade + (.35 if x % 8 == 2 else .12 if x % 8 in (1, 3) else -.08 * (x % 8 == 6)))
+
+
+def wood(name, look, colours):
+    """Quatre planches couchées, ou un fût veiné pour les pièces de bout. En « _or », un filet doré."""
     out = Image.new("RGBA", (16, 16))
-    ghost = name == "fantome"
+    part, gilt = look.removesuffix("_or"), look.endswith("_or")
     for y in range(16):
         for x in range(16):
-            along, plank, row = (x, y // 4, y % 4) if part in ("coque", "bordage") else (y, x // 4, x % 4)
+            lying = part in LYING
+            along, plank, row = (x, y // 4, y % 4) if lying else (y, x // 4, x % 4)
             k = noise(name, part, plank) * .05 + noise(name, part, along // 3, plank, row) * .05 + noise(name, part, x, y) * .03
-            if part in ("coque", "bordage"):
+            if lying:
                 if row == 3:
                     k -= .24  # le joint
                 elif row == 0:
@@ -36,15 +48,39 @@ def wood(name, part, colour):
                     k += .16 if name == "nuit" else -.12  # un clou
             else:
                 k += .1 if row == 1 else -.12 if row == 3 else 0
-            base = rgb(colour)
-            if ghost:
+            base = rgb(colours[part])
+            if name == "fantome":
                 rot = noise("rot", part, x // 3, y // 3) + noise("rot", part, x, y) * .5
                 if rot > .75:
                     base = mix(base, rgb(0x5E8F6B), .55)  # l'algue
                 elif rot < -.95:
                     base = mix(base, rgb(0xD5D8C6), .55)  # les balanes
-            out.putpixel((x, y), lit(base, k) + (255,))
-    out.save(ASSETS / f"textures/block/livree_{name}_{part}.png", optimize=True)
+            colour = lit(base, k)
+            if gilt and lying and y < 4:
+                colour = lit(base, -.4) if y == 3 else gold(colours, x + y, (.12, 0, -.22)[y])
+            elif gilt and not lying and 5 < y < 11:
+                colour = lit(base, -.4) if y in (6, 10) else gold(colours, x + y, (.12, 0, -.2)[y - 7])
+            out.putpixel((x, y), colour + (255,))
+    out.save(ASSETS / f"textures/block/livree_{name}_{look}.png", optimize=True)
+
+
+def frieze(name, colours):
+    """La ceinture sculptée : deux filets d'or et des losanges."""
+    out = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        for x in range(16):
+            far = abs(x % 8 - 3.5) + abs(y - 7.5)
+            colour = lit(rgb(colours["frise"]), noise(name, "frise", x, y) * .04 + (.06 if y < 8 else -.04))
+            if y in (0, 1, 14, 15):
+                colour = gold(colours, x + y, .1 if y in (0, 14) else -.18)
+            elif y in (2, 13):
+                colour = lit(rgb(colours["frise"]), -.35)
+            elif far <= 1:
+                colour = lit(rgb(colours["bande"]), .05)
+            elif far <= 4:
+                colour = gold(colours, x, .12 if y < 8 else -.15)
+            out.putpixel((x, y), colour + (255,))
+    out.save(ASSETS / f"textures/block/livree_{name}_frise.png", optimize=True)
 
 
 def canvas(name, colours):
@@ -77,12 +113,21 @@ def canvas(name, colours):
                 base = rgb(colours["rayure"] if (x + 8) // 16 % 2 else colours["toile"])
                 if ghost:
                     base = mix(base, rgb(0x5F7F70), .35 * (noise("moisi", x // 4, y // 5) > .35))
-                sheet.putpixel((x, y + level * size), lit(base, k) + (255,))
+                dirt = k
+                if (x + 8) % 16 in (0, 15):
+                    base, dirt = rgb(colours["or_"]), k + .1 * ((y // 2) % 3 == 0)  # un galon sur chaque couture
+                if 42 <= y < 58:
+                    far = abs(x % 16 - 7.5) + abs(y - 49.5)
+                    base = rgb(colours["or_"] if y in (42, 43, 56, 57) or 2 < far <= 5 else
+                               colours["toile"] if far <= 2 and name != "nuit" else colours["ceinture"])
+                    dirt = k + (.1 if y == 42 or y == 56 else 0)
+                sheet.putpixel((x, y + level * size), lit(base, dirt) + (255,))
     sheet.save(ASSETS / f"textures/entity/recompense/voile_{name}.png", optimize=True)
 
 
 if __name__ == "__main__":
     for name, colours in LIVERIES.items():
-        for part in ("coque", "bordage", "lisse", "mat"):
-            wood(name, part, colours[part])
+        for look in ("coque", "coque_or", "bordage", "bordage_or", "bande", "bande_or", "pont", "lisse", "mat", "mat_or"):
+            wood(name, look, colours)
+        frieze(name, colours)
         canvas(name, colours)
