@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -31,6 +32,7 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerType;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -64,7 +66,10 @@ public final class Islanders {
             return;
         }
         float gaze = GsonHelper.getAsFloat(who, "regard", 0);
-        one.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, gaze, 0);
+        // Sur une dalle ou une marche, on se tient dessus, pas dedans.
+        VoxelShape under = level.getBlockState(at).getCollisionShape(level, at);
+        double lift = under.isEmpty() ? 0 : Math.min(1, under.max(Direction.Axis.Y));
+        one.moveTo(at.getX() + 0.5, at.getY() + lift, at.getZ() + 0.5, gaze, 0);
         one.setYHeadRot(gaze);
         one.setYBodyRot(gaze);
         one.setVillagerData(new VillagerData(VillagerType.byBiome(level.getBiome(at)), BuiltInRegistries
