@@ -22,6 +22,7 @@ import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import fr.gabinsimond.waterline.mc.season.Seasons;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -516,6 +517,7 @@ public final class Voyages {
                 && under(player).filter(there -> there.getId() == ship).isPresent()).toList(),
                 deck.getTransform().getPositionInWorld())).orElse(null);
         if (credited instanceof ServerPlayer player) {
+            Seasons.share(player, one.deed());
             int bounty = one.bounty();
             if (bounty > 0) {
                 Goods.pay(player, bounty);

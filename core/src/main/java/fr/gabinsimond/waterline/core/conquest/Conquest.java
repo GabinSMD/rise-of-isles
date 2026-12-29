@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.core.conquest;
 
 import fr.gabinsimond.waterline.core.conquest.News.Kind;
 import fr.gabinsimond.waterline.core.conquest.Siege.Stage;
+import fr.gabinsimond.waterline.core.season.Deed;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -88,6 +89,13 @@ public final class Conquest {
 
     public record Rank(int crew, int isles) {}
 
+    /**
+     * Ce qu'un équipage vient de réussir sur une île.
+     *
+     * @param season la saison où cela compte : la dernière bataille finit juste avant la couronne
+     */
+    public record Feat(int crew, String isle, Deed deed, int season) {}
+
     private final Map<String, Isle> isles = new LinkedHashMap<>();
     private final Map<String, Hold> holds = new HashMap<>();
     private final Map<String, Siege> sieges = new HashMap<>();
@@ -95,6 +103,7 @@ public final class Conquest {
     private final Map<String, Assault> assaults = new HashMap<>();
     private final Map<Integer, Long> bountyPaid = new HashMap<>();
     private final List<Crown> crowns = new ArrayList<>();
+    private final List<Feat> feats = new ArrayList<>();
     private final IntFunction<String> names;
     private final IntFunction<List<String>> sailors;
     private Rules rules = Rules.defaults();
@@ -288,6 +297,7 @@ public final class Conquest {
                 return Optional.of("Un autre équipage est au pied du mât.");
             }
             take(isle, crew, now, now);
+            feats.add(new Feat(crew, id, Deed.ILE, season));
             news.add(new News(Kind.ILE_PRISE, isle.name() + " prise par "
                 + names.apply(crew) + ".", crew));
             return Optional.empty();
@@ -461,6 +471,7 @@ public final class Conquest {
             win(isle, hold, siege, now, news);
         } else if (now >= siege.battleAt() + Duration.ofMinutes(rules.battleMinutes()).toMillis()) {
             holds.put(isle.id(), hold.with(hold.collected(), truce(now), hold.delivered()));
+            feats.add(new Feat(hold.crew(), isle.id(), Deed.DEFENSE, season));
             lift(isle, news, isle.name() + " défendue par " + names.apply(hold.crew()) + ".",
                 hold.crew());
         } else {
@@ -472,10 +483,19 @@ public final class Conquest {
         if (siege.stage() != Stage.BATTLE) {
             open(isle.id(), siege.attacker(), hold, now); // gagnée sans combat, mais contestable aussi
         }
+        Deed deed = siege.stage() == Stage.BATTLE ? Deed.BATAILLE : Deed.ILE;
+        siege.side().forEach(crew -> feats.add(new Feat(crew, isle.id(), deed, season)));
         close(isle.id(), now, true);
         take(isle, siege.attacker(), now, truce(now));
         news.add(new News(Kind.ILE_PRISE, isle.name() + " prise par "
             + names.apply(siege.attacker()) + ", perdue par " + names.apply(hold.crew()) + ".", siege.attacker()));
+    }
+
+    /** Ce que des équipages ont réussi depuis le dernier appel. */
+    public List<Feat> feats() {
+        List<Feat> done = List.copyOf(feats);
+        feats.clear();
+        return done;
     }
 
     private void lift(Isle isle, List<News> news, String text, int crew) {

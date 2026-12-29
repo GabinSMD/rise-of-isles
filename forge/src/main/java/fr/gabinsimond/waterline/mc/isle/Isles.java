@@ -22,6 +22,7 @@ import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.season.Seasons;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -207,6 +208,7 @@ public final class Isles {
         }
         changed(server, ledger, news);
         CrewBanner.refresh(server);
+        Seasons.resumed(server);
         return Ports.yes("La saison reprend, avec ses îles et ses pavillons.");
     }
 
@@ -416,14 +418,18 @@ public final class Isles {
         for (Isle isle : ledger.conquest().isles()) {
             paint(server, ledger, isle);
         }
+        ledger.conquest().feats().forEach(feat -> Seasons.feat(server, feat));
         for (News one : news) {
             IsleReport.tell(one);
             Waterline.LOGGER.info("conquête, {} : {}", one.kind().id(), one.text());
             server.getPlayerList().broadcastSystemMessage(
                 Component.literal(one.text()).withStyle(ChatFormatting.GOLD), false);
-            if (one.kind() == News.Kind.COURONNE && one.crew() != 0) {
-                List<Conquest.Crown> crowns = ledger.conquest().crowns();
-                Coronation.celebrate(server, crowns.get(crowns.size() - 1));
+            if (one.kind() == News.Kind.COURONNE) {
+                if (one.crew() != 0) {
+                    List<Conquest.Crown> crowns = ledger.conquest().crowns();
+                    Coronation.celebrate(server, crowns.get(crowns.size() - 1));
+                }
+                Seasons.closed(server, one.crew());
             }
         }
     }

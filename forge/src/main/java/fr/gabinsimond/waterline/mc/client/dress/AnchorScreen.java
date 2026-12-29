@@ -18,7 +18,7 @@ import net.minecraft.network.chat.Component;
 /** Le menu pause : la partie en haut (contrat, couronne, équipage), le jeu en dessous. */
 final class AnchorScreen extends PauseScreen {
 
-    private static final int WIDTH = 236;
+    private static final int WIDTH = 274;
     private static final int HEIGHT = 194;
     private static final int MARGIN = 16;
     private static final int GAP = 4;

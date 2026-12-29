@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.gabinsimond.waterline.core.conquest.Conquest.Rank;
 import fr.gabinsimond.waterline.core.conquest.Siege.Stage;
+import fr.gabinsimond.waterline.core.season.Deed;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -539,5 +540,22 @@ class ConquestTest {
         conquest.retainCrews(Set.of(REDS));
         run(1, NOBODY);
         assertTrue(conquest.lastAssault("ile-1").orElseThrow().over());
+    }
+
+    @Test
+    void featsOfArmsAreCreditedOnce() {
+        battle();
+        assertEquals(List.of(new Conquest.Feat(REDS, "ile-1", Deed.ILE, 1)), conquest.feats());
+        assertEquals(List.of(), conquest.feats());
+        run(120, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 1)));
+        assertEquals(List.of(new Conquest.Feat(BLUES, "ile-1", Deed.BATAILLE, 1)), conquest.feats());
+    }
+
+    @Test
+    void holdingOutIsAFeatToo() {
+        battle();
+        conquest.feats();
+        run(20 * 60 + 1, there(Set.of(REDS, BLUES), Map.of(), Map.of(REDS, 1)));
+        assertEquals(List.of(new Conquest.Feat(REDS, "ile-1", Deed.DEFENSE, 1)), conquest.feats());
     }
 }

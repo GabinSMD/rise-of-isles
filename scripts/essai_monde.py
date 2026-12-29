@@ -514,7 +514,7 @@ def charting(rcon, chart):
     rcon("gamemode creative Essai")
     key("Escape", 2)
     essai.picture("carte-4-pause")
-    essai.screen_click(129, 111)
+    essai.screen_click(110, 111)
     time.sleep(3)
     essai.picture("carte-4-par-le-menu")
     check("le bouton Carte du menu pause l'ouvre", colours("carte-4-par-le-menu").get(sea, 0) > 20_000)
