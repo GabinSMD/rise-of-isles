@@ -1,0 +1,159 @@
+"""Le chantier naval, joué par un vrai client : on regarde, on achète, on fait construire et on prend la mer.
+Lancé par essai_monde.py --chantier."""
+import math, re, subprocess, time
+
+import essai_serveur as essai
+from essai_mer import log, until
+from essai_serveur import check
+
+# Prix du plan et d'une construction, puis où sont sur le plan la barre, l'ancre et le centre de gravité.
+FLEET = {
+    "pinasse": (30, 20, (4, 5, 17), (4, 5, 5), (4.5, 11.2)),
+    "cotre": (150, 300, (5, 9, 39), (4, 8, 25), (5.7, 29.3)),
+    "brick": (250, 150, (7, 14, 35), (6, 11, 13), (7.4, 24.2)),
+    "trois_mats": (800, 1000, (9, 11, 35), (8, 8, 12), (9.5, 27.9)),
+}
+
+
+class Helm:
+    """Un navire du chantier, dont les pièces sont données par leur place sur le plan."""
+
+    def __init__(self, rcon, ship, middle):
+        self.rcon, self.ship, self.middle = rcon, ship, middle
+        self.read()
+
+    def read(self):
+        self.debug = self.rcon.quiet(f"naval debug {self.ship}")
+        found = re.search(r"marche : erre (-?[\d.,]+).*?cap (\d+)°.*?à (-?[\d.]+), (-?[\d.]+)", self.debug)
+        self.speed, self.cap = float(found.group(1).replace(",", ".")), int(found.group(2))
+        self.x, self.z = float(found.group(3)), float(found.group(4))
+
+    def reach(self, part, behind):
+        """Debout sur le pont derrière une pièce, le regard dessus, un vrai clic droit."""
+        self.read()
+        keel = float(re.search(r"coque monde y (-?[\d.]+)", self.debug).group(1))
+        a = math.radians(self.cap)
+
+        def at(y, along):
+            x, z = part[0] + .5 - self.middle[0], part[2] + .5 + along - self.middle[1]
+            return (self.x + x * math.cos(a) - z * math.sin(a), keel + part[1] + y,
+                    self.z + x * math.sin(a) + z * math.cos(a))
+
+        self.rcon.quiet("execute anchored eyes run tp Essai {:.2f} {:.2f} {:.2f} facing {:.2f} {:.2f} {:.2f}".format(
+            *at(0, behind), *at(.5, 0)))
+        time.sleep(1)
+        essai.click()
+        time.sleep(1)
+
+
+def press(x, y):
+    """Un clic gauche, en pixels de la fenêtre."""
+    window = subprocess.run("xdotool search --name Minecraft | tail -1", shell=True, capture_output=True,
+                            text=True).stdout.strip()
+    subprocess.run(["xdotool", "mousemove", "--window", window, str(x), str(y), "sleep", ".3", "mousedown", "1",
+                    "sleep", ".1", "mouseup", "1"], check=False)
+    time.sleep(1.5)
+
+
+def purse(rcon):
+    return essai.held(rcon, "waterline:doubloon")
+
+
+def quay(rcon, port):
+    rcon.quiet("ride Essai dismount")
+    rcon.quiet("gamemode creative Essai")
+    rcon.quiet(f"tp Essai {port[0]}.5 {port[1] + 1} {port[2] + 2}.5")
+    time.sleep(8)
+
+
+def window():
+    """La taille de la fenêtre du jeu, pour y trouver les boutons."""
+    size = subprocess.run("xdotool getwindowgeometry --shell $(xdotool search --name Minecraft | tail -1)", shell=True,
+                          capture_output=True, text=True).stdout
+    return [int(re.search(rf"{side}=(\d+)", size).group(1)) for side in ("WIDTH", "HEIGHT")]
+
+
+def by_hand(rcon):
+    """La pinasse, à la souris : la choisir, acheter son plan, la faire construire."""
+    rcon.quiet("give Essai waterline:doubloon 60")
+    essai.sailor(rcon, "chantier")
+    time.sleep(2)
+    wide, high = window()
+    left, top = wide // 2 - 316, high // 2 - 222  # l'écran fait 316 sur 222, à l'échelle 2
+    press(left + 100, top + 100)
+    essai.picture("chantier-1-plan")
+    press(left + 510, top + 420)
+    check("un clic achète le plan", purse(rcon) == 30, purse(rcon))
+    press(left + 510, top + 420)
+    essai.picture("chantier-2-construit")
+    check("un second clic fait construire", purse(rcon) == 10, purse(rcon))
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+
+
+def ship():
+    found = re.findall(r"chantier : Essai fait construire « \w+ » \(navire (\d+)\)", log())
+    return found[-1] if found else None
+
+
+def cruise(rcon, name):
+    """Lève l'ancre, prend la barre, file droit puis vire."""
+    _, _, helm, anchor, middle = FLEET[name]
+    boat = Helm(rcon, ship(), middle)
+    check(f"{name} : attend à l'ancre, bien droit", "STATIQUE" in boat.debug and re.search("gîte 0,0°", boat.debug))
+    boat.reach(anchor, 1.7)
+    boat.read()
+    check(f"{name} : un clic lève l'ancre", "STATIQUE" not in boat.debug)
+    for _ in range(3):
+        boat.reach(helm, 1.4)
+        if "has the following" in rcon.quiet("data get entity Essai RootVehicle"):
+            break
+    check(f"{name} : un clic assoit à la barre", "has the following" in rcon.quiet("data get entity Essai RootVehicle"))
+    time.sleep(6)
+    boat.read()
+    before = boat.cap
+    check(f"{name} : il marche", 1.5 < boat.speed < 9, boat.speed)
+    for _ in range(5):
+        subprocess.run(["xdotool", "keydown", "d", "sleep", ".12", "keyup", "d", "sleep", ".1"], check=False)
+    time.sleep(9)
+    boat.read()
+    essai.picture(f"chantier-3-{name}")
+    turned = (boat.cap - before) % 360
+    check(f"{name} : il vire", 20 < turned < 200, turned)
+    heel = float(re.search(r"gîte ([\d,.]+)", boat.debug).group(1).replace(",", "."))
+    check(f"{name} : il reste droit", heel < 9, heel)
+    check(f"{name} : la cale est sèche", all(float(sea) == 0 for sea in re.findall(r"eau ([\d.]+) m³ \(", boat.debug)))
+    return boat
+
+
+def trial(rcon):
+    port = until(lambda: re.search(r"Port-Braise fondé en (-?\d+), (-?\d+), (-?\d+)", log()), 60)
+    port = tuple(map(int, port.groups()))
+    rcon.quiet(f"tp Essai {port[0] + 400} 90 {port[2] + 400}")
+    check("pas de chantier loin des ports", "dans les ports" in essai.sailor(rcon, "chantier"))
+    quay(rcon, port)
+    rcon.quiet("clear Essai")
+    check("pas de navire sans son plan", "d'abord ce plan" in essai.sailor(rcon, "chantier construire pinasse"))
+    check("pas de plan sans doublons", "manque 30" in essai.sailor(rcon, "chantier acheter pinasse"))
+    by_hand(rcon)
+    check("un plan ne s'achète qu'une fois", "déjà ce plan" in essai.sailor(rcon, "chantier acheter pinasse"))
+    rcon.quiet("give Essai waterline:doubloon 20")
+    check("un seul navire neuf à la fois", "encore à quai" in essai.sailor(rcon, "chantier construire pinasse"))
+    check("et ce refus ne coûte rien", purse(rcon) == 30, purse(rcon))
+    for name, (plan, labour, *_) in FLEET.items():
+        if name != "pinasse":
+            quay(rcon, port)
+            rcon.quiet("clear Essai")
+            rcon.quiet(f"give Essai waterline:doubloon {plan + labour}")
+            essai.sailor(rcon, f"chantier acheter {name}")
+            check(f"{name} : construit", "À l'ancre" in essai.sailor(rcon, f"chantier construire {name}"))
+            check(f"{name} : payé au juste prix", purse(rcon) == 0, purse(rcon))
+            time.sleep(4)
+        boat = cruise(rcon, name)
+        # Il quitte la baie : sinon le suivant viendrait s'y frotter.
+        rcon.quiet("ride Essai dismount")
+        rcon.quiet(f"naval scuttle {boat.ship}")
+    fort = until(lambda: re.search(r"Fort-Galet fondé en (-?\d+), (-?\d+), (-?\d+)", log()), 5)
+    quay(rcon, tuple(map(int, fort.groups())))
+    rcon.quiet("give Essai waterline:doubloon 1000")
+    check("Fort-Galet : un trois-mâts y trouve sa place",
+          "À l'ancre" in essai.sailor(rcon, "chantier construire trois_mats"))
