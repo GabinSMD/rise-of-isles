@@ -58,7 +58,7 @@ Section
     RMDir /r "$INSTDIR\runtime"
     ClearErrors
     SetOutPath "$INSTDIR"
-    File /r "${APP}/*"
+    File /r "${APP}\*"
     WriteUninstaller "$INSTDIR\Désinstaller.exe"
     ${If} ${Errors}
         MessageBox MB_ICONSTOP "L'installation n'a pas pu finir. Libère un peu de place, puis réessaie." /SD IDOK
