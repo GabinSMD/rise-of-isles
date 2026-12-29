@@ -1,6 +1,6 @@
 # Les quêtes des habitants
 
-**Date** : 2026-12-29 · **Version** : 0.33.0
+**Date** : 2026-12-29 · **Version** : 0.34.0
 
 Les habitants de l'île de départ peuvent confier des quêtes. Le mod apporte de quoi les jouer ; leur contenu reste dans le paquet privé de l'île.
 
@@ -35,7 +35,7 @@ coordonnées dans l'île. Une quête mal écrite est sautée et dite au journal 
 - Le gibier n'existe que tant qu'un joueur à cette étape est à moins de 32 blocs. Il ne laisse ni objet ni expérience : on ne peut pas en faire un élevage.
   Une bête abattue compte pour tous ceux qui la chassaient à moins de 24 blocs.
 - Le crabe est une nouvelle créature, en trois tailles. `scripts/peindre_crabe.py` peint sa peau.
-- Le message du coin de l'écran a changé de forme : protocole 15, le serveur et le pack se mettent à jour ensemble.
+- Le message du coin de l'écran a changé de forme : protocole 16, le serveur et le pack se mettent à jour ensemble.
 - Mods de quêtes libres repérés (InteractEntity, QuestAPI, Easy NPC), d'après leur présentation : ils amènent leur propre fenêtre et leurs propres
   personnages. Les nôtres existent déjà, comme les doublons, les contrats et les navires. Rien n'en est repris.
 
