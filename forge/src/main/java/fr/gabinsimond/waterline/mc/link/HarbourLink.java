@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.core.port.Contract;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
+import fr.gabinsimond.waterline.mc.staff.Watch;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -128,6 +129,13 @@ public final class HarbourLink {
         }
     }
 
+    /** Une action de l'équipe en jeu, pour le registre du site. */
+    public static void act(JsonObject action) {
+        if (address() != null) {
+            outbox.act(action);
+        }
+    }
+
     /** Déclare la liste de tous les équipages. Une fois, au chargement du mod. */
     public static void crews(Function<MinecraftServer, JsonArray> all) {
         LISTS.put("equipages", all);
@@ -236,6 +244,9 @@ public final class HarbourLink {
         JsonArray aboard = new JsonArray();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             sailors.add(player.getUUID());
+            if (Watch.hidden(player)) {
+                continue; // le site montre à tous qui est en mer
+            }
             JsonObject one = new JsonObject();
             one.addProperty("uuid", player.getUUID().toString());
             one.addProperty("nom", player.getGameProfile().getName());
