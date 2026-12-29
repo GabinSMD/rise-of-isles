@@ -57,7 +57,7 @@ class CareerTest {
         assertFalse(career.owns(1, Reward.PAVILLON));
         career.add(1, Rank.MATELOT.needs());
         assertTrue(career.owns(1, Reward.PAVILLON));
-        assertFalse(career.owns(1, Reward.PERROQUET));
+        assertFalse(career.owns(1, Reward.SINGE));
         career.add(1, Rank.LEGENDE.needs());
         for (Reward reward : Reward.values()) {
             assertEquals(reward != Reward.PAVILLON_ROI, career.owns(1, reward), reward.id());
@@ -68,13 +68,13 @@ class CareerTest {
     @Test
     void aNewSeasonStartsOverAndKeepsWhatWasWon() {
         career.add(1, Rank.GABIER.needs());
-        assertTrue(career.wear(1, Reward.PERROQUET));
+        assertTrue(career.wear(1, Reward.SINGE));
         career.add(2, 10);
         assertEquals(10, career.page(2).experience());
-        assertTrue(career.owns(1, Reward.PERROQUET));
-        assertFalse(career.owns(2, Reward.PERROQUET));
-        assertFalse(career.wear(2, Reward.PERROQUET));
-        assertEquals(1, career.worn().orElseThrow().season());
+        assertTrue(career.owns(1, Reward.SINGE));
+        assertFalse(career.owns(2, Reward.SINGE));
+        assertFalse(career.wear(2, Reward.SINGE));
+        assertEquals(1, career.worn().get(0).season());
     }
 
     @Test

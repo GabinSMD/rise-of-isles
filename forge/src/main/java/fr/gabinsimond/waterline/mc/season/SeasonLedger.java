@@ -74,10 +74,14 @@ final class SeasonLedger extends SavedData {
             });
             one.put("recent", recent);
             one.putLong("lastDaily", career.lastDaily());
-            career.worn().ifPresent(worn -> {
-                one.putInt("wornSeason", worn.season());
-                one.putString("worn", worn.reward().id());
+            ListTag finery = new ListTag();
+            career.worn().forEach(worn -> {
+                CompoundTag leaf = new CompoundTag();
+                leaf.putInt("season", worn.season());
+                leaf.putString("piece", worn.reward().id());
+                finery.add(leaf);
             });
+            one.put("finery", finery);
             all.add(one);
         });
         tag.put("players", all);
@@ -104,8 +108,10 @@ final class SeasonLedger extends SavedData {
                     .findFirst().ifPresent(deed -> recent.add(new Memory(deed, memory.getLong("at"))));
             }
             career.restore(recent, one.getLong("lastDaily"));
-            Reward.byId(one.getString("worn"))
-                .ifPresent(worn -> career.wear(one.getInt("wornSeason"), worn));
+            for (Tag leaf : one.getList("finery", Tag.TAG_COMPOUND)) {
+                CompoundTag worn = (CompoundTag) leaf;
+                Reward.byId(worn.getString("piece")).ifPresent(piece -> career.wear(worn.getInt("season"), piece));
+            }
         }
         return ledger;
     }

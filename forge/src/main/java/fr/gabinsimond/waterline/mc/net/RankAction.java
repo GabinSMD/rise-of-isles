@@ -23,7 +23,7 @@ public record RankAction(Verb verb, int season, Reward reward) {
         Seasons.show(player, !Crews.unhurried(player) ? "Une manœuvre à la fois." : (switch (verb) {
             case TAKE -> Seasons.take(player, season, reward);
             case WEAR -> Seasons.wear(player, season, reward);
-            case STOW -> Seasons.stow(player);
+            case STOW -> Seasons.stow(player, reward.kind());
         }).message(), false);
     }
 }

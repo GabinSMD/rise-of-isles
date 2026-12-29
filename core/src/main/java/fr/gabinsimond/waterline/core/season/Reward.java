@@ -9,17 +9,18 @@ import java.util.Optional;
  */
 public enum Reward {
 
-    PAVILLON("pavillon", "Pavillon de saison", Kind.FLAG, Rank.MATELOT),
-    PERROQUET("perroquet", "Perroquet", Kind.FAMILIAR, Rank.GABIER),
+    PAVILLON("pavillon", "Grand pavillon", Kind.FLAG, Rank.MATELOT),
+    SINGE("singe", "Singe de gabier", Kind.FAMILIAR, Rank.GABIER),
     PAVILLON_GALONNE("pavillon-galonne", "Pavillon galonné", Kind.FLAG, Rank.BOSCO),
-    PERROQUET_BANDEAU("perroquet-bandeau", "Perroquet à bandana", Kind.FAMILIAR, Rank.LIEUTENANT),
-    PAVILLON_SABRES("pavillon-sabres", "Pavillon aux sabres", Kind.FLAG, Rank.CAPITAINE),
+    FLIBUSTIER("flibustier", "Tenue de flibustier", Kind.OUTFIT, Rank.LIEUTENANT),
+    MANTEAU("manteau", "Manteau de capitaine", Kind.COAT, Rank.CAPITAINE),
     PAVILLON_LEGENDE("pavillon-legende", "Pavillon de légende", Kind.FLAG, Rank.LEGENDE),
     PERROQUET_OR("perroquet-or", "Perroquet d'or", Kind.FAMILIAR, Rank.LEGENDE),
     /** À l'équipage du roi, quel que soit le rang de chacun. */
     PAVILLON_ROI("pavillon-roi", "Pavillon du roi", Kind.FLAG, null);
 
-    public enum Kind { FLAG, FAMILIAR }
+    /** Un pavillon se hisse. Le reste se porte, une pièce de chaque sorte à la fois. */
+    public enum Kind { FLAG, FAMILIAR, OUTFIT, COAT }
 
     private final String id;
     private final String title;
