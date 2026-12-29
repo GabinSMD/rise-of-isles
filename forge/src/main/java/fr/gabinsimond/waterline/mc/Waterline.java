@@ -21,6 +21,7 @@ import fr.gabinsimond.waterline.mc.season.RankReport;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
 import fr.gabinsimond.waterline.mc.season.SeasonSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import net.minecraftforge.api.distmarker.Dist;
@@ -63,6 +64,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TavernSettings.SPEC, "waterline-taverne.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
         bus.addListener(Waterline::setup);

@@ -5,6 +5,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
+import fr.gabinsimond.waterline.mc.tavern.Smugglers;
+import fr.gabinsimond.waterline.mc.tavern.Tavern;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
@@ -45,6 +47,8 @@ public final class Islanders {
     private static final String TAG = "waterline_ilien";
     private static final String SAYS = "waterline_dit";
     private static final String HOST = "waterline_accueil";
+    /** Ce qu'on fait chez lui : « taverne » ou « marche-noir ». */
+    private static final String TRADE = "waterline_commerce";
 
     /** Celui qui accueille se tient près du tableau. */
     private static final double ABOUT = 48;
@@ -76,6 +80,7 @@ public final class Islanders {
         }
         one.getPersistentData().put(SAYS, says);
         one.getPersistentData().putBoolean(HOST, GsonHelper.getAsBoolean(who, "accueil", false));
+        one.getPersistentData().putString(TRADE, GsonHelper.getAsString(who, "commerce", ""));
         level.addFreshEntity(one);
     }
 
@@ -109,6 +114,11 @@ public final class Islanders {
             player.sendSystemMessage(Component.literal(one.getName().getString() + " : ").withStyle(ChatFormatting.GOLD)
                 .append(Component.literal(said.replace("@p", player.getGameProfile().getName()))
                     .withStyle(ChatFormatting.WHITE)));
+        }
+        switch (data.getString(TRADE)) {
+            case "taverne" -> Tavern.open(player);
+            case "marche-noir" -> Smugglers.open(player);
+            default -> { }
         }
     }
 
