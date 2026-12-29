@@ -11,6 +11,9 @@ import fr.gabinsimond.waterline.mc.isle.ConquestSettings;
 import fr.gabinsimond.waterline.mc.isle.IsleRegistry;
 import fr.gabinsimond.waterline.mc.isle.IsleReport;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import fr.gabinsimond.waterline.mc.mooring.EbbAttachment;
+import fr.gabinsimond.waterline.mc.mooring.MooringRegistry;
+import fr.gabinsimond.waterline.mc.mooring.MooringSettings;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
@@ -49,6 +52,7 @@ public final class Waterline {
         GunneryRegistry.register(bus);
         IsleRegistry.register();
         SeaRegistry.register(bus);
+        MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
@@ -63,6 +67,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MooringSettings.SPEC, "waterline-mouillage.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientSettings.SPEC));
         bus.addListener(Waterline::setup);
@@ -87,6 +92,7 @@ public final class Waterline {
             ValkyrienSkiesMod.getVsCore().registerAttachment(NavalDamageAttachment.class);
             ValkyrienSkiesMod.getVsCore().registerAttachment(RigAttachment.class);
             ValkyrienSkiesMod.getVsCore().registerAttachment(KeelAttachment.class);
+            ValkyrienSkiesMod.getVsCore().registerAttachment(EbbAttachment.class);
             LOGGER.info("Waterline : attachments naval et gréement enregistrés auprès de VS2");
         });
     }
