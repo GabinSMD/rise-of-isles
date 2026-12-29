@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import fr.gabinsimond.waterline.launcher.server.Captain
 import fr.gabinsimond.waterline.launcher.server.Member
 
 /** Où en est le compte Discord. */
@@ -58,7 +57,7 @@ private fun Minecraft(member: Member, onLink: () -> Unit) {
     val captain = member.capitaine
     if (captain != null) {
         BasicText(captain.nom, style = text(24, Ink.Glow, bold = true))
-        BasicText(captain.crewLine() ?: "Sans équipage", style = text(18, Ink.Mist))
+        BasicText(crewLine(captain.equipageNom, captain.role) ?: "Sans équipage", style = text(18, Ink.Mist))
     } else {
         BasicText("Ton Minecraft n'est pas relié", style = text(24, Ink.Glow, bold = true))
         BasicText("Entre sur le serveur depuis ce launcher : il se relie tout seul.", style = text(18, Ink.Mist))
@@ -67,4 +66,5 @@ private fun Minecraft(member: Member, onLink: () -> Unit) {
     }
 }
 
-fun Captain.crewLine(): String? = equipageNom?.let { "${if (role == "capitaine") "Capitaine" else "Marin"}, $it" }
+internal fun crewLine(crew: String?, role: String?): String? =
+    crew?.let { "${if (role == "capitaine") "Capitaine" else "Marin"}, $it" }

@@ -28,6 +28,7 @@ import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.server.Skins
 import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.GraphicsDevice
 import java.awt.GraphicsEnvironment
 import java.awt.Rectangle
 import java.awt.desktop.AppForegroundEvent
@@ -81,12 +82,19 @@ internal fun windowSize(screen: Rectangle): DpSize {
 /** L'écran, sans la barre des tâches. */
 private fun availableScreen() = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
 
+/** Faux quand le système ne sait pas rendre un coin transparent : la fenêtre garde alors ses angles. */
+private val roundable by lazy {
+    GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
+        .isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)
+}
+
 /** Ouvre la fenêtre sur le modèle donné. Les essais y branchent un pack et un dossier à eux. */
 fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     state = WindowState(position = WindowPosition(Alignment.Center), size = windowSize(availableScreen())),
     title = SERVER_NAME,
     icon = BitmapPainter(Picture.Icon),
     undecorated = true,
+    transparent = roundable,
 ) {
     val scope = rememberCoroutineScope()
     val launcher = remember { model(scope) }
@@ -128,6 +136,7 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
     LaunchedEffect(Unit) {
         while (true) {
             launcher.lookAtPlayer()
+            launcher.lookAtPhotos()
             delay(LOOK_EVERY_MILLIS)
         }
     }
@@ -155,7 +164,8 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
             leaveMicrosoft = { launcher.leaveMicrosoft() },
             minimize = { window.isMinimized = true },
             close = close),
-        launcher.options, launcher.pack?.pack?.notes, launcher.skin, launcher.identity,
+        launcher.options, launcher.pack?.pack?.notes, launcher.skin, launcher.identity, launcher.photo,
+        rounded = roundable,
         titleBar = { bar -> WindowDraggableArea { bar() } })
 }
 

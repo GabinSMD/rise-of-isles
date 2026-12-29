@@ -145,6 +145,10 @@ juste, il est d'avoir rendu l'erreur peu coûteuse.
 - **L'identité visuelle** quitte le bois et le parchemin : la flotte en grand, le personnage du joueur, un
   seul bouton doré. Restent du site la nuit, la toile, l'or et la gothique.
 
+**Mise à jour, 29/12/2026.** La fenêtre a des coins arrondis, quand le système sait rendre un coin
+transparent. L'accueil porte des cartes : îles et qui les tient, prochain rendez-vous, contrat en cours, dernière
+capture d'écran. Chacune vient de la capitainerie ou du dossier du joueur, et disparaît quand elle n'a rien à dire.
+
 Restent de L3 : l'installeur par système et la mise à jour du launcher.
 
 ### Mise à jour du 28/12/2026 : le compte maison, étape 2 sur 3

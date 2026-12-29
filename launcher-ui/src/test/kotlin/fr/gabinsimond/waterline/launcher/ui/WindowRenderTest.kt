@@ -6,6 +6,9 @@ import androidx.compose.ui.use
 import fr.gabinsimond.waterline.launcher.manifest.SitePage
 import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.server.Captain
+import fr.gabinsimond.waterline.launcher.server.CaptainCard
+import fr.gabinsimond.waterline.launcher.server.Contract
+import fr.gabinsimond.waterline.launcher.server.Isle
 import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.Member
 import fr.gabinsimond.waterline.launcher.server.Skin
@@ -31,7 +34,16 @@ class WindowRenderTest {
         open = true, players = 3, announcement = "Blocus ce soir, 21 h",
         log = listOf(
             LogEntry("Morvan a honoré un contrat pour Fort-Galet.", 1798372800000),
-            LogEntry("Les Tenaces ont pris Port-Braise.", 1798286400000)))
+            LogEntry("Les Tenaces ont pris l'Anse aux Cendres.", 1798286400000)),
+        isles = listOf(
+            Isle("Cap Belurelle", 15.0, 25.0, "tenaces"), Isle("Marétos", 1158.0, 38.0, "autres", true),
+            Isle("Atoll Tamistelle", -1.0, -1176.0)),
+        captain = CaptainCard("Morvan", 7, Contract("Courrier pour Fort-Galet", "Fort-Galet", 2, 5), "tenaces", "Les Tenaces", "capitaine"),
+        meeting = LogEntry("Bataille pour Marétos", 1798372800000, 1798480800000))
+    /** Ce que la vraie capitainerie rend quand personne n'a encore rien fait. */
+    private val youngSea = Sea(
+        open = true, players = 0, log = listOf(LogEntry("Un navire sans maître a sombré.", 1798414144441)),
+        isles = busySea.isles.map { it.copy(equipage = null, conteste = false) })
 
     enum class Case(val game: Game, val quiet: Boolean = true, val width: Int = 1280, val scale: Float = 1f,
                     val identity: Identity = Identity.Unknown, val on: String? = null, val slim: Boolean? = null,
@@ -50,6 +62,8 @@ class WindowRenderTest {
         COMPTE_ATTENTE(Game.UpToDate, identity = Identity.SigningIn, on = ACCOUNT),
         COMPTE_SEUL(Game.UpToDate, identity = Identity.In(Member("Anne")), on = ACCOUNT),
         COMPTE_RELIE(Game.UpToDate, identity = Identity.In(Member("Anne", Captain("Morvan", "Les Tenaces", "capitaine"))), on = ACCOUNT),
+        DEBUT(Game.UpToDate, slim = false),
+        CARREE(Game.UpToDate),
         REGLAGES(Game.UpToDate, on = SETTINGS),
         REGLAGES_DIRECT(Game.UpToDate, on = SETTINGS),
     }
@@ -62,11 +76,12 @@ class WindowRenderTest {
         val width = (case.width * case.scale).toInt()
         ImageComposeScene(width, width * 9 / 16, Density(case.scale)) {
             LauncherWindow(
-                case.game, if (case.quiet) Sea(open = true.takeIf { case.game !is Game.Blocked }) else busySea,
+                case.game, if (case == Case.DEBUT) youngSea else if (case.quiet) Sea(open = true.takeIf { case.game !is Game.Blocked }) else busySea,
                 if (case.quiet) emptyList() else listOf(SitePage("Équipage", "https://site.fr/equipage")),
                 Actions(),
                 Options(Settings(), 4, 8, case == Case.REGLAGES_DIRECT, "Morvan", "Launcher 0.3.0, pack 12"),
                 notes = "Deux ports, des canons.", skin = case.slim?.let { sailor(it, case.old) },
+                photo = Photo(Path.of("."), Picture.Fleet).takeIf { !case.quiet }, rounded = case != Case.CARREE,
                 identity = case.identity, startOn = case.on)
         }.use { scene ->
             scene.render(0)
