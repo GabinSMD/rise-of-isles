@@ -29,6 +29,7 @@ import fr.gabinsimond.waterline.launcher.server.Skin
 import fr.gabinsimond.waterline.launcher.server.Skins
 import fr.gabinsimond.waterline.launcher.server.writePrivately
 import fr.gabinsimond.waterline.launcher.state.Settings
+import fr.gabinsimond.waterline.launcher.state.Tint
 import java.io.IOException
 import java.net.URI
 import java.nio.file.Files
@@ -364,6 +365,16 @@ class LauncherModel(
     suspend fun lookAtPhotos() {
         val last = io { Photo.last(gameDir.resolve(Folder.SCREENSHOTS.path)) }
         if (last != photo?.file) photo = last?.let { file -> io { Photo.read(file) } }
+    }
+
+    /** La couleur a pu changer en jeu. */
+    suspend fun lookAtTint() {
+        Ink.tint = io { Tint.read(gameDir) }
+    }
+
+    fun dye(tint: Tint) {
+        Ink.tint = tint
+        scope.launch { io { runCatching { Tint.write(gameDir, tint) } } }
     }
 
     fun change(chosen: Settings) {

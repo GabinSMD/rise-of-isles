@@ -5,7 +5,7 @@ d'échange est dans [la spec](../docs/superpowers/specs/2026-12-27-capitainerie.
 
 - **`src/`** : le Worker. `jeu.js` reçoit les rapports, `public.js` répond aux outils, `connexion.js`
   ouvre les sessions avec Discord, `comptes.js` relie Minecraft, `maison.js` tient les comptes maison, `panel.js` donne les ordres et tient le registre, `veille.js` alerte quand le serveur tombe, `discord/` est le bot. Aucune dépendance.
-- **`public/`** : le panel. Mêmes matières, polices et titres que le site ; ses fichiers sont des copies.
+- **`public/`** : le panel, aux mêmes onglets et à la même allure que celui du jeu. Couleurs, coins et polices sont des copies de `site/public/style.css`.
 - **`migrations/`** : la base D1. On n'édite jamais une migration déjà appliquée, on en ajoute une.
 
 ## Essayer
@@ -51,4 +51,4 @@ Changer une clé suffit à couper celui qui l'avait. Changer `CLE_PANEL` ferme a
    ajouter si l'équipe doit aussi modérer les salons.
 
 Le reste se fait seul : adresse d'appel, commandes, rôles, salons, avatar. Une version qui ajoute un
-rôle ou un salon le crée elle-même, au rapport suivant du jeu. **Rebrancher** répare un salon ou un rôle supprimé. Les images de `public/discord/` viennent de `site/public/img/`.
+rôle ou un salon le crée elle-même, au rapport suivant du jeu. **Rebrancher** répare un salon ou un rôle supprimé. `public/discord/flotte.jpg` vient de `site/public/img/`.

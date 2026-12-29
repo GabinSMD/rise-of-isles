@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
+import fr.gabinsimond.waterline.launcher.state.Tint
 
 private val Corner = RoundedCornerShape(14.dp)
 
@@ -141,6 +142,18 @@ fun Stepper(value: Int, range: IntRange, unit: String, onChange: (Int) -> Unit) 
         Box(Modifier.width(76.dp), Alignment.Center) { BasicText("$value $unit", style = text(18, bold = true)) }
         SmallButton("+", value < range.last) { onChange(value + 1) }
     }
+}
+
+/** Une couleur à choisir. Celle qu'on porte est cerclée d'or. */
+@Composable
+fun Swatch(tint: Tint, worn: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    Box(
+        Modifier.size(40.dp).pressable(source, enabled, Role.RadioButton, CircleShape, onClick)
+            .semantics { contentDescription = tint.label; selected = worn }
+            .border(3.dp, if (worn) Ink.Gold else if (hovered && enabled) Ink.Sail else Ink.Line, CircleShape)
+            .padding(6.dp).background(Color(0xFF000000.toInt() or tint.patch), CircleShape))
 }
 
 enum class Glyph(val label: String) { MINIMIZE("Réduire"), CLOSE("Fermer") }
