@@ -10,7 +10,12 @@ public final class CompartmentDetector {
     private CompartmentDetector() {}
 
     public static List<Compartment> detect(HullGrid grid, int sealRadius) {
-        Classification c = VoxelClassifier.classify(grid, sealRadius);
+        return detect(grid, sealRadius, new int[0]);
+    }
+
+    /** @param wounds voir {@link VoxelClassifier#classify(HullGrid, int, int[])} */
+    public static List<Compartment> detect(HullGrid grid, int sealRadius, int[] wounds) {
+        Classification c = VoxelClassifier.classify(grid, sealRadius, wounds);
         VoxelClass[] classes = c.classes();
         boolean[] breachMask = c.breachMask();
 

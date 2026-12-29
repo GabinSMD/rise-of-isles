@@ -74,7 +74,7 @@ class SinkingScenarioTest {
         deep.setSolid(0, 1, 2, false); // brèche basse
 
         Plane sea = Plane.horizontal(5.0);
-        FloodConfig cfg = FloodConfig.defaults();
+        FloodConfig cfg = new FloodConfig(0.6, 9.81, 0.15, 1e-3);
 
         double shallowWater = FloodModel.tick(
             shallow, ordered(shallow).get(0), sea, 0.0, 1.0, cfg);

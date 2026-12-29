@@ -58,7 +58,8 @@ public final class FloodModel {
             net += Math.signum(head) * flow;
         }
 
-        return clamp(waterVolume + net * dtSeconds, compartment.volume());
+        double most = compartment.volume() / cfg.fillSeconds();
+        return clamp(waterVolume + Math.max(-most, Math.min(most, net)) * dtSeconds, compartment.volume());
     }
 
     /** Retire de l'eau à la main. Une pompe ne peut jamais créer de volume négatif. */

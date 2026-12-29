@@ -14,13 +14,15 @@ import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Desk;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
-import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.Shipwright;
+import fr.gabinsimond.waterline.mc.sea.Voyages;
 import java.util.Arrays;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
@@ -55,8 +57,8 @@ public final class Shipyard {
     /** On regarde si les navires neufs sont partis tous les tant de ticks. */
     private static final int WATCH = 20;
 
-    /** Mis à l'eau, mais pas encore réglés. */
-    private static final Map<Long, Blueprint> FRESH = new HashMap<>();
+    /** Mis à l'eau, mais pas encore lestés. */
+    private static final Set<Long> FRESH = new HashSet<>();
 
     private Shipyard() {}
 
@@ -194,11 +196,33 @@ public final class Shipyard {
             if (done != null) {
                 ServerShip ship = done.ship();
                 ship.setStatic(true);
-                FRESH.put(ship.getId(), plan);
+                FRESH.add(ship.getId());
                 return Optional.of(ship);
             }
         }
         return Optional.empty();
+    }
+
+    /** Ce que {@link #trial} sait lancer. */
+    public static List<String> trials() {
+        return Stream.concat(Arrays.stream(Blueprint.values()).map(Blueprint::id),
+            Voyages.PRIZES.keySet().stream().sorted()).toList();
+    }
+
+    /** Un navire sans maître et sans port, toile hissée, pour les mesures. */
+    public static Optional<ServerShip> trial(ServerLevel level, String id, double x, double z, Direction ahead) {
+        Blueprint plan = Blueprint.byId(id).orElse(null);
+        Integer waterline = plan != null ? Integer.valueOf(plan.waterline()) : Voyages.PRIZES.get(id);
+        if (waterline == null) {
+            return Optional.empty();
+        }
+        Rotation turn = Arrays.stream(Rotation.values()).filter(one -> one.rotate(Direction.NORTH) == ahead)
+            .findFirst().orElse(Rotation.NONE);
+        return Shipwright.launch(level, plan != null ? plan.structure() : "mer/" + id, waterline, x, z, turn,
+            (places, dice) -> { }).map(done -> {
+                FRESH.add(done.ship().getId());
+                return done.ship();
+            });
     }
 
     /** Valkyrien Skies met quelques ticks à charger un navire neuf : avant, on ne peut rien lui attacher. */
@@ -210,10 +234,8 @@ public final class Shipyard {
         }
         ShipyardLedger ledger = ShipyardLedger.of(level.getServer());
         for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
-            Blueprint plan = FRESH.remove(ship.getId());
-            if (plan != null) {
+            if (FRESH.remove(ship.getId())) {
                 ship.getOrPutAttachment(KeelAttachment.class, KeelAttachment::new);
-                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new).setRudderSize(plan.rudder());
             } else if (!ship.isStatic()) {
                 ledger.left(ship.getId());
             }

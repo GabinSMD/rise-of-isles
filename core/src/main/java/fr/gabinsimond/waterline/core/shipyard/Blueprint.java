@@ -11,13 +11,13 @@ import java.util.Optional;
  */
 public enum Blueprint {
     PINASSE("La pinasse", "Petite et vive, pour partir seul.",
-        30, 20, 4, 0, 1, 3, 0.7),
+        30, 20, 4, 0, 1, 3),
     COTRE("Le cotre", "Trois canons par bord, pour la chasse.",
-        150, 300, 7, 6, 3, 6, 14),
+        150, 300, 7, 6, 3, 6),
     BRICK("Le brick", "Une cale profonde, pour le commerce.",
-        250, 150, 9, 0, 2, 5, 40),
+        250, 150, 9, 0, 2, 5),
     TROIS_MATS("Le trois-mâts", "Dix canons par bord, et un équipage.",
-        800, 1000, 7, 20, 6, 12, 35);
+        800, 1000, 7, 20, 6, 12);
 
     private final String title;
     private final String pitch;
@@ -27,10 +27,8 @@ public enum Blueprint {
     private final int guns;
     private final int fewest;
     private final int most;
-    private final double rudder;
 
-    Blueprint(String title, String pitch, int price, int labour, int waterline, int guns, int fewest, int most,
-              double rudder) {
+    Blueprint(String title, String pitch, int price, int labour, int waterline, int guns, int fewest, int most) {
         this.title = title;
         this.pitch = pitch;
         this.price = price;
@@ -39,7 +37,6 @@ public enum Blueprint {
         this.guns = guns;
         this.fewest = fewest;
         this.most = most;
-        this.rudder = rudder;
     }
 
     public String id() {
@@ -76,11 +73,6 @@ public enum Blueprint {
     /** Combien de marins il faut pour le mener, et combien y trouvent de quoi faire. */
     public String hands() {
         return fewest + " à " + most + " marins";
-    }
-
-    /** La taille de son gouvernail : plus un navire est lourd, plus il lui en faut. 1 pour le navire d'essai. */
-    public double rudder() {
-        return rudder;
     }
 
     /** Sa structure, dans les données du mod. */

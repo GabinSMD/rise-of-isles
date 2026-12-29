@@ -21,6 +21,7 @@ import fr.gabinsimond.waterline.mc.ship.HullWorker;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.ship.SeaLevelSampler;
 import fr.gabinsimond.waterline.mc.ship.ShipBlocks;
+import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import fr.gabinsimond.waterline.mc.ship.WaterPainter;
 import java.util.HashSet;
 import java.util.Map;
@@ -136,6 +137,7 @@ public final class NavalTicker {
             RigAttachment rigging = ship.getOrPutAttachment(
                 RigAttachment.class, RigAttachment::new);
             if (tick % RIG_INTERVAL == 0) {
+                ShipSettings.refresh();
                 rigging.acceptRig(RigScanner.scan(level, ship, tick));
                 attachment.acceptBow(rigging.rig().bow());
             }
@@ -143,8 +145,10 @@ public final class NavalTicker {
             HullModel model = attachment.model();
             if (model != null && attachment.seaPlane() != null
                     && tick % PAINT_INTERVAL == 0) {
-                painterOf(ship).paint(
-                    level, model, attachment.seaPlane(), attachment.waterSnapshot());
+                WaterPainter painter = painterOf(ship);
+                painter.paint(level, model, attachment.seaPlane(), attachment.waterSnapshot());
+                painter.unseen(attachment);
+                rigging.acceptBilge(1000.0 * painter.painted());
             }
             if (tick % WRECK_INTERVAL == 0) {
                 Shipwrecks.check(level, ship, attachment);

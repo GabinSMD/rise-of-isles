@@ -103,6 +103,19 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
     /** @param hold rang de la cale dans {@code model}, le seul où ce rang ait un sens */
     private record Stroke(HullModel model, int hold, double volume) {}
 
+    /**
+     * L'eau qu'aucun bloc ne porte : une cellule prise par une caisse ou un coffre ne se peint pas. Sans son poids, un
+     * marchand chargé à ras bord ne coulerait jamais.
+     */
+    private record Unseen(double tonnes, double x, double y, double z) {}
+
+    @JsonIgnore private volatile Unseen unseen = new Unseen(0, 0, 0, 0);
+
+    /** @param cells nombre de ces cellules, d'une tonne chacune ; puis leur centre */
+    public void acceptUnseen(int cells, double x, double y, double z) {
+        unseen = new Unseen(cells, x, y, z);
+    }
+
     /** Propriété exclusive du thread physique — jamais lue ailleurs. */
     @JsonIgnore private double[] water = new double[0];
     @JsonIgnore private long appliedGeneration = -1;
@@ -292,7 +305,7 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
 
         List<Compartment> comps = current.compartments();
         HullGrid grid = current.grid();
-        FloodConfig cfg = FloodConfig.defaults();
+        FloodConfig cfg = ShipSettings.tuning().flood();
 
         for (int i = 0; i < comps.size(); i++) {
             water[i] = FloodModel.tick(grid, comps.get(i), sea, water[i], dt, cfg);
@@ -331,6 +344,11 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
             lift += f.magnitude();
             momentX += f.magnitude() * f.pointX();
             momentZ += f.magnitude() * f.pointZ();
+        }
+        Unseen hidden = unseen;
+        if (hidden.tonnes() > 0) {
+            physShip.applyWorldForceToModelPos(new Vector3d(0, -hidden.tonnes() * 1000 * GRAVITY, 0),
+                new Vector3d(hidden.x(), hidden.y(), hidden.z()));
         }
         // Amortissement. La poussée seule fait de la carène un ressort parfait : elle rappelle
         // le navire vers son tirant d'eau d'équilibre, rien ne dissipe l'énergie, et il rebondit

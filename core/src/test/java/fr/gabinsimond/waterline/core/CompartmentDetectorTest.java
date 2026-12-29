@@ -123,4 +123,30 @@ class CompartmentDetectorTest {
         assertEquals(2, grid.yOf(sorted[1]));
         assertEquals(3, grid.yOf(sorted[2]));
     }
+
+    @Test
+    void aHoldBlownOpenKeepsItsVolumeAndFloods() {
+        // Une cale de 5x5x5 dont tout un bout est arraché : trop grand pour n'être qu'une voie d'eau.
+        HullGrid grid = new HullGrid(-3, -3, -3, 13, 13, 13);
+        int[] wounds = new int[25];
+        int torn = 0;
+        for (int x = 0; x < 7; x++) {
+            for (int y = 0; y < 7; y++) {
+                for (int z = 0; z < 7; z++) {
+                    boolean end = x == 0 && y > 0 && y < 6 && z > 0 && z < 6;
+                    if (end) {
+                        wounds[torn++] = grid.index(x, y, z);
+                    } else if (x == 0 || x == 6 || y == 0 || y == 6 || z == 0 || z == 6) {
+                        grid.setSolid(x, y, z, true);
+                    }
+                }
+            }
+        }
+        assertEquals(0, CompartmentDetector.detect(grid, 1).size(), "sans mémoire du coup, la cale disparaît");
+
+        List<Compartment> comps = CompartmentDetector.detect(grid, 1, wounds);
+        assertEquals(1, comps.size());
+        assertTrue(comps.get(0).volume() >= 125, "elle garde son volume");
+        assertTrue(!comps.get(0).breaches().isEmpty(), "et elle est ouverte à la mer");
+    }
 }

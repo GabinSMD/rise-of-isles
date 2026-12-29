@@ -95,8 +95,9 @@ public final class Voyages {
     /** Sans personne à cette distance, un navire qui n'a plus rien à faire s'efface. */
     private static final double UNSEEN = 190;
 
-    /** Quatre fois plus lourds que le navire d'essai, il leur faut un gouvernail à leur mesure. */
-    private static final double RUDDER = 17;
+    /** Les navires qu'on peut prendre en mer : leur plan, et où l'eau leur arrive. */
+    public static final Map<String, Integer> PRIZES = Map.of(
+        Voyager.Kind.PIRATE.file, Voyager.Kind.PIRATE.waterline, Voyager.Kind.MARCHAND.file, Voyager.Kind.MARCHAND.waterline);
 
     private static final List<String> PIRATES = List.of("La Murène", "Le Sans-Quartier", "La Veuve Noire",
         "Le Requin borgne", "La Male-Mort", "Le Pendu", "La Gorgone", "Le Dernier Soupir");
@@ -298,7 +299,6 @@ public final class Voyages {
             LoadedServerShip ship = loaded(level, one.ship).orElse(null);
             if (ship != null) {
                 ship.getOrPutAttachment(KeelAttachment.class, KeelAttachment::new);
-                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new).setRudderSize(RUDDER);
             }
             if (finished(level, one, ship)) {
                 erase(level, one);

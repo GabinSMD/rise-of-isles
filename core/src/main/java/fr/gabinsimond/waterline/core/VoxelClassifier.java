@@ -42,11 +42,27 @@ public final class VoxelClassifier {
     private VoxelClassifier() {}
 
     public static Classification classify(HullGrid grid, int sealRadius) {
+        return classify(grid, sealRadius, new int[0]);
+    }
+
+    /**
+     * @param wounds cellules d'où un coup a arraché un bloc. Ce sont des voies d'eau, si nombreuses soient-elles, et
+     *               jamais des portes : sans cela, neuf boulets dans une cale la faisaient disparaître d'un coup, avec
+     *               tout ce qu'elle portait, et le navire tombait au fond sans se remplir.
+     */
+    public static Classification classify(HullGrid grid, int sealRadius, int[] wounds) {
         int n = grid.volume();
 
         boolean[] solid = new boolean[n];
         for (int i = 0; i < n; i++) {
             solid[i] = grid.isSolid(i);
+        }
+        boolean[] wounded = new boolean[n];
+        for (int cell : wounds) {
+            wounded[cell] = !solid[cell];
+        }
+        for (int cell : wounds) {
+            solid[cell] = true;
         }
 
         // 1. Dilatation : les ouvertures étroites se bouchent
@@ -86,7 +102,10 @@ public final class VoxelClassifier {
             }
         }
 
-        // 4. Brèches : cellules intérieures qui touchent la mer
+        // 4. Les blessures qui donnent dans une cale en font partie ; les autres sont dehors
+        openWounds(grid, classes, wounded);
+
+        // 5. Brèches : cellules intérieures qui touchent la mer
         boolean[] breach = new boolean[n];
         for (int i = 0; i < n; i++) {
             if (classes[i] != VoxelClass.INTERIOR) {
@@ -105,6 +124,38 @@ public final class VoxelClassifier {
         }
 
         return new Classification(classes, breach);
+    }
+
+    private static void openWounds(HullGrid grid, VoxelClass[] classes, boolean[] wounded) {
+        ArrayDeque<Integer> queue = new ArrayDeque<>();
+        for (int i = 0; i < wounded.length; i++) {
+            if (wounded[i]) {
+                classes[i] = VoxelClass.EXTERIOR;
+                for (int d = 0; d < Morphology.neighbourCount(); d++) {
+                    int ni = grid.index(grid.xOf(i) + Morphology.dx(d), grid.yOf(i) + Morphology.dy(d),
+                        grid.zOf(i) + Morphology.dz(d));
+                    if (ni >= 0 && classes[ni] == VoxelClass.INTERIOR) {
+                        queue.add(i);
+                        break;
+                    }
+                }
+            }
+        }
+        while (!queue.isEmpty()) {
+            int i = queue.poll();
+            if (!wounded[i]) {
+                continue; // déjà vue
+            }
+            wounded[i] = false;
+            classes[i] = VoxelClass.INTERIOR;
+            for (int d = 0; d < Morphology.neighbourCount(); d++) {
+                int ni = grid.index(grid.xOf(i) + Morphology.dx(d), grid.yOf(i) + Morphology.dy(d),
+                    grid.zOf(i) + Morphology.dz(d));
+                if (ni >= 0 && wounded[ni]) {
+                    queue.add(ni);
+                }
+            }
+        }
     }
 
     /**
