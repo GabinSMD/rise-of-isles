@@ -78,6 +78,8 @@ public final class HarbourLink {
     private static final List<CaptainDetails> DETAILS = new ArrayList<>();
     private static final Map<String, Function<MinecraftServer, JsonArray>> LISTS = new HashMap<>();
 
+    private static final List<Function<MinecraftServer, Set<UUID>>> SAILORS = new ArrayList<>();
+
     private static Outbox outbox = new Outbox();
     private static final Map<UUID, Long> LAST_CODE = new HashMap<>();
     private static final Map<UUID, Long> LAST_PASS = new HashMap<>();
@@ -134,6 +136,11 @@ public final class HarbourLink {
     /** Déclare la liste de toutes les îles. Une fois, au chargement du mod. */
     public static void isles(Function<MinecraftServer, JsonArray> all) {
         LISTS.put("iles", all);
+    }
+
+    /** Déclare des joueurs dont la fiche se tient à jour même absents. Une fois, au chargement du mod. */
+    public static void sailors(Function<MinecraftServer, Set<UUID>> known) {
+        SAILORS.add(known);
     }
 
     /** Ajoute des champs aux fiches des joueurs. Une fois, au chargement du mod. */
@@ -225,6 +232,7 @@ public final class HarbourLink {
         PortLedger ledger = PortLedger.of(server);
         Set<UUID> sailors = ledger.sailors();
         CrewLedger.of(server).roster().all().forEach(crew -> sailors.addAll(crew.members()));
+        SAILORS.forEach(known -> sailors.addAll(known.apply(server)));
         JsonArray aboard = new JsonArray();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             sailors.add(player.getUUID());

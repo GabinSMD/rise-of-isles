@@ -82,6 +82,19 @@ test('fiches, équipages et îles se relisent partout', async () => {
   assert.equal((await lire('/v1/iles')).iles.length, 1, 'une liste absente du rapport ne change pas');
 });
 
+test('les marins de la saison se classent, une vieille saison ne compte plus', async () => {
+  assert.deepEqual(await lire('/v1/marins'), { saison: null, marins: [] });
+  const rang = (saison, titre, experience) => ({ saison, titre, experience, suivant: 650, passees: [] });
+  const ZOE = '33333333-3333-4333-8333-333333333333', NEUF = '44444444-4444-4444-8444-444444444444';
+  await rapport({ equipages: [{ id: '1', nom: 'Les Tenaces' }], capitaines: [
+    { uuid: MORVAN, nom: 'Morvan', equipage: '1', rang: rang(2, 'Matelot', 99 + 1) },
+    { uuid: LIA, nom: 'Lia', rang: rang(2, 'Capitaine', 2100) },
+    { uuid: ZOE, nom: 'Zoe', rang: rang(1, 'Légende', 9000) }, { uuid: NEUF, nom: 'Neuf', rang: rang(2, 'Mousse', 0) }] });
+  assert.deepEqual(await lire('/v1/marins'), { saison: 2, marins: [
+    { uuid: LIA, nom: 'Lia', titre: 'Capitaine', experience: 2100, equipage: null, equipageNom: null },
+    { uuid: MORVAN, nom: 'Morvan', titre: 'Matelot', experience: 100, equipage: '1', equipageNom: 'Les Tenaces' }] });
+});
+
 test('un événement renvoyé après une coupure ne compte qu’une fois', async () => {
   const e = (id, texte) => ({ id, quand: DEBUT, genre: 'contrat-honore', texte, joueur: MORVAN });
   await rapport({ evenements: [e('a', 'Un'), e('b', 'Deux')] });

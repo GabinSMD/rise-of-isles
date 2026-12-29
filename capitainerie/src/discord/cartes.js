@@ -24,7 +24,7 @@ const GENRES = {
   bataille: ['Bataille', ROUGE], blocus: ['Blocus', ROUGE], naufrage: ['Naufrage', ROUGE],
   'ile-prise': ['Île prise', OR, 'port', 'Un port au bord de l’eau'], 'ile-perdue': ['Île perdue', ROUGE],
   couronne: ['La couronne des mers', OR, 'flotte', 'Un navire toutes voiles dehors'],
-  saison: ['La saison', OR], loi: ['La loi de la semaine', OR], 'equipage-fonde': ['Nouvel équipage', VERT],
+  saison: ['La saison', OR], legende: ['Une Légende', OR], loi: ['La loi de la semaine', OR], 'equipage-fonde': ['Nouvel équipage', VERT],
 };
 
 function inscrits(presents) {
@@ -91,6 +91,7 @@ export function capitaine(c) {
   return message(carte(c.role === 'capitaine' ? OR : VERT, texte([`## ${brut(c.nom)}`,
     equipage ?? 'Sans équipage',
     c.renom !== undefined && `Renom : **${c.renom}**`,
+    c.rang && `Rang : **${brut(c.rang.titre)}**, saison ${c.rang.saison}`,
     c.contratsHonores !== undefined && `Contrats honorés : **${c.contratsHonores}**`,
     c.contrat && `En cours : ${brut(c.contrat.titre)}, ${c.contrat.livre} sur ${c.contrat.quantite}`,
   ].filter(Boolean).join('\n'))));

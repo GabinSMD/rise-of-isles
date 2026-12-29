@@ -58,4 +58,9 @@ Calculé pour quatre heures par semaine : Légende en huit semaines. **C'est une
 
 - Six dessins, puis on recommence ; numéros dessinés jusqu'à XII. Au-delà, le nom seul porte la saison.
 - Pas de voiles, de figures de proue ni de titres à choisir.
-- Le rang n'est ni sur le site ni sur Discord : deuxième étape.
+
+## Sur le site et Discord (0.24.1)
+
+- **Site** : sur la page des équipages, les dix meilleurs marins de la saison ; sur celle d'un équipage, le rang de chacun.
+- **Discord** : `/capitaine` donne le rang, et la Gazette annonce chaque Légende. Pas les autres rangs : trop fréquent.
+- Pas de rôle Discord par rang : six rôles de plus à tenir à jour pour une décoration.
