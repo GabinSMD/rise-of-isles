@@ -595,8 +595,9 @@ public final class Isles {
     private static List<Line> burden(Conquest conquest, CrewRoster roster) {
         Conquest.Rank first = conquest.ranking().stream().findFirst().orElse(null);
         if (first == null) {
-            return List.of(new Line("Toutes les îles sont libres.", "", 0),
-                new Line("Hissez votre pavillon à un mât.", "", 0));
+            return conquest.opening() > now() ? List.of(new Line("Les îles se reposent.", "", 0))
+                : List.of(new Line("Toutes les îles sont libres.", "", 0),
+                    new Line("Hissez votre pavillon à un mât.", "", 0));
         }
         int bounty = conquest.bountyOn(first.crew());
         boolean feared = conquest.feared().isPresent();

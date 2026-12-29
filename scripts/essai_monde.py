@@ -605,7 +605,15 @@ def main():
             client = None
             server.communicate("stop\n", timeout=90)
             server = essai.start()
-            essai.Rcon()("naval couronner")
+            rcon = essai.Rcon()
+            ports = [isle["port"] for isle in read_chart()["iles"] if isle["id"] in ("braise", "galet")]
+            for port in ports:
+                load(rcon, port["x"], port["z"], 16)
+            rcon("naval couronner")
+            check("la stèle des rois se dresse dans les deux villes", [any(passed(
+                rcon, f"block {port['x'] + dx} {port['y'] + 1} {port['z'] + dz} minecraft:dark_oak_wall_sign")
+                for dx, dz in ((a, b) for a in (-2, -1, 1, 2) for b in (-2, -1, 1, 2) if abs(a) != abs(b)))
+                for port in ports] == [True, True])
             check("après un redémarrage, le roi a bien ses six îles", "Couronne de la saison 1 : Les Embruns, avec 6 îles"
                   in (HOME / "console.log").read_text(errors="replace"))
         elif CROSSING:
