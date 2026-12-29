@@ -68,11 +68,11 @@ def trial(rcon):
     screen(rcon, "rang-4-legende")
     # Chaque échelon, montré en grand : la fenêtre fait 427 sur 240 à cette échelle.
     for row, name in enumerate(ROWS):
-        essai.screen_click(155, 81 + 12 * row)
+        essai.screen_click(155, 85 + 11 * row)
         time.sleep(.5)
         essai.picture(f"rang-5-{row}-{name}")
-    essai.screen_click(155, 81 + 12 * ROWS.index("flibustier"))
-    essai.screen_click(323, 229)
+    essai.screen_click(155, 85 + 11 * ROWS.index("flibustier"))
+    essai.screen_click(323, 223)
     time.sleep(2)
     essai.picture("rang-6-porte")
     key("Escape")
