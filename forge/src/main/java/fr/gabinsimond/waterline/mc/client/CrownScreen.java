@@ -6,10 +6,14 @@ import fr.gabinsimond.waterline.mc.net.CrownView;
 import fr.gabinsimond.waterline.mc.net.IsleAction;
 import fr.gabinsimond.waterline.mc.net.IsleAction.Verb;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
@@ -40,6 +44,7 @@ public final class CrownScreen extends Screen {
     private static final int ROWS = 5;
 
     private static final int INK = 0xFF2A180A;
+    private static final int FADED = 0xFF8A6A44;
     private static final int RULE = 0xFF7C5C36;
     private static final int CREAM = 0xFFF1E8D5;
     private static final int GOLD = 0xFFF2C876;
@@ -48,12 +53,17 @@ public final class CrownScreen extends Screen {
     private static final int BAD = 0xFFF08F6A;
 
     private CrownView view;
+    /** Vrai quand la feuille montre les rois passés au lieu des îles tenues. */
+    private boolean hall;
+    /** Le premier roi affiché : la molette fait défiler les autres. */
+    private int first;
     private int left;
     private int top;
 
     private CrownScreen(CrownView view) {
         super(Component.literal("La couronne des mers"));
         this.view = view;
+        this.hall = view.hall();
     }
 
     public static void receive(CrownView view) {
@@ -71,6 +81,8 @@ public final class CrownScreen extends Screen {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
         Tabs.above(left, top, Tabs.CROWN, this::addRenderableWidget);
+        addRenderableWidget(new Heading(left + RIGHT + 4, "Îles tenues", false));
+        addRenderableWidget(new Heading(left + RIGHT + PAPER_WIDTH / 2, "Palmarès", true));
         if (!view.atMast()) {
             return;
         }
@@ -101,7 +113,11 @@ public final class CrownScreen extends Screen {
         graphics.drawString(font, Component.literal("La couronne").withStyle(TITLE),
             left + 15, top + 10, GOLD);
         graphics.drawString(font, view.season(), left + 15, top + 29, CREAM);
-        ranking(graphics);
+        if (hall) {
+            reigns(graphics);
+        } else {
+            ranking(graphics);
+        }
         panel(graphics);
         List<FormattedCharSequence> footer = font.split(Component.literal(view.footer()),
             MAP + 2);
@@ -110,6 +126,40 @@ public final class CrownScreen extends Screen {
         }
         super.render(graphics, mouseX, mouseY, partial);
         map(graphics, mouseX, mouseY);
+        hints(graphics, mouseX, mouseY);
+    }
+
+    /** Un titre de la feuille : cliquer dessus la tourne. */
+    private final class Heading extends AbstractButton {
+
+        private final boolean past;
+
+        Heading(int x, String label, boolean past) {
+            super(x, top + PAPER_TOP + 3, PAPER_WIDTH / 2 - 4, 13, Component.literal(label));
+            this.past = past;
+        }
+
+        @Override
+        public void onPress() {
+            hall = past;
+            first = 0;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
+            boolean current = hall == past;
+            int x = getX() + (width - font.width(getMessage())) / 2;
+            graphics.drawString(font, getMessage(), x, getY() + 2,
+                current || isHoveredOrFocused() ? INK : FADED, false);
+            if (current) {
+                graphics.fill(x, getY() + 11, x + font.width(getMessage()), getY() + 13, INK);
+            }
+        }
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput output) {
+            defaultButtonNarrationText(output);
+        }
     }
 
     // ------------------------------------------------------------------ carte
@@ -175,9 +225,6 @@ public final class CrownScreen extends Screen {
     private void ranking(GuiGraphics graphics) {
         int x = left + RIGHT;
         int y = top + PAPER_TOP;
-        String title = "Îles tenues";
-        graphics.drawString(font, title, x + (PAPER_WIDTH - font.width(title)) / 2, y + 6, INK,
-            false);
         graphics.fill(x + 7, y + 16, x + PAPER_WIDTH - 7, y + 17, RULE);
         if (view.ranks().isEmpty()) {
             graphics.drawString(font, "Aucun pavillon hissé.", x + 8, y + 24, INK, false);
@@ -196,6 +243,58 @@ public final class CrownScreen extends Screen {
                 graphics.blit(TEXTURE, x + PAPER_WIDTH - 34, line - 1, 356, 0, 11, 8, 512, 256);
             }
         }
+    }
+
+    private void reigns(GuiGraphics graphics) {
+        int x = left + RIGHT;
+        int y = top + PAPER_TOP;
+        graphics.fill(x + 7, y + 16, x + PAPER_WIDTH - 7, y + 17, RULE);
+        if (view.reigns().isEmpty()) {
+            graphics.drawString(font, "Aucun roi pour l'instant.", x + 8, y + 24, INK, false);
+        }
+        first = Math.max(0, Math.min(first, view.reigns().size() - ROWS));
+        for (int i = 0; i < Math.min(ROWS, view.reigns().size() - first); i++) {
+            CrownView.Reign reign = view.reigns().get(first + i);
+            int line = y + 21 + i * 12;
+            graphics.fill(x + 8, line, x + 17, line + 8, INK);
+            graphics.fill(x + 9, line + 1, x + 16, line + 7, reign.colour());
+            String season = "Saison " + reign.season();
+            graphics.drawString(font, season, x + PAPER_WIDTH - 9 - font.width(season), line, FADED,
+                false);
+            graphics.drawString(font, font.plainSubstrByWidth(reign.crew(),
+                PAPER_WIDTH - 36 - font.width(season)), x + 22, line, INK, false);
+        }
+    }
+
+    /** Ce que la souris révèle : la date de fin de la saison, et le détail d'un règne. */
+    private void hints(GuiGraphics graphics, int mouseX, int mouseY) {
+        if (mouseX >= left + 15 && mouseX < left + 15 + font.width(view.season())
+                && mouseY >= top + 27 && mouseY < top + 39) {
+            graphics.renderTooltip(font, Component.literal(view.ending()), mouseX, mouseY);
+        }
+        int row = Math.floorDiv(mouseY - (top + PAPER_TOP + 19), 12);
+        if (!hall || row < 0 || row >= ROWS || first + row >= view.reigns().size()
+                || mouseX < left + RIGHT || mouseX >= left + RIGHT + PAPER_WIDTH) {
+            return;
+        }
+        CrownView.Reign reign = view.reigns().get(first + row);
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.literal(reign.crew()).withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal(reign.isles() + (reign.isles() > 1 ? " îles" : " île")
+            + (reign.day().isEmpty() ? "" : ", le " + reign.day())));
+        // Huit noms sur une ligne sortiraient de l'écran : deux par ligne.
+        String[] sailors = reign.sailors().isEmpty() ? new String[0] : reign.sailors().split(", ");
+        for (int i = 0; i < sailors.length; i += 2) {
+            lines.add(Component.literal(sailors[i] + (i + 1 < sailors.length ? ", " + sailors[i + 1] : ""))
+                .withStyle(ChatFormatting.GRAY));
+        }
+        graphics.renderComponentTooltip(font, lines, mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        first -= (int) Math.signum(delta); // borné à l'affichage
+        return true;
     }
 
     private void panel(GuiGraphics graphics) {

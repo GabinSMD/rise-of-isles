@@ -12,7 +12,7 @@ public record News(Kind kind, String text, int crew, long rendezvous) {
         this(kind, text, crew, 0);
     }
 
-    public enum Kind { ILE_PRISE, ILE_PERDUE, BLOCUS, BATAILLE, COURONNE, LOI;
+    public enum Kind { ILE_PRISE, ILE_PERDUE, BLOCUS, BATAILLE, COURONNE, LOI, SAISON;
 
         /** Le nom de l'événement pour les autres outils : « ile-prise ». */
         public String id() {

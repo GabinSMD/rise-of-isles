@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.crew;
 
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.isle.Isles;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -32,6 +33,7 @@ public final class CrewBanner {
     public static void refresh(MinecraftServer server) {
         Scoreboard board = server.getScoreboard();
         CrewLedger ledger = CrewLedger.of(server);
+        int king = Isles.reigning(server);
         Set<String> wanted = new HashSet<>();
         for (Crew crew : ledger.roster().all()) {
             String id = PREFIX + crew.id();
@@ -40,9 +42,12 @@ public final class CrewBanner {
             if (team == null) {
                 team = board.addPlayerTeam(id);
                 team.setDisplayName(Component.literal(crew.name()));
-                team.setPlayerPrefix(Component.literal(crew.name() + " · ")
-                    .withStyle(ChatFormatting.GOLD));
                 team.setAllowFriendlyFire(false);
+            }
+            Component prefix = Component.literal((crew.id() == king ? "♛ " : "") + crew.name() + " · ")
+                .withStyle(ChatFormatting.GOLD);
+            if (!prefix.equals(team.getPlayerPrefix())) { // chaque changement part chez tous les joueurs
+                team.setPlayerPrefix(prefix);
             }
         }
         for (PlayerTeam team : List.copyOf(board.getPlayerTeams())) {

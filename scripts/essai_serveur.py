@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.19.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.21.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -838,7 +838,7 @@ def isles(rcon):
     check("les dernières minutes se défont", "remis" in rcon("naval restaurer minutes 1 le-croc")
           and "7b" not in rcon(chest))
     check("et se refont, coffre plein", "remis" in rcon("naval restaurer defaire le-croc") and "7b" in rcon(chest))
-    rcon("naval couronner")
+    crowning(rcon)
     log = (HOME / "console.log").read_text(errors="replace")
     check("le roi est couronné", "Couronne de la saison 1 : Les Embruns, avec 6 îles" in log)
     check("les îles se libèrent", "passed" in rcon("execute if block 503 120 2 waterline:flag_mast[flag=none]"))
@@ -849,6 +849,49 @@ def isles(rcon):
     kinds = [e["genre"] for e in Harbour.told("evenements")]
     check("et les événements", kinds.count("ile-prise") == 6 and "couronne" in kinds and "loi" in kinds, kinds)
     rcon(f"naval scuttle {ship}")
+
+
+def crowning(rcon):
+    """La saison s'achève, se reprend, puis s'achève pour de bon. La stèle des rois se dresse au port."""
+    check("sans saison finie, rien à reprendre", "Aucun couronnement" in rcon("naval decouronner"))
+    rcon("fill 516 119 -8 534 119 8 minecraft:stone")
+    rcon("execute positioned 525 120 0 rotated 180 0 run naval port braise")
+    stele = [side for side in (523, 527) if "passed" in rcon(f"execute if block {side} 121 0 minecraft:air")]
+    check("la place de la stèle est libre", len(stele) == 2, stele)
+    rcon("tp Essai 525.5 120 -4.5 0 5")
+    time.sleep(6)  # assez pour qu'une stèle se dresse, s'il y avait déjà un roi
+    check("pas de stèle avant le premier roi", graven(rcon) is None)
+    rcon("naval couronner")
+    time.sleep(3)
+    picture("21-couronnement")
+    check("le roi porte la couronne devant son nom", "♛" in rcon("tp Essai 525.5 120 -4.5 0 5"))
+    check("la stèle porte son nom", "Les Embruns" in rcon(f"data get block {graven(rcon)} front_text"))
+    check("une saison ne se finit pas deux fois", "Aucune saison en cours" in rcon("naval couronner"))
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    time.sleep(1)
+    check("entre deux saisons, on ne hisse pas", "La saison 2 s'ouvre" in sailor(rcon, "ile hisser"))
+    check("un couronnement se reprend", "reprend" in rcon("naval decouronner"))
+    check("chacun retrouve ses îles", "passed" not in rcon("execute if block 503 120 2 waterline:flag_mast[flag=none]"))
+    rcon("tp Essai 525.5 120 -4.5 0 5")
+    time.sleep(6)
+    check("la stèle s'en va avec lui", graven(rcon) is None)
+    rcon("naval couronner")
+    time.sleep(7)
+    x, y, z = map(int, graven(rcon).split())
+    rcon(f"tp Essai {x}.5 120 {z - 2}.5 0 2")
+    time.sleep(1)
+    picture("22-stele")
+    click()
+    time.sleep(1)
+    screen_click(253, 100)
+    picture("23-palmares")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+
+
+def graven(rcon):
+    """Le panneau de la stèle, ou rien."""
+    return next((at for at in ("523 121 -1", "527 121 -1")
+                 if "passed" in rcon(f"execute if block {at} minecraft:dark_oak_wall_sign")), None)
 
 
 def rival(rcon, command):

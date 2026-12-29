@@ -28,7 +28,8 @@ class ConquestTest {
         ZonedDateTime.parse("2027-01-09T18:00:00+01:00[Europe/Paris]").toInstant().toEpochMilli();
 
     private final Conquest conquest =
-        new Conquest(id -> Map.of(1, "Les Rouges", 2, "Les Bleus", 3, "Les Verts").get(id));
+        new Conquest(id -> Map.of(1, "Les Rouges", 2, "Les Bleus", 3, "Les Verts").get(id),
+            id -> List.of("Capitaine " + id, "Marin"));
     private final List<News> news = new ArrayList<>();
     private long now = START;
 
@@ -250,7 +251,7 @@ class ConquestTest {
             hoist(BLUES, i, NOBODY);
             now += 1000;
         }
-        now = conquest.seasonStart() + 8 * WEEK - HOUR;
+        now = conquest.seasonEnd() - HOUR;
         conquest.deliver("ile-5", 4);
         conquest.deliver("ile-6", 5);
         // La semaine passe avant : les Bleus doivent livrer pour garder leurs six îles.
@@ -261,7 +262,7 @@ class ConquestTest {
         assertEquals(REDS, conquest.ranking().get(0).crew());
         now += HOUR;
         run(1, NOBODY);
-        assertEquals(List.of(new Conquest.Crown(1, "Les Bleus", 6)), conquest.crowns());
+        assertEquals(List.of(new Conquest.Crown(1, "Les Bleus", 6, BLUES, now, List.of("Capitaine 2", "Marin"))), conquest.crowns());
         assertTrue(news.stream().anyMatch(n -> n.text()
             .equals("96 îles mal ravitaillées, perdues par Les Rouges.")));
     }
@@ -293,9 +294,9 @@ class ConquestTest {
         redsHold(2);
         hoist(BLUES, 3, NOBODY);
         assertEquals(List.of(new Rank(REDS, 2), new Rank(BLUES, 1)), conquest.ranking());
-        now = conquest.seasonStart() + 8 * WEEK;
+        now = conquest.seasonEnd();
         run(1, NOBODY);
-        assertEquals(List.of(new Conquest.Crown(1, "Les Rouges", 2)), conquest.crowns());
+        assertEquals(List.of(new Conquest.Crown(1, "Les Rouges", 2, REDS, now, List.of("Capitaine 1", "Marin"))), conquest.crowns());
         assertEquals(2, conquest.season());
         assertTrue(conquest.ranking().isEmpty());
         assertEquals(News.Kind.COURONNE, news.get(news.size() - 1).kind());
@@ -322,7 +323,7 @@ class ConquestTest {
     void lEtatSeRelitTelQuel() {
         announced();
         conquest.deliver("ile-1", 3);
-        Conquest again = new Conquest(id -> "x");
+        Conquest again = new Conquest(id -> "x", id -> List.of());
         again.restore(conquest.remember());
         assertEquals(conquest.remember(), again.remember());
         assertFalse(again.remember().sieges().isEmpty());
@@ -334,6 +335,113 @@ class ConquestTest {
         assertTrue(conquest.retainCrews(Set.of(BLUES)));
         assertTrue(conquest.ranking().isEmpty());
         assertFalse(conquest.retainCrews(Set.of(BLUES)));
+    }
+
+    // ------------------------------------------------------------------ la fin d'une saison
+
+    private List<String> told(News.Kind kind) {
+        return news.stream().filter(n -> n.kind() == kind).map(News::text).toList();
+    }
+
+    @Test
+    void aSeasonEndsOnABattleEvening() {
+        hoist(REDS, 1, NOBODY); // un samedi à 18 h
+        assertEquals(ZonedDateTime.parse("2027-03-06T21:00:00+01:00[Europe/Paris]").toInstant()
+            .toEpochMilli(), conquest.seasonEnd());
+        assertEquals("le 6 mars à 21 h 00", conquest.when(conquest.seasonEnd(), now));
+    }
+
+    @Test
+    void theEndIsAnnouncedThreeTimes() {
+        redsHold(2);
+        long end = conquest.seasonEnd();
+        for (long left : new long[] {8 * 24, 7 * 24, 6 * 24, 24, 20, 1}) {
+            now = end - left * HOUR;
+            run(1, NOBODY);
+        }
+        List<String> told = told(News.Kind.SAISON);
+        assertEquals(3, told.size(), told::toString);
+        assertEquals("La saison 1 finit le 6 mars à 21 h 00.", told.get(0));
+        assertTrue(told.get(1).contains("demain à 21 h 00. Ensuite les îles se libèrent"), told.get(1));
+        assertTrue(told.get(2).endsWith("En tête : Les Rouges, 2 îles."), told.get(2));
+    }
+
+    @Test
+    void islesRestBetweenTwoSeasons() {
+        redsHold(1);
+        now = conquest.seasonEnd();
+        run(1, NOBODY);
+        assertTrue(hoist(BLUES, 1, NOBODY).orElseThrow().contains("La saison 2 s'ouvre demain à 21 h 00"));
+        now += 24 * HOUR;
+        run(1, NOBODY);
+        assertEquals("La saison 2 est ouverte : toutes les îles sont à prendre.",
+            news.get(news.size() - 1).text());
+        assertEquals(Optional.empty(), hoist(BLUES, 1, NOBODY));
+    }
+
+    @Test
+    void theCrownWaitsForTheLastBattle() {
+        redsHold(1);
+        now = conquest.seasonEnd() - 24 * HOUR;
+        Presence blockade = there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of(BLUES, 1));
+        assertEquals(Optional.empty(), hoist(BLUES, 1, blockade));
+        run(10 * 60, blockade);
+        assertEquals(conquest.seasonEnd(), siege().battleAt());
+        now = conquest.seasonEnd() - 1000;
+        // Les Rouges se cachent : le dernier soir, cela ne remet rien au lendemain.
+        Presence hiding = there(Set.of(BLUES), Map.of(BLUES, 1), Map.of(BLUES, 1));
+        run(1, hiding);
+        assertEquals(Stage.BATTLE, siege().stage());
+        assertTrue(conquest.crowns().isEmpty());
+        assertTrue(hoist(GREENS, 2, NOBODY).isPresent(), "aucune île libre à rafler pendant ce temps");
+        run(Rules.defaults().holdSeconds(), hiding);
+        assertEquals("Les Bleus", conquest.crowns().get(0).crew());
+    }
+
+    @Test
+    void noBlockadeOnceItsBattleWouldComeTooLate() {
+        redsHold(1);
+        now = conquest.seasonEnd() - HOUR;
+        assertTrue(hoist(BLUES, 1, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of()))
+            .orElseThrow().contains("Trop tard"));
+    }
+
+    @Test
+    void aBlockadeTheEndCatchesUpWithIsLifted() {
+        redsHold(1);
+        now = conquest.seasonEnd() - 2 * HOUR - 10 * 60_000;
+        Presence both = there(Set.of(REDS, BLUES), Map.of(BLUES, 1, REDS, 1), Map.of());
+        assertEquals(Optional.empty(), hoist(BLUES, 1, both));
+        run(60, both); // un défenseur le suspend une minute : c'est une de trop
+        run(10 * 60, there(Set.of(REDS, BLUES), Map.of(BLUES, 1), Map.of()));
+        assertTrue(conquest.siegeOf("ile-1").isEmpty());
+        assertTrue(news.get(news.size() - 1).text().contains("la saison finit avant la bataille"));
+    }
+
+    @Test
+    void aCrowningCanBeUndoneUntilTheNextSeasonStarts() {
+        redsHold(3);
+        conquest.deliver("ile-1", 2);
+        Conquest.Memory before = conquest.remember();
+        conquest.crown(now, news);
+        Conquest again = new Conquest(id -> "x", id -> List.of());
+        again.restore(conquest.remember(), conquest.closed());
+        assertEquals(Optional.empty(), again.uncrown(now + HOUR, news));
+        assertEquals(before, again.remember());
+        assertTrue(again.uncrown(now + HOUR, news).isPresent());
+
+        now += 24 * HOUR;
+        assertEquals(Optional.empty(), hoist(BLUES, 1, NOBODY));
+        assertTrue(conquest.uncrown(now, news).isPresent());
+    }
+
+    @Test
+    void aSeasonThatRanItsCourseIsNotResumed() {
+        redsHold(1);
+        now = conquest.seasonEnd();
+        run(1, NOBODY);
+        assertTrue(conquest.uncrown(now, news).orElseThrow().contains("semainesParSaison"));
+        assertEquals(1, conquest.crowns().size());
     }
 
     // ------------------------------------------------------------------ protéger et revenir en arrière
@@ -410,7 +518,7 @@ class ConquestTest {
         redsUnderAttack();
         run(Rules.defaults().holdSeconds(), BOTH_AT_SEA);
         conquest.crown(now, news);
-        now += HOUR;
+        now += 24 * HOUR;
         hoist(GREENS, 1, NOBODY);
         assertEquals(Optional.empty(), conquest.annul("ile-1", now, news));
         assertEquals(GREENS, conquest.holdOf("ile-1").orElseThrow().crew());
@@ -420,7 +528,7 @@ class ConquestTest {
     @Test
     void anAssaultSurvivesARestart() {
         redsUnderAttack();
-        Conquest again = new Conquest(id -> "");
+        Conquest again = new Conquest(id -> "", id -> List.of());
         again.restore(conquest.remember());
         assertEquals(conquest.lastAssault("ile-1"), again.lastAssault("ile-1"));
     }
