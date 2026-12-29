@@ -5,7 +5,9 @@ import fr.gabinsimond.waterline.core.port.ContractKind;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -137,6 +139,36 @@ public final class Goods {
         for (int slot = 0; slot < bag.getContainerSize() && taken < limit; slot++) {
             ItemStack stack = bag.getItem(slot);
             if (belongs(stack, contract)) {
+                taken += bag.removeItem(slot, limit - taken).getCount();
+            }
+        }
+        return taken;
+    }
+
+    private static Commodity cargoIn(ItemStack stack) {
+        return stack.is(PortRegistry.CRATE_ITEM.get())
+            ? Commodity.byId(label(stack).getString(CARGO)).orElse(null) : null;
+    }
+
+    /** Les caisses à revendre que ce joueur porte sur lui. */
+    public static Map<Commodity, Integer> cargoCarried(ServerPlayer player) {
+        Map<Commodity, Integer> held = new EnumMap<>(Commodity.class);
+        Inventory bag = player.getInventory();
+        for (int slot = 0; slot < bag.getContainerSize(); slot++) {
+            Commodity goods = cargoIn(bag.getItem(slot));
+            if (goods != null) {
+                held.merge(goods, bag.getItem(slot).getCount(), Integer::sum);
+            }
+        }
+        return held;
+    }
+
+    /** Reprend jusqu'à {@code limit} de ces caisses dans le sac, et dit combien. */
+    public static int takeCargo(ServerPlayer player, Commodity goods, int limit) {
+        int taken = 0;
+        Inventory bag = player.getInventory();
+        for (int slot = 0; slot < bag.getContainerSize() && taken < limit; slot++) {
+            if (cargoIn(bag.getItem(slot)) == goods) {
                 taken += bag.removeItem(slot, limit - taken).getCount();
             }
         }

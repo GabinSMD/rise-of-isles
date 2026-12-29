@@ -4,7 +4,10 @@ import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.world.ChartTile;
 import fr.gabinsimond.waterline.mc.Waterline;
-import fr.gabinsimond.waterline.mc.client.dress.Dress;
+import fr.gabinsimond.waterline.mc.client.dress.Look;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
 import fr.gabinsimond.waterline.mc.net.ChartAsk;
 import fr.gabinsimond.waterline.mc.net.ChartSheet;
 import fr.gabinsimond.waterline.mc.net.ChartView;
@@ -17,7 +20,6 @@ import java.util.stream.Collectors;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -37,8 +39,6 @@ public final class ChartScreen extends Screen {
 
     /** Le grand fond, tel qu'il sort d'un carreau. */
     private static final int DEEP = 0xFF10304A;
-    private static final int PLATE = 0xD70D1B26;
-    private static final int BAD = 0xFFF08F6A;
 
     /** Blocs par pixel d'interface, du plus près au plus loin. */
     private static final double[] ZOOMS = {1, 1.5, 2, 3, 4, 6, 8, 12, 16};
@@ -89,19 +89,20 @@ public final class ChartScreen extends Screen {
 
     @Override
     protected void init() {
-        left = 22;
-        top = 40;
-        right = width - 22;
-        bottom = height - 34;
+        left = 10;
+        top = 36;
+        right = width - 10;
+        bottom = height - 26;
         zoom = Math.min(zoom, farthest());
-        int y = 16;
-        int at = width - 20 - 86;
-        addRenderableWidget(Button.builder(Component.literal("Me retrouver"), b -> following = true)
-            .bounds(at, y, 86, 20).build());
-        closer = addRenderableWidget(Button.builder(Component.literal("+"), b -> zoom(-1, middleX(), middleY()))
-            .tooltip(Tooltip.create(Component.literal("Voir de plus près"))).bounds(at - 24, y, 20, 20).build());
-        farther = addRenderableWidget(Button.builder(Component.literal("-"), b -> zoom(1, middleX(), middleY()))
-            .tooltip(Tooltip.create(Component.literal("Voir de plus loin"))).bounds(at - 48, y, 20, 20).build());
+        int y = 9;
+        int at = width - 10 - 86;
+        addRenderableWidget(new LookButton(at, y, 86, 20, Kind.QUIET, "Me retrouver", () -> following = true));
+        closer = addRenderableWidget(new LookButton(at - 24, y, 20, 20, Kind.QUIET, "+",
+            () -> zoom(-1, middleX(), middleY())));
+        closer.setTooltip(Look.hint("Voir de plus près"));
+        farther = addRenderableWidget(new LookButton(at - 48, y, 20, 20, Kind.QUIET, "-",
+            () -> zoom(1, middleX(), middleY())));
+        farther.setTooltip(Look.hint("Voir de plus loin"));
         steps();
     }
 
@@ -254,10 +255,9 @@ public final class ChartScreen extends Screen {
                 : new Vec3(view.ports().get(0).x(), 0, view.ports().get(0).z()));
             move(eye.x, eye.z);
         }
-        renderBackground(graphics);
-        Dress.panel(graphics, 6, 6, width - 12, height - 12);
-        graphics.drawString(font, Component.literal("La carte des mers").withStyle(Dress.TITLE), 22, 17, Dress.GOLD);
-        graphics.fill(left - 1, top - 1, right + 1, bottom + 1, 0xFF0C1A13);
+        Look.dusk(graphics, width, height);
+        Look.card(graphics, 3, 3, width - 6, height - 6);
+        Look.title(graphics, "La carte des mers", 13, 14);
         graphics.enableScissor(left, top, right, bottom);
         sea(graphics);
         lines(graphics);
@@ -323,8 +323,8 @@ public final class ChartScreen extends Screen {
                 screenY(port.z()) - 22);
         }
         for (ChartSheet.Stranger isle : unknown) {
-            graphics.drawString(font, "?", (int) Math.round(screenX(isle.x())) - 2,
-                (int) Math.round(screenY(isle.z())) - 4, Dress.INK, false);
+            Look.drawCentered(graphics, Look.strong("?"), (int) Math.round(screenX(isle.x())),
+                (int) Math.round(screenY(isle.z())) - 4, Look.BARK);
         }
         for (ChartView.Land isle : view.isles().stream()
                 .sorted(Comparator.comparing(isle -> isle.crew().isEmpty())).toList()) {
@@ -335,7 +335,7 @@ public final class ChartScreen extends Screen {
             }
             // Sous l'île, sinon au-dessus, sinon sous son pavillon : un port occupe souvent une des places.
             double shore = Math.max(10, isle.radius() * 1.2 / ZOOMS[zoom]);
-            plate(graphics, isle.name(), isle.crew(), px, isle.crew().isEmpty() ? Dress.BRASS : isle.colour(),
+            plate(graphics, isle.name(), isle.crew(), px, isle.crew().isEmpty() ? Look.GOLD : isle.colour(),
                 py + shore, py - shore - (isle.crew().isEmpty() ? 14 : 24), py + 6);
         }
         for (ChartView.Vessel ship : view.ships()) {
@@ -362,8 +362,8 @@ public final class ChartScreen extends Screen {
         graphics.pose().pushPose();
         graphics.pose().translate(px, py, 0);
         graphics.pose().mulPose(Axis.ZP.rotationDegrees(45));
-        graphics.fill(-7, -2, 7, 2, Dress.INK);
-        graphics.fill(-2, -7, 2, 7, Dress.INK);
+        graphics.fill(-7, -2, 7, 2, Look.BARK);
+        graphics.fill(-2, -7, 2, 7, Look.BARK);
         graphics.fill(-6, -1, 6, 1, 0xFFC03A2B);
         graphics.fill(-1, -6, 1, 6, 0xFFC03A2B);
         graphics.pose().popPose();
@@ -388,12 +388,12 @@ public final class ChartScreen extends Screen {
     }
 
     /**
-     * Un nom sur sa plaque sombre, à la première de ces hauteurs où il tient dans le cadre sans en
+     * Un nom sur son étiquette sombre, à la première de ces hauteurs où il tient dans le cadre sans en
      * couvrir un autre. Sinon il se tait : la souris le dira.
      */
     private void plate(GuiGraphics graphics, String name, String crew, double middle, int rule, double... tops) {
-        int wide = Math.max(font.width(name), font.width(crew)) + 8;
-        int tall = crew.isEmpty() ? 12 : 22;
+        int wide = Math.max(font.width(Look.strong(name)), font.width(Look.text(crew))) + 12;
+        int tall = crew.isEmpty() ? 14 : 26;
         int px = (int) Math.round(middle) - wide / 2;
         for (double y : tops) {
             int py = (int) Math.round(y);
@@ -403,11 +403,11 @@ public final class ChartScreen extends Screen {
                 continue;
             }
             plates.add(place);
-            graphics.fill(px, py, px + wide, py + tall, PLATE);
-            graphics.fill(px, py + tall, px + wide, py + tall + 1, rule);
-            graphics.drawString(font, name, px + (wide - font.width(name)) / 2, py + 2, Dress.GOLD);
+            Look.tag(graphics, px, py, wide, tall);
+            graphics.fill(px + 2, py + tall - 1, px + wide - 2, py + tall, rule);
+            Look.drawCentered(graphics, Look.strong(name), px + wide / 2, py + 3, Look.SAIL);
             if (!crew.isEmpty()) {
-                graphics.drawString(font, crew, px + (wide - font.width(crew)) / 2, py + 12, Dress.CREAM);
+                Look.drawCentered(graphics, Look.text(crew), px + wide / 2, py + 14, Palette.mist());
             }
             return;
         }
@@ -427,20 +427,20 @@ public final class ChartScreen extends Screen {
     /** La rose des vents et l'échelle, dans le coin sud-est. */
     private void rose(GuiGraphics graphics) {
         graphics.blit(SHEET, right - 39, bottom - 56, 48, 0, 31, 31, 128, 64);
-        graphics.drawString(font, "N", right - 26, bottom - 66, Dress.GOLD);
+        Look.drawCentered(graphics, Look.strong("N"), right - 23, bottom - 66, Look.SAIL);
         int blocks = ZOOMS[zoom] < 3 ? 100 : ZOOMS[zoom] < 8 ? 250 : 1000;
         int length = (int) Math.round(blocks / ZOOMS[zoom]);
         String words = blocks == 1000 ? "1 000 blocs" : blocks + " blocs";
-        graphics.fill(right - 12 - Math.max(length, font.width(words)), bottom - 22, right - 4, bottom - 2, PLATE);
-        graphics.drawString(font, words, right - 8 - font.width(words), bottom - 19, Dress.GOLD);
-        graphics.fill(right - 9 - length, bottom - 8, right - 7, bottom - 4, 0xFF0D1B26);
-        graphics.fill(right - 8 - length, bottom - 7, right - 8, bottom - 5, Dress.GOLD);
+        int wide = Math.max(length, font.width(Look.text(words))) + 10;
+        Look.tag(graphics, right - 3 - wide, bottom - 23, wide, 20);
+        Look.drawRight(graphics, Look.text(words), right - 8, bottom - 19, Look.SAIL);
+        graphics.fill(right - 8 - length, bottom - 7, right - 8, bottom - 5, Look.GOLD);
     }
 
     private void footer(GuiGraphics graphics) {
         String words = unrolling ? "On déroule la carte…"
             : "Glisser : se déplacer. Molette : zoom. « ? » : une terre à découvrir.";
-        graphics.drawString(font, font.plainSubstrByWidth(words, right - left), left, bottom + 6, Dress.CREAM);
+        Look.draw(graphics, Look.text(Look.clip(words, right - left - 6)), left + 3, bottom + 8, Palette.mist());
     }
 
     // ------------------------------------------------------------------ sous la souris
@@ -454,28 +454,28 @@ public final class ChartScreen extends Screen {
         for (ChartView.Sight sight : view.sights()) {
             if (near(mouseX, mouseY, sight.x(), sight.z(), 9)) {
                 return words(sight.name(), sight.x(), sight.z(), sight.treasure()
-                    ? line("Creusez sous la croix de terre", Dress.CREAM)
-                    : sight.hostile() ? line("Pirate", BAD) : line("Marchand", Dress.CREAM));
+                    ? line("Creusez sous la croix de terre", Look.SAIL)
+                    : sight.hostile() ? line("Pirate", Look.CORAL) : line("Marchand", Look.SAIL));
             }
         }
         for (ChartView.Port port : view.ports()) {
             if (near(mouseX, mouseY, port.x(), port.z(), 9)) {
-                return words(port.name(), port.x(), port.z(), line("Port, ouvert à tous", Dress.CREAM));
+                return words(port.name(), port.x(), port.z(), line("Port, ouvert à tous", Look.SAIL));
             }
         }
         for (ChartView.Land isle : view.isles()) {
             if (near(mouseX, mouseY, isle.x(), isle.z(), Math.max(10, isle.radius() / ZOOMS[zoom]))) {
-                Component held = isle.crew().isEmpty() ? line("Libre, à prendre", Dress.CREAM)
-                    : line("Tenue par " + isle.crew(), Dress.CREAM);
+                Component held = isle.crew().isEmpty() ? line("Libre, à prendre", Look.SAIL)
+                    : line("Tenue par " + isle.crew(), Look.SAIL);
                 return isle.contested()
-                    ? words(isle.name(), isle.x(), isle.z(), held, line("On se bat pour elle", BAD))
+                    ? words(isle.name(), isle.x(), isle.z(), held, line("On se bat pour elle", Look.CORAL))
                     : words(isle.name(), isle.x(), isle.z(), held);
             }
         }
         for (ChartSheet.Stranger isle : unknown) {
             if (near(mouseX, mouseY, isle.x(), isle.z(), Math.max(8, isle.radius() / ZOOMS[zoom]))) {
                 return words("Terre inconnue", isle.x(), isle.z(),
-                    line("Approchez pour la découvrir", Dress.CREAM));
+                    line("Approchez pour la découvrir", Look.SAIL));
             }
         }
         return List.of();
@@ -487,15 +487,15 @@ public final class ChartScreen extends Screen {
 
     private List<Component> words(String name, int toX, int toZ, Component... more) {
         List<Component> lines = new ArrayList<>();
-        lines.add(line(name, Dress.GOLD));
+        lines.add(line(name, Look.GOLD));
         lines.addAll(List.of(more));
         here().ifPresent(eye -> lines.add(line(
-            WreckSite.direction((int) (toX - eye.x), (int) (toZ - eye.z)), Dress.PALE)));
+            WreckSite.direction((int) (toX - eye.x), (int) (toZ - eye.z)), Palette.mist())));
         return lines;
     }
 
     private static Component line(String text, int argb) {
-        return Component.literal(text).withStyle(style -> style.withColor(argb & 0xFFFFFF));
+        return Look.text(text).withStyle(style -> style.withColor(argb & 0xFFFFFF));
     }
 
     @Override

@@ -271,7 +271,7 @@ def screen(rcon):
     essai.sailor(rcon, "rang")
     time.sleep(2)
     for row, name in enumerate(("pavillon", "singe", "galonne", "flibustier", "manteau")):
-        essai.screen_click(155, 85 + 13 * row)
+        essai.screen_click(155, 92 + 14 * row)
         essai.picture(f"pieces-12-ecran-{name}")
     key("Escape")
     key("e", 2)

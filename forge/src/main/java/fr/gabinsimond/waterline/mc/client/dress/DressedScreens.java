@@ -4,7 +4,6 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -50,39 +49,38 @@ final class DressedScreens {
         if (!(event.getContainerScreen() instanceof InventoryScreen)) {
             return;
         }
-        var font = Minecraft.getInstance().font;
         var doubloon = PortRegistry.DOUBLOON.get();
         String count = String.valueOf(Minecraft.getInstance().player.getInventory().countItem(doubloon));
         GuiGraphics graphics = event.getGuiGraphics();
         graphics.renderItem(new ItemStack(doubloon), 152, 61);
-        graphics.drawString(font, count, 150 - font.width(count), 66, Dress.GOLD);
+        Look.drawRight(graphics, Look.strong(count), 150, 66, Look.GOLD);
     }
 
     @SubscribeEvent
     static void tooltip(RenderTooltipEvent.Color event) {
-        event.setBackground(0xF4 << 24 | Dress.DARK_CLOTH & 0xFFFFFF);
-        event.setBorderStart(Dress.BRASS);
-        event.setBorderEnd(0xFF7C5C36);
+        event.setBackground(Palette.glass(0xF6, Palette.hollow()));
+        event.setBorderStart(Palette.rim());
+        event.setBorderEnd(Palette.edge());
     }
 
     /** Un onglet au-dessus de l'inventaire. Il suit le panneau quand le livre de recettes le pousse. */
-    private static final class Tab extends BoardButton {
+    private static final class Tab extends LookButton {
 
         private final InventoryScreen screen;
         private final int offset;
 
         Tab(InventoryScreen screen, Tabs tab) {
-            super(0, 0, tab.width, Tabs.HEIGHT, tab.label, () -> Orders.give(tab.command));
+            super(0, 0, tab.width, Tabs.BAR - 4, Kind.LOOSE, tab.label, () -> Orders.give(tab.command));
             this.screen = screen;
             this.offset = tab.offset(Tabs.GAP);
             active = Orders.known(tab.command);
-            setTooltip(Tooltip.create(Component.literal(tab.help)));
+            setTooltip(Look.hint(tab.help));
             follow();
         }
 
         private void follow() {
             setPosition(Tabs.start(screen.getGuiLeft(), screen.getXSize()) + offset,
-                screen.getGuiTop() - Tabs.HEIGHT - 1);
+                screen.getGuiTop() - (Tabs.BAR - 4) - 3);
         }
 
         @Override

@@ -65,11 +65,11 @@ def trial(rcon):
     screen(rcon, "rang-4-legende")
     # Chaque échelon, montré en grand : la fenêtre fait 427 sur 240 à cette échelle.
     for row, name in enumerate(("pavillon", "singe", "galonne", "flibustier", "manteau", "legende", "or", "roi")):
-        essai.screen_click(155, 85 + 13 * row)
+        essai.screen_click(155, 92 + 14 * row)
         time.sleep(.5)
         essai.picture(f"rang-5-{row}-{name}")
-    essai.screen_click(155, 85 + 13 * 3)
-    essai.screen_click(316, 202)
+    essai.screen_click(155, 92 + 14 * 3)
+    essai.screen_click(323, 219)
     time.sleep(2)
     essai.picture("rang-6-porte")
     key("Escape")
@@ -117,6 +117,7 @@ def trial(rcon):
     check("rien de la saison neuve", "pas gagné" in essai.sailor(rcon, "rang prendre pavillon 2"))
     screen(rcon, "rang-11-saison-2")
     key("Escape")
+    time.sleep(12)  # un rapport doit partir pendant que la saison 2 est ouverte
     rcon("naval decouronner")
     check("découronné, le roi perd son pavillon", "pas gagné" in essai.sailor(rcon, "rang prendre pavillon-roi 1"))
     check("et la Légende revient", "légende" in rcon("tp Essai 0.5 120 0.5 0 0"))

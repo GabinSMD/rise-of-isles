@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.26.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.29.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -403,7 +403,7 @@ def counter(rcon, deck):
     screen_click(316, 201)
     time.sleep(1)
     picture("11-comptoir")
-    screen_click(225, 66)
+    screen_click(247, 67)
     time.sleep(1)
     picture("12-sucre-achete")
     spent = 200 - held(rcon, "waterline:doubloon")
@@ -521,9 +521,9 @@ def ports(rcon):
     check("des lettres remises", held(rcon, "waterline:letter") == 5)
     sailor(rcon, "contrat")
     time.sleep(2)
-    screen_click(326, 202)
+    screen_click(259, 203)
     check("un seul clic n'abandonne rien", held(rcon, "waterline:letter") == 5)
-    screen_click(326, 202)
+    screen_click(259, 203)
     check("abandonner reprend les lettres", held(rcon, "waterline:letter") == 0)
     picture("14-sans-contrat")
     subprocess.run(["xdotool", "key", "Escape"], check=False)
@@ -808,7 +808,7 @@ def isles(rcon):
     click()
     time.sleep(1)
     picture("18-ile-libre")
-    screen_click(317, 202)
+    screen_click(327, 222)
     time.sleep(1)
     picture("19-pavillon-hisse")
     subprocess.run(["xdotool", "key", "Escape"], check=False)
@@ -833,10 +833,10 @@ def isles(rcon):
     sailor(rcon, "couronne")
     time.sleep(2)
     picture("20-couronne")
-    screen_click(213, 10)
+    screen_click(270, 18)
     time.sleep(1)
     picture("20-equipage")
-    screen_click(326, 202)
+    screen_click(335, 220)
     check("un seul clic ne dissout rien", "passed" in rcon("execute if entity @a[name=Essai,team=waterline_1]"))
     subprocess.run(["xdotool", "key", "Escape"], check=False)
     # Sans second joueur : une maison vidée puis rendue par le journal, coffre compris.
@@ -893,7 +893,7 @@ def crowning(rcon):
     picture("22-stele")
     click()
     time.sleep(1)
-    screen_click(253, 100)
+    screen_click(324, 47)
     picture("23-palmares")
     subprocess.run(["xdotool", "key", "Escape"], check=False)
 
@@ -913,18 +913,18 @@ def enlist(rcon):
     aboard = "execute if entity @a[name=Rival,team=waterline_1]"
     sailor(rcon, "equipage")
     time.sleep(1)
-    screen_click(240, 202)
+    screen_click(259, 220)
     time.sleep(1)
     picture("20-inviter")
-    screen_click(199, 85)
+    screen_click(212, 87)
     check("l'invitation part de l'écran", "Bienvenue" in rival(rcon, "equipage rejoindre Les Embruns"))
     time.sleep(1)
-    screen_click(240, 202)
+    screen_click(259, 220)
     time.sleep(1)
     picture("20-deux-marins")
-    screen_click(216, 98)
+    screen_click(227, 101)
     check("un seul clic ne débarque personne", "passed" in rcon(aboard))
-    screen_click(216, 98)
+    screen_click(227, 101)
     time.sleep(1)
     check("deux clics débarquent", "passed" not in rcon(aboard))
     subprocess.run(["xdotool", "key", "Escape"], check=False)

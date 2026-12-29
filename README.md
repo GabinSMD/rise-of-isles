@@ -34,13 +34,17 @@ et rester fluide. Pour une image plus fine, mettre `pleine_definition = true` so
 
 ### Les écrans du jeu
 
-Accueil, menu pause, inventaire, coffres, fours, établis, options : tout Minecraft prend le bois, le drap
-et le parchemin du serveur. Rien à installer ni à régler.
+Accueil, menu pause, inventaire, coffres, fours, établis, options, chat, liste des joueurs : tout Minecraft prend les
+lettres du launcher. Des cartes sombres, le monde visible derrière, et les objets du jeu
+par-dessus. Rien à installer ni à régler.
 
 - À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
   joueurs y sont.
 - Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage** et le **rang**. L'inventaire
   montre aussi la bourse.
+- Le menu pause propose quatre **couleurs** : noir goudron, bordeaux, rhum et vert profond. Le choix se voit
+  aussitôt et reste sur l'ordinateur du joueur, sous `[affichage]` dans `config/waterline-client.toml`.
+- La police de Minecraft reste dans son monde : pancartes et noms au-dessus des têtes.
 - Un pack de ressources du joueur peut passer devant : le placer au-dessus de « Rise of Isles » dans
   *Options, Packs de ressources*.
 
@@ -422,7 +426,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.28.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.30.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -435,6 +439,8 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 `scripts/essai_import.py` et `scripts/essai_depart.py` l'essaient.
 
 `scripts/essai_barque.py`, avec `--joueur`, essaie la rade, la barque et le passeur autour d'une île inventée.
+
+`scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.
