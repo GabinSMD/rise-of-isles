@@ -60,8 +60,8 @@ pas tout perdre à la première brèche. Une coque pleine coule.
 |---|---|---|
 | **Barre** | une vergue entourée de 4 planches, en croix | Clic droit : assemble tout ce qui la touche, puis s'assoit derrière la roue. Les touches gauche et droite tournent, un cran par pression, et la barre reste où on la laisse. Accroupi + clic droit : rend le navire au monde. Le bloc derrière la roue, où l'on se tient, doit rester libre |
 | **Mât** ×3 | 3 planches en colonne | Porte la vergue |
-| **Vergue** ×3 | 3 planches en ligne | Clic droit : hisse ou affale la toile suspendue dessous |
-| **Voile** ×6 | 6 laines, sur deux lignes de trois | À suspendre sous une vergue, 8 blocs au plus. La laine seule marche aussi, deux fois moins bien |
+| **Vergue** ×3 | 3 planches en ligne | Clic droit : hisse ou affale toute la toile suspendue dessous, d'un bout à l'autre de la vergue |
+| **Voile** ×6 | 6 laines, sur deux lignes de trois | À suspendre sous une vergue, 8 blocs au plus. Repliée, elle s'enroule sous la vergue ; une voile en main montre où sont ses blocs. La laine seule marche aussi, deux fois moins bien |
 | **Gouvernail** | 2 planches et un lingot de fer, en colonne | Se mène depuis la barre, ou d'un clic droit : tribord, accroupi : bâbord. Sans vitesse, il ne fait rien |
 | **Ancre** | 6 lingots de fer : `I I`, `III`, ` I ` | Clic droit : mouille ou relève |
 
@@ -431,7 +431,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.29.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.30.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

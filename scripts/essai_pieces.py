@@ -1,5 +1,5 @@
 """Les récompenses de rang, portées et hissées par un vrai client. Lancé par essai_monde.py --pieces."""
-import re, subprocess, time
+import contextlib, math, os, re, shutil, subprocess, time
 
 import essai_mer
 import essai_serveur as essai
@@ -158,7 +158,68 @@ def underway(rcon):
         print("cap", round(cap, 2))
         essai.picture(f"pieces-11-en-mer-{n}")
     print("allure", essai.speed(rcon(f"naval debug {ship}")))
+    # Toute sa toile s'affale puis se hisse, en route.
+    (at, along), cap = essai_mer.pose(rcon, ship)
+    ahead = math.sin(cap), -math.cos(cap)
+    look(rcon, at + 34 * ahead[0] - 34 * ahead[1], 82, along + 34 * ahead[1] + 34 * ahead[0],
+         (at + 14 * ahead[0], 82, along + 14 * ahead[1]))
+    with film("voiles-film-mer"):
+        for hoisted in ("false", "true"):
+            for low in range(y, y + 41, 14):
+                rcon(f"fill {px - 24} {low} {pz - 24} {px + 24} {low + 12} {pz + 24} "
+                     f"waterline:sail[black=true,hoisted={hoisted}] replace waterline:sail")
+            time.sleep(4)
     key("F1")
+
+
+@contextlib.contextmanager
+def film(name):
+    """Une courte vidéo de l'écran, si ffmpeg est là."""
+    if not shutil.which("ffmpeg"):
+        yield
+        return
+    camera = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "x11grab", "-framerate", "20", "-video_size",
+                               "1280x720", "-i", os.environ["DISPLAY"], "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                               "-crf", "22", "-movflags", "+faststart", str(essai.HOME / f"{name}.mp4")],
+                              stdin=subprocess.PIPE)
+    time.sleep(1)
+    yield
+    camera.communicate(b"q")
+
+
+def working(rcon):
+    """Une voile montée bloc par bloc sous sa vergue, puis hissée et affalée d'un clic, par le joueur."""
+    x, y, z = SEA[0] + 80, 70, SEA[1] - 40
+    rcon("gamemode creative Essai")
+    rcon(f"tp Essai {x} 75 {z} 0 0")
+    time.sleep(10)
+    rcon(f"fill {x - 9} {y - 1} {z - 4} {x + 9} {y - 1} {z + 14} minecraft:spruce_planks")
+    rcon(f"fill {x} {y} {z + 8} {x} {y + 12} {z + 8} waterline:mast")
+    rcon(f"fill {x - 5} {y + 9} {z + 7} {x + 5} {y + 9} {z + 7} waterline:yard[axis=x]")
+    rcon("item replace entity Essai weapon.mainhand with waterline:sail 64")
+    eye = (x + .5, y + 1, z - 2.5)
+    with film("voiles-film-chantier"):
+        aim(rcon, *eye, (x + .5, y + 5, z + 7))
+        for down in range(1, 8):
+            rcon(f"fill {x - 5} {y + 9 - down} {z + 7} {x + 5} {y + 9 - down} {z + 7} waterline:sail")
+            time.sleep(.3)
+        essai.picture("voiles-chantier")
+        rcon("item replace entity Essai weapon.mainhand with air")
+        rcon(f"setblock {x + 3} {y + 7} {z + 3} minecraft:barrier")  # une vergue se manœuvre de près
+        for n, name in enumerate(("hissee", "affalee")):
+            rcon("gamemode creative Essai")
+            aim(rcon, x + 3.5, y + 8, z + 3.5, (x + 3.5, y + 9.5, z + 7.2))
+            time.sleep(1.5)
+            essai.click()
+            rcon("gamemode spectator Essai")
+            aim(rcon, *eye, (x + .5, y + 5, z + 7))
+            essai.picture(f"voiles-{name}-0")
+            time.sleep(3)
+            essai.picture(f"voiles-{name}-1")
+            state = "true" if n == 0 else "false"
+            check(f"un clic : toute la voile est {name}", all("passed" in rcon.quiet(
+                f"execute if block {x + side} {y + 9 - down} {z + 7} waterline:sail[hoisted={state}]")
+                for side in (-5, 0, 5) for down in (1, 7)))
 
 
 def canvas(rcon):
@@ -219,7 +280,6 @@ def screen(rcon):
 
 
 def trial(rcon):
-    import os
     rcon("time set 2500")
     rcon("gamerule doDaylightCycle false")
     rcon("weather clear")
@@ -228,6 +288,10 @@ def trial(rcon):
         widen()
     else:
         ashore(rcon)
+    working(rcon)
+    if os.environ.get("COURT") == "manoeuvre":
+        underway(rcon)
+        return
     canvas(rcon)
     if os.environ.get("COURT") != "voiles":
         hoisted(rcon)
