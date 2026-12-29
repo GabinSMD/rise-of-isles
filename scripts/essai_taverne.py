@@ -44,11 +44,15 @@ def shut():
 
 
 def visit(rcon, x):
-    """Se met devant celui qui se tient en x, et lui parle."""
+    """Se met devant celui qui se tient en x, lui parle, et ouvre son étal."""
     rcon(f"tp Essai {x}.5 200 2.5 180 10")
     time.sleep(1.5)
     focus()
     sole("click", 3)
+    time.sleep(1.5)
+    essai.picture(f"parler-{x}")
+    sole("key", "Tab")  # sa première réponse mène à l'étal
+    sole("key", "Return")
     time.sleep(1.5)
 
 
@@ -99,6 +103,7 @@ def smugglers(rcon):
     visit(rcon, 4)
     essai.picture("marche-1-jour")
     check("le jour, rien ne s'échange", purse(rcon) == 120 and essai.held(rcon, "waterline:crate") == 20)
+    shut()  # sa réponse reste à l'écran
     rcon("gamerule doDaylightCycle false")
     rcon("time set 18000")
     visit(rcon, 4)

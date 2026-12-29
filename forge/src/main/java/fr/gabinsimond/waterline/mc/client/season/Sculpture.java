@@ -31,13 +31,13 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Nos modèles, sculptés par {@code scripts/modeler_recompenses.py} et lus au format de Blockbench. Le jeu les
- * dessine ensuite comme les siens : rien à ajouter au modpack.
+ * Nos modèles, sculptés par {@code scripts/modeler_recompenses.py} et {@code habiller_habitants.py}, et lus au format
+ * de Blockbench. Le jeu les dessine ensuite comme les siens : rien à ajouter au modpack.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class Sculpture {
 
-    private static final List<String> NAMES = List.of("singe", "flibustier", "manteau", "hampe");
+    private static final List<String> NAMES = List.of("singe", "flibustier", "manteau", "hampe", "coiffes");
 
     private Sculpture() {}
 
@@ -46,16 +46,17 @@ public final class Sculpture {
         NAMES.forEach(name -> event.registerLayerDefinition(layer(name), () -> read(name)));
     }
 
-    static ModelLayerLocation layer(String name) {
+    public static ModelLayerLocation layer(String name) {
         return new ModelLayerLocation(new ResourceLocation(Waterline.MOD_ID, name), "main");
     }
 
     static ResourceLocation texture(String name) {
-        return new ResourceLocation(Waterline.MOD_ID, "textures/entity/recompense/" + name + ".png");
+        String shelf = name.startsWith("coiffes") ? "habitant/" : "recompense/";
+        return new ResourceLocation(Waterline.MOD_ID, "textures/entity/" + shelf + name + ".png");
     }
 
     /** L'étoffe et le bois d'abord, puis le métal, sur la même forme. */
-    static void draw(ModelPart part, String name, PoseStack pose, MultiBufferSource buffers, int light) {
+    public static void draw(ModelPart part, String name, PoseStack pose, MultiBufferSource buffers, int light) {
         for (String sheet : new String[] {name, name + "_metal"}) {
             part.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture(sheet))), light,
                 OverlayTexture.NO_OVERLAY);

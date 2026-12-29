@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.client.GuideClient;
 import fr.gabinsimond.waterline.mc.client.RankScreen;
+import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
@@ -28,7 +29,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "13";
+    private static final String PROTOCOL = "14";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -207,6 +208,30 @@ public final class WaterlineNetwork {
                     () -> () -> Finery.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(21, TalkView.class, TalkView::write, TalkView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> TalkScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(22, TalkAction.class, TalkAction::write, TalkAction::read,
+            (action, context) -> {
+                ServerPlayer player = context.get().getSender();
+                context.get().enqueueWork(() -> {
+                    if (player != null) {
+                        action.run(player);
+                    }
+                });
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    public static void show(ServerPlayer player, TalkView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void ask(TalkAction action) {
+        CHANNEL.sendToServer(action);
     }
 
     public static void show(ServerPlayer player, RankView view) {

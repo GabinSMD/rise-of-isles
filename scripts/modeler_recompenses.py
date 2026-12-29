@@ -129,7 +129,7 @@ class Model:
         self.boxes.append((cube, paint))
         return self
 
-    def save(self):
+    def save(self, shelf="recompense"):
         faces = lambda w, h, d: dict(top=(d, 0, w, d), bottom=(d + w, 0, w, d), right=(0, d, d, h), front=(d, d, w, h),
                                      left=(d + w, d, d, h), back=(2 * d + w, d, w, h))
         order = sorted(self.boxes, key=lambda b: -(b[0]["size"][1] + b[0]["size"][2]))
@@ -165,7 +165,7 @@ class Model:
             "bones": self.bones}]}
         (ASSETS / "modeles").mkdir(exist_ok=True)
         (ASSETS / f"modeles/{self.name}.json").write_text(json.dumps(geometry, separators=(",", ":")) + "\n")
-        folder = ASSETS / "textures/entity/recompense"
+        folder = ASSETS / "textures/entity" / shelf
         folder.mkdir(exist_ok=True)
         plain.save(folder / f"{self.name}.png", optimize=True)
         if bright.getbbox():

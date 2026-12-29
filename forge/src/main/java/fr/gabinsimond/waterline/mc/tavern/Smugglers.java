@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.trade.Exchange;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,14 +43,15 @@ public final class Smugglers {
 
     private Smugglers() {}
 
-    public static void open(ServerPlayer player) {
+    /** @return ce qu'il répond le jour, ou vide si l'étal est ouvert */
+    public static Optional<String> open(ServerPlayer player) {
         long time = player.server.overworld().getDayTime();
         if (!BlackMarket.open(time)) {
-            Tavern.tell(player, "Rien à vendre au soleil. Reviens à la nuit, dans "
+            return Optional.of("Rien à vendre au soleil. Reviens à la nuit, dans "
                 + BlackMarket.minutesToDusk(time) + " min.");
-            return;
         }
         stall(player);
+        return Optional.empty();
     }
 
     /** Une nuit peut finir devant un étal ouvert. */

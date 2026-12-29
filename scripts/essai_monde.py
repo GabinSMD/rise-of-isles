@@ -72,7 +72,7 @@ def look(rcon, isles, homes):
         if founded:
             check(f"{isle['nom']} : un mât libre", free(rcon, masts()[isle["nom"]]))
             check(f"{isle['nom']} : des habitants", passed(
-                rcon, f"entity @e[type=villager,tag=waterline_habitant,x={x},y={y},z={z},distance=..90,limit=1]"))
+                rcon, f"entity @e[type=waterline:townsman,tag=waterline_habitant,x={x},y={y},z={z},distance=..90,limit=1]"))
         # Le quai est ferme, et rien n'a poussé à hauteur d'homme devant le tableau.
         check(f"{isle['nom']} : sol du port", not passed(rcon, f"block {x} {y - 1} {z} minecraft:air")
               and not passed(rcon, f"block {x} {y - 1} {z} minecraft:water"))
