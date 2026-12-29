@@ -77,12 +77,15 @@ def trial(rcon):
 
     # Aliénor, là où elle se trouve vraiment.
     host = '@e[type=minecraft:villager,name="Aliénor, capitainerie",limit=1]'
-    rcon(f"execute as Essai at {host} run tp Essai ^ ^ ^1.6")
-    time.sleep(2)
-    rcon(f"execute as Essai at Essai anchored eyes facing entity {host} eyes run tp Essai ~ ~ ~ ~ ~")
-    time.sleep(.5)
-    essai.click()
-    time.sleep(2)
+    for _ in range(5):  # elle se promène : on la rejoint, comme le ferait un joueur
+        rcon(f"execute as Essai at {host} run tp Essai ^ ^ ^1.6")
+        time.sleep(1)
+        rcon(f"execute as Essai at Essai anchored eyes facing entity {host} eyes run tp Essai ~ ~ ~ ~ ~")
+        time.sleep(.3)
+        essai.click()
+        time.sleep(1)
+        if done(rcon, "talked"):
+            break
     essai.picture("accueil-4-alienor")
     check("Aliénor lui répond et le guide avance", done(rcon, "talked"))
 
