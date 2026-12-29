@@ -179,7 +179,7 @@ public final class Hands {
         }
         Waterline.LOGGER.info("marins : {} engage {}", player.getScoreboardName(), recruit.title());
         return Ports.yes(recruit.name() + (company.ship != 0 ? " monte à bord."
-            : " vous attend. Il montera à bord dès que vous prendrez une barre."));
+            : " vous attend, et monte à bord dès que vous prenez une barre."));
     }
 
     /** Le navire dont il est maître, tout près. */

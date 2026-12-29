@@ -153,14 +153,17 @@ def works(rcon, ship, hull):
     check("le boulet a percé la coque", whole > 0, whole)
     check("le charpentier bouche les trous", until(lambda: holes(rcon, hull) == 0, 60), (holes(rcon, hull), roll(rcon)))
     # Une voie d'eau sous la pompe, vite rebouchée : il reste à vider la cale.
+    # Le logement du gouvernail garde toujours son mètre cube : on compte ce qui entre en plus.
+    def bilge():
+        return essai.water(rcon.quiet(f"naval debug {ship}"))
+    dry = bilge()
     rcon(f"setblock {x} {y + 1} {z + 9} minecraft:air")
-    wet = until(lambda: essai.water(rcon.quiet(f"naval debug {ship}")) > .3, 30, .2)
+    wet = until(lambda: bilge() > dry + .5, 40, .2)
     rcon(f"setblock {x} {y + 1} {z + 9} minecraft:oak_planks")
     check("l'eau est entrée", wet)
     check("le charpentier pompe", until(lambda: "pompe" in roll(rcon), 10, .5), roll(rcon))
     view(rcon, ship, "marins-6-pont", 7, 4, 8)
-    check("la cale est sèche", until(lambda: essai.water(rcon.quiet(f"naval debug {ship}")) < .2, 60),
-          essai.water(rcon.quiet(f"naval debug {ship}")))
+    check("la cale est sèche", until(lambda: bilge() < dry + .2, 60), (dry, bilge()))
 
 
 def holes(rcon, hull):

@@ -8,15 +8,15 @@ import java.util.Optional;
 /** Les métiers d'un marin engagé : à chacun le sien, pour que choisir ses hommes soit déjà une tactique. */
 public enum Duty {
     TIMONIER("timonier", "timonière", 25, Garb.CORSAIRE,
-        "Je tiens la barre. Donnez-moi un cap ou un port, j'évite les côtes et je mouille à l'arrivée."),
+        "Donnez-moi un cap ou un port : je vous y mène."),
     GABIER("gabier", "gabière", 15, Garb.MATELOT,
-        "Je hisse et j'affale. Je recouds les voiles, s'il y a de la laine à bord."),
+        "Je hisse, j'affale, et je recouds avec de la laine."),
     CANONNIER("canonnier", "canonnière", 30, Garb.PIRATE,
-        "Je charge et je tire, s'il y a des gargousses et des boulets à bord."),
+        "Fournissez poudre et boulets, je charge et je tire."),
     CHARPENTIER("charpentier", "charpentière", 20, Garb.CHARPENTIER,
-        "Je bouche les brèches avec les planches du bord, et je pompe la cale."),
+        "Avec des planches, je bouche les trous. Et je pompe."),
     SABREUR("sabreur", "sabreuse", 25, Garb.PIRATE,
-        "Je défends le pont. Et si vous sautez à l'abordage, je saute avec vous.");
+        "Je défends le pont, et je saute à l'abordage avec vous.");
 
     private final String man;
     private final String woman;

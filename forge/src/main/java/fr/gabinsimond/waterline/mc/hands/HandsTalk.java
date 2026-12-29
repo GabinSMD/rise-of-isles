@@ -61,8 +61,8 @@ public final class HandsTalk {
     private static Talk.Page candidate(ServerPlayer player, Duty duty, Function<ServerPlayer, Talk.Page> back) {
         Muster.Recruit recruit = Hands.candidate(player, duty);
         int wage = HandsSettings.WAGE.get();
-        return new Talk.Page("Voici " + recruit.title() + ". « " + duty.pitch() + " » C'est " + Hands.fee(duty)
-            + " doublons" + (wage > 0 ? ", puis " + wage + " toutes les " + HandsSettings.WAGE_MINUTES.get() + " minutes en mer."
+        return new Talk.Page("Voici " + recruit.title() + ". « " + duty.pitch() + " » " + Hands.fee(duty)
+            + " doublons" + (wage > 0 ? ", puis " + wage + " toutes les " + HandsSettings.WAGE_MINUTES.get() + " minutes."
                 : "."),
             List.of(new Talk.Reply("Engager", true, who -> {
                 Ports.Outcome outcome = Hands.enlist(who, recruit, false);
