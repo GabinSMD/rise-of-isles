@@ -11,7 +11,7 @@ import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
-import fr.gabinsimond.waterline.mc.net.FamiliarView;
+import fr.gabinsimond.waterline.mc.net.FineryView;
 import fr.gabinsimond.waterline.mc.net.RankView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.Goods;
@@ -22,6 +22,7 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
@@ -211,23 +212,27 @@ public final class Seasons {
     public static Outcome wear(ServerPlayer player, int season, Reward reward) {
         SeasonLedger ledger = SeasonLedger.of(player.server);
         if (!ledger.of(player.getUUID()).wear(season, reward)) {
-            return Ports.no("Vous n'avez pas gagné ce familier.");
+            return Ports.no("Vous n'avez pas gagné cette pièce.");
         }
         ledger.setDirty();
-        WaterlineNetwork.showAround(player, familiar(player));
-        return Ports.yes("Il est sur votre épaule.");
+        WaterlineNetwork.showAround(player, finery(player));
+        return Ports.yes(switch (reward.kind()) {
+            case OUTFIT -> "Elle se porte par-dessus l'armure, et n'y change rien.";
+            case COAT -> "Il est sur vos épaules.";
+            default -> "Il vous suit.";
+        });
     }
 
-    public static Outcome stow(ServerPlayer player) {
+    public static Outcome stow(ServerPlayer player, Reward.Kind kind) {
         SeasonLedger ledger = SeasonLedger.of(player.server);
-        ledger.of(player.getUUID()).stow();
+        ledger.of(player.getUUID()).stow(kind);
         ledger.setDirty();
-        WaterlineNetwork.showAround(player, familiar(player));
-        return Ports.yes("Il attend votre appel.");
+        WaterlineNetwork.showAround(player, finery(player));
+        return Ports.yes("Rangé. À reprendre quand vous voulez.");
     }
 
-    private static FamiliarView familiar(ServerPlayer player) {
-        return new FamiliarView(player.getUUID(), SeasonLedger.of(player.server).of(player.getUUID()).worn());
+    private static FineryView finery(ServerPlayer player) {
+        return new FineryView(player.getUUID(), SeasonLedger.of(player.server).of(player.getUUID()).worn());
     }
 
     // ------------------------------------------------------------------ montrer
@@ -248,9 +253,9 @@ public final class Seasons {
     }
 
     /** Les noms de ce qu'un joueur possède, pour compléter une commande. */
-    public static List<String> owned(ServerPlayer player, Reward.Kind kind) {
+    public static List<String> owned(ServerPlayer player, Predicate<Reward.Kind> kind) {
         Career career = SeasonLedger.of(player.server).of(player.getUUID());
-        return Arrays.stream(Reward.values()).filter(one -> one.kind() == kind
+        return Arrays.stream(Reward.values()).filter(one -> kind.test(one.kind())
             && career.pages().keySet().stream().anyMatch(season -> career.owns(season, one)))
             .map(Reward::id).toList();
     }
@@ -280,7 +285,7 @@ public final class Seasons {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            WaterlineNetwork.showAround(player, familiar(player));
+            WaterlineNetwork.showAround(player, finery(player));
         }
     }
 
@@ -288,7 +293,7 @@ public final class Seasons {
     @SubscribeEvent
     public static void onTracking(PlayerEvent.StartTracking event) {
         if (event.getTarget() instanceof ServerPlayer seen && event.getEntity() instanceof ServerPlayer viewer) {
-            WaterlineNetwork.show(viewer, familiar(seen));
+            WaterlineNetwork.show(viewer, finery(seen));
         }
     }
 }

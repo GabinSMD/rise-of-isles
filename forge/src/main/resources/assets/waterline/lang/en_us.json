@@ -22,5 +22,7 @@
   "entity.waterline.barque": "Rowing boat",
   "entity.waterline.sailor": "Sailor",
   "key.categories.waterline": "Rise of Isles",
-  "key.waterline.chart": "Sea chart"
+  "key.waterline.chart": "Sea chart",
+  "block.waterline.great_flag": "Great Flag",
+  "entity.waterline.ship_monkey": "Ship Monkey"
 }

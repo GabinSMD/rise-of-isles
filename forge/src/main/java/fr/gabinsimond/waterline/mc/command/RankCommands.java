@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
@@ -28,9 +29,10 @@ public final class RankCommands {
                 Seasons.show(ctx.getSource().getPlayerOrException(), "", true);
                 return 1;
             })
-            .then(piece("prendre", Reward.Kind.FLAG, Seasons::take))
-            .then(piece("porter", Reward.Kind.FAMILIAR, Seasons::wear))
-            .then(Commands.literal("ranger").executes(ctx -> ContractCommands.run(ctx.getSource(), Seasons::stow))));
+            .then(piece("prendre", kind -> kind == Reward.Kind.FLAG, Seasons::take))
+            .then(piece("porter", kind -> kind != Reward.Kind.FLAG, Seasons::wear))
+            .then(piece("ranger", kind -> kind != Reward.Kind.FLAG,
+                (player, season, reward) -> Seasons.stow(player, reward.kind()))));
         dispatcher.register(Commands.literal("naval").requires(source -> source.hasPermission(2))
             .then(Commands.literal("experience")
                 .then(Commands.argument("joueur", EntityArgument.player())
@@ -46,7 +48,7 @@ public final class RankCommands {
     }
 
     /** Sans numéro, la pièce de la dernière saison où on l'a gagnée. */
-    private static LiteralArgumentBuilder<CommandSourceStack> piece(String verb, Reward.Kind kind, Gesture gesture) {
+    private static LiteralArgumentBuilder<CommandSourceStack> piece(String verb, Predicate<Reward.Kind> kind, Gesture gesture) {
         return Commands.literal(verb).then(Commands.argument("piece", StringArgumentType.word())
             .suggests((ctx, builder) -> {
                 ServerPlayer player = ctx.getSource().getPlayer();

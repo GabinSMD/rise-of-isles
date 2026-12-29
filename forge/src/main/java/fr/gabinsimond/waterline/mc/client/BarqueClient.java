@@ -1,27 +1,13 @@
 package fr.gabinsimond.waterline.mc.client;
 
-import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.client.season.Sculpture;
 import fr.gabinsimond.waterline.mc.mooring.Barque;
 import fr.gabinsimond.waterline.mc.mooring.MooringRegistry;
-import java.io.IOException;
-import java.io.InputStreamReader;
-import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
-import java.util.Map;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -51,7 +37,7 @@ public final class BarqueClient {
 
     @SubscribeEvent
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
-        event.registerLayerDefinition(LAYER, () -> read("barque"));
+        event.registerLayerDefinition(LAYER, () -> Sculpture.read("barque"));
     }
 
     @SubscribeEvent
@@ -131,54 +117,5 @@ public final class BarqueClient {
                 oar.zRot = out * (0.27f - stroke[1] * 0.17f);
             }
         }
-    }
-
-    // ------------------------------------------------------------------ lire
-
-    /** Blockbench compte la hauteur vers le haut depuis le sol, le jeu vers le bas depuis la nuque. */
-    private static LayerDefinition read(String name) {
-        JsonObject geometry;
-        try (var in = new InputStreamReader(BarqueClient.class.getResourceAsStream(
-                "/assets/" + Waterline.MOD_ID + "/modeles/" + name + ".json"), StandardCharsets.UTF_8)) {
-            geometry = JsonParser.parseReader(in).getAsJsonObject().getAsJsonArray("minecraft:geometry").get(0)
-                .getAsJsonObject();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
-        MeshDefinition mesh = new MeshDefinition();
-        Map<String, PartDefinition> parts = new HashMap<>();
-        Map<String, float[]> pivots = new HashMap<>();
-        for (JsonElement one : geometry.getAsJsonArray("bones")) {
-            JsonObject bone = one.getAsJsonObject();
-            float[] pivot = numbers(bone.getAsJsonArray("pivot"));
-            CubeListBuilder cubes = CubeListBuilder.create();
-            for (JsonElement each : bone.getAsJsonArray("cubes")) {
-                JsonObject cube = each.getAsJsonObject();
-                float[] from = numbers(cube.getAsJsonArray("origin"));
-                float[] size = numbers(cube.getAsJsonArray("size"));
-                float[] uv = numbers(cube.getAsJsonArray("uv"));
-                cubes.texOffs((int) uv[0], (int) uv[1]).addBox(from[0] - pivot[0], pivot[1] - from[1] - size[1],
-                    from[2] - pivot[2], size[0], size[1], size[2]);
-            }
-            float[] turn = bone.has("rotation") ? numbers(bone.getAsJsonArray("rotation")) : new float[3];
-            String parent = bone.has("parent") ? bone.get("parent").getAsString() : "";
-            float[] base = pivots.getOrDefault(parent, new float[] {0, 24, 0});
-            String own = bone.get("name").getAsString();
-            parts.put(own, parts.getOrDefault(parent, mesh.getRoot()).addOrReplaceChild(own, cubes,
-                PartPose.offsetAndRotation(pivot[0] - base[0], base[1] - pivot[1], pivot[2] - base[2],
-                    turn[0] * Mth.DEG_TO_RAD, turn[1] * Mth.DEG_TO_RAD, turn[2] * Mth.DEG_TO_RAD)));
-            pivots.put(own, pivot);
-        }
-        JsonObject sheet = geometry.getAsJsonObject("description");
-        return LayerDefinition.create(mesh, sheet.get("texture_width").getAsInt(),
-            sheet.get("texture_height").getAsInt());
-    }
-
-    private static float[] numbers(JsonArray array) {
-        float[] all = new float[array.size()];
-        for (int i = 0; i < all.length; i++) {
-            all[i] = array.get(i).getAsFloat();
-        }
-        return all;
     }
 }

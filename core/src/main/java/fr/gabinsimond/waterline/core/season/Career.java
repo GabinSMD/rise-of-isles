@@ -3,8 +3,9 @@ package fr.gabinsimond.waterline.core.season;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
@@ -32,13 +33,13 @@ public final class Career {
 
     public record Memory(Deed deed, long at) {}
 
-    /** Le familier sorti : quelle pièce, de quelle saison. */
+    /** Ce qu'on porte : quelle pièce, de quelle saison. */
     public record Worn(int season, Reward reward) {}
 
     private final SortedMap<Integer, Page> pages = new TreeMap<>();
     private final List<Memory> recent = new ArrayList<>();
     private long lastDaily;
-    private Worn worn;
+    private final Map<Reward.Kind, Worn> worn = new EnumMap<>(Reward.Kind.class);
 
     public Page page(int season) {
         return pages.getOrDefault(season, Page.BLANK);
@@ -83,9 +84,7 @@ public final class Career {
     public void king(int season, boolean king) {
         Page page = page(season);
         pages.put(season, new Page(page.experience(), page.best(), king));
-        if (worn != null && !owns(worn.season(), worn.reward())) {
-            worn = null;
-        }
+        worn.values().removeIf(one -> !owns(one.season(), one.reward()));
     }
 
     public boolean owns(int season, Reward reward) {
@@ -93,23 +92,24 @@ public final class Career {
         return reward.earned(page.best(), page.king());
     }
 
-    // ------------------------------------------------------------------ familier
+    // ------------------------------------------------------------------ porter
 
-    public Optional<Worn> worn() {
-        return Optional.ofNullable(worn);
+    /** Ce qu'il porte, une pièce au plus de chaque sorte. */
+    public List<Worn> worn() {
+        return List.copyOf(worn.values());
     }
 
-    /** Sort un familier gagné. Faux s'il ne l'est pas. */
+    /** Porte une pièce gagnée, à la place de celle de même sorte. Faux si elle ne l'est pas. */
     public boolean wear(int season, Reward reward) {
-        if (reward.kind() != Reward.Kind.FAMILIAR || !owns(season, reward)) {
+        if (reward.kind() == Reward.Kind.FLAG || !owns(season, reward)) {
             return false;
         }
-        worn = new Worn(season, reward);
+        worn.put(reward.kind(), new Worn(season, reward));
         return true;
     }
 
-    public void stow() {
-        worn = null;
+    public void stow(Reward.Kind kind) {
+        worn.remove(kind);
     }
 
     // ------------------------------------------------------------------ sauvegarde

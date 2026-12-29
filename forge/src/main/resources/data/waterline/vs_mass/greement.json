@@ -13,5 +13,10 @@
     "block": "waterline:sail",
     "mass": 60.0,
     "friction": 0.5
+  },
+  {
+    "block": "waterline:great_flag",
+    "mass": 20.0,
+    "friction": 0.5
   }
 ]
