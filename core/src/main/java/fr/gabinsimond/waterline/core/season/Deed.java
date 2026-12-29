@@ -15,6 +15,7 @@ public enum Deed {
     COMMERCE("Marchandises vendues", 40),
     TRESOR("Trésor trouvé", 40),
     PIRATE("Pirate vaincu", 60),
+    MONSTRE("Monstre marin vaincu", 90),
     PRISE("Marchand pillé", 35),
     /** Un navire de joueur. Une fois par jour : deux amis ne se coulent pas des radeaux en boucle. */
     NAVIRE("Navire coulé", 50),

@@ -21,6 +21,8 @@
   "generator.waterline.archipel": "Rise of Isles",
   "entity.waterline.barque": "Barque",
   "entity.waterline.sailor": "Marin",
+  "entity.waterline.kraken": "Le Kraken",
+  "entity.waterline.kraken_arm": "Tentacule du Kraken",
   "entity.waterline.townsman": "Habitant",
   "entity.waterline.crabe": "Crabe",
   "key.categories.waterline": "Rise of Isles",
