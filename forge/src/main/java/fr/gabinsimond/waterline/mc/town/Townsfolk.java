@@ -12,6 +12,7 @@ import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.trade.Exchange;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -142,7 +143,10 @@ public final class Townsfolk {
         List<String> lines = new ArrayList<>(role.says());
         switch (role) {
             case MAITRE_DU_PORT -> lines.add(1, Ports.status(player).message());
-            case MARCHAND -> lines.addAll(trade(harbour));
+            case MARCHAND -> {
+                Exchange.of(player.server).news().ifPresent(news -> lines.add(0, news.text()));
+                lines.addAll(trade(harbour));
+            }
             case TAVERNIER, VIEUX_MARIN, PECHEUR -> {
                 rumour(player).ifPresent(news -> lines.add(0, news));
                 unclaimed(player).ifPresent(news -> lines.add(1, news));
@@ -162,7 +166,7 @@ public final class Townsfolk {
 
     private static String goods(Harbour harbour) {
         return Arrays.stream(Commodity.values()).filter(one -> one.source() == harbour)
-            .map(one -> one.title().toLowerCase(java.util.Locale.FRENCH)).collect(Collectors.joining(" et "));
+            .map(one -> one.title().toLowerCase(java.util.Locale.FRENCH)).collect(Collectors.joining(", "));
     }
 
     /** Qui mène la course à la couronne. */

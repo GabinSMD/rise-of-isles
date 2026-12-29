@@ -123,9 +123,9 @@ def board_screen():
 def counter_screen():
     """Le comptoir : une page de registre et une étagère. Les cotes sont celles de CounterScreen."""
     s = Sheet(512, 256)
-    frame(s, 316, 204)
-    s.rect(16, 45, 184, 126, "#0c1a13")
-    s.paper(14, 43, 184, 126, "#e6d4a8", 9)
+    frame(s, 316, 238)
+    s.rect(16, 45, 184, 162, "#0c1a13")
+    s.paper(14, 43, 184, 162, "#e6d4a8", 9)
     s.rect(203, 42, 101, 127, INK)
     for row in range(4):
         y = 43 + row * 31
@@ -134,6 +134,10 @@ def counter_screen():
             s.rect(204 + col * 33, y, 33, 2, INK)
             s.rect(204 + col * 33, y, 1, 28, INK)
         s.wood(204, y + 28, 99, 3, "#b98d55", 130 + row)
+    # Le billet des nouvelles, cloué sous l'étagère.
+    s.rect(205, 172, 99, 39, "#0c1a13")
+    s.paper(203, 170, 100, 39, "#e6d4a8", 134)
+    s.nail(252, 170)
     s.save("gui/comptoir.png")
 
 

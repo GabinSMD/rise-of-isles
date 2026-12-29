@@ -6,7 +6,7 @@ finit par sombrer avec son équipage.
 
 > **Où en est-on ?** Les cales se remplissent pour de vrai. Les voiles et le gouvernail marchent
 > dans l'essai automatique, et attendent comme l'ancre leur premier essai par un joueur. Deux ports
-> proposent trois contrats, achètent et vendent trois marchandises. Les canons tirent, la pompe vide
+> proposent trois contrats, achètent et vendent six marchandises dont les prix bougent. Les canons tirent, la pompe vide
 > les cales, un naufrage s'annonce à tous, et des îles se prennent, se défendent et se couronnent.
 
 ## Jouer en solo
@@ -132,21 +132,30 @@ d'arrivée. On y livre à quai, ou on y renonce depuis la mer. `/contrat cap` di
 
 ### Comptoir
 
-Bouton **Comptoir** du tableau. Un port vend ce qu'il produit et achète le reste : il faut traverser.
+Bouton **Comptoir** du tableau. Un port vend ce qu'il produit et achète le reste : il faut traverser. L'écran
+montre le prix du moment dans les deux ports, et si le cours monte ou baisse.
 
 | Marchandise | S'achète à | Se vend à | Prix courant, à la caisse |
 |---|---|---|---|
 | **Sucre** | Port-Braise | Fort-Galet | 12, puis 22 |
 | **Fer** | Port-Braise | Fort-Galet | 18, puis 32 |
+| **Rhum** | Port-Braise | Fort-Galet | 26, puis 47 |
 | **Bois d'œuvre** | Fort-Galet | Port-Braise | 14, puis 25 |
+| **Étoffes** | Fort-Galet | Port-Braise | 20, puis 36 |
+| **Épices** | Fort-Galet | Port-Braise | 32, puis 58 |
 
-- Chaque caisse achetée fait monter le prix de 3 %, chaque caisse vendue le fait baisser d'autant. Il
-  revient à la normale en quelques heures de jeu.
+- **Les cours bougent seuls**, jusqu'à 15 % de part et d'autre, en une demi-heure ou plus.
+- **Une nouvelle toutes les 45 minutes**, annoncée à tous : un port manque d'une marchandise et la paie moitié
+  plus cher, ou en a reçu trop et la vend 30 % de moins. La meilleure route change donc sans cesse.
+- Chaque caisse achetée fait monter le prix de 3 à 6 %, chaque caisse vendue le fait baisser d'autant : les
+  marchandises les plus chères bougent le plus vite. L'effet s'efface de moitié en 40 minutes.
 - On vend ce qui est **posé à bord** de son navire ou de celui de son équipage, à quai. Une caisse
   appartient à qui l'a : volée au large, elle se vend.
 - Le port vend aussi planches, voiles, fer, vivres et armes. Le canot est offert.
 
-`/comptoir acheter`, `vendre` et `prendre` font la même chose au clavier, devant le tableau.
+`/comptoir cours`, ouverte partout, donne les prix des deux ports. `/comptoir acheter`, `vendre` et `prendre`
+font la même chose que l'écran, devant le tableau. Prix, cours et nouvelles se règlent dans
+`serverconfig/waterline-commerce.toml`, dans le dossier du monde, serveur arrêté.
 
 ### Canon, pompe et naufrage
 
@@ -372,7 +381,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.19.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.20.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
