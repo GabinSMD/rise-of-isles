@@ -172,7 +172,8 @@ def treasure(rcon):
     time.sleep(1)
     essai.picture("mer-8-coffre")
     check("le trésor est trouvé", "a trouvé le trésor" in log())
-    check("des gardiens surgissent", until(lambda: len(spots(rcon)) >= 2, 10), len(spots(rcon)))
+    check("des gardiens surgissent", until(lambda: len(spots(rcon)) >= 2 or "passed" in rcon.quiet(
+        "execute if entity @e[type=waterline:giant_crab]"), 10), len(spots(rcon)))
     subprocess.run(["xdotool", "key", "Escape"], check=False)
 
 

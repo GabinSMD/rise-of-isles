@@ -11,7 +11,9 @@ public enum SeaEvent {
     CONVOI("convoi"),
     TEMPETE("tempete"),
     TRESOR("tresor"),
-    KRAKEN("kraken");
+    KRAKEN("kraken"),
+    SERPENT("serpent"),
+    NOYES("noyes");
 
     private final String id;
 
