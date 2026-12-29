@@ -6,6 +6,7 @@ import fr.gabinsimond.waterline.core.port.ContractKind;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.port.Offer;
 import fr.gabinsimond.waterline.core.port.WreckSite;
+import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
@@ -13,6 +14,7 @@ import fr.gabinsimond.waterline.mc.net.BoardView;
 import fr.gabinsimond.waterline.mc.net.ContractView;
 import fr.gabinsimond.waterline.mc.net.ContractView.Target;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -322,6 +324,7 @@ public final class Ports {
         Goods.pay(player, after.reward());
         Deed deed = Deed.of(after.kind());
         Seasons.award(player, deed, deed.worth());
+        Reputation.alone(player, Act.CONTRAT);
         HarbourLink.tell("contrat-honore", player.getScoreboardName() + " a honoré un contrat pour "
             + after.to().title() + ".", player.getUUID(), null);
         Waterline.LOGGER.info("contrat {} honoré par {} : {} doublons", after.id(),

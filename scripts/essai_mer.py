@@ -110,6 +110,8 @@ def seize(rcon, ship):
     check("sans équipage, il est à prendre", until(lambda: "sans équipage" in rcon("execute as Essai run mer"), 10))
     check("la prime est payée", essai.held(rcon, "waterline:doubloon") >= 40, essai.held(rcon, "waterline:doubloon"))
 
+    check("et sa réputation y gagne", "réputation : Essai +10 (Pirate vaincu)" in log())
+
     time.sleep(12)  # il court encore sur son erre
     for y, back in posts:
         at, cap = pose(rcon, ship)
@@ -193,5 +195,7 @@ def trial(rcon):
     rcon(f"naval scuttle {hull}")
     aboard(rcon)
     founder(rcon, convoy(rcon)[0])
+    rcon("execute as @e[type=waterline:sailor] run damage @s 100 minecraft:player_attack by Essai")
+    check("piller un marchand salit le nom", until(lambda: "réputation : Essai -12 (Marchand pillé)" in log(), 10))
     storm(rcon)
     treasure(rcon)

@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.core.sea.Pilot;
+import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.world.Archipelago;
@@ -10,6 +11,7 @@ import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
@@ -306,6 +308,7 @@ abstract class SeaFight {
             .map(id -> level.getServer().getPlayerList().getPlayer(id)).filter(one -> one != null).toList();
         for (ServerPlayer player : winners) {
             Seasons.award(player, Deed.MONSTRE, worth);
+            Reputation.alone(player, Act.MONSTRE);
             if (bounty > 0) {
                 Goods.pay(player, bounty);
                 player.sendSystemMessage(Component.literal("Votre part de la prime : " + bounty + " doublons.")

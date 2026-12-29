@@ -221,6 +221,16 @@ public final class Conquest {
             || holds.containsKey(isle) && holds.get(isle).crew() == crew);
     }
 
+    /** Vrai si ces deux équipages se disputent une île, du blocus à la bataille. */
+    public boolean atWar(int one, int other) {
+        return sieges.entrySet().stream().anyMatch(siege -> {
+            Hold hold = holds.get(siege.getKey());
+            var side = siege.getValue().side();
+            return hold != null && (hold.crew() == one && side.contains(other)
+                || hold.crew() == other && side.contains(one));
+        });
+    }
+
     public Optional<Assault> lastAssault(String isle) {
         return Optional.ofNullable(assaults.get(isle));
     }

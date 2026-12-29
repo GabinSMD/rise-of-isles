@@ -8,6 +8,8 @@ import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.client.GuideClient;
 import fr.gabinsimond.waterline.mc.client.RankScreen;
+import fr.gabinsimond.waterline.mc.client.ReputeClient;
+import fr.gabinsimond.waterline.mc.client.ReputeScreen;
 import fr.gabinsimond.waterline.mc.client.ShipyardScreen;
 import fr.gabinsimond.waterline.mc.client.StaffScreen;
 import fr.gabinsimond.waterline.mc.client.TalkScreen;
@@ -32,7 +34,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "19";
+    private static final String PROTOCOL = "21";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -265,6 +267,30 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(29, ReputeView.class, ReputeView::write, ReputeView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ReputeScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(30, ReputeMark.class, ReputeMark::write, ReputeMark::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> ReputeClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    public static void show(ServerPlayer player, ReputeView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, ReputeMark mark) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), mark);
+    }
+
+    public static void showAround(ServerPlayer player, ReputeMark mark) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), mark);
     }
 
     public static void show(ServerPlayer player, StaffView view) {
