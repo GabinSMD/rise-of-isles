@@ -140,6 +140,7 @@ public final class Seasons {
         if (now == Rank.LEGENDE) {
             player.server.getPlayerList().broadcastSystemMessage(Component.literal(player.getScoreboardName()
                 + " est une Légende de la saison " + season + ".").withStyle(ChatFormatting.GOLD), false);
+            RankReport.legend(player, season);
         }
         show(player, "", false);
     }

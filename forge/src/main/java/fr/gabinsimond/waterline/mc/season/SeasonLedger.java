@@ -12,6 +12,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -33,6 +34,15 @@ final class SeasonLedger extends SavedData {
     /** Qui le modifie appelle ensuite {@link #setDirty()}. */
     Career of(UUID player) {
         return careers.computeIfAbsent(player, id -> new Career());
+    }
+
+    /** Pour lire seulement : ne crée rien pour qui n'a jamais rien gagné. */
+    Career peek(UUID player) {
+        return careers.getOrDefault(player, new Career());
+    }
+
+    Set<UUID> sailors() {
+        return Set.copyOf(careers.keySet());
     }
 
     Collection<Career> all() {

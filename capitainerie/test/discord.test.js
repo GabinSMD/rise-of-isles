@@ -288,13 +288,14 @@ test('les commandes disent ce que sait la capitainerie', async () => {
   assert.match(textes((await taper('iles')).data), /Aucune île/);
   await rapport({
     capitaines: [{ uuid: MORVAN, nom: 'Mor_van', contratsHonores: 7, equipage: '1', role: 'capitaine',
+      rang: { saison: 1, titre: 'Gabier', experience: 320, suivant: 650, passees: [] },
       contrat: { titre: 'Courrier', livre: 2, quantite: 5 } }],
     equipages: [{ id: '1', nom: 'Les Éveillés', chef: MORVAN, membres: 1 }],
     iles: [{ id: 'a', nom: 'Anse', equipage: '1', conteste: true }, { id: 'b', nom: 'Brume', equipage: null }],
   });
   assert.match(textes((await taper('serveur')).data), /ouvert\n\*\*0\*\* en mer, 20 places/);
   const fiche = textes((await taper('capitaine', 'mor_van')).data);
-  assert.match(fiche, /Mor\\_van\nCapitaine, Les Éveillés\nContrats honorés : \*\*7\*\*\nEn cours : Courrier, 2 sur 5/);
+  assert.match(fiche, /Mor\\_van\nCapitaine, Les Éveillés\nRang : \*\*Gabier\*\*, saison 1\nContrats honorés : \*\*7\*\*\nEn cours : Courrier, 2 sur 5/);
   assert.match(textes((await taper('equipage', 'les eveilles')).data), /Îles : Anse\n\n\*\*Mor\\_van\*\*, capitaine/);
   assert.match(textes((await taper('iles')).data), /\*\*Les Éveillés\*\*, 1\nAnse ⚔️\n\*\*Libres\*\*, 1\nBrume/);
   const choix = await agir(4, { name: 'equipage', options: [{ value: 'éveil' }] });

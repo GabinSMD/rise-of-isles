@@ -119,4 +119,14 @@ def trial(rcon):
     rcon("naval decouronner")
     check("découronné, le roi perd son pavillon", "pas gagné" in essai.sailor(rcon, "rang prendre pavillon-roi 1"))
     check("et la Légende revient", "légende" in rcon("tp Essai 0.5 120 0.5 0 0"))
+
+    # Ce que le site et Discord en savent, au prochain rapport.
+    time.sleep(12)
+    cards = [c["rang"] for c in essai.Harbour.told("capitaines") if c["nom"] == "Essai"]
+    check("sa fiche porte son rang", cards[-1]["titre"] == "Légende" and cards[-1]["saison"] == 1
+          and cards[-1]["suivant"] is None, cards[-1])
+    check("la saison finie y était rangée", any(c["saison"] == 2 and c["titre"] == "Mousse" and c["passees"]
+          == [{"saison": 1, "titre": "Légende", "roi": True}] for c in cards), cards)
+    check("sa Légende est racontée une fois",
+          [e["genre"] for e in essai.Harbour.told("evenements")].count("legende") == 1)
     check("aucun motif inconnu", not re.search(r"wl_\w+.*(missing|unknown)", log(), re.I))
