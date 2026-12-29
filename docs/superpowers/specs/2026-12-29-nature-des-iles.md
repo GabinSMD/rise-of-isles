@@ -53,7 +53,14 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - **Rien que des blocs de Minecraft** : le bois de ces arbres se coupe, se scie et sert aux navires.
 - **Regions Unexplored** (MIT) a donné les proportions du palmier, du fromager, du baobab et du dragonnier.
   Le mod entier ne convenait pas : ses biomes se glissent dans le monde normal, pas dans notre archipel.
-  Biomes O' Plenty et Terralith ne permettent pas la reprise.
+  Terralith ne permet pas la reprise.
+- **Biomes O' Plenty est un invité facultatif**, choisi par Gabin « sur certaines îles ». S'il est installé quand le
+  monde est créé, sa `nature` vaut 2 et environ une île sur trois reçoit ses biomes : érables, lavande, jacarandas,
+  séquoias, tropiques. Les autres îles, les deux premiers ports, les côtes et les grottes ne changent pas. Sans lui, la
+  `nature` vaut 1. Le choix est écrit dans la sauvegarde : ajouter le mod plus tard ne change pas un monde, et on ne
+  peut plus le retirer d'un monde créé avec lui.
+- **Son code est « tous droits réservés »** : aucun de ses fichiers n'est dans ce dépôt ni hébergé par nous. Le pack
+  pointe vers Modrinth. Essayé avec Biomes O' Plenty 19.0.0.96, GlitchCore 0.0.1.1 et TerraBlender 3.0.1.11.
 - **Realistic Terrain Generation** est le niveau visé, demandé par Gabin. Son code est en GPL-3.0, le nôtre en
   LGPL : aucune ligne n'est reprise, seulement des principes (bosquets d'une même famille, sous-bois fourni, sol
   par taches, vallées creusées). Il n'existe pas pour Minecraft 1.20.1.
@@ -61,5 +68,6 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 ## Essayer
 
 ```bash
-python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.42.0.jar
+python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar
+INVITES=dossier-des-trois-mods python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar
 ```

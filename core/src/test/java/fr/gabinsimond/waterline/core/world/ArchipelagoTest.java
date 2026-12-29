@@ -552,6 +552,19 @@ class ArchipelagoTest {
     }
 
     @Test
+    void leModInviteNePrendQueCertainesIles() {
+        for (long seed : new long[] {2017, 3, 77}) {
+            Archipelago world = new Archipelago(seed, Archipelago.GUESTS);
+            List<Isle> isles = world.isles(0, 0, 14_000);
+            assertEquals(new Archipelago(seed, Archipelago.WILD).isles(0, 0, 14_000), isles, "les îles ne bougent pas");
+            long guests = isles.stream().filter(world::guest).count();
+            assertTrue(guests > isles.size() / 5 && guests < isles.size() / 2, guests + " sur " + isles.size());
+            assertFalse(world.guest(world.isle(Harbour.BRAISE)) || world.guest(world.isle(Harbour.GALET)));
+            assertTrue(isles.stream().noneMatch(new Archipelago(seed, Archipelago.WILD)::guest));
+        }
+    }
+
+    @Test
     void quelquesTresGrandesIlesSansToucherAuxAutres() {
         for (long seed : new long[] {2017, 3, 77}) {
             Archipelago world = new Archipelago(seed);

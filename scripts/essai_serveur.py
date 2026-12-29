@@ -120,6 +120,9 @@ def install():
         if mod["id"] != "waterline":
             fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])
     shutil.copy(JAR, HOME / "mods")
+    # Des mods de plus, à essayer avec le nôtre : INVITES=dossier
+    for extra in pathlib.Path(os.environ["INVITES"]).glob("*.jar") if os.environ.get("INVITES") else ():
+        shutil.copy(extra, HOME / "mods")
     if TEAM_ONLY:
         fetch(LUCKPERMS[0], HOME / "mods/luckperms.jar", LUCKPERMS[1])
     (HOME / "eula.txt").write_text("eula=true\n")

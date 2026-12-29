@@ -2,7 +2,7 @@
   "dimensions": {
     "minecraft:overworld": {
       "type": "minecraft:overworld",
-      "generator": { "type": "waterline:archipel", "nature": 1 }
+      "generator": { "type": "waterline:archipel", "nature": -1 }
     }
   }
 }

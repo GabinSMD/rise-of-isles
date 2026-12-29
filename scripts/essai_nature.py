@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Essai de la nature des îles : arbres, rochers, criques et bêtes, sur un vrai serveur.
 
-    python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.38.0.jar [dossier] [--joueur]
+    python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar [dossier] [--joueur]
 
 Sans joueur : un monde neuf a nos arbres et ses hardes. Avec --joueur, un client les photographie d'île en île.
+INVITES=dossier ajoute les mods de ce dossier, Biomes O' Plenty par exemple.
 VUES="x,y,z,vers_x,vers_y,vers_z,nom;…" remplace les points de vue, pour la graine GRAINE (2017).
 """
 import http.server, os, re, subprocess, sys, threading, time
@@ -37,6 +38,18 @@ def lands(rcon):
         check(f"{name} : génération assez rapide pour naviguer", rate > 8, f"{rate:.0f}/s")
         rcon.quiet("forceload remove all")
     check("les îles sont habitées", beasts > 40, beasts)
+    # INVITES=dossier de mods : Biomes O' Plenty plante certaines îles, jamais les autres ; sans lui, aucune.
+    invited = bool(os.environ.get("INVITES"))
+    for name, x, z, expected in (("cerisiers", 1142, -1160, invited), ("jungle", 1041, 2220, False),
+                                 ("Port-Braise", 0, 0, False)):
+        rcon.quiet(f"forceload add {x} {z}")
+        time.sleep(3)
+        found = any("passed" in rcon.quiet(f"execute if biome {x + dx} 90 {z + dz} biomesoplenty:{biome}")
+                    for dx in range(-14, 15, 7) for dz in range(-14, 15, 7)
+                    for biome in ("mediterranean_forest", "lavender_field", "jacaranda_glade", "tropics", "rainforest",
+                                  "aspen_glade", "field", "maple_woods"))
+        check(f"{name} : biomes invités {'présents' if expected else 'absents'}", found == expected)
+    rcon.quiet("forceload remove all")
 
 
 def views(rcon):
