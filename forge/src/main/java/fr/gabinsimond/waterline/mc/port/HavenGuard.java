@@ -11,13 +11,20 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.player.FillBucketEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
@@ -51,6 +58,35 @@ public final class HavenGuard {
     public static void onPlace(BlockEvent.EntityPlaceEvent event) {
         if (refused(event.getLevel(), event.getPos(), event.getPlacedBlock(), event.getEntity())) {
             event.setCanceled(true);
+        }
+    }
+
+    /** Vider un seau n'est pas poser un bloc, pour Minecraft : un seau de lave brûlerait la ville. */
+    @SubscribeEvent
+    public static void onBucket(FillBucketEvent event) {
+        if (event.getTarget() instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
+                && (refused(event.getLevel(), hit.getBlockPos(), Blocks.WATER.defaultBlockState(), event.getEntity())
+                || refused(event.getLevel(), hit.getBlockPos().relative(hit.getDirection()),
+                    Blocks.WATER.defaultBlockState(), event.getEntity()))) {
+            event.setCanceled(true);
+        }
+    }
+
+    /** La lave d'un décor n'allume rien autour d'elle. */
+    @SubscribeEvent
+    public static void onSpark(BlockEvent.FluidPlaceBlockEvent event) {
+        if (event.getNewState().is(BlockTags.FIRE) && event.getLevel() instanceof ServerLevel level
+                && built(level, event.getPos())) {
+            event.setNewState(event.getOriginalState());
+        }
+    }
+
+    /** La foudre y tombe pour le spectacle. */
+    @SubscribeEvent
+    public static void onLightning(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof LightningBolt bolt && event.getLevel() instanceof ServerLevel level
+                && built(level, bolt.blockPosition())) {
+            bolt.setVisualOnly(true);
         }
     }
 
