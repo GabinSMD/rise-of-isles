@@ -28,6 +28,10 @@ final class Strata {
         Blocks.BASALT};
     private static final Block[] NEEDLES = {Blocks.PODZOL, Blocks.PODZOL, Blocks.GRASS_BLOCK,
         Blocks.COARSE_DIRT};
+    private static final Block[] HUMUS = {Blocks.PODZOL, Blocks.COARSE_DIRT, Blocks.PODZOL, Blocks.MOSS_BLOCK,
+        Blocks.ROOTED_DIRT};
+    private static final Block[] MOSS = {Blocks.MOSS_BLOCK, Blocks.MOSS_BLOCK, Blocks.GRASS_BLOCK, Blocks.PODZOL};
+    private static final Block[] DRY = {Blocks.COARSE_DIRT, Blocks.GRASS_BLOCK, Blocks.COARSE_DIRT, Blocks.ROOTED_DIRT};
     /** Les couches d'une butte, de bas en haut. */
     private static final Block[] CLAY = {Blocks.TERRACOTTA, Blocks.TERRACOTTA, Blocks.ORANGE_TERRACOTTA,
         Blocks.ORANGE_TERRACOTTA, Blocks.TERRACOTTA, Blocks.YELLOW_TERRACOTTA, Blocks.RED_TERRACOTTA,
@@ -72,8 +76,16 @@ final class Strata {
             case SEL -> depth == 0 ? Blocks.CALCITE.defaultBlockState() : depth < 4
                 ? Blocks.SAND.defaultBlockState() : Blocks.SANDSTONE.defaultBlockState();
             case SABLE_ROUGE -> depth < 2 ? Blocks.RED_SAND.defaultBlockState() : null;
+            case HUMUS -> soil(HUMUS, depth, x, z);
+            case MOUSSE -> soil(MOSS, depth, x, z);
+            case TERRE_SECHE -> soil(DRY, depth, x, z);
+            case COULEE -> depth < 2 ? Blocks.MAGMA_BLOCK.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState();
             case ROCHE, TERRE_CUITE -> null;
         };
+    }
+
+    private static BlockState soil(Block[] among, int depth, int x, int z) {
+        return depth == 0 ? pick(among, x, z, 3) : depth < 4 ? Blocks.DIRT.defaultBlockState() : null;
     }
 
     private static BlockState rock(Terrain here, int x, int y, int z) {

@@ -31,6 +31,8 @@ public final class ArchipelBiomes extends BiomeSource {
      * Y calculer le relief d'une île qui n'existera jamais figeait le serveur à chaque navire neuf.
      */
     private static final int EDGE = 10_000_000 >> 2;
+    /** La même limite, en blocs. */
+    static final int FAR = EDGE << 2;
 
     private final Map<Clime, Holder<Biome>> biomes = new EnumMap<>(Clime.class);
     private volatile Archipelago world;
