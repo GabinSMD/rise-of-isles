@@ -46,4 +46,4 @@ Le vaisseau pirate n'est pas à vendre : il se prend à l'abordage.
 - Les blocs du plan ne passent pas par le réseau : le client les lit dans le mod.
 - Plans : `scripts/batir_navires.py` écrit `structures/chantier/`. Essai : `essai_monde.py --joueur --chantier`. Réglages : `waterline-chantier.toml`.
 
-Pas couvert : vendre le plan de son propre navire à d'autres joueurs, choisir sa place à quai.
+Pas couvert : vendre le plan de son propre navire à d'autres joueurs, choisir sa place à quai, chasser un navire neuf que son maître ne vient jamais chercher.
