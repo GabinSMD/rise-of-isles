@@ -445,6 +445,9 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
 `scripts/habiller_habitants.py` redessine leurs apparences.
 
+`scripts/essai_quetes.py`, avec `--joueur --ile <paquet>`, joue toutes les quêtes d'une île de départ avec un vrai client.
+`scripts/peindre_crabe.py` repeint les crabes.
+
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis

@@ -11,11 +11,13 @@ import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import fr.gabinsimond.waterline.mc.tavern.Smugglers;
 import fr.gabinsimond.waterline.mc.tavern.Tavern;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -135,12 +137,14 @@ public final class Islanders {
             List<String> idle = one.attire().garb().idle();
             says.add(idle.get(player.getRandom().nextInt(idle.size())));
         }
-        Talk.show(player, one, page(player, data, says, 0));
+        Function<ServerPlayer, Talk.Page> usual = who -> page(who, one, says, 0);
+        Talk.show(player, one, Quests.opening(player, one, usual).orElseGet(() -> usual.apply(player)));
     }
 
     /** Une phrase, et de quoi entendre la suivante jusqu'à la dernière. */
-    private static Talk.Page page(ServerPlayer player, CompoundTag data, List<String> says, int at) {
-        List<Talk.Reply> replies = new ArrayList<>();
+    private static Talk.Page page(ServerPlayer player, Townsman one, List<String> says, int at) {
+        CompoundTag data = one.getPersistentData();
+        List<Talk.Reply> replies = new ArrayList<>(Quests.offers(player, one, who -> page(who, one, says, at)));
         switch (data.getString(TRADE)) {
             case "taverne" -> replies.add(Talk.main("Voir les avis", Tavern::open));
             case "marche-noir" -> replies.add(new Talk.Reply("Voir la marchandise", true, who ->
@@ -152,7 +156,7 @@ public final class Islanders {
                 replies.add(Talk.main("Voir les contrats", who -> Ports.open(who, desk.board()))));
         }
         if (at + 1 < says.size()) {
-            replies.add(Talk.ask("Et ensuite ?", who -> page(who, data, says, at + 1)));
+            replies.add(Talk.ask("Et ensuite ?", who -> page(who, one, says, at + 1)));
         }
         replies.add(Talk.bye());
         return new Talk.Page(says.get(at), replies);

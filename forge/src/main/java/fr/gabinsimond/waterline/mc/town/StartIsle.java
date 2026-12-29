@@ -18,7 +18,9 @@ import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
@@ -181,6 +183,22 @@ public final class StartIsle {
         player.teleportTo(player.server.overworld(), ledger.birth.getX() + 0.5, ledger.birth.getY(),
             ledger.birth.getZ() + 0.5, ledger.gaze, 0);
         return true;
+    }
+
+    /** Le coin d'où l'index compte, si l'île est bâtie. */
+    public static Optional<BlockPos> corner(MinecraftServer server) {
+        BoundingBox box = Ledger.of(server).box;
+        return box == null ? Optional.empty() : Optional.of(new BlockPos(box.minX(), 0, box.minZ()));
+    }
+
+    /** Où se tient chacun de ses habitants, par son nom. Deux homonymes : le premier. */
+    public static Map<String, BlockPos> folk(MinecraftServer server) {
+        Map<String, BlockPos> all = new HashMap<>();
+        BlockPos corner = corner(server).orElse(BlockPos.ZERO);
+        plan(server).ifPresent(plan -> GsonHelper.getAsJsonArray(plan.root, "gens", new JsonArray()).forEach(one ->
+            all.putIfAbsent(GsonHelper.getAsString(one.getAsJsonObject(), "nom"),
+                spot(corner, one.getAsJsonObject().getAsJsonArray("ou")))));
+        return all;
     }
 
     /** À l'ouverture d'un monde où elle est déjà bâtie : les pilotes doivent la connaître. */

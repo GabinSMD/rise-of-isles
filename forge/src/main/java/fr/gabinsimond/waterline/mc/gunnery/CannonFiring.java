@@ -9,6 +9,7 @@ import fr.gabinsimond.waterline.core.gunnery.Muzzle;
 import fr.gabinsimond.waterline.core.gunnery.Penetration;
 import fr.gabinsimond.waterline.core.gunnery.Vec3;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -64,6 +65,7 @@ public final class CannonFiring {
         gun.advance(step.next());
         Direction facing = gun.getBlockState().getValue(CannonBlock.FACING);
         fire(level, pos, facing, aim(gunner, facing), step.fired().charges(), gunner);
+        Quests.fired(gunner);
     }
 
     /**
