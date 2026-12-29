@@ -162,7 +162,7 @@ public final class Boatwright {
                 return "Te revoilà ! Un autre plan, ou un navire à remplacer ?";
             }
         }
-        return "Tu cherches un navire ? J'en ai quatre. Regarde, tourne autour, ça ne coûte rien.";
+        return "Tu cherches un navire ? J'en ai neuf, de la yole au galion. Regarde, tourne autour, ça ne coûte rien.";
     }
 
     private static Talk.Page page(ServerPlayer player, String said) {
@@ -171,8 +171,8 @@ public final class Boatwright {
             Shipyard.open(who).done() ? null : page(who, "Mes gars sont partis. Reviens plus tard.")));
         replies.add(Talk.ask("Comment ça marche ?", who -> page(who, "Tu achètes le plan une fois, il est à toi. "
             + "Ensuite tu paies chaque construction, et le navire t'attend à l'ancre.")));
-        replies.add(Talk.ask("Lequel choisir ?", who -> page(who, "Seul, prends la pinasse. Le cotre pour la chasse, "
-            + "le brick pour le commerce. Le trois-mâts demande un équipage.")));
+        replies.add(Talk.ask("Lequel choisir ?", who -> page(who, "Seul, la yole ou la pinasse. À deux ou trois, le sloop. "
+            + "Le brick pour le commerce. La frégate et le galion demandent un équipage.")));
         replies.add(Talk.bye());
         return new Talk.Page(said, replies);
     }

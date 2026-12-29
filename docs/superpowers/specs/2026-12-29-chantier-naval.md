@@ -11,7 +11,7 @@ Pour avoir un navire, il fallait le bâtir soi-même ou le prendre aux pirates. 
 
 | Projet | Licence | Ce qu'on en fait |
 |---|---|---|
-| [Valkyrien Pirates](https://modrinth.com/mod/valkyrien-pirates) | MIT | Ses coques servent de base aux quatre navires, avec nos voiles, notre barre et nos canons |
+| [Valkyrien Pirates](https://modrinth.com/mod/valkyrien-pirates) | MIT | Ses coques servent de base à tous les navires sauf la yole, avec nos voiles, notre barre et nos canons |
 | [Simple Schematics](https://github.com/WillTDA/SimpleSchematics), Forgematica, Litematica | diverses | Des plans fantômes à remplir à la main. Aucun ne vend ni ne met à l'eau |
 
 Lu sur leurs fiches, rien essayé en jeu. La maquette 3D de l'écran est celle des livrées (`ShipModel`).
@@ -32,10 +32,18 @@ Lu sur leurs fiches, rien essayé en jeu. La maquette 3D de l'écran est celle d
 
 | Plan | Taille | Canons | Plan | Construction |
 |---|---|---|---|---|
+| Yole | 11 blocs | 0 | 10 | 5 |
 | Pinasse | 21 blocs | 0 | 30 | 20 |
+| Sloop | 27 blocs | 4 | 100 | 200 |
 | Cotre | 50 blocs | 6 | 150 | 300 |
 | Brick | 45 blocs | 0 | 250 | 150 |
+| Corvette | 45 blocs | 10 | 400 | 500 |
+| Frégate | 54 blocs | 16 | 600 | 750 |
 | Trois-mâts | 47 blocs | 20 | 800 | 1000 |
+| Galion | 72 blocs | 24 | 1500 | 1800 |
+
+La yole, le sloop, la corvette, la frégate et le galion sont venus en 0.42.0. La yole est dessinée ici. Le galion est leur
+vaisseau fantôme, repeint, recousu et rallongé d'un mât : aucun plan libre n'était aussi grand.
 
 Le vaisseau pirate n'est pas à vendre : il se prend à l'abordage.
 

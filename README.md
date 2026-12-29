@@ -187,15 +187,20 @@ font la même chose que l'écran, devant le tableau. Prix, cours et nouvelles se
 
 ### Chantier naval
 
-Un marchand tient un étal près des quais, dans chaque port et sur l'île de départ. Il montre quatre navires en 3D : on les
+Un marchand tient un étal près des quais, dans chaque port et sur l'île de départ. Il montre neuf navires en 3D : on les
 tourne à la souris, la molette approche. Le charpentier de Port-Braise, le maître du port et `/chantier` ouvrent le même écran.
 
 | Navire | Canons | Marins | Plan | Construction |
 |---|---|---|---|---|
-| **Pinasse** | 0 | 1 à 3 | 30 | 20 |
-| **Cotre** | 6 | 3 à 6 | 150 | 300 |
-| **Brick** | 0 | 2 à 5 | 250 | 150 |
-| **Trois-mâts** | 20 | 6 à 12 | 800 | 1000 |
+| **Yole** (11 blocs) | 0 | 1 à 2 | 10 | 5 |
+| **Pinasse** (21) | 0 | 1 à 3 | 30 | 20 |
+| **Sloop** (27) | 4 | 2 à 4 | 100 | 200 |
+| **Cotre** (50) | 6 | 3 à 6 | 150 | 300 |
+| **Brick** (45) | 0 | 2 à 5 | 250 | 150 |
+| **Corvette** (45) | 10 | 4 à 8 | 400 | 500 |
+| **Frégate** (54) | 16 | 5 à 10 | 600 | 750 |
+| **Trois-mâts** (47) | 20 | 6 à 12 | 800 | 1000 |
+| **Galion** (72) | 24 | 8 à 16 | 1500 | 1800 |
 
 - Prix en doublons gagnés en jeu. Le plan s'achète une fois et reste au joueur ; chaque navire construit se paie.
 - L'étal se monte tout seul là où il y a de la place, sans rien remplacer. Pour en choisir une autre : `/naval etal poser`.
@@ -434,7 +439,7 @@ horizontalité, et la navigation à la voile.
 | **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
 | **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
-| **Chantier naval** | 🚧 quatre navires à acheter, aperçu 3D. Achat, construction et navigation réussis dans l'essai automatique. Les prix restent à juger en jouant |
+| **Chantier naval** | 🚧 neuf navires à acheter, aperçu 3D. Achat, construction et navigation réussis dans l'essai automatique. Les prix restent à juger en jouant |
 | **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau, livrées de navire. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
 
 ## Cible technique
@@ -571,7 +576,7 @@ n'est ouvert qu'à son équipe.
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
-| [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Quatre plans à acheter, leurs prix, et où le navire attend |
+| [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Neuf plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
