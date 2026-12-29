@@ -49,7 +49,7 @@ public final class WaterlineBlocks {
     public static final RegistryObject<Block> MAST =
         register("mast", () -> new RotatedPillarBlock(wood()));
     public static final RegistryObject<Block> YARD =
-        register("yard", () -> new YardBlock(wood()));
+        register("yard", () -> new YardBlock(wood().noOcclusion())); // dessinée plus fine que son bloc
     public static final RegistryObject<Block> SAIL =
         register("sail", () -> new SailBlock(cloth()));
     public static final RegistryObject<Block> HELM =

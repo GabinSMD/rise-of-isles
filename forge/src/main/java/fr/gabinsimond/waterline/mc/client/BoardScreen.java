@@ -96,8 +96,7 @@ public final class BoardScreen extends Screen {
             drawSheet(graphics, sheetLeft(i), top + SHEET_TOP, view.sheets().get(i));
         }
         int room = WIDTH - COUNTER_WIDTH - GAP - (view.engaged() ? ABANDON_WIDTH + 4 : 0);
-        Look.card(graphics, left, top + FOOT, room, 28);
-        Look.wrap(graphics, Look.text(view.footer()), left + 9, top + FOOT + 4, room - 14, 2, Palette.mist());
+        Look.footer(graphics, view.footer(), left, top + FOOT, room, Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
     }
 

@@ -208,9 +208,8 @@ public final class CrewScreen extends Screen {
             }
             isles(graphics);
         }
-        int room = alone() ? WIDTH - 8 : WIDTH - (view.captain() ? 2 : 1) * (BUTTON_WIDTH + 4) - 8;
-        int lines = font.split(Look.text(footer()), room).size();
-        Look.wrap(graphics, Look.text(footer()), left + 4, top + FOOT + (lines > 1 ? 1 : 6), room, 2,
+        int room = alone() ? WIDTH : WIDTH - (view.captain() ? 2 : 1) * (BUTTON_WIDTH + 4) - 2;
+        Look.footer(graphics, footer(), left, top + FOOT, room,
             doomed == null ? Palette.mist() : Look.CORAL);
         super.render(graphics, mouseX, mouseY, partial);
     }

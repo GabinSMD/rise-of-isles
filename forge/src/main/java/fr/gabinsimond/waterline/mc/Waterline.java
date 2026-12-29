@@ -18,7 +18,7 @@ import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
 import fr.gabinsimond.waterline.mc.sea.SeaSettings;
 import fr.gabinsimond.waterline.mc.season.RankReport;
-import fr.gabinsimond.waterline.mc.season.SeasonFlags;
+import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
 import fr.gabinsimond.waterline.mc.season.SeasonSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
@@ -49,7 +49,7 @@ public final class Waterline {
         GunneryRegistry.register(bus);
         IsleRegistry.register();
         SeaRegistry.register(bus);
-        SeasonFlags.register(bus);
+        SeasonRegistry.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
         WaterlineNetwork.register();

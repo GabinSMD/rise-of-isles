@@ -1,6 +1,5 @@
 package fr.gabinsimond.waterline.mc.client;
 
-import com.mojang.blaze3d.platform.Lighting;
 import fr.gabinsimond.waterline.core.season.Career.Page;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Rank;
@@ -10,27 +9,17 @@ import fr.gabinsimond.waterline.mc.client.dress.LookButton;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
 import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.client.dress.Tabs;
-import fr.gabinsimond.waterline.mc.client.season.Familiars;
+import fr.gabinsimond.waterline.mc.client.season.Showcase;
 import fr.gabinsimond.waterline.mc.net.RankAction;
 import fr.gabinsimond.waterline.mc.net.RankAction.Verb;
 import fr.gabinsimond.waterline.mc.net.RankView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
-import fr.gabinsimond.waterline.mc.season.SeasonFlags;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
-import net.minecraft.client.model.geom.ModelLayers;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.blockentity.BannerRenderer;
-import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.network.chat.Component;
-import org.joml.Quaternionf;
 
 /**
  * Le rang de saison : l'échelle à gauche, ce que donne chaque échelon à droite, essayé pour de vrai.
@@ -55,7 +44,6 @@ public final class RankScreen extends Screen {
     /** La saison montrée, par sa place dans la liste. */
     private int leaf;
     private Reward chosen;
-    private ModelPart cloth;
     private int left;
     private int top;
 
@@ -110,7 +98,7 @@ public final class RankScreen extends Screen {
     }
 
     private boolean worn() {
-        return view.worn().filter(new Worn(season(), chosen)::equals).isPresent();
+        return view.worn().contains(new Worn(season(), chosen));
     }
 
     // ------------------------------------------------------------------ boutons
@@ -119,7 +107,6 @@ public final class RankScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
-        cloth = minecraft.getEntityModels().bakeLayer(ModelLayers.BANNER).getChild("flag");
         Tabs.bar(left + WIDTH / 2, top, Tabs.RANK, this::addRenderableWidget);
         for (Reward reward : Reward.values()) {
             addRenderableWidget(new Rung(reward));
@@ -208,15 +195,9 @@ public final class RankScreen extends Screen {
             top + TOP + 14, Look.GOLD);
         bar(graphics, page.experience(), rank, next);
         String words = view.footer().isEmpty() ? advice(rank, next) : view.footer();
-        int lines = font.split(Look.text(words), SHOW_LEFT - 8).size();
-        Look.wrap(graphics, Look.text(words), left + 4, top + FOOT + (lines > 1 ? 1 : 6), SHOW_LEFT - 8, 2,
-            Palette.mist());
+        Look.footer(graphics, words, left, top + FOOT, LIST_WIDTH, Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
-        if (chosen.kind() == Reward.Kind.FLAG) {
-            flag(graphics);
-        } else {
-            companion(graphics);
-        }
+        Showcase.draw(graphics, left + SHOW_LEFT, top + TOP, SHOW_WIDTH, TALL, new Worn(season(), chosen));
     }
 
     private void bar(GuiGraphics graphics, int experience, Rank rank, Rank next) {
@@ -241,52 +222,6 @@ public final class RankScreen extends Screen {
             return "Encore " + left + " d'expérience. Variez : se répéter rapporte moins.";
         }
         return rank == next ? "Plus rien au-dessus de vous." : "Contrats, commerce, trésors, combats : tout compte.";
-    }
-
-    /** L'étoffe seule, en grand, dans une petite brise. */
-    private void flag(GuiGraphics graphics) {
-        var pose = graphics.pose();
-        Lighting.setupForFlatItems();
-        pose.pushPose();
-        pose.translate(left + SHOW_LEFT + SHOW_WIDTH / 2f, top + TOP + 20, 100);
-        pose.scale(46, 46, 46);
-        cloth.setPos(0, 0, 0);
-        cloth.xRot = 0.03f * (float) Math.sin(Util.getMillis() / 700.0);
-        cloth.y = 0;
-        BannerRenderer.renderPatterns(pose, graphics.bufferSource(), LightTexture.FULL_BRIGHT,
-            OverlayTexture.NO_OVERLAY, cloth, ModelBakery.BANNER_BASE, true, SeasonFlags.drawing(season(), chosen));
-        pose.popPose();
-        graphics.flush();
-        Lighting.setupFor3DItems();
-    }
-
-    /** Le joueur lui-même, tourné vers l'épaule où son perroquet se pose. */
-    private void companion(GuiGraphics graphics) {
-        var player = minecraft.player;
-        float body = player.yBodyRot;
-        float bodyBefore = player.yBodyRotO;
-        float yaw = player.getYRot();
-        float pitch = player.getXRot();
-        float head = player.yHeadRot;
-        float headBefore = player.yHeadRotO;
-        float turned = 180 + 24 + 8 * (float) Math.sin(Util.getMillis() / 1900.0);
-        player.yBodyRot = turned;
-        player.yBodyRotO = turned;
-        player.setYRot(turned);
-        player.setXRot(0);
-        player.yHeadRot = turned;
-        player.yHeadRotO = turned;
-        graphics.enableScissor(left + SHOW_LEFT, top + TOP, left + SHOW_LEFT + SHOW_WIDTH, top + TOP + TALL);
-        Familiars.trying(new Worn(season(), chosen), () -> InventoryScreen.renderEntityInInventory(graphics,
-            left + SHOW_LEFT + SHOW_WIDTH / 2 + 20, top + TOP + 222, 96,
-            new Quaternionf().rotateZ((float) Math.PI), null, player));
-        graphics.disableScissor();
-        player.yBodyRot = body;
-        player.yBodyRotO = bodyBefore;
-        player.setYRot(yaw);
-        player.setXRot(pitch);
-        player.yHeadRot = head;
-        player.yHeadRotO = headBefore;
     }
 
     @Override

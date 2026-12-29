@@ -258,8 +258,9 @@ Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur l
 ### Rang de saison
 
 Contrats, commerce, trésors, pirates, batailles : tout ce qu'on réussit en mer donne de l'expérience, de
-**Mousse** à **Légende**. Se répéter rapporte moins. `/rang` montre l'échelle et ses pièces : des pavillons à
-hisser et un perroquet sur l'épaule. **De la décoration seulement.** Le rang repart de zéro à chaque saison ;
+**Mousse** à **Légende**. Se répéter rapporte moins. `/rang` montre l'échelle et ses pièces en 3D : de
+grands pavillons à hisser en haut d'un mât, un singe qui suit son maître, une tenue de flibustier, un manteau de capitaine et un
+perroquet d'or. **De la décoration seulement.** Le rang repart de zéro à chaque saison ;
 les pièces restent, portent son numéro et ne se regagnent plus. L'équipage du roi reçoit son propre pavillon.
 Le site classe les marins de la saison ; sur Discord, `/capitaine` donne le rang et la Gazette annonce les Légendes.
 
@@ -372,7 +373,7 @@ horizontalité, et la navigation à la voile.
 | **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
 | **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
-| **Rang de saison** | 🚧 rang, pavillons, perroquet. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
+| **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
 
 ## Cible technique
 
@@ -411,13 +412,13 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.25.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.28.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
 ne le ralentit pas. Avec `--joueur`, comme la CI à chaque PR, un vrai client rejoint le serveur, puis
 lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit être libre.
-Avec `--joueur --rang`, il monte en rang, hisse ses pavillons, porte un perroquet et change de saison.
+Avec `--joueur --rang`, il monte en rang, hisse ses pavillons, porte un singe et change de saison.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.

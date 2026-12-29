@@ -94,9 +94,9 @@ public final class ContractScreen extends Screen {
         Tabs.backdrop(graphics, left + WIDTH / 2, top);
         sheet(graphics, left, top + TOP);
         heading(graphics, left + SHEET_WIDTH + 6, top + TOP);
-        int room = view.kind().isEmpty() ? WIDTH - 8 : WIDTH - 2 * BUTTON_WIDTH - 16;
-        Look.wrap(graphics, Look.text(sure ? "Les marchandises seront perdues." : view.footer()),
-            left + 4, top + TOP + TALL + 12, room, 2, sure ? Look.CORAL : Palette.mist());
+        int room = view.kind().isEmpty() ? WIDTH : WIDTH - 2 * BUTTON_WIDTH - 10;
+        Look.footer(graphics, sure ? "Les marchandises seront perdues." : view.footer(),
+            left, top + TOP + TALL + 6, room, sure ? Look.CORAL : Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
     }
 

@@ -1,4 +1,4 @@
-"""Le rang de saison : gagner, monter, hisser un pavillon, porter un perroquet, changer de saison.
+"""Le rang de saison : gagner, monter, hisser un pavillon, porter un singe, changer de saison.
 Voir essai_serveur.py --rang."""
 import re, subprocess, time
 
@@ -21,8 +21,8 @@ def screen(rcon, name):
     essai.picture(name)
 
 
-def flags(rcon, colour):
-    return essai.held(rcon, f"minecraft:{colour}_banner")
+def flags(rcon):
+    return essai.held(rcon, "waterline:great_flag")
 
 
 def trial(rcon):
@@ -52,19 +52,19 @@ def trial(rcon):
     time.sleep(1)
     essai.picture("rang-3-matelot")
     essai.sailor(rcon, "rang prendre pavillon")
-    check("le pavillon est là", flags(rcon, "red") == 1, flags(rcon, "red"))
+    check("le pavillon est là", flags(rcon) == 1, flags(rcon))
     check("une seule fois sur soi", "déjà" in essai.sailor(rcon, "rang prendre pavillon"))
-    check("le perroquet attend son rang", "pas gagné" in essai.sailor(rcon, "rang porter perroquet"))
+    check("le singe attend son rang", "pas gagné" in essai.sailor(rcon, "rang porter singe"))
 
     rcon("naval experience Essai 3200")
     check("une Légende est annoncée à tous", "Essai est une Légende de la saison 1" in log())
-    for flag in ("pavillon-galonne", "pavillon-sabres", "pavillon-legende"):
+    for flag in ("pavillon-galonne", "pavillon-legende"):
         essai.sailor(rcon, f"rang prendre {flag}")
-    check("trois rouges et un noir", (flags(rcon, "red"), flags(rcon, "black")) == (3, 1))
+    check("trois pavillons sur soi", flags(rcon) == 3, flags(rcon))
     check("pas celui du roi", "pas gagné" in essai.sailor(rcon, "rang prendre pavillon-roi"))
     screen(rcon, "rang-4-legende")
     # Chaque échelon, montré en grand : la fenêtre fait 427 sur 240 à cette échelle.
-    for row, name in enumerate(("pavillon", "perroquet", "galonne", "bandeau", "sabres", "legende", "or", "roi")):
+    for row, name in enumerate(("pavillon", "singe", "galonne", "flibustier", "manteau", "legende", "or", "roi")):
         essai.screen_click(155, 92 + 14 * row)
         time.sleep(.5)
         essai.picture(f"rang-5-{row}-{name}")
@@ -82,11 +82,11 @@ def trial(rcon):
     essai.picture("rang-7-pause")
     key("Escape")
 
-    # De dos, puis de face : le perroquet se voit sur l'épaule, et les pavillons flottent.
+    # De dos, puis de face : la tenue se voit, et les pavillons flottent.
     legend = essai.sailor(rcon, "data get entity Essai Inventory")
     check("il porte le nom de qui l'a gagné", "saison 1 · Essai" in legend, legend[:200])
-    # Le joueur les pose lui-même : c'est la bannière tenue qui se transmet au bloc.
-    for n in range(4):
+    # Le joueur les pose lui-même : c'est le pavillon tenu qui se transmet au bloc.
+    for n in range(3):
         x = -4 + 2 * n
         key(str(n + 1), .5)
         rcon(f"tp Essai {x + .5} 120 5.5 0 40")
@@ -94,7 +94,7 @@ def trial(rcon):
         essai.click()
         time.sleep(1)
     placed = [x for x in range(-6, 7) for z in range(4, 10) for y in (120, 121)
-              if "Patterns" in rcon.quiet(f"data get block {x} {y} {z}")]
+              if "great_flag" in rcon.quiet(f"data get block {x} {y} {z}")]
     check("les pavillons se posent", len(placed) >= 3, placed)
     rcon("tp Essai -0.5 120.5 2.5 0 5")
     time.sleep(2)
@@ -109,10 +109,11 @@ def trial(rcon):
     rcon("naval couronner")
     time.sleep(3)
     check("le rang repart de zéro", "légende" not in rcon("tp Essai 0.5 120 0.5 0 0"))
+    had = flags(rcon)
     essai.sailor(rcon, "rang prendre pavillon-roi")
-    check("le roi a son pavillon", flags(rcon, "yellow") == 1)
+    check("le roi a son pavillon", flags(rcon) == had + 1)
     check("les pièces d'avant restent", "déjà" in essai.sailor(rcon, "rang prendre pavillon-legende 1")
-          or flags(rcon, "black") >= 1)
+          or flags(rcon) >= 2)
     check("rien de la saison neuve", "pas gagné" in essai.sailor(rcon, "rang prendre pavillon 2"))
     screen(rcon, "rang-11-saison-2")
     key("Escape")

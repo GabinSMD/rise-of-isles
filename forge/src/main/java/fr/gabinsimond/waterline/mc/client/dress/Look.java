@@ -137,6 +137,17 @@ public final class Look {
         return written;
     }
 
+    /** La ligne du bas d'un écran, sur son fond : elle passe devant les cœurs et la barre d'objets. */
+    public static void footer(GuiGraphics graphics, String words, int x, int y, int width, int colour) {
+        if (words.isEmpty()) {
+            return;
+        }
+        Component text = text(words);
+        boolean two = font().split(text, width - 14).size() > 1;
+        card(graphics, x, y, width, two ? 28 : 20);
+        wrap(graphics, text, x + 9, y + (two ? 4 : 6), width - 14, 2, colour);
+    }
+
     private static Font font() {
         return Minecraft.getInstance().font;
     }
