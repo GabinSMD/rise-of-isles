@@ -8,8 +8,10 @@ import fr.gabinsimond.waterline.core.gunnery.Vec3;
 import fr.gabinsimond.waterline.core.gunnery.VoxelTraversal.Voxel;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import fr.gabinsimond.waterline.mc.hands.Scars;
 import fr.gabinsimond.waterline.mc.isle.IsleGuard;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.sea.BeastPart;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -150,6 +152,7 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
                               Predicate<BlockPos> tearable) {
         for (Voxel voxel : result.broken()) {
             BlockPos pos = new BlockPos(voxel.x(), voxel.y(), voxel.z());
+            Scars.note(level, pos);
             // Une caisse éventrée rend son contenu, sinon couler un marchand ruinerait la prise.
             level.destroyBlock(pos, level.getBlockState(pos).is(PortRegistry.CRATE.get()));
         }
@@ -176,6 +179,14 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
                     || body.clip(Vectors.game(from), Vectors.game(to)).isPresent()) {
                 struck.add(victim.getId());
                 victim.hurt(level.damageSources().thrown(this, shooter), damage);
+            }
+        }
+        // Un monstre se touche morceau par morceau, et une seule fois par boulet.
+        for (Entity piece : level.getEntities(this, path, one -> one instanceof BeastPart && one.isPickable())) {
+            AABB body = piece.getBoundingBox().inflate(0.15);
+            if ((body.contains(Vectors.game(from)) || body.clip(Vectors.game(from), Vectors.game(to)).isPresent())
+                    && struck.add(((BeastPart) piece).getParent().getId())) {
+                piece.hurt(level.damageSources().thrown(this, shooter), damage);
             }
         }
     }

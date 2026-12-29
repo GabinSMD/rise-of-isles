@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
 import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
+import fr.gabinsimond.waterline.mc.hands.HandsTalk;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
@@ -172,6 +173,9 @@ public final class Townsfolk {
         }
         if (role == Dweller.MARCHAND) {
             board.ifPresent(at -> replies.add(Talk.main("Voir le comptoir", who -> Counter.show(who, at, "", true))));
+        }
+        if (role == Dweller.TAVERNIER) {
+            replies.add(HandsTalk.tavern(true, who -> page(who, role, harbour, "Autre chose ?")));
         }
         if (role == Dweller.MARCHAND || role == Dweller.TAVERNIER || role == Dweller.VIEUX_MARIN || role == Dweller.PECHEUR) {
             replies.add(Talk.ask("Quoi de neuf ?", who -> page(who, role, harbour, next(who, news(who, role)))));

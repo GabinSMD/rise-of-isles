@@ -32,9 +32,16 @@ public final class RigAttachment implements ShipPhysicsListener {
     /** Au-delà de cette erre, en m/s, la toile ne pousse plus : le capitaine d'un navire autonome la règle. */
     @JsonIgnore private volatile double speedLimit = Double.POSITIVE_INFINITY;
 
+    /** Le navire se hale sur ses amarres pour éviter, en rad/s vers tribord : sans erre, la barre ne peut rien. */
+    @JsonIgnore private volatile double warp;
+
     /** Ce que le temps fait à tous les navires : la force du vent, 1 par beau temps, et le bras de la houle, en mètres. */
     private static volatile double wind = 1.0;
     private static volatile double swell;
+
+    /** Ce qui tire le navire vers l'eau d'un côté : le bras de levier, en mètres, vers l'est et vers le sud du monde. */
+    @JsonIgnore private volatile double dragEast;
+    @JsonIgnore private volatile double dragSouth;
 
     /** Persisté : la barre reste où le timonier l'a laissée. */
     private volatile double rudderAngle;
@@ -70,6 +77,16 @@ public final class RigAttachment implements ShipPhysicsListener {
 
     public void limitSpeed(double metresPerSecond) {
         speedLimit = metresPerSecond;
+    }
+
+    public void warp(double radiansPerSecond) {
+        warp = radiansPerSecond;
+    }
+
+    /** Un monstre pèse sur ce bord. Zéro et zéro quand il lâche. */
+    public void drag(double east, double south) {
+        dragEast = east;
+        dragSouth = south;
     }
 
     public static void weather(double wind, double swell) {
@@ -122,7 +139,17 @@ public final class RigAttachment implements ShipPhysicsListener {
             physShip.applyModelTorque(new Vector3d(0.0, -torque, 0.0));
         }
 
+        double haul = warp;
+        if (haul != 0.0) {
+            double spin = -haul - physShip.getOmega().y();
+            physShip.applyInvariantTorque(new Vector3d(0.0, spin * physShip.getMomentOfInertia().m11(), 0.0));
+        }
+
         rock(physShip);
+        double weight = physShip.getMass() * GRAVITY;
+        if (dragEast != 0.0 || dragSouth != 0.0) {
+            physShip.applyInvariantTorque(new Vector3d(dragSouth * weight, 0.0, -dragEast * weight));
+        }
 
         // La masse et l'état de sommeil disent d'un coup d'œil pourquoi un navire ne bouge
         // pas : un corps endormi ne reçoit rien, et 2 700 N sur vingt tonnes ne se voient

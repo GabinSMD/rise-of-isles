@@ -22,11 +22,25 @@ public final class SeaRegistry {
             .clientTrackingRange(10)
             .build("sailor"));
 
+    /** Placés à chaque tour de jeu, d'où l'envoi à chaque tour : sinon le tentacule tremble contre la coque. */
+    public static final RegistryObject<EntityType<KrakenHead>> KRAKEN =
+        ENTITIES.register("kraken", () -> beast(KrakenHead::new).build("kraken"));
+    public static final RegistryObject<EntityType<KrakenArm>> KRAKEN_ARM =
+        ENTITIES.register("kraken_arm", () -> beast(KrakenArm::new).build("kraken_arm"));
+
     private SeaRegistry() {}
+
+    private static <T extends Beast> EntityType.Builder<T> beast(EntityType.EntityFactory<T> factory) {
+        return EntityType.Builder.of(factory, MobCategory.MISC).sized(1, 1).clientTrackingRange(10).updateInterval(1)
+            .fireImmune().noSave();
+    }
 
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
-        bus.addListener((EntityAttributeCreationEvent event) ->
-            event.put(SAILOR.get(), Sailor.attributes().build()));
+        bus.addListener((EntityAttributeCreationEvent event) -> {
+            event.put(SAILOR.get(), Sailor.attributes().build());
+            event.put(KRAKEN.get(), Beast.attributes().build());
+            event.put(KRAKEN_ARM.get(), Beast.attributes().build());
+        });
     }
 }

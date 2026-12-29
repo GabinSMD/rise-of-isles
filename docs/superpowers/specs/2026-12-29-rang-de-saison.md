@@ -71,7 +71,7 @@ réparation ne changent pas. Les grandes voiles noires portent un crâne. Hissé
 se déroule de la vergue en deux secondes et demie ; affalée, elle s'y enroule. Un clic manœuvre toute la vergue. [Valkyrien Sails](https://modrinth.com/mod/valkyrien-sails)
 (LGPL-3.0) existe, mais apporte sa propre navigation ; lu sur sa fiche, pas essayé.
 
-## Les livrées de navire (0.33.0)
+## Les livrées de navire (0.35.0)
 
 Une livrée repeint les bois et les voiles d'un navire. Chaque client la dessine : les blocs, leur poids, leur dureté et la vitesse
 ne changent pas, et un navire sans livrée ne coûte rien de plus.

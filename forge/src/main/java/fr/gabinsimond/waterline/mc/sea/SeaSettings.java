@@ -30,6 +30,7 @@ public final class SeaSettings {
         ODDS.put(SeaEvent.CONVOI, value("chancesConvoi", 30, 0, 1000, "Le convoi marchand."));
         ODDS.put(SeaEvent.TEMPETE, value("chancesTempete", 15, 0, 1000, "La tempête."));
         ODDS.put(SeaEvent.TRESOR, value("chancesTresor", 20, 0, 1000, "La carte au trésor, dans une bouteille."));
+        ODDS.put(SeaEvent.KRAKEN, value("chancesKraken", 5, 0, 1000, "Le kraken. Rare, pour qu'on en parle longtemps."));
     }
 
     static final IntValue SHIPS = value("naviresAuPlus", 4, 0, 20,
@@ -68,6 +69,19 @@ public final class SeaSettings {
     static final IntValue TREASURE_NEAREST;
     static final IntValue TREASURE_FARTHEST;
     static final IntValue TREASURE_AMBUSH;
+
+    static final IntValue KRAKEN_LIFE;
+    static final IntValue KRAKEN_LIFE_PER_HAND;
+    static final IntValue KRAKEN_ARMS;
+    static final IntValue KRAKEN_ARMS_MOST;
+    static final IntValue KRAKEN_ARM_LIFE;
+    static final IntValue KRAKEN_BLOW;
+    static final IntValue KRAKEN_SQUEEZE;
+    static final IntValue KRAKEN_BREACH;
+    static final IntValue KRAKEN_SURFACED;
+    static final IntValue KRAKEN_MINUTES;
+    static final IntValue KRAKEN_BOUNTY;
+    static final IntValue KRAKEN_CRATES;
 
     static {
         B.pop().push("pirate");
@@ -108,6 +122,20 @@ public final class SeaSettings {
         TREASURE_NEAREST = value("distanceMin", 400, 0, 20_000, "Distance de l'île au trésor, au plus près, en blocs.");
         TREASURE_FARTHEST = value("distanceMax", 2200, 1200, 50_000, "Au plus loin.");
         TREASURE_AMBUSH = value("gardiens", 2, 0, 10, "Pirates qui surgissent quand on ouvre le coffre.");
+
+        B.pop().push("kraken");
+        KRAKEN_LIFE = value("vie", 240, 1, 900, "Sa vie, en demi-cœurs, avant de compter l'équipage.");
+        KRAKEN_LIFE_PER_HAND = value("vieParMarin", 120, 0, 500, "Vie de plus par joueur à bord. Mille au plus en tout.");
+        KRAKEN_ARMS = value("tentacules", 2, 0, 12, "Tentacules à chaque assaut, avant d'en compter un par joueur à bord.");
+        KRAKEN_ARMS_MOST = value("tentaculesAuPlus", 8, 1, 12, "Jamais plus, quel que soit l'équipage.");
+        KRAKEN_ARM_LIFE = value("vieTentacule", 30, 1, 500, "Demi-cœurs à ôter pour trancher un tentacule.");
+        KRAKEN_BLOW = value("degats", 6, 0, 40, "Dégâts d'un tentacule qui s'abat, en demi-cœurs, avant l'armure.");
+        KRAKEN_SQUEEZE = value("secondesParEtreinte", 9, 3, 120, "Le temps de le trancher avant que la coque ne cède.");
+        KRAKEN_BREACH = value("brechesParEtreinte", 1, 0, 6, "Blocs de coque arrachés à la flottaison. À 0, il serre sans rien casser.");
+        KRAKEN_SURFACED = value("secondesEnSurface", 22, 5, 120, "Le temps que sa tête reste à portée de tir.");
+        KRAKEN_MINUTES = value("minutes", 10, 1, 120, "Après ce temps, il se lasse et redescend.");
+        KRAKEN_BOUNTY = value("prime", 60, 0, 10_000, "Doublons à chacun de ceux qui l'ont blessé.");
+        KRAKEN_CRATES = value("caisses", 4, 0, 16, "Caisses qu'il rend, venues d'autres navires.");
     }
 
     public static final ForgeConfigSpec SPEC = B.pop().build();

@@ -142,7 +142,7 @@ public final class Voyages {
         return Optional.empty();
     }
 
-    static Optional<LoadedServerShip> loaded(ServerLevel level, long id) {
+    public static Optional<LoadedServerShip> loaded(ServerLevel level, long id) {
         String dimension = VSGameUtilsKt.getDimensionId(level);
         for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
             if (ship.getId() == id && dimension.equals(ship.getChunkClaimDimension())) {
@@ -153,7 +153,7 @@ public final class Voyages {
     }
 
     /** Vrai en mer, hors de l'abri des ports et de la rade. */
-    static boolean awayFromPorts(ServerLevel level, double x, double z) {
+    public static boolean awayFromPorts(ServerLevel level, double x, double z) {
         PortLedger ports = PortLedger.of(level.getServer());
         for (Harbour harbour : Harbour.values()) {
             if (ports.where(harbour).filter(at -> at.dimension() == level.dimension()
@@ -275,7 +275,7 @@ public final class Voyages {
         return under(player).map(Voyages::heading).orElse(Math.toRadians(player.getYRot() + 180));
     }
 
-    static double heading(LoadedServerShip ship) {
+    public static double heading(LoadedServerShip ship) {
         Vector3d ahead = forward(ship);
         return Pilot.bearing(ahead.x, ahead.z);
     }
@@ -462,7 +462,7 @@ public final class Voyages {
                             (int) target.minus(muzzle).length());
                     }
                     CannonFiring.volley(level, muzzle, shot, SeaSettings.PIRATE_CHARGES.get(),
-                        Math.toRadians(SeaSettings.PIRATE_ERROR.get() / 10.0), drift);
+                        Math.toRadians(SeaSettings.PIRATE_ERROR.get() / 10.0), drift, null);
                     watch.guns.put(pos, now + SeaSettings.PIRATE_RELOAD.get() * 20L + level.getRandom().nextInt(60));
                 });
         }
@@ -605,7 +605,11 @@ public final class Voyages {
     }
 
     static String where(ServerPlayer player, double[] at) {
-        return "à " + WreckSite.direction((int) (at[0] - player.getX()), (int) (at[1] - player.getZ()));
+        return where(at[0] - player.getX(), at[1] - player.getZ());
+    }
+
+    static String where(double dx, double dz) {
+        return "à " + WreckSite.direction((int) dx, (int) dz);
     }
 
     @SubscribeEvent

@@ -255,6 +255,11 @@ quai, à terre, ni autour des ports.
 | **Convoi** | Deux marchands passent, en route vers un port. Ils ne tirent pas | Les caisses sur leurs ponts, à revendre au comptoir |
 | **Tempête** | 45 secondes pour affaler, puis quatre minutes de vent et de houle. Une voile hissée se déchire peu à peu | On va plus vite, et des caisses dérivent ensuite |
 | **Trésor** | Une bouteille à la mer, avec une carte | Un coffre enterré sous la croix, sur une île que personne ne tient. Deux pirates le gardent |
+| **Kraken** | Rare. Des tentacules sortent le long de la coque, s'abattent sur le pont ou serrent jusqu'à ouvrir une voie d'eau. Quand ils sont tranchés, la tête monte par le travers | 60 doublons à chacun de ceux qui l'ont blessé, des caisses et une carte au trésor |
+
+Pour vaincre un **kraken** : quand une ombre cerclée apparaît sur le pont, en sortir, puis frapper le tentacule tant
+qu'il y repose. Celui qui serre la coque lâche si on le blesse assez. À la tête : canons, arcs, arbalètes. Trancher
+des tentacules suffit aussi à le vaincre, sans canon. Seul, on en affronte trois ; il en vient un de plus par marin.
 
 Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**aborder** et vaincre ses marins, puis
 **prendre la barre** d'un clic droit. Il est alors à vous. La prime est la même.
@@ -290,6 +295,14 @@ Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À q
 votre équipage ne peut y toucher, et le quai lui-même ne se démonte pas. Au large, tout est permis. Un
 opérateur n'est jamais arrêté par ces protections.
 
+### Des marins à engager
+
+Seul en mer, on engage jusqu'à quatre marins à la taverne : timonier, gabier, canonnier, charpentier, sabreur. Le timonier mène
+le navire d'un port à l'autre, le gabier s'occupe des voiles, le canonnier charge et tire, le charpentier rebouche la coque et
+pompe, le sabreur défend le pont et suit à l'abordage. Ils se servent dans les coffres du bord : poudre, boulets, planches, laine.
+La touche O, ou un clic droit sur l'un d'eux, donne les ordres ; `/ordres` aussi. Plus il y a de joueurs connectés dans l'équipage,
+moins il y a de marins au travail. Réglages : `serverconfig/waterline-marins.toml`.
+
 ### Le lien avec le site, le launcher et Discord
 
 Un petit service, la [capitainerie](capitainerie/README.md), relie les outils et porte le panel
@@ -321,7 +334,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque`, `/ordres` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -336,12 +349,15 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval depart batir confirmer` | Pose l'île de départ en mer entre les deux ports, si son paquet de données est dans le monde |
 | `/naval passeur poser` ou `retirer` | Place un passeur aux pieds du joueur, sur un ponton de l'île de départ, ou retire le plus proche |
 | `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
+| `/naval testhull arme` | Le même, avec deux canons et une pompe |
+| `/naval marin <métier>` | Engage un marin sans payer : `timonier`, `gabier`, `canonnier`, `charpentier` ou `sabreur` |
+| `/naval marins` | Dit ce que fait chacun de vos marins |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
-| `/naval evenement pirate\|convoi\|tempete\|tresor [joueur]` | Lance un événement de mer autour d'un joueur |
-| `/naval evenement calme` | Arrête la tempête |
+| `/naval evenement pirate\|convoi\|tempete\|tresor\|kraken [joueur]` | Lance un événement de mer autour d'un joueur |
+| `/naval evenement calme` | Arrête la tempête et renvoie le kraken |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
 | `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
@@ -426,7 +442,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.31.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.35.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -450,6 +466,7 @@ mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
 Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
+Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
 Avec `--joueur --carte`, il ouvre la carte des mers, la déplace et y retrouve ses îles et son navire.
 
 ### Ouvrir la fenêtre du launcher
@@ -518,6 +535,7 @@ n'est ouvert qu'à son équipe.
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
+| [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
