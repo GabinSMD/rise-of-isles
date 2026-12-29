@@ -1,5 +1,7 @@
 package fr.gabinsimond.waterline.core.port;
 
+import fr.gabinsimond.waterline.core.folk.Attire;
+import fr.gabinsimond.waterline.core.folk.Garb;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -54,6 +56,22 @@ public enum Dweller {
     /** « Maëlle, à la taverne ». */
     public String title(Harbour harbour) {
         return name(harbour) + ", " + place;
+    }
+
+    /** Son allure. Port-Braise est un repaire de pirates, Fort-Galet un fort de corsaires. */
+    public Attire attire(Harbour harbour) {
+        boolean pirates = harbour == Harbour.BRAISE;
+        return switch (this) {
+            case TAVERNIER -> new Attire(Garb.TAVERNIER, pirates, pirates ? 0 : 1);
+            case VIEUX_MARIN -> new Attire(pirates ? Garb.PIRATE : Garb.MATELOT, false, 3);
+            case MAITRE_DU_PORT -> new Attire(pirates ? Garb.CAPITAINE : Garb.CORSAIRE, pirates, pirates ? 0 : 1);
+            case MARCHAND -> new Attire(Garb.MARCHAND, pirates, pirates ? 0 : 3);
+            case FORGERON -> new Attire(Garb.FORGERON, !pirates, pirates ? 1 : 0);
+            case PECHEUR -> new Attire(Garb.PECHEUR, !pirates, pirates ? 0 : 2);
+            case MATELOT -> new Attire(Garb.MATELOT, !pirates, pirates ? 0 : 1);
+            case CHARPENTIER -> new Attire(Garb.CHARPENTIER, !pirates, pirates ? 1 : 0);
+            case CANONNIER -> new Attire(pirates ? Garb.PIRATE : Garb.GARDE, false, pirates ? 1 : 0);
+        };
     }
 
     /** Ce qu'il dit toujours ; les nouvelles du monde s'y ajoutent. */

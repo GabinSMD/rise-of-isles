@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Essai de l'île de départ sur un vrai serveur Forge, dans un monde Rise of Isles.
 
-    python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.28.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
+    python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.31.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
 
 « --ile » est le paquet de données qu'a écrit scripts/importer_ile.py : il se pose dans le dossier du monde.
 Sans « --ouvert », le monde naît avec l'île. Avec, il s'ouvre d'abord sans elle, puis un opérateur la fait bâtir.
@@ -126,6 +126,24 @@ def born(rcon, index, left, top):
         check("il ne le livre pas sur place", "waterline:letter" in rcon.quiet("data get entity Essai Inventory"))
 
 
+def chat(rcon):
+    """Parler à celui qui accueille : la fenêtre, puis son tableau."""
+    host = '@e[type=waterline:townsman,nbt={ForgeData:{waterline_accueil:1b}},limit=1]'
+    rcon.quiet(f"execute as Essai at {host} rotated as {host} run tp Essai ^ ^ ^1.8")
+    time.sleep(1)
+    rcon.quiet(f"execute as Essai at Essai anchored eyes facing entity {host} eyes run tp Essai ~ ~ ~ ~ ~")
+    time.sleep(1)
+    essai.click()
+    time.sleep(1)
+    essai.picture("depart-parler")
+    for one in ("Tab", "Return"):
+        subprocess.run(["xdotool", "key", one], check=False)
+        time.sleep(.5)
+    essai.picture("depart-tableau")
+    subprocess.run(["xdotool", "key", "Escape"], check=False)
+    time.sleep(1)
+
+
 def photograph(rcon, index, x, z):
     rcon("gamemode spectator Essai")
     subprocess.run(["xdotool", "key", "F1"], check=False)
@@ -173,6 +191,10 @@ def main():
             rcon(f"setblock {x} 63 {z} minecraft:oak_planks")
             check("une construction de joueur l'arrête", "est prise" in rcon("naval depart batir confirmer"))
             rcon(f"setblock {x} 63 {z} minecraft:air")
+            rcon(f"setblock {x} 30 {z} minecraft:chest")
+            check("un coffre de joueur au fond l'arrête aussi", "est prise" in rcon("naval depart batir confirmer"))
+            # Celui d'une épave, que personne n'a ouvert, est à la mer : l'île peut le recouvrir.
+            rcon(f'data merge block {x} 30 {z} {{LootTable:"minecraft:chests/shipwreck_supply"}}')
             found = re.search(built, rcon("naval depart batir confirmer"))
         else:
             lay()
@@ -199,6 +221,7 @@ def main():
         if PLAYER:
             client = essai.join(rcon)
             born(rcon, index, left, top)
+            chat(rcon)
             photograph(rcon, index, x, z)
             guarded(rcon, index, cells, left, top)
         check("le serveur tourne toujours", server.poll() is None)

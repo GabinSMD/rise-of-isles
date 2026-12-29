@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.town;
 
 import fr.gabinsimond.waterline.core.conquest.Conquest;
 import fr.gabinsimond.waterline.core.crew.Crew;
+import fr.gabinsimond.waterline.core.folk.Attire;
 import fr.gabinsimond.waterline.core.port.Dweller;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.port.WreckSite;
@@ -9,10 +10,14 @@ import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
+import fr.gabinsimond.waterline.mc.folk.Talk;
+import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.trade.Counter;
 import fr.gabinsimond.waterline.mc.trade.Exchange;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
@@ -23,17 +28,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 import java.util.stream.Collectors;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
@@ -47,7 +49,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Les gens du port. Ce sont des villageois de Minecraft : ils travaillent, se retrouvent à la cloche et
+ * Les gens du port. Ils ont la vie des villageois de Minecraft : ils travaillent, se retrouvent à la cloche et
  * dorment la nuit sans une ligne de code. Ils ne font pas commerce, sinon des émeraudes ruineraient le
  * comptoir : on leur parle, et ils disent ce qui se passe vraiment en mer.
  */
@@ -72,7 +74,7 @@ public final class Townsfolk {
 
     private Townsfolk() {}
 
-    /** Son habit, et l'atelier où Minecraft l'enverra travailler. */
+    /** Son métier pour le jeu : l'atelier où Minecraft l'enverra travailler. */
     private static VillagerProfession trade(Dweller role) {
         return switch (role) {
             case TAVERNIER -> VillagerProfession.BUTCHER;
@@ -90,7 +92,7 @@ public final class Townsfolk {
     /** Fait naître un habitant. Un métier inconnu laisse simplement la place vide. */
     static void settle(ServerLevel level, Harbour harbour, String id, BlockPos at) {
         Dweller role = Dweller.byId(id).orElse(null);
-        Villager one = role == null ? null : EntityType.VILLAGER.create(level);
+        Townsman one = role == null ? null : FolkRegistry.TOWNSMAN.get().create(level);
         if (one == null) {
             Waterline.LOGGER.warn("port : habitant inconnu « {} »", id);
             return;
@@ -98,6 +100,7 @@ public final class Townsfolk {
         one.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         // Au niveau 2, un villageois garde son métier même sans atelier à lui.
         one.setVillagerData(new VillagerData(VillagerType.byBiome(level.getBiome(at)), trade(role), 2));
+        one.wear(role.attire(harbour));
         one.setCustomName(Component.literal(role.title(harbour)));
         one.setInvulnerable(true);
         one.setPersistenceRequired();
@@ -113,6 +116,13 @@ public final class Townsfolk {
 
     private static boolean ours(Entity entity) {
         return entity instanceof Villager && entity.getTags().contains(TAG);
+    }
+
+    /** L'allure d'un de nos gens, ou vide si ce n'en est pas un. */
+    static Optional<Attire> attire(Villager one) {
+        CompoundTag data = one.getPersistentData();
+        return !ours(one) ? Optional.empty() : Dweller.byId(data.getString(ROLE)).flatMap(role ->
+            Harbour.byId(data.getString(PORT)).map(role::attire));
     }
 
     /** Quelqu'un de ce port, s'il est en vue. */
@@ -132,43 +142,61 @@ public final class Townsfolk {
         }
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
-        if (event.getHand() == InteractionHand.MAIN_HAND) {
-            speak(player, (Villager) event.getTarget());
+        if (event.getHand() == InteractionHand.MAIN_HAND && event.getTarget() instanceof Townsman one) {
+            speak(player, one);
         }
     }
 
-    private static void speak(ServerPlayer player, Villager one) {
+    private static void speak(ServerPlayer player, Townsman one) {
         Dweller role = Dweller.byId(one.getPersistentData().getString(ROLE)).orElse(null);
         Harbour harbour = Harbour.byId(one.getPersistentData().getString(PORT)).orElse(null);
         if (role == null || harbour == null) {
             return;
         }
-        String said = Welcome.counsel(player, role, harbour).orElseGet(() -> {
-            List<String> lines = lines(player, role, harbour);
-            return lines.get((HEARD.merge(player, 1, Integer::sum) - 1) % lines.size());
-        });
-        one.getLookControl().setLookAt(player);
-        one.playSound(SoundEvents.VILLAGER_AMBIENT, 1, one.getVoicePitch());
-        player.sendSystemMessage(Component.empty()
-            .append(one.getName().copy().withStyle(ChatFormatting.GOLD))
-            .append(Component.literal(" : « " + said + " »")));
+        String said = Welcome.counsel(player, role, harbour).orElseGet(() -> next(player, advice(role, harbour)));
+        Talk.show(player, one, page(player, role, harbour, said));
     }
 
-    private static List<String> lines(ServerPlayer player, Dweller role, Harbour harbour) {
-        List<String> lines = new ArrayList<>(role.says());
-        switch (role) {
-            case MAITRE_DU_PORT -> lines.add(1, Ports.status(player).message());
-            case MARCHAND -> {
-                Exchange.of(player.server).news().ifPresent(news -> lines.add(0, news.text()));
-                lines.addAll(trade(harbour));
-            }
-            case TAVERNIER, VIEUX_MARIN, PECHEUR -> {
-                rumour(player).ifPresent(news -> lines.add(0, news));
-                unclaimed(player).ifPresent(news -> lines.add(1, news));
-            }
-            default -> { }
+    private static String next(ServerPlayer player, List<String> lines) {
+        return lines.get((HEARD.merge(player, 1, Integer::sum) - 1) % lines.size());
+    }
+
+    /** Ce qu'il dit, et ce qu'on peut lui demander. */
+    private static Talk.Page page(ServerPlayer player, Dweller role, Harbour harbour, String said) {
+        List<Talk.Reply> replies = new ArrayList<>();
+        // Son tableau et son comptoir sont les mêmes que ceux du quai : on n'y a accès que de là.
+        Optional<BlockPos> board = Ports.desk(player).map(Ports.Desk::board);
+        if (role == Dweller.MAITRE_DU_PORT) {
+            board.ifPresent(at -> replies.add(Talk.main("Voir les contrats", who -> Ports.open(who, at))));
+            replies.add(Talk.ask("Et mon contrat ?", who -> page(who, role, harbour, Ports.status(who).message())));
         }
-        return lines;
+        if (role == Dweller.MARCHAND) {
+            board.ifPresent(at -> replies.add(Talk.main("Voir le comptoir", who -> Counter.show(who, at, "", true))));
+        }
+        if (role == Dweller.MARCHAND || role == Dweller.TAVERNIER || role == Dweller.VIEUX_MARIN || role == Dweller.PECHEUR) {
+            replies.add(Talk.ask("Quoi de neuf ?", who -> page(who, role, harbour, next(who, news(who, role)))));
+        }
+        replies.add(Talk.ask(role == Dweller.MARCHAND ? "Que charger ?" : "Un conseil ?",
+            who -> page(who, role, harbour, next(who, advice(role, harbour)))));
+        replies.add(Talk.bye());
+        return new Talk.Page(said, replies);
+    }
+
+    private static List<String> advice(Dweller role, Harbour harbour) {
+        return role == Dweller.MARCHAND ? trade(harbour) : role.says();
+    }
+
+    /** Ce qui se passe vraiment en mer. */
+    private static List<String> news(ServerPlayer player, Dweller role) {
+        List<String> news = new ArrayList<>();
+        if (role == Dweller.MARCHAND) {
+            Exchange.of(player.server).news().ifPresent(one -> news.add(one.text()));
+        } else {
+            rumour(player).ifPresent(news::add);
+            unclaimed(player).ifPresent(news::add);
+        }
+        return news.isEmpty() ? List.of(role == Dweller.MARCHAND ? "Rien. Les prix dorment, profitez-en."
+            : "Rien de neuf. La mer est calme, et ça ne dure jamais.") : news;
     }
 
     private static List<String> trade(Harbour harbour) {

@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.client.ClientSettings;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
+import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import fr.gabinsimond.waterline.mc.guide.WelcomeSettings;
 import fr.gabinsimond.waterline.mc.isle.ConquestSettings;
@@ -53,6 +54,7 @@ public final class Waterline {
         GunneryRegistry.register(bus);
         IsleRegistry.register();
         SeaRegistry.register(bus);
+        FolkRegistry.register(bus);
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         WaterlineBlocks.register(bus);

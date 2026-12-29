@@ -2,10 +2,15 @@ package fr.gabinsimond.waterline.mc.mooring;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import fr.gabinsimond.waterline.core.folk.Attire;
+import fr.gabinsimond.waterline.core.folk.Garb;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.world.PortSite;
 import fr.gabinsimond.waterline.core.world.TownPlan;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
+import fr.gabinsimond.waterline.mc.folk.Talk;
+import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -13,16 +18,14 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import net.minecraft.ChatFormatting;
+import java.util.function.Function;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,7 +36,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerProfession;
@@ -59,6 +61,7 @@ public final class Ferryman extends SavedData {
 
     private static final String FILE = "waterline_passeurs";
     private static final String TAG = "waterline_passeur";
+    private static final Attire LOOK = new Attire(Garb.MATELOT, false, 3);
 
     /** On lui parle à cette distance, en blocs. */
     private static final double EARSHOT = 8;
@@ -125,7 +128,7 @@ public final class Ferryman extends SavedData {
     }
 
     private static void appear(ServerLevel level, Post post) {
-        Villager one = EntityType.VILLAGER.create(level);
+        Townsman one = FolkRegistry.TOWNSMAN.get().create(level);
         if (one == null) {
             return;
         }
@@ -133,6 +136,7 @@ public final class Ferryman extends SavedData {
         one.setYHeadRot(post.yaw);
         one.setYBodyRot(post.yaw);
         one.setVillagerData(new VillagerData(VillagerType.byBiome(level.getBiome(post.at)), VillagerProfession.FISHERMAN, 2));
+        one.wear(LOOK);
         one.setCustomName(Component.literal("Le passeur"));
         one.setInvulnerable(true);
         one.setPersistenceRequired();
@@ -143,6 +147,11 @@ public final class Ferryman extends SavedData {
 
     private static boolean ours(Entity entity) {
         return entity instanceof Villager && entity.getTags().contains(TAG);
+    }
+
+    /** Son allure, ou vide si ce n'est pas lui. */
+    public static Optional<Attire> attire(Villager one) {
+        return ours(one) ? Optional.of(LOOK) : Optional.empty();
     }
 
     @SubscribeEvent
@@ -162,28 +171,25 @@ public final class Ferryman extends SavedData {
         }
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
-        if (event.getHand() != InteractionHand.MAIN_HAND) {
-            return;
-        }
-        Villager one = (Villager) event.getTarget();
-        one.playSound(SoundEvents.VILLAGER_AMBIENT, 1, one.getVoicePitch());
-        boolean isle = ashore(player);
-        player.sendSystemMessage(Component.empty()
-            .append(one.getName().copy().withStyle(ChatFormatting.GOLD))
-            .append(Component.literal(isle ? " : « Où je te mène, marin ? »"
-                : " : « L'île est là-bas. Les navires restent au large, ma barque non. »")));
-        offer(player, "Prendre une barque", "/barque emprunter", "Pour rejoindre votre navire à l'ancre.");
-        if (MooringSettings.FERRY.get()) {
-            offer(player, isle ? "Aller à Port-Braise" : "Aller à l'île", "/barque traverser",
-                "Il vous mène à l'autre rive, sans marchandises.");
+        if (event.getHand() == InteractionHand.MAIN_HAND && event.getTarget() instanceof Townsman one) {
+            Talk.show(player, one, page(player, ashore(player) ? "Où je te mène, marin ?"
+                : "L'île est là-bas. Les navires restent au large, ma barque non."));
         }
     }
 
-    private static void offer(ServerPlayer player, String words, String order, String hint) {
-        player.sendSystemMessage(Component.literal("  ▸ " + words).withStyle(style -> style
-            .withColor(ChatFormatting.AQUA).withUnderlined(true)
-            .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, order))
-            .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.literal(hint)))));
+    private static Talk.Page page(ServerPlayer player, String said) {
+        List<Talk.Reply> replies = new ArrayList<>();
+        replies.add(new Talk.Reply("Prendre une barque", true, deed(Ferryman::borrow)));
+        if (MooringSettings.FERRY.get()) {
+            replies.add(Talk.ask(ashore(player) ? "Aller à Port-Braise" : "Aller à l'île", deed(Ferryman::cross)));
+        }
+        replies.add(Talk.bye());
+        return new Talk.Page(said, replies);
+    }
+
+    /** Fait la chose, ou dit pourquoi non sans fermer la conversation. */
+    private static Function<ServerPlayer, Talk.Page> deed(Function<ServerPlayer, Optional<String>> deed) {
+        return player -> deed.apply(player).map(refusal -> page(player, refusal)).orElse(null);
     }
 
     /** Vrai sur l'île de départ, faux à Port-Braise. */
@@ -196,48 +202,41 @@ public final class Ferryman extends SavedData {
             : all(player.server).stream().filter(post -> post.at.closerToCenterThan(player.position(), EARSHOT)).findFirst();
     }
 
-    private static int borrow(CommandSourceStack source) throws CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
+    /** @return pourquoi il refuse, ou vide si c'est fait */
+    private static Optional<String> borrow(ServerPlayer player) {
         Post post = near(player).orElse(null);
         if (post == null) {
-            Barques.say(player, "Il faut être près du passeur.");
-            return 0;
+            return Optional.of("Il faut être près du passeur.");
         }
         if (player.getVehicle() instanceof Barque) {
-            Barques.say(player, "Vous avez déjà une barque.");
-            return 0;
+            return Optional.of("Tu en as déjà une.");
         }
         Barque barque = Barques.lend(player.serverLevel(), post.at).orElse(null);
         if (barque == null) {
-            Barques.say(player, "Trop de monde au ponton : attendez qu'une barque s'en aille.");
-            return 0;
+            return Optional.of("Trop de monde au ponton. Attends qu'une barque s'en aille.");
         }
         Barques.embark(player, barque);
-        return 1;
+        return Optional.empty();
     }
 
-    private static int cross(CommandSourceStack source) throws CommandSyntaxException {
-        ServerPlayer player = source.getPlayerOrException();
+    /** @return pourquoi il refuse, ou vide si c'est fait */
+    private static Optional<String> cross(ServerPlayer player) {
         if (near(player).isEmpty() || !MooringSettings.FERRY.get()) {
-            Barques.say(player, "Il faut être près du passeur.");
-            return 0;
+            return Optional.of("Il faut être près du passeur.");
         }
         if (player.getInventory().hasAnyMatching(stack ->
                 stack.is(PortRegistry.CRATE_ITEM.get()) || stack.is(PortRegistry.LETTER.get()))) {
-            Barques.say(player, "« Pas de marchandises ni de courrier dans ma barque. Il te faut un navire. »");
-            return 0;
+            return Optional.of("Pas de marchandises ni de courrier dans ma barque. Il te faut un navire.");
         }
         if (player.getLastHurtByMob() != null && player.tickCount - player.getLastHurtByMobTimestamp() < CALM) {
-            Barques.say(player, "« Règle d'abord tes affaires. Je ne passe pas les fuyards. »");
-            return 0;
+            return Optional.of("Règle d'abord tes affaires. Je ne passe pas les fuyards.");
         }
         boolean leaving = ashore(player);
         Post to = leaving ? braise(player.server).orElse(null)
             : of(player.server).posts.stream().min(Comparator.comparingDouble(post ->
                 post.at.distToCenterSqr(player.position()))).orElse(null);
         if (to == null) {
-            Barques.say(player, "Le passeur n'a personne à voir de l'autre côté.");
-            return 0;
+            return Optional.of("Je n'ai personne à voir de l'autre côté.");
         }
         player.stopRiding();
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 50, 0, false, false));
@@ -248,7 +247,15 @@ public final class Ferryman extends SavedData {
         player.resetFallDistance();
         player.serverLevel().playSound(null, to.at, SoundEvents.BOAT_PADDLE_WATER, SoundSource.NEUTRAL, 1, 0.8f);
         Barques.say(player, leaving ? "Le passeur vous dépose à Port-Braise." : "Le passeur vous dépose sur l'île.");
-        return 1;
+        return Optional.empty();
+    }
+
+    private static int order(CommandSourceStack source, Function<ServerPlayer, Optional<String>> deed)
+            throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        Optional<String> refusal = deed.apply(player);
+        refusal.ifPresent(words -> Barques.say(player, words));
+        return refusal.isPresent() ? 0 : 1;
     }
 
     // ------------------------------------------------------------------ commandes
@@ -257,8 +264,8 @@ public final class Ferryman extends SavedData {
     public static void onCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("barque")
-            .then(Commands.literal("emprunter").executes(context -> borrow(context.getSource())))
-            .then(Commands.literal("traverser").executes(context -> cross(context.getSource()))));
+            .then(Commands.literal("emprunter").executes(context -> order(context.getSource(), Ferryman::borrow)))
+            .then(Commands.literal("traverser").executes(context -> order(context.getSource(), Ferryman::cross))));
         dispatcher.register(Commands.literal("naval").requires(source -> source.hasPermission(2))
             .then(Commands.literal("passeur")
                 .then(Commands.literal("poser").executes(context -> {
