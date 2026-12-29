@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.launcher.server.LogEntry
 import fr.gabinsimond.waterline.launcher.server.Member
 import fr.gabinsimond.waterline.launcher.server.Skin
 import fr.gabinsimond.waterline.launcher.state.Settings
+import fr.gabinsimond.waterline.launcher.state.Tint
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -47,7 +48,7 @@ class WindowRenderTest {
 
     enum class Case(val game: Game, val quiet: Boolean = true, val width: Int = 1280, val scale: Float = 1f,
                     val identity: Identity = Identity.Unknown, val on: String? = null, val slim: Boolean? = null,
-                    val old: Boolean = false) {
+                    val old: Boolean = false, val tint: Tint = Tint.GOUDRON) {
         PREMIERE(Game.NotInstalled),
         PRET(Game.UpToDate, quiet = false, scale = 2f, slim = false),
         INSTALLE(Game.Working("Mods", 1, 3)),
@@ -65,7 +66,9 @@ class WindowRenderTest {
         DEBUT(Game.UpToDate, slim = false),
         CARREE(Game.UpToDate),
         REGLAGES(Game.UpToDate, on = SETTINGS),
-        REGLAGES_DIRECT(Game.UpToDate, on = SETTINGS),
+        REGLAGES_DIRECT(Game.UpToDate, on = SETTINGS, scale = 2f),
+        BORDEAUX(Game.UpToDate, quiet = false, slim = false, tint = Tint.BORDEAUX),
+        VERT(Game.UpToDate, on = SETTINGS, tint = Tint.VERT),
     }
 
     @ParameterizedTest
@@ -73,13 +76,14 @@ class WindowRenderTest {
     fun draws(case: Case) = SwingUtilities.invokeAndWait {
         // Sur le fil de Swing, comme l'application. Ailleurs, Compose se bloque de temps en temps :
         // ce fil-ci et le sien prennent les mêmes verrous dans l'ordre inverse.
+        Ink.tint = case.tint
         val width = (case.width * case.scale).toInt()
         ImageComposeScene(width, width * 9 / 16, Density(case.scale)) {
             LauncherWindow(
                 case.game, if (case == Case.DEBUT) youngSea else if (case.quiet) Sea(open = true.takeIf { case.game !is Game.Blocked }) else busySea,
                 if (case.quiet) emptyList() else listOf(SitePage("Équipage", "https://site.fr/equipage")),
                 Actions(),
-                Options(Settings(), 4, 8, case == Case.REGLAGES_DIRECT, "Morvan", "Launcher 0.3.0, pack 12"),
+                Options(Settings(), 4, 8, case == Case.REGLAGES_DIRECT, "Morvan", "Launcher 0.5.0, pack 17"),
                 notes = "Deux ports, des canons.", skin = case.slim?.let { sailor(it, case.old) },
                 photo = Photo(Path.of("."), Picture.Fleet).takeIf { !case.quiet }, rounded = case != Case.CARREE,
                 identity = case.identity, startOn = case.on)

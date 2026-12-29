@@ -162,6 +162,7 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
         while (true) {
             launcher.lookAtPlayer()
             launcher.lookAtPhotos()
+            launcher.lookAtTint()
             delay(LOOK_EVERY_MILLIS)
         }
     }
@@ -184,6 +185,7 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
             signOut = { launcher.signOut() },
             link = { launcher.openSite() },
             change = { launcher.change(it) },
+            dye = { launcher.dye(it) },
             openFolder = { runCatching { Desktop.getDesktop().open(launcher.folder(it).toFile()) } },
             repair = { launcher.repair() },
             leaveMicrosoft = { launcher.leaveMicrosoft() },
