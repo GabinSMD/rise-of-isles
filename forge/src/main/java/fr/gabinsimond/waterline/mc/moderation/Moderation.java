@@ -17,6 +17,8 @@ import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.players.UserBanList;
+import net.minecraft.server.players.UserBanListEntry;
 import net.minecraft.world.level.block.SignBlock;
 import net.minecraftforge.event.CommandEvent;
 import net.minecraftforge.event.ServerChatEvent;
@@ -134,22 +136,78 @@ public final class Moderation {
         return done(from.server, entry, "C'est signalé à l'équipe. Merci.");
     }
 
-    /** Note au dossier ce que le panel a fait par une commande de Minecraft. */
-    public static void note(MinecraftServer server, String kind, String name, String reason, String by) {
-        GameProfile target = find(server, name);
-        if (target != null) {
-            Entry entry = Entry.of(kind, target.getId(), target.getName(), by, clean(reason), 0, "");
-            ModerationLedger.of(server).write(entry);
-            done(server, entry, "");
+    public static Outcome kick(MinecraftServer server, String name, String reason, String by) {
+        ServerPlayer player = server.getPlayerList().getPlayerByName(name);
+        if (player == null) {
+            return new Outcome(false, name + " n'est plus connecté.");
         }
+        String said = clean(reason);
+        player.connection.disconnect(Component.literal(
+            said.isEmpty() ? "Tu as été débarqué." : "Tu as été débarqué : " + said));
+        return removal(server, "expulser", player.getGameProfile(), said, by, " est débarqué.");
     }
 
-    static List<Entry> file(MinecraftServer server, UUID player) {
+    /** Dans la même liste que {@code /ban}. */
+    public static Outcome ban(MinecraftServer server, String name, String reason, String by) {
+        GameProfile target = find(server, name);
+        if (target == null) {
+            return unknown(name);
+        }
+        UserBanList bans = server.getPlayerList().getBans();
+        if (bans.isBanned(target)) {
+            return new Outcome(false, target.getName() + " est déjà banni.");
+        }
+        String said = clean(reason);
+        bans.add(new UserBanListEntry(target, null, by, null, said.isEmpty() ? null : said));
+        ServerPlayer player = server.getPlayerList().getPlayer(target.getId());
+        if (player != null) {
+            player.connection.disconnect(Component.literal(
+                said.isEmpty() ? "Tu as été banni." : "Tu as été banni : " + said));
+        }
+        return removal(server, "bannir", target, said, by, " est banni.");
+    }
+
+    public static Outcome pardon(MinecraftServer server, String name, String by) {
+        GameProfile target = find(server, name);
+        if (target == null) {
+            return unknown(name);
+        }
+        UserBanList bans = server.getPlayerList().getBans();
+        if (!bans.isBanned(target)) {
+            return new Outcome(false, target.getName() + " n'est pas banni.");
+        }
+        bans.remove(target);
+        return removal(server, "gracier", target, "", by, " peut revenir.");
+    }
+
+    private static Outcome removal(MinecraftServer server, String kind, GameProfile target, String reason, String by,
+                                   String message) {
+        Entry entry = Entry.of(kind, target.getId(), target.getName(), by, reason, 0, "");
+        ModerationLedger.of(server).write(entry);
+        return done(server, entry, target.getName() + message);
+    }
+
+    public static List<Entry> file(MinecraftServer server, UUID player) {
         return ModerationLedger.of(server).about(player, 10);
     }
 
+    /** Les signalements à traiter, le plus récent d'abord. */
+    public static List<Entry> reports(MinecraftServer server) {
+        return ModerationLedger.of(server).reports();
+    }
+
+    /** Règle un signalement et le rend, ou {@code null} s'il l'est déjà. */
+    public static Entry settle(MinecraftServer server, String report) {
+        return ModerationLedger.of(server).settle(report);
+    }
+
+    /** Ce qui rend ce joueur muet en ce moment, ou {@code null}. */
+    public static Entry silence(MinecraftServer server, UUID player) {
+        return ModerationLedger.of(server).silence(player, System.currentTimeMillis());
+    }
+
     /** Un joueur présent ou déjà connu. Pour l'équipe seulement : un inconnu se demande à Mojang. */
-    static GameProfile find(MinecraftServer server, String name) {
+    public static GameProfile find(MinecraftServer server, String name) {
         ServerPlayer online = server.getPlayerList().getPlayerByName(name);
         return online != null ? online.getGameProfile()
             : Optional.ofNullable(server.getProfileCache()).flatMap(cache -> cache.get(name)).orElse(null);
@@ -177,10 +235,31 @@ public final class Moderation {
     }
 
     /** L'équipe : qui peut rendre muet, par ses droits LuckPerms ou comme opérateur. */
-    private static boolean inTeam(ServerPlayer player) {
+    public static boolean inTeam(ServerPlayer player) {
         CommandNode<CommandSourceStack> mute =
             player.server.getCommands().getDispatcher().getRoot().getChild("muet");
         return mute != null && mute.canUse(player.createCommandSourceStack());
+    }
+
+    /** Pour la fiche du joueur, où son nom est déjà écrit. */
+    public static String brief(Entry entry) {
+        String done = switch (entry.kind()) {
+            case "muet" -> "Muet " + (entry.until() == 0 ? "pour toujours" : Duration.say(entry.until() - entry.when()));
+            case "parole" -> "Parole rendue";
+            case "avertir" -> "Averti";
+            case "signaler" -> "Signalé";
+            case "expulser" -> "Expulsé";
+            case "bannir" -> "Banni";
+            case "gracier" -> "Gracié";
+            default -> entry.kind();
+        };
+        return done + " par " + entry.by() + (entry.reason().isEmpty() ? "" : " : " + entry.reason());
+    }
+
+    /** « encore 2 heures », ou « pour toujours ». */
+    public static String left(Entry silence) {
+        return silence.until() == 0 ? "pour toujours"
+            : "encore " + Duration.say(silence.until() - System.currentTimeMillis());
     }
 
     static String say(Entry entry) {
@@ -221,7 +300,7 @@ public final class Moderation {
         }
     }
 
-    private static String clean(String reason) {
+    public static String clean(String reason) {
         String one = reason.replaceAll("§.", "").replaceAll("\\p{Cntrl}+", " ").strip();
         return one.length() > MAX_REASON ? one.substring(0, MAX_REASON) : one;
     }

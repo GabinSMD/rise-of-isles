@@ -1,6 +1,6 @@
 # L'équilibre des navires
 
-**Date** : 2026-12-29 · **Version** : 0.41.0
+**Date** : 2026-12-29 · **Version** : 0.42.0
 
 ## Ce qu'on obtient
 

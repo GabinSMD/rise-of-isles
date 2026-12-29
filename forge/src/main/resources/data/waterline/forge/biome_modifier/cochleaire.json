@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#waterline:pousse_cochleaire",
+  "features": "waterline:cochleaire",
+  "step": "vegetal_decoration"
+}

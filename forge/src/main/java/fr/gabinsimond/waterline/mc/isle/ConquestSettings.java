@@ -23,7 +23,7 @@ public final class ConquestSettings {
         "Heures entre un couronnement et l'ouverture de la saison suivante.");
     private static final IntValue BLOCKADE = value("minutesDeBlocus", PLAN.blockadeMinutes(), 1, 240,
         "Temps à tenir les eaux d'une île pour annoncer la bataille.");
-    private static final IntValue HOUR = value("heureDesBatailles", PLAN.battleHour(), 0, 23,
+    public static final IntValue HOUR = value("heureDesBatailles", PLAN.battleHour(), 0, 23,
         "Heure des batailles, dans le fuseau ci-dessous.");
     private static final IntValue NOTICE = value("preavisMinutes", PLAN.noticeMinutes(), 0, 2880,
         "Temps minimal entre la fin du blocus et la bataille.");
@@ -51,7 +51,7 @@ public final class ConquestSettings {
         .comment("Fuseau horaire des batailles.")
         .define("fuseau", PLAN.zone().getId(), ConquestSettings::zone);
 
-    static final BooleanValue PROTECTED = B.pop().push("protection")
+    public static final BooleanValue PROTECTED = B.pop().push("protection")
         .comment("Sur une île tenue, seul son équipage bâtit, casse et ouvre les coffres.")
         .define("ilesProtegees", true);
     static final BooleanValue CANNONS = B

@@ -320,6 +320,17 @@ Vitesse, virage, coût de la cargaison, débit des trous et temps de remplissage
 `serverconfig/waterline-navires.toml`, dans le dossier du monde, serveur arrêté. Pour mesurer un navire sans personne à
 bord, un opérateur a `/naval banc lancer|barre|caisses|trous`.
 
+### Bêtes et plantes des îles
+
+Des perroquets et des mouettes tournent autour des ports, des singes vivent dans les jungles, et des tortues géantes sur
+les côtes chaudes. En mer, des dauphins rejoignent l'étrave, et parfois une baleine à bosse longe le navire, souffle et
+saute. Mouettes et singes viennent d'Alex's Mobs ; sans lui, le reste marche quand même.
+
+Ananas, piment, tabac, indigo et cochléaire poussent à l'état sauvage. Mûre, une plante se cueille d'un clic droit et
+repousse. Le marchand d'un port achète la récolte par lots de 8, ou l'on en fait un ragoût, une salade ou un punch.
+Les comptes se règlent dans `serverconfig/waterline-nature.toml`.
+Le détail : `docs/superpowers/specs/2026-12-29-faune-et-flore.md`.
+
 ### Rang de saison
 
 Contrats, commerce, trésors, pirates, batailles : tout ce qu'on réussit en mer donne de l'expérience, de
@@ -375,6 +386,9 @@ donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, 
 `/signaler <joueur> <raison>` est ouverte à tous. L'équipe a `/avertir`, `/muet <joueur> <30m, 2h, 7j ou toujours>
 [raison]`, `/parole` et `/dossier`, en jeu comme au panel.
 
+Touche K, ou `/panel` : la même équipe a son [panel en jeu](docs/superpowers/specs/2026-12-29-panel-equipe.md). Joueurs,
+signalements et registre pour un modérateur ; le serveur et ses réglages en plus pour un admin.
+
 Pour savoir qui a cassé un bloc ou vidé un coffre, à terre ou à bord, ajouter
 [GriefLogger 2.0.1](https://modrinth.com/mod/grieflogger) côté serveur seulement, avec ses deux bibliothèques Knot 2.1.2 et YAML
 Config 2.1.0 : `/grieflogger inspect` puis cliquer, ou `/grieflogger lookup user.Rival time.1h`. Il note aussi le chat
@@ -406,6 +420,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
 | `/naval evenement pirate\|convoi\|tempete\|tresor\|kraken\|serpent\|noyes [joueur]` | Lance un événement de mer autour d'un joueur |
 | `/naval evenement calme` | Arrête la tempête et renvoie les monstres |
+| `/naval escorte dauphins\|baleine [joueur]` | Appelle des dauphins ou une baleine autour du navire en route d'un joueur |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
 | `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
@@ -491,7 +506,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.38.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.40.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -522,6 +537,7 @@ Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout a
 
 Avec `--joueur --monstres`, il affronte le serpent, l'équipage noyé et le grand crabe, puis parle à la sirène.
 `--monstres=crabe,sirene` n'en joue que deux.
+Avec `--joueur --faune`, il croise les bêtes de passage, cueille et vend. `MODS=<dossier>` y ajoute Alex's Mobs et Citadel.
 Avec `--joueur --carte`, il ouvre la carte des mers, la déplace et y retrouve ses îles et son navire.
 
 ### Ouvrir la fenêtre du launcher
