@@ -331,8 +331,8 @@ def hampe():
     m.save()
 
 
-def etoffe():
-    """L'étoffe du grand pavillon, un point pour un seizième de bloc. Le mât est à gauche."""
+def jolly():
+    """Le crâne aux deux sabres, sur fond rouge : le pavillon des pirates, et celui de la première saison."""
     w, h, big = 60, 36, 12
     art = Image.new("RGB", (w * big, h * big), rgb(RED))
     pen = ImageDraw.Draw(art)
@@ -356,8 +356,12 @@ def etoffe():
     pen.polygon(at((cx, cy + 3), (cx - 2, cy + 6.6), (cx + 2, cy + 6.6)), fill=ink)
     for x in (cx - 3, cx, cx + 3):
         pen.rectangle(at((x - .5, cy + 8.6), (x + .5, cy + 12)), fill=ink)
-    small = art.resize((w, h), Image.BOX)
+    return art.resize((w, h), Image.BOX)
 
+
+def etoffe():
+    """L'étoffe du pavillon des pirates, un point pour un seizième de bloc. Le mât est à gauche."""
+    w, h, small = 60, 36, jolly()
     out = Image.new("RGBA", (w, h))
     dice = random.Random(1717)
     torn = [2]

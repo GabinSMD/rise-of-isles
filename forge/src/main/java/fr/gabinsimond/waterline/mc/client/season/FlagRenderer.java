@@ -75,7 +75,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotation(heading(flag, time)));
         pose.scale(GREAT, GREAT, GREAT);
-        draw(pole, flag.piece(), pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
+        draw(pole, flag.pirate() ? JOLLY : cloth(flag.piece()), pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
         pose.popPose();
     }
 
@@ -104,18 +104,30 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
 
     // ------------------------------------------------------------------ dessiner
 
-    private static String cloth(Worn piece) {
-        return "pavillon_crane";
+    /** Le pavillon des pirates. Ceux qu'on gagne ont leur saison et leur façon. */
+    private static final String JOLLY = "pavillon_crane";
+
+    /** Des étoffes sont dessinées pour douze saisons : ensuite, on recommence, et le nom seul porte le numéro. */
+    private static final int SEASONS = 12;
+
+    static String cloth(Worn piece) {
+        String make = switch (piece.reward()) {
+            case PAVILLON_GALONNE -> "galonne";
+            case PAVILLON_LEGENDE -> "legende";
+            case PAVILLON_ROI -> "roi";
+            default -> "simple";
+        };
+        return "pavillon_" + (Math.floorMod(piece.season() - 1, SEASONS) + 1) + "_" + make;
     }
 
     /** Debout sur l'origine, l'étoffe vers l'est. */
-    static void draw(ModelPart pole, Worn piece, PoseStack pose, MultiBufferSource buffers, int light, float time) {
+    static void draw(ModelPart pole, String cloth, PoseStack pose, MultiBufferSource buffers, int light, float time) {
         pose.pushPose();
         pose.translate(0, 1.5, 0);
         pose.scale(-1, -1, 1);
         Sculpture.draw(pole, "hampe", pose, buffers, light);
         pose.popPose();
-        VertexConsumer out = buffers.getBuffer(RenderType.entityCutout(Sculpture.texture(cloth(piece))));
+        VertexConsumer out = buffers.getBuffer(RenderType.entityCutout(Sculpture.texture(cloth)));
         for (int x = 0; x < LONG; x += FOLD) {
             for (int y = 0; y < TALL; y += TALL / 3) {
                 for (boolean back : new boolean[] {false, true}) {
@@ -169,7 +181,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
                 || context == ItemDisplayContext.THIRD_PERSON_RIGHT_HAND;
             pose.pushPose();
             pose.translate(held ? 0.5 : 0.5 - 1.75, held ? 0 : 0.5 - 1.8, 0.5);
-            draw(pole, SeasonFlags.read(stack), pose, buffers, light, Util.getMillis() / 50f % 72_000);
+            draw(pole, cloth(SeasonFlags.read(stack)), pose, buffers, light, Util.getMillis() / 50f % 72_000);
             pose.popPose();
         }
     }

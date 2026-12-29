@@ -36,7 +36,7 @@ public final class GreatFlag extends BlockEntity {
         return piece;
     }
 
-    boolean pirate() {
+    public boolean pirate() {
         return pirate;
     }
 

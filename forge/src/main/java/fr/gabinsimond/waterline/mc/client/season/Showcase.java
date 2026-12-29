@@ -23,7 +23,7 @@ public final class Showcase {
             float size = Math.min(width / 4.6f, height / 4.2f);
             still(graphics, x + width / 2f - 1.7f * size, y + height / 2f + 1.8f * size, size, 18,
                 () -> FlagRenderer.draw(Minecraft.getInstance().getEntityModels().bakeLayer(Sculpture.layer("hampe")),
-                    piece, graphics.pose(), graphics.bufferSource(), LightTexture.FULL_BRIGHT, time));
+                    FlagRenderer.cloth(piece), graphics.pose(), graphics.bufferSource(), LightTexture.FULL_BRIGHT, time));
         } else if (piece.reward() == Reward.SINGE) {
             float size = height * 0.62f;
             still(graphics, x + width / 2f, y + height * 0.8f, size, 35 + 12 * (float) Math.sin(time * 0.03), () -> {
