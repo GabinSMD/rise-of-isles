@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -18,29 +19,33 @@ import net.minecraft.util.Mth;
  */
 public final class Look {
 
-    public static final int SAIL = 0xFFF6ECD9;
-    public static final int MIST = 0xFFB9C2B6;
-    public static final int GOLD = 0xFFF2BE5C;
-    public static final int BARK = 0xFF24160A;
-    public static final int GREEN = 0xFF8FDC78;
-    public static final int CORAL = 0xFFFF9A6B;
+    // Les couleurs se décident dans Palette ; celles-ci ne changent jamais.
+    public static final int SAIL = Palette.SAIL;
+    public static final int GOLD = Palette.GOLD;
+    public static final int BARK = Palette.BARK;
+    public static final int GREEN = Palette.GREEN;
+    public static final int CORAL = Palette.CORAL;
 
-    static final int GLOW = 0xFFFFD88A;
-    static final int VEIL = 0x24F6ECD9;
-    static final int VEIL_LIT = 0x46F6ECD9;
-
-    static final int GLASS = 0xE0101F19;
-    private static final int NIGHT = 0x08130F;
+    static final int GLOW = Palette.GLOW;
+    static final int VEIL = Palette.glass(0x24, SAIL);
+    static final int VEIL_LIT = Palette.glass(0x46, SAIL);
 
     /** Une police par échelle d'interface : voir {@link #letters}. */
     private static final int SCALES = 8;
 
+    /** Cette question revient à chaque lettre dessinée : ces noms sont prêts d'avance. */
+    private static final ResourceLocation[] PLAIN = new ResourceLocation[SCALES + 1];
+
+    static {
+        for (int scale = 1; scale <= SCALES; scale++) {
+            PLAIN[scale] = new ResourceLocation(Waterline.MOD_ID, "text_" + scale);
+        }
+    }
+
+    private static boolean inWorld;
+
     /** De combien les lettres du logo s'écrivent sous la ligne du jeu. */
     static final int HEAD_RISE = 7;
-
-    /** Les coins arrondis, en marches d'un pixel du jeu : de combien rentre chaque ligne. */
-    private static final int[] SMALL = {2, 1};
-    private static final int[] LARGE = {3, 1, 1};
 
     private Look() {}
 
@@ -64,9 +69,12 @@ public final class Look {
      * baveux. Chaque échelle a donc la sienne, dessinée au pixel près.
      */
     private static MutableComponent letters(String family, String text) {
-        int scale = Mth.clamp((int) Minecraft.getInstance().getWindow().getGuiScale(), 1, SCALES);
         return Component.literal(text).withStyle(Style.EMPTY.withFont(
-            new ResourceLocation(Waterline.MOD_ID, family + "_" + scale)));
+            new ResourceLocation(Waterline.MOD_ID, family + "_" + scale())));
+    }
+
+    private static int scale() {
+        return Mth.clamp((int) Minecraft.getInstance().getWindow().getGuiScale(), 1, SCALES);
     }
 
     /** L'explication sous la souris. */
@@ -77,6 +85,30 @@ public final class Look {
     /** Un titre, son haut à la hauteur donnée : ses lettres descendent plus bas que les autres. */
     public static void title(GuiGraphics graphics, String text, int x, int y) {
         draw(graphics, head(text), x, y - HEAD_RISE, SAIL);
+    }
+
+    /** La police à prendre quand le jeu demande la sienne : la nôtre, partout sauf dans le monde. */
+    public static ResourceLocation instead(ResourceLocation asked) {
+        // On écrit une pancarte avec ses vraies lettres : une ligne plus étroite ici serait coupée une fois posée.
+        if (inWorld || !Style.DEFAULT_FONT.equals(asked) || !Dress.worn()
+            || Minecraft.getInstance().screen instanceof AbstractSignEditScreen) {
+            return asked;
+        }
+        return PLAIN[scale()];
+    }
+
+    /** Pancartes et noms au-dessus des têtes gardent les lettres de Minecraft : ils sont dans son monde. */
+    public static void inWorld(boolean now) {
+        inWorld = now;
+    }
+
+    /** Le début d'un texte, tel qu'il tient dans cette largeur. */
+    public static String clip(String text, int width) {
+        return font().substrByWidth(text(text), width).getString();
+    }
+
+    public static String clipHead(String text, int width) {
+        return font().substrByWidth(head(text), width).getString();
     }
 
     public static void draw(GuiGraphics graphics, Component text, int x, int y, int colour) {
@@ -113,31 +145,32 @@ public final class Look {
 
     /** Le monde reste visible derrière : juste assez de nuit pour lire. */
     public static void dusk(GuiGraphics graphics, int width, int height) {
-        graphics.fillGradient(0, 0, width, height, 0x78 << 24 | NIGHT, 0xA8 << 24 | NIGHT);
+        graphics.fillGradient(0, 0, width, height, Palette.glass(0x78, Palette.night()),
+            Palette.glass(0xA8, Palette.night()));
     }
 
     /** De l'ombre à gauche seulement, comme à l'accueil du launcher. */
     static void duskFromLeft(GuiGraphics graphics, int width, int height, int reach) {
-        graphics.fill(0, 0, width, height, 0x40 << 24 | NIGHT);
+        graphics.fill(0, 0, width, height, Palette.glass(0x40, Palette.night()));
         int end = Math.min(width, reach);
         for (int x = 0; x < end; x++) {
-            graphics.fill(x, 0, x + 1, height, (int) (0xB8 * (1 - x / (float) end)) << 24 | NIGHT);
+            graphics.fill(x, 0, x + 1, height, Palette.glass((int) (0xB8 * (1 - x / (float) end)), Palette.night()));
         }
     }
 
     /** Une carte de verre sombre, un liseré de lumière en haut. */
     public static void card(GuiGraphics graphics, int x, int y, int width, int height) {
-        rounded(graphics, x, y, width, height, LARGE, GLASS);
-        graphics.fill(x + 3, y, x + width - 3, y + 1, 0x20F6ECD9);
+        rounded(graphics, x, y, width, height, Dresser.LARGE, glass());
+        graphics.fill(x + 3, y, x + width - 3, y + 1, Palette.glass(0x20, Palette.SAIL));
     }
 
     /** Une case du jeu : creuse, l'ombre en haut à gauche, la lumière en bas à droite. */
     public static void slot(GuiGraphics graphics, int x, int y, boolean lit) {
-        graphics.fill(x, y, x + 18, y + 18, lit ? 0x60F2BE5C : 0x70000000);
+        graphics.fill(x, y, x + 18, y + 18, lit ? Palette.glass(0x60, Palette.GOLD) : 0x70000000);
         graphics.fill(x, y, x + 18, y + 1, 0x80000000);
         graphics.fill(x, y + 1, x + 1, y + 18, 0x80000000);
-        graphics.fill(x + 1, y + 17, x + 18, y + 18, 0x30F6ECD9);
-        graphics.fill(x + 17, y + 1, x + 18, y + 17, 0x30F6ECD9);
+        graphics.fill(x + 1, y + 17, x + 18, y + 18, Palette.glass(0x30, Palette.SAIL));
+        graphics.fill(x + 17, y + 1, x + 18, y + 17, Palette.glass(0x30, Palette.SAIL));
     }
 
     /** Aucun pixel n'est peint deux fois : la couleur peut être transparente. */
@@ -151,7 +184,27 @@ public final class Look {
         graphics.fill(x, y + steps, x + width, y + height - steps, colour);
     }
 
+    /** Le fond de nos cartes : sombre, et le monde un peu visible au travers. */
+    static int glass() {
+        return Palette.glass(0xE0, Palette.ground());
+    }
+
+    /** Un trait entre deux parties d'une carte. */
+    public static void rule(GuiGraphics graphics, int x, int y, int width) {
+        graphics.fill(x, y, x + width, y + 1, Palette.glass(0x28, Palette.SAIL));
+    }
+
+    /** Une petite étiquette de verre, pour un nom posé sur la carte des mers. */
+    public static void tag(GuiGraphics graphics, int x, int y, int width, int height) {
+        pill(graphics, x, y, width, height, glass());
+    }
+
+    /** Le fond clair de l'onglet choisi. */
+    public static void tab(GuiGraphics graphics, int x, int y, int width, int height) {
+        pill(graphics, x, y, width, height, SAIL);
+    }
+
     static void pill(GuiGraphics graphics, int x, int y, int width, int height, int colour) {
-        rounded(graphics, x, y, width, height, SMALL, colour);
+        rounded(graphics, x, y, width, height, Dresser.SMALL, colour);
     }
 }

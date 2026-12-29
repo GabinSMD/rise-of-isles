@@ -4,6 +4,7 @@ import fr.gabinsimond.waterline.core.port.ContractKind;
 import fr.gabinsimond.waterline.mc.client.dress.Look;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.net.BoardAction;
 import fr.gabinsimond.waterline.mc.net.CounterAction;
 import fr.gabinsimond.waterline.mc.net.CounterAction.Verb;
@@ -48,8 +49,6 @@ public final class CounterScreen extends Screen {
     private static final int SHELF_COLUMNS = 3;
     private static final int CELL_WIDTH = 28;
     private static final int CELL_HEIGHT = 36;
-
-    private static final int FAINT = 0xFF7E8A82;
 
     private CounterView view;
     private int left;
@@ -120,7 +119,7 @@ public final class CounterScreen extends Screen {
         Look.dusk(graphics, width, height);
         Look.title(graphics, view.port(), left + 2, top + 10);
         Look.draw(graphics, Look.text("Comptoir"), left + 9 + font.width(Look.head(view.port())), top + 12,
-            Look.MIST);
+            Palette.mist());
         Component purse = Look.strong(String.valueOf(view.purse()));
         int purseWidth = font.width(purse) + 32;
         Look.card(graphics, left + WIDTH - purseWidth, top + 3, purseWidth, 22);
@@ -142,7 +141,7 @@ public final class CounterScreen extends Screen {
         boolean brief = font.split(Look.text(view.footer()), room).size() < 2;
         int lines = view.news().isEmpty() || !brief ? 0
             : Look.wrap(graphics, Look.strong(view.news()), left + 10, y, room, 1, Look.GOLD);
-        Look.wrap(graphics, Look.text(view.footer()), left + 10, y + lines * 11, room, 2 - lines, Look.MIST);
+        Look.wrap(graphics, Look.text(view.footer()), left + 10, y + lines * 11, room, 2 - lines, Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
         explain(graphics, mouseX, mouseY);
     }
@@ -150,14 +149,14 @@ public final class CounterScreen extends Screen {
     /** Le nom de la colonne une seule fois, plutôt que sur chaque ligne. */
     private void heading(GuiGraphics graphics, String text, String deed, int y) {
         Look.draw(graphics, Look.strong(text), left + 10, y - 11, Look.SAIL);
-        Look.drawRight(graphics, Look.text("Ici"), left + HERE, y - 11, Look.MIST);
-        Look.drawRight(graphics, Look.text(view.across()), left + ACROSS, y - 11, Look.MIST);
-        Look.draw(graphics, Look.text(deed), left + BUTTONS + 4, y - 11, Look.MIST);
+        Look.drawRight(graphics, Look.text("Ici"), left + HERE, y - 11, Palette.mist());
+        Look.drawRight(graphics, Look.text(view.across()), left + ACROSS, y - 11, Palette.mist());
+        Look.draw(graphics, Look.text(deed), left + BUTTONS + 4, y - 11, Palette.mist());
     }
 
     private void drawRow(GuiGraphics graphics, int y, CounterView.Row row) {
         if (row.news()) {
-            graphics.fill(left + 4, y, left + BUTTONS - 3, y + ROW_HEIGHT - 1, 0x2CF2BE5C);
+            graphics.fill(left + 4, y, left + BUTTONS - 3, y + ROW_HEIGHT - 1, Palette.glass(0x2C, Palette.GOLD));
         }
         Component name = Look.text(row.title());
         Look.draw(graphics, name, left + 10, y + 5, Look.SAIL);
@@ -172,7 +171,7 @@ public final class CounterScreen extends Screen {
         Look.drawRight(graphics, Look.strong(String.valueOf(row.elsewhere())), left + ACROSS, y + 5,
             better ? Look.GOLD : Look.SAIL);
         if (!row.sold() && row.aboard() == 0) {
-            Look.draw(graphics, Look.text("rien à bord"), left + BUTTONS + 4, y + 5, FAINT);
+            Look.draw(graphics, Look.text("rien à bord"), left + BUTTONS + 4, y + 5, Palette.faint());
         }
     }
 
@@ -232,7 +231,7 @@ public final class CounterScreen extends Screen {
             graphics.renderItem(item.stack(), x + 1, getY() + 1);
             graphics.renderItemDecorations(font, item.stack(), x + 1, getY() + 1);
             Look.drawCentered(graphics, Look.strong(item.price() == 0 ? "offert" : String.valueOf(item.price())),
-                getX() + width / 2, getY() + 21, active ? Look.GOLD : FAINT);
+                getX() + width / 2, getY() + 21, active ? Look.GOLD : Palette.faint());
         }
 
         @Override

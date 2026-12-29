@@ -2,17 +2,37 @@
 
 **Date** : 2026-12-29 · **Version** : 0.25.0
 **Demande** : des écrans propres à Rise of Isles, sans la police de Minecraft, sans dénaturer le jeu et
-sans l'air d'un MMORPG. Premier lot : la pause, le contrat et le comptoir.
+sans l'air d'un MMORPG. D'abord la pause, le contrat et le comptoir ; puis, l'allure approuvée, tout le reste.
 
 ## L'allure : `mc.client.dress.Look`
 
-- Les couleurs et les deux polices du launcher et du site. Grenze Gotisch pour un titre par écran et le
+- Les deux polices du launcher et du site. Grenze Gotisch pour un titre par écran et le
   bouton qui compte, Hanken Grotesk pour tout le reste.
 - Ni cadre, ni bois, ni parchemin : des cartes sombres, et le monde visible derrière.
 - Ce qui reste de Minecraft : ses objets, ses cases, sa boussole, et tout posé sur sa grille de pixels, coins
   arrondis compris. Un seul bouton doré par écran.
 - Moins de texte : au comptoir, « En face » ne se répète plus sur chaque ligne, il est le nom d'une colonne.
   Le meilleur des deux prix est en or.
+
+## Les couleurs : `Palette` et `Tint`
+
+Chaque joueur choisit son fond dans le menu pause : noir goudron (au départ), bordeaux, rhum ou vert profond.
+Les creux, les bords et les textes discrets s'en déduisent, dans nos écrans comme dans les images du jeu
+repeintes par `Dresser`, que le jeu recharge aussitôt. L'or et le crème ne changent pas. `PaletteTest` refuse un
+fond sur lequel un texte se lirait mal.
+
+Le choix est écrit dans `config/waterline-client.toml`, clé `couleur` sous `[affichage]` : `GOUDRON`,
+`BORDEAUX`, `RHUM` ou `VERT`. Le jeu le lit à son démarrage. Le launcher pourra le lire et l'écrire au même
+endroit ; le fichier n'existe pas avant la première partie. Le site garde la couleur de départ.
+
+## Les écrans du jeu
+
+- `MixinFont` donne `text_N` partout où une interface demande la police du jeu, autres mods compris.
+  `MixinGameRenderer` l'arrête pendant que le monde se dessine : une pancarte garde ses lettres. L'option
+  « Forcer la police Unicode » reste possible.
+- `Dresser` remplace les gris des fenêtres par nos tons, enlève leur relief et arrondit leurs coins. Les
+  boutons et la barre d'objets sont dessinés, sans image à nous.
+- Au tableau, les boutons ne sont dorés que s'il y a de quoi livrer.
 
 ## Une police par échelle d'interface
 
@@ -21,8 +41,3 @@ finesse n'est pas l'échelle de l'interface, les lettres bavent. Il y a donc `te
 `strong` et `head`, choisies à chaque dessin selon l'échelle. Un signe absent (▲, ▼) vient de la police du jeu.
 
 Le mod SmootherFont répond au même problème mais ne vise pas Forge 1.20.1 ; le jeu sait déjà le faire seul.
-
-## Suite
-
-Tableau des contrats, équipage, couronne, rang, carte, règles, accueil, inventaire et coffres. Jusque-là, `Dress` et
-`Look` cohabitent, puis le premier disparaît.

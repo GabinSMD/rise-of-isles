@@ -5,8 +5,6 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ItemLike;
 
@@ -19,7 +17,6 @@ public enum Tabs {
     CREW("Équipage", "equipage", 53, () -> Items.WHITE_BANNER, "Votre équipage et vos compagnons"),
     RANK("Rang", "rang", 34, PortRegistry.DOUBLOON, "Votre rang de saison et vos récompenses");
 
-    public static final int HEIGHT = 16;
     static final int GAP = 1;
 
     /** La hauteur de la barre de {@link #bar}. */
@@ -55,18 +52,7 @@ public enum Tabs {
         return left + (panel - last.offset(GAP) - last.width) / 2;
     }
 
-    /** Pose la rangée au-dessus d'un panneau. L'onglet de l'écran affiché reste éteint. */
-    public static void above(int left, int top, Tabs current, Consumer<Button> add) {
-        for (Tabs tab : values()) {
-            Button button = new BoardButton(left + 14 + tab.offset(GAP), top - HEIGHT, tab.width,
-                HEIGHT, tab.label, () -> Orders.ask(tab.command));
-            button.active = tab != current && Orders.known(tab.command);
-            button.setTooltip(Tooltip.create(Component.literal(tab.help)));
-            add.accept(button);
-        }
-    }
-
-    /** La même rangée à notre nouvelle allure, au milieu de l'écran. La barre se peint avec {@link #backdrop}. */
+    /** Pose la rangée au milieu de l'écran. L'onglet affiché est clair. La barre se peint avec {@link #backdrop}. */
     public static void bar(int middle, int top, Tabs current, Consumer<Button> add) {
         int x = middle - barWidth() / 2 + 2;
         for (Tabs tab : values()) {

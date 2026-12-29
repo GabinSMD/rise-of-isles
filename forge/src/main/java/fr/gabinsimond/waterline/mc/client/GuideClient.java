@@ -4,7 +4,8 @@ import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.guide.FirstStep;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.mc.Waterline;
-import fr.gabinsimond.waterline.mc.client.dress.Dress;
+import fr.gabinsimond.waterline.mc.client.dress.Look;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.net.ContractView;
 import fr.gabinsimond.waterline.mc.net.StepView;
 import net.minecraft.client.Minecraft;
@@ -28,8 +29,7 @@ public final class GuideClient {
         new ResourceLocation(Waterline.MOD_ID, "textures/gui/journal.png");
 
     private static final int WIDTH = 158;
-    private static final int MARGIN = 6;
-    private static final int CLOTH = 0xD0000000 | Dress.DARK_CLOTH & 0xFFFFFF;
+    private static final int MARGIN = 9;
 
     /** De plus près, la flèche tournerait sans rien dire. */
     private static final double THERE = 4;
@@ -62,17 +62,15 @@ public final class GuideClient {
         ContractView.Target target = step.target().orElse(null);
         int x = 4;
         int y = 4;
-        int tall = 20 + hint.size() * 10 + (target == null ? 2 : 26);
-        graphics.fill(x, y, x + WIDTH, y + tall, CLOTH);
-        graphics.fill(x, y, x + WIDTH, y + 1, Dress.BRASS);
-        graphics.fill(x, y + tall - 1, x + WIDTH, y + tall, Dress.BRASS);
-        graphics.drawString(font, "Premiers pas", x + MARGIN, y + 6, Dress.GOLD);
-        String count = step.number() + " sur " + FirstStep.values().length;
-        graphics.drawString(font, count, x + WIDTH - MARGIN - font.width(count), y + 6, Dress.PALE);
-        int line = y + 18;
+        int tall = 22 + hint.size() * 11 + (target == null ? 4 : 28);
+        Look.card(graphics, x, y, WIDTH, tall);
+        Look.draw(graphics, Look.strong("Premiers pas"), x + MARGIN, y + 7, Look.GOLD);
+        Look.drawRight(graphics, Look.text(step.number() + " sur " + FirstStep.values().length),
+            x + WIDTH - MARGIN, y + 7, Palette.mist());
+        int line = y + 20;
         for (var text : hint) {
-            graphics.drawString(font, text, x + MARGIN, line, Dress.CREAM);
-            line += 10;
+            graphics.drawString(font, text, x + MARGIN, line, Look.SAIL, false);
+            line += 11;
         }
         if (target == null) {
             return;
@@ -91,9 +89,9 @@ public final class GuideClient {
             graphics.blit(JOURNAL, 0, 0, 70, 0, 9, 51, 256, 128);
             graphics.pose().popPose();
         }
-        graphics.drawString(font, font.plainSubstrByWidth(target.name(), WIDTH - 32), x + 26, line + 2, Dress.GOLD);
-        graphics.drawString(font, far < THERE ? "Vous y êtes."
-            : WreckSite.direction((int) Math.round(dx), (int) Math.round(dz)), x + 26, line + 12, Dress.PALE);
+        Look.draw(graphics, Look.strong(Look.clip(target.name(), WIDTH - 44)), x + 32, line + 2, Look.GOLD);
+        Look.draw(graphics, Look.text(far < THERE ? "Vous y êtes."
+            : WreckSite.direction((int) Math.round(dx), (int) Math.round(dz))), x + 32, line + 13, Palette.mist());
     }
 
     /** Pas « Setup » : Forge confond deux classes du même paquet qui ont le même nom court et la même méthode. */

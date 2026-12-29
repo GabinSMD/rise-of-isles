@@ -3,6 +3,8 @@ package fr.gabinsimond.waterline.mc.client;
 import fr.gabinsimond.waterline.core.gunnery.LoadingCycle;
 import fr.gabinsimond.waterline.core.gunnery.LoadingCycle.Stage;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.client.dress.Look;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlockEntity;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
@@ -13,9 +15,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
@@ -32,19 +31,8 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT)
 public final class GunnerClient {
 
-    private static final Style TITLE =
-        Style.EMPTY.withFont(new ResourceLocation(Waterline.MOD_ID, "title"));
-
     private static final int WIDTH = 112;
-    private static final int HEIGHT = 74;
-    private static final int NAVY = 0xE0162433;
-    private static final int BRASS = 0xFFC08F3C;
-    private static final int LABEL = 0xFF9AA7B4;
-    private static final int CREAM = 0xFFF1E8D5;
-    private static final int GOLD = 0xFFF2C876;
-    private static final int READY = 0xFF6FCF6A;
-    private static final int WAIT = 0xFFE8A04A;
-
+    private static final int HEIGHT = 78;
     /** Portée de l'estimation de distance, en blocs. Au-delà, on tire à l'œil. */
     private static final double SIGHT = 128.0;
 
@@ -97,12 +85,8 @@ public final class GunnerClient {
 
     private static void panel(GuiGraphics graphics, int x, int y, LocalPlayer player,
                               CannonBlockEntity gun) {
-        var font = Minecraft.getInstance().font;
-        graphics.fill(x, y, x + WIDTH, y + HEIGHT, NAVY);
-        graphics.fill(x + 1, y + 1, x + WIDTH - 1, y + 2, BRASS);
-        graphics.fill(x + 1, y + HEIGHT - 2, x + WIDTH - 1, y + HEIGHT - 1, BRASS);
-        Component title = Component.literal("Canon").withStyle(TITLE);
-        graphics.drawString(font, title, x + (WIDTH - font.width(title)) / 2, y + 5, GOLD);
+        Look.card(graphics, x, y, WIDTH, HEIGHT);
+        Look.title(graphics, "Canon", x + 8, y + 9);
 
         LoadingCycle cycle = gun.cycle();
         long now = player.level().getGameTime();
@@ -116,17 +100,16 @@ public final class GunnerClient {
             case CHARGED -> "Sans boulet";
             case LOADED -> wait > 0 ? "Chaud, " + (wait + 19) / 20 + " s" : "Prêt";
         };
-        line(graphics, x, y + 27, "Poudre", cycle.charges() + " sur 3", CREAM);
-        line(graphics, x, y + 38, "Hausse", Math.round(elevation) + "°", CREAM);
-        line(graphics, x, y + 49, "Distance", look(player, now), CREAM);
-        line(graphics, x, y + 60, "État", state, ready ? READY : WAIT);
+        line(graphics, x, y + 27, "Poudre", cycle.charges() + " sur 3", Look.SAIL);
+        line(graphics, x, y + 38, "Hausse", Math.round(elevation) + "°", Look.SAIL);
+        line(graphics, x, y + 49, "Distance", look(player, now), Look.SAIL);
+        line(graphics, x, y + 60, "État", state, ready ? Look.GREEN : Look.CORAL);
     }
 
     private static void line(GuiGraphics graphics, int x, int y, String label, String value,
                              int colour) {
-        var font = Minecraft.getInstance().font;
-        graphics.drawString(font, label, x + 6, y, LABEL);
-        graphics.drawString(font, value, x + WIDTH - 6 - font.width(value), y, colour);
+        Look.draw(graphics, Look.text(label), x + 8, y, Palette.mist());
+        Look.drawRight(graphics, Look.strong(value), x + WIDTH - 8, y, colour);
     }
 
     /** Cinq fois par seconde suffit : le rayon traverse le monde et chaque navire. */

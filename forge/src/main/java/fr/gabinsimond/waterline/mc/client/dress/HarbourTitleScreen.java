@@ -73,7 +73,7 @@ final class HarbourTitleScreen extends TitleScreen {
         Tooltip barred = minecraft.allowsMultiplayer() ? null
             : Tooltip.create(Component.translatable("title.multiplayer.disabled"));
         int y = top + 78;
-        PlaqueButton sail = new PlaqueButton(left, y, COLUMN, 32, "Prendre la mer", b -> sail());
+        LookButton sail = new LookButton(left, y, COLUMN, 32, LookButton.Kind.MAIN, "Prendre la mer", this::sail);
         sail.active = barred == null;
         sail.setTooltip(barred);
         addRenderableWidget(sail);
@@ -93,8 +93,8 @@ final class HarbourTitleScreen extends TitleScreen {
             }
             minecraft.setScreen(this);
         }, SITE, true));
-        addRenderableWidget(Button.builder(Component.literal("Quitter"), b -> minecraft.stop())
-            .bounds(left + COLUMN / 2 + GAP / 2, y, COLUMN / 2 - GAP / 2, 20).build());
+        addRenderableWidget(new LookButton(left + COLUMN / 2 + GAP / 2, y, COLUMN / 2 - GAP / 2, 20,
+            LookButton.Kind.LOOSE, "Quitter", minecraft::stop));
 
         int copyright = font.width(COPYRIGHT_TEXT);
         addRenderableWidget(new PlainTextButton(width - copyright - 4, height - 11, copyright, 10,
@@ -103,9 +103,8 @@ final class HarbourTitleScreen extends TitleScreen {
 
     private Button half(int column, int y, String label, Supplier<Screen> next) {
         int width = COLUMN / 2 - GAP / 2;
-        return addRenderableWidget(Button.builder(Component.literal(label),
-                b -> minecraft.setScreen(next.get()))
-            .bounds(left + column * (width + GAP), y, width, 20).build());
+        return addRenderableWidget(new LookButton(left + column * (width + GAP), y, width, 20,
+            LookButton.Kind.LOOSE, label, () -> minecraft.setScreen(next.get())));
     }
 
     // ------------------------------------------------------------------ le serveur
@@ -182,10 +181,10 @@ final class HarbourTitleScreen extends TitleScreen {
             LOGO_HEIGHT * 2, 512, 128);
         String status = atSea();
         if (status.isEmpty()) {
-            graphics.drawString(font, "Un équipage, un navire, un archipel", left, top + 62, Dress.CREAM);
+            graphics.drawString(font, "Un équipage, un navire, un archipel", left, top + 62, Look.SAIL);
         } else {
-            graphics.fill(left, top + 63, left + 5, top + 68, 0xFF8FD17F);
-            graphics.drawString(font, status, left + 10, top + 62, Dress.CREAM);
+            graphics.fill(left, top + 63, left + 5, top + 68, Look.GREEN);
+            graphics.drawString(font, status, left + 10, top + 62, Look.SAIL);
         }
         foot(graphics);
         for (var widget : renderables) {
@@ -198,19 +197,20 @@ final class HarbourTitleScreen extends TitleScreen {
         int reach = Math.min(width, left + COLUMN + 130);
         for (int x = 0; x < reach; x += 2) {
             float share = 1 - x / (float) reach;
-            graphics.fill(x, 0, x + 2, height, (int) (210 * share) << 24 | 0x081410);
+            graphics.fill(x, 0, x + 2, height, Palette.glass((int) (210 * share), Palette.night()));
         }
-        graphics.fillGradient(0, height - 40, width, height, 0x00081410, 0xC0081410);
+        graphics.fillGradient(0, height - 40, width, height, Palette.glass(0x00, Palette.night()),
+            Palette.glass(0xC0, Palette.night()));
     }
 
     private void foot(GuiGraphics graphics) {
         List<FormattedCharSequence> lines = font.split(Component.literal(NOTICE), width - 230);
         int y = height - 1 - lines.size() * 10;
         for (FormattedCharSequence line : lines) {
-            graphics.drawString(font, line, 4, y, Dress.CREAM);
+            graphics.drawString(font, line, 4, y, Look.SAIL);
             y += 10;
         }
         String version = "Minecraft " + SharedConstants.getCurrentVersion().getName();
-        graphics.drawString(font, version, width - font.width(version) - 4, height - 21, Dress.CREAM);
+        graphics.drawString(font, version, width - font.width(version) - 4, height - 21, Look.SAIL);
     }
 }

@@ -514,7 +514,12 @@ def charting(rcon, chart):
     rcon("gamemode creative Essai")
     key("Escape", 2)
     essai.picture("carte-4-pause")
-    essai.screen_click(110, 111)
+    for x, name in ((243, "BORDEAUX"), (225, "GOUDRON")):
+        essai.screen_click(x, 35)
+        settings = (essai.ROOT / "forge/run/config/waterline-client.toml").read_text()
+        check(f"une pastille change la couleur des écrans ({name.lower()})", f'couleur = "{name}"' in settings)
+        essai.picture(f"carte-4-{name.lower()}")
+    essai.screen_click(54, 121)
     time.sleep(3)
     essai.picture("carte-4-par-le-menu")
     check("le bouton Carte du menu pause l'ouvre", colours("carte-4-par-le-menu").get(sea, 0) > 20_000)

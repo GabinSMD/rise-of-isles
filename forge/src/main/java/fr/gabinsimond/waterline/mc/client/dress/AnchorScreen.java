@@ -36,6 +36,10 @@ final class AnchorScreen extends PauseScreen {
         addRenderableWidget(new LookButton(left, top + 46, WIDTH, 28, LookButton.Kind.MAIN, "Reprendre",
             this::resume));
 
+        for (Tint tint : Tint.values()) {
+            addRenderableWidget(new TintButton(tints() + tint.ordinal() * (TintButton.SIZE + GAP), top + 8, tint));
+        }
+
         int y = top + 82;
         for (Tabs tab : Tabs.values()) {
             order(tab, y);
@@ -58,6 +62,10 @@ final class AnchorScreen extends PauseScreen {
                 minecraft.getReportingContext().draftReportHandled(minecraft, this, this::leave, true);
             });
         addRenderableWidget(quit[0]);
+    }
+
+    private int tints() {
+        return left + WIDTH + GAP - Tint.values().length * (TintButton.SIZE + GAP);
     }
 
     private void resume() {
@@ -97,6 +105,7 @@ final class AnchorScreen extends PauseScreen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         Look.duskFromLeft(graphics, width, height, left + WIDTH + 130);
         Look.title(graphics, "À l'ancre", left, top + 10);
+        Look.drawRight(graphics, Look.text("Couleur"), tints() - 6, top + 11, Palette.mist());
         graphics.fill(left, top + 32, left + 4, top + 36, Look.GREEN);
         Look.draw(graphics, Look.text(where()), left + 9, top + 30, Look.SAIL);
         for (var widget : renderables) {

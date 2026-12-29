@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.mc.client.dress.Look;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.client.dress.Tabs;
 import fr.gabinsimond.waterline.mc.net.ContractAction;
 import fr.gabinsimond.waterline.mc.net.ContractAction.Verb;
@@ -95,7 +96,7 @@ public final class ContractScreen extends Screen {
         heading(graphics, left + SHEET_WIDTH + 6, top + TOP);
         int room = view.kind().isEmpty() ? WIDTH - 8 : WIDTH - 2 * BUTTON_WIDTH - 16;
         Look.wrap(graphics, Look.text(sure ? "Les marchandises seront perdues." : view.footer()),
-            left + 4, top + TOP + TALL + 12, room, 2, sure ? Look.CORAL : Look.MIST);
+            left + 4, top + TOP + TALL + 12, room, 2, sure ? Look.CORAL : Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
     }
 
@@ -104,7 +105,7 @@ public final class ContractScreen extends Screen {
     private void sheet(GuiGraphics graphics, int x, int y) {
         Look.card(graphics, x, y, SHEET_WIDTH, TALL);
         Look.title(graphics, view.title(), x + 12, y + 14);
-        Look.wrap(graphics, Look.text(view.text()), x + 12, y + 35, SHEET_WIDTH - 24, 3, Look.MIST);
+        Look.wrap(graphics, Look.text(view.text()), x + 12, y + 35, SHEET_WIDTH - 24, 3, Palette.mist());
         if (view.kind().isEmpty()) {
             if (view.honoured() > 0) {
                 Look.draw(graphics, Look.text(view.honoured() == 1 ? "Un contrat honoré"
@@ -123,11 +124,11 @@ public final class ContractScreen extends Screen {
             if (!done) { // pas encore livrée : à demi effacée
                 graphics.pose().pushPose();
                 graphics.pose().translate(0, 0, 200);
-                graphics.fill(at + 1, y + 77, at + 17, y + 93, 0x90101F19);
+                graphics.fill(at + 1, y + 77, at + 17, y + 93, Palette.glass(0x90, Palette.ground()));
                 graphics.pose().popPose();
             }
         }
-        graphics.fill(x + 12, y + 104, x + SHEET_WIDTH - 12, y + 105, 0x28F6ECD9);
+        Look.rule(graphics, x + 12, y + 104, SHEET_WIDTH - 24);
         Look.draw(graphics, Look.text(view.delivered() + " sur " + view.quantity()), x + 12, y + 114,
             Look.SAIL);
         graphics.renderItem(new ItemStack(PortRegistry.DOUBLOON.get()), x + SHEET_WIDTH - 28, y + 110);
@@ -159,7 +160,7 @@ public final class ContractScreen extends Screen {
             graphics.drawString(font, lines.get(i), middle - font.width(lines.get(i)) / 2, y + 93 + i * 11,
                 Look.SAIL, false);
         }
-        Look.drawCentered(graphics, Look.text(target.x() + ", " + target.z()), middle, y + 116, Look.MIST);
+        Look.drawCentered(graphics, Look.text(target.x() + ", " + target.z()), middle, y + 116, Palette.mist());
     }
 
     /**

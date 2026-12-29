@@ -45,7 +45,7 @@ public class LookButton extends Button {
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         boolean lit = active && isHoveredOrFocused();
         int ink = surface(graphics, lit);
-        String name = getMessage().getString();
+        String name = Look.clip(getMessage().getString(), width);
         boolean large = kind == Kind.MAIN && height >= 26;
         Component label = large ? Look.head(name) : kind == Kind.TAB || kind == Kind.MAIN ? Look.strong(name) : Look.text(name);
         int middle = getX() + width / 2;
@@ -65,18 +65,19 @@ public class LookButton extends Button {
             if (chosen || lit) {
                 Look.pill(graphics, x, y, width, height, chosen ? Look.SAIL : Look.VEIL);
             }
-            return chosen ? Look.BARK : active ? Look.SAIL : 0xFF7E8A82;
+            return chosen ? Look.BARK : active ? Look.SAIL : Palette.faint();
         }
         if (kind == Kind.MAIN && active) {
             // Le rebord du bas, deux pixels plus sombres : c'est un bouton de Minecraft.
-            Look.pill(graphics, x, y, width, height, 0xFFB07F2C);
+            Look.pill(graphics, x, y, width, height, Palette.BRASS);
             Look.pill(graphics, x, y, width, height - 2, lit ? Look.GLOW : Look.GOLD);
             return Look.BARK;
         }
         if (kind != Kind.QUIET) {
-            Look.pill(graphics, x, y, width, height, Look.GLASS);
+            Look.pill(graphics, x, y, width, height, Look.glass());
         }
-        Look.pill(graphics, x, y, width, height, lit ? Look.VEIL_LIT : active ? Look.VEIL : 0x12F6ECD9);
-        return active ? Look.SAIL : 0xFF7E8A82;
+        Look.pill(graphics, x, y, width, height, lit ? Look.VEIL_LIT : active ? Look.VEIL
+            : Palette.glass(0x12, Palette.SAIL));
+        return active ? Look.SAIL : Palette.faint();
     }
 }
