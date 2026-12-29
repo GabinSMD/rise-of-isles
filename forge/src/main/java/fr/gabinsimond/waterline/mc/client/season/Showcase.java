@@ -34,8 +34,8 @@ public final class Showcase {
             });
         } else {
             boolean parrot = piece.reward().kind() == Reward.Kind.FAMILIAR;
-            person(graphics, x + width / 2 + (parrot ? 20 : 0), y + (parrot ? height * 5 / 3 : height * 9 / 10),
-                parrot ? 84 : height * 2 / 5, parrot ? 24 : piece.reward().kind() == Reward.Kind.COAT ? 205 : 25, piece);
+            person(graphics, x + width / 2 + (parrot ? 20 : 0), y + (parrot ? height * 27 / 20 : height * 9 / 10),
+                parrot ? height * 7 / 12 : height * 2 / 5, parrot ? 24 : piece.reward().kind() == Reward.Kind.COAT ? 205 : 25, piece);
         }
         graphics.disableScissor();
     }

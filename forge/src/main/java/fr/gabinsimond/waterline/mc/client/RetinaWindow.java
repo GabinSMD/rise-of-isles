@@ -4,7 +4,6 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.common.ForgeConfigSpec;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -26,22 +25,11 @@ import org.lwjgl.system.macosx.ObjCRuntime;
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class RetinaWindow {
 
-    private static final ForgeConfigSpec.BooleanValue FULL;
-    public static final ForgeConfigSpec CONFIG;
-
-    static {
-        ForgeConfigSpec.Builder builder = new ForgeConfigSpec.Builder().push("affichage");
-        FULL = builder.comment("Mac à écran Retina : true rend l'image plus fine, mais calcule "
-            + "quatre fois plus de pixels et fait chauffer la machine. Se lit au démarrage.")
-            .define("pleine_definition", false);
-        CONFIG = builder.pop().build();
-    }
-
     private RetinaWindow() {}
 
     @SubscribeEvent
     static void setup(FMLClientSetupEvent event) {
-        if (Util.getPlatform() == Util.OS.OSX && !FULL.get()) {
+        if (Util.getPlatform() == Util.OS.OSX && !ClientSettings.FULL.get()) {
             event.enqueueWork(RetinaWindow::reduce); // macOS n'accepte ces appels que du fil principal
         }
     }

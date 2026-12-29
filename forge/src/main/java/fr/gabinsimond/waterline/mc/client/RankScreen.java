@@ -4,8 +4,10 @@ import fr.gabinsimond.waterline.core.season.Career.Page;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Rank;
 import fr.gabinsimond.waterline.core.season.Reward;
-import fr.gabinsimond.waterline.mc.client.dress.BoardButton;
-import fr.gabinsimond.waterline.mc.client.dress.Dress;
+import fr.gabinsimond.waterline.mc.client.dress.Look;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.client.dress.Tabs;
 import fr.gabinsimond.waterline.mc.client.season.Showcase;
 import fr.gabinsimond.waterline.mc.net.RankAction;
@@ -26,18 +28,17 @@ import net.minecraft.network.chat.Component;
 public final class RankScreen extends Screen {
 
     private static final int WIDTH = 316;
-    private static final int HEIGHT = 204;
-    private static final int LIST_LEFT = 14;
-    private static final int LIST_WIDTH = 198;
-    private static final int SHOW_LEFT = 218;
-    private static final int SHOW_WIDTH = 84;
-    private static final int TOP = 56;
-    private static final int TALL = 114;
-    private static final int ROW = 13;
-    private static final int BAR_TOP = 43;
-
-    private static final int FADED_INK = 0xFF7A6748;
-    private static final int GREEN_INK = 0xFF2F6D2A;
+    private static final int LIST_WIDTH = 214;
+    private static final int SHOW_LEFT = LIST_WIDTH + 6;
+    private static final int SHOW_WIDTH = WIDTH - SHOW_LEFT;
+    private static final int TOP = Tabs.BAR + 8;
+    private static final int LIST_TOP = TOP + 46;
+    private static final int ROW = 14;
+    /** La liste des pièces donne sa hauteur à l'écran. */
+    private static final int TALL = LIST_TOP - TOP + Reward.values().length * ROW + 6;
+    private static final int FOOT = TOP + TALL + 6;
+    private static final int HEIGHT = FOOT + 20;
+    private static final int BUTTON_WIDTH = SHOW_WIDTH;
 
     private RankView view;
     /** La saison montrée, par sa place dans la liste. */
@@ -106,15 +107,15 @@ public final class RankScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
-        Tabs.above(left, top, Tabs.RANK, this::addRenderableWidget);
+        Tabs.bar(left + WIDTH / 2, top, Tabs.RANK, this::addRenderableWidget);
         for (Reward reward : Reward.values()) {
             addRenderableWidget(new Rung(reward));
         }
         if (view.leaves().size() > 1) {
-            turn(left + WIDTH - 46, "‹", -1);
-            turn(left + WIDTH - 30, "›", 1);
+            turn(left + LIST_WIDTH - 41, "‹", -1);
+            turn(left + LIST_WIDTH - 24, "›", 1);
         }
-        PlankButton act = new PlankButton(left + WIDTH - 14 - PlankButton.WIDTH, top + 176,
+        LookButton act = new LookButton(left + SHOW_LEFT, top + FOOT, BUTTON_WIDTH, 20, Kind.MAIN,
             chosen.kind() == Reward.Kind.FLAG ? "Prendre" : worn() ? "Ranger" : "Porter",
             () -> WaterlineNetwork.ask(new RankAction(chosen.kind() == Reward.Kind.FLAG ? Verb.TAKE
                 : worn() ? Verb.STOW : Verb.WEAR, season(), chosen)));
@@ -123,7 +124,7 @@ public final class RankScreen extends Screen {
     }
 
     private void turn(int x, String label, int step) {
-        BoardButton button = new BoardButton(x, top + 11, 14, 14, label, () -> {
+        LookButton button = new LookButton(x, top + TOP + 9, 15, 15, Kind.QUIET, label, () -> {
             leaf += step;
             chosen = best();
             rebuildWidgets();
@@ -138,7 +139,7 @@ public final class RankScreen extends Screen {
         private final Reward reward;
 
         Rung(Reward reward) {
-            super(left + LIST_LEFT + 4, top + TOP + 5 + reward.ordinal() * ROW, LIST_WIDTH - 8, ROW,
+            super(left + 6, top + LIST_TOP + reward.ordinal() * ROW, LIST_WIDTH - 12, ROW,
                 Component.literal(name(reward) + " : " + reward.title()));
             this.reward = reward;
         }
@@ -153,15 +154,15 @@ public final class RankScreen extends Screen {
         protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
             boolean won = owned(reward);
             if (reward == chosen) {
-                graphics.fill(getX(), getY(), getX() + width, getY() + height, 0x40805020);
+                graphics.fill(getX(), getY(), getX() + width, getY() + height, Palette.glass(0x34, Palette.GOLD));
             } else if (isHoveredOrFocused()) {
-                graphics.fill(getX(), getY(), getX() + width, getY() + height, 0x20805020);
+                graphics.fill(getX(), getY(), getX() + width, getY() + height, Palette.glass(0x1C, Palette.SAIL));
             }
             int y = getY() + 3;
-            graphics.drawString(font, name(reward), getX() + 4, y, won ? Dress.INK : FADED_INK, false);
-            graphics.drawString(font, reward.title(), getX() + 62, y, won ? GREEN_INK : FADED_INK, false);
+            Look.draw(graphics, Look.text(name(reward)), getX() + 6, y, won ? Palette.mist() : Palette.faint());
+            Look.draw(graphics, Look.text(reward.title()), getX() + 66, y, won ? Look.SAIL : Palette.faint());
             if (won) {
-                graphics.drawString(font, "✔", getX() + width - 11, y, GREEN_INK, false);
+                Look.draw(graphics, Component.literal("✔"), getX() + width - 14, y, Look.GREEN);
             }
         }
 
@@ -179,38 +180,34 @@ public final class RankScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        renderBackground(graphics);
-        Dress.panel(graphics, left, top, WIDTH, HEIGHT);
-        graphics.drawString(font, title.copy().withStyle(Dress.TITLE), left + 15, top + 10, Dress.GOLD);
+        Look.dusk(graphics, width, height);
+        Tabs.backdrop(graphics, left + WIDTH / 2, top);
+        Look.card(graphics, left, top + TOP, LIST_WIDTH, TALL);
+        Look.card(graphics, left + SHOW_LEFT, top + TOP, SHOW_WIDTH, TALL);
         Page page = page();
         Rank rank = page.best();
         Rank next = rank.next();
-        graphics.drawString(font, "Saison " + season() + " : " + rank.title(), left + 15, top + 29, Dress.CREAM);
-        String count = page.experience() + (rank == next ? "" : " / " + next.needs());
-        graphics.drawString(font, count, left + WIDTH - 15 - font.width(count), top + 31, Dress.PALE);
+        Look.title(graphics, rank.title(), left + 12, top + TOP + 12);
+        Look.draw(graphics, Look.text("Saison " + season()), left + 19 + font.width(Look.head(rank.title())),
+            top + TOP + 14, Palette.mist());
+        int right = left + LIST_WIDTH - (view.leaves().size() > 1 ? 46 : 12);
+        Look.drawRight(graphics, Look.strong(page.experience() + (rank == next ? "" : " / " + next.needs())), right,
+            top + TOP + 14, Look.GOLD);
         bar(graphics, page.experience(), rank, next);
-        Dress.paper(graphics, left + LIST_LEFT, top + TOP, LIST_WIDTH, TALL);
-        graphics.fill(left + SHOW_LEFT, top + TOP, left + SHOW_LEFT + SHOW_WIDTH, top + TOP + TALL, Dress.DARK_CLOTH);
-        graphics.fill(left + SHOW_LEFT, top + TOP, left + SHOW_LEFT + SHOW_WIDTH, top + TOP + 1, 0xFF0A1710);
-        var lines = font.split(Component.literal(view.footer().isEmpty() ? advice(rank, next) : view.footer()),
-            WIDTH - 34 - PlankButton.WIDTH);
-        for (int i = 0; i < Math.min(2, lines.size()); i++) {
-            graphics.drawString(font, lines.get(i), left + 15, top + 175 + i * 10, Dress.CREAM);
-        }
+        String words = view.footer().isEmpty() ? advice(rank, next) : view.footer();
+        Look.footer(graphics, words, left, top + FOOT, LIST_WIDTH, Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
         Showcase.draw(graphics, left + SHOW_LEFT, top + TOP, SHOW_WIDTH, TALL, new Worn(season(), chosen));
     }
 
     private void bar(GuiGraphics graphics, int experience, Rank rank, Rank next) {
-        int x = left + 14;
-        int y = top + BAR_TOP;
-        int size = WIDTH - 28;
-        graphics.fill(x, y, x + size, y + 7, 0xFF0A1710);
+        int x = left + 12;
+        int y = top + TOP + 32;
+        int size = LIST_WIDTH - 24;
         float done = rank == next ? 1 : Math.max(0, Math.min(1,
             (experience - rank.needs()) / (float) (next.needs() - rank.needs())));
-        int filled = Math.round((size - 2) * done);
-        graphics.fill(x + 1, y + 1, x + 1 + filled, y + 6, Dress.BRASS);
-        graphics.fill(x + 1, y + 1, x + 1 + filled, y + 2, Dress.GOLD);
+        graphics.fill(x, y, x + size, y + 4, Palette.glass(0x30, Palette.SAIL));
+        graphics.fill(x, y, x + Math.round(size * done), y + 4, Look.GOLD);
     }
 
     private String advice(Rank rank, Rank next) {

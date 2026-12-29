@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.28.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--pieces] [--accueil]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.29.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--pieces] [--accueil]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -517,7 +517,12 @@ def charting(rcon, chart):
     rcon("gamemode creative Essai")
     key("Escape", 2)
     essai.picture("carte-4-pause")
-    essai.screen_click(110, 111)
+    for x, name in ((243, "BORDEAUX"), (225, "GOUDRON")):
+        essai.screen_click(x, 35)
+        settings = (essai.ROOT / "forge/run/config/waterline-client.toml").read_text()
+        check(f"une pastille change la couleur des écrans ({name.lower()})", f'couleur = "{name}"' in settings)
+        essai.picture(f"carte-4-{name.lower()}")
+    essai.screen_click(54, 121)
     time.sleep(3)
     essai.picture("carte-4-par-le-menu")
     check("le bouton Carte du menu pause l'ouvre", colours("carte-4-par-le-menu").get(sea, 0) > 20_000)
