@@ -279,6 +279,17 @@ quai, à terre, ni autour des ports.
 | **Serpent de mer** | Rare. Il tourne autour du navire, bondit par-dessus le pont, puis se dresse par le travers et crache. Le navire n'y perd rien | 50 doublons à chacun de ceux qui l'ont blessé, des caisses et une carte au trésor |
 | **Équipage noyé** | La nuit ou dans la tempête. Des noyés montent par les flancs, puis leur capitaine, une ancre à la main. Au jour, ils s'effacent | 45 doublons à chacun, des caisses et une carte au trésor |
 
+Et toutes les 20 à 35 minutes, un **appel** est lancé **à tout le serveur** :
+
+| Appel | Ce qui attend là | Ce qu'on y gagne |
+|---|---|---|
+| **Épave au trésor** | Un navire éventré sur un haut-fond : un mât et des lambeaux de voile dépassent de l'eau. Trois coffres, des noyés à chaque ouverture | 90 doublons, des caisses, de la poudre, de l'or et une carte au trésor |
+| **Cargaison abandonnée** | Un navire marchand qui dérive, sans personne | Huit caisses, ou le navire entier pour qui prend la barre |
+
+La carte des mers montre un **cercle d'or** où chercher. Il se resserre deux fois, et l'endroit exact est donné à tous
+dès que quelqu'un a trouvé. Après un coffre, un équipage attend une minute avant d'en ouvrir un autre ; les autres
+équipages, non. Seul, on a donc tout ; à plusieurs, il faut tenir la place.
+
 Sur les plages courent des **crabes de rivage**. Un coffre enterré sur quatre est gardé par le **grand crabe** au lieu
 de pirates : quand il lève les pinces ou disparaît sous le sable, sortir du cercle ; quand il se ferme, attendre. Au
 large, une **sirène** chante parfois : contre 25 doublons, un clic droit, elle donne une carte au trésor.
@@ -397,7 +408,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
 | `/naval evenement pirate\|convoi\|tempete\|tresor\|kraken\|serpent\|noyes [joueur]` | Lance un événement de mer autour d'un joueur |
-| `/naval evenement calme` | Arrête la tempête et renvoie les monstres |
+| `/naval evenement epave\|cargaison` | Lance un appel à tout le serveur |
+| `/naval evenement calme` | Arrête la tempête, renvoie les monstres et oublie l'appel en cours |
 | `/naval escorte dauphins\|baleine [joueur]` | Appelle des dauphins ou une baleine autour du navire en route d'un joueur |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
@@ -484,7 +496,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.40.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.45.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -511,6 +523,7 @@ mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
 Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
+Avec `--joueur --appels`, il cherche l'épave au trésor, ouvre ses coffres, puis monte sur le navire abandonné.
 Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
 
 Avec `--joueur --monstres`, il affronte le serpent, l'équipage noyé et le grand crabe, puis parle à la sirène.

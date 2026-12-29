@@ -13,7 +13,10 @@ public enum SeaEvent {
     TRESOR("tresor"),
     KRAKEN("kraken"),
     SERPENT("serpent"),
-    NOYES("noyes");
+    NOYES("noyes"),
+    /** Les suivants sont pour tout le serveur : annoncés à tous, avec un lieu où se retrouver. */
+    EPAVE("epave"),
+    CARGAISON("cargaison");
 
     private final String id;
 
@@ -23,6 +26,11 @@ public enum SeaEvent {
 
     public String id() {
         return id;
+    }
+
+    /** Vrai pour un rendez-vous donné à tout le serveur, faux pour ce qui arrive autour d'un navire. */
+    public boolean shared() {
+        return ordinal() >= EPAVE.ordinal();
     }
 
     /** Tire au sort selon les chances de chacun ; vide si toutes sont nulles. */

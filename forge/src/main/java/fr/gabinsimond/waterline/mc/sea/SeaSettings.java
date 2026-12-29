@@ -107,6 +107,19 @@ public final class SeaSettings {
     static final IntValue CRAB_BLOW;
     static final IntValue CRAB_SLAM;
     static final IntValue CRAB_BOUNTY;
+    static final BooleanValue CALLS;
+    static final IntValue CALL_SOONEST;
+    static final IntValue CALL_LATEST;
+    private static final Map<SeaEvent, IntValue> CALL_ODDS = new EnumMap<>(SeaEvent.class);
+    static final IntValue CALL_NEAREST;
+    static final IntValue CALL_FARTHEST;
+    static final IntValue CALL_RADIUS;
+    static final IntValue CALL_NARROW;
+    static final IntValue CALL_MINUTES;
+    static final IntValue CALL_DOUBLOONS;
+    static final IntValue CALL_REST;
+    static final IntValue CALL_GUARDS;
+    static final IntValue CALL_CRATES;
     static final IntValue SIREN_PRICE;
     static final IntValue SIREN_ODDS;
 
@@ -191,6 +204,27 @@ public final class SeaSettings {
         B.pop().push("sirene");
         SIREN_PRICE = value("prix", 25, 0, 10_000, "Doublons contre une carte au trésor.");
         SIREN_ODDS = value("chances", 6, 0, 100, "Chances sur cent, à chaque minute passée au large, d'en voir une.");
+
+        B.pop().push("appels");
+        CALLS = B.comment("Les événements annoncés à tout le serveur, avec une zone de recherche sur la carte.")
+            .define("actifs", true);
+        CALL_SOONEST = value("minutesEntreDeuxMin", 20, 1, 1440,
+            "Temps entre la fin d'un appel et le suivant, au plus court. Il ne passe que si quelqu'un joue.");
+        CALL_LATEST = value("minutesEntreDeuxMax", 35, 1, 1440, "Le même temps, au plus long.");
+        CALL_ODDS.put(SeaEvent.EPAVE, value("chancesEpave", 50, 0, 1000,
+            "Les chances de chaque appel, l'une par rapport à l'autre. À 0, il n'arrive jamais."));
+        CALL_ODDS.put(SeaEvent.CARGAISON, value("chancesCargaison", 50, 0, 1000, "Le navire abandonné, cale pleine."));
+        CALL_NEAREST = value("distanceMin", 350, 0, 20_000, "Personne n'en est plus près que cela, en blocs.");
+        CALL_FARTHEST = value("distanceMax", 1100, 300, 20_000, "Pour un joueur seul, pas plus loin que cela.");
+        CALL_RADIUS = value("rayon", 260, 40, 2000, "Le premier cercle de recherche, en blocs.");
+        CALL_NARROW = value("minutesParCercle", 6, 1, 240, "Le cercle se resserre deux fois, à cet intervalle.");
+        CALL_MINUTES = value("minutes", 25, 2, 1440, "Après ce temps, il n'y a plus rien à trouver.");
+        CALL_DOUBLOONS = value("doublons", 90, 0, 10_000,
+            "Doublons d'une épave : un quart dans chacun des deux premiers coffres, le reste dans le dernier.");
+        CALL_REST = value("secondesEntreCoffres", 60, 0, 3600,
+            "Après un coffre, un équipage attend cela avant d'en ouvrir un autre. Les autres équipages, non.");
+        CALL_GUARDS = value("noyes", 2, 0, 10, "Noyés qui surgissent à chaque coffre ouvert.");
+        CALL_CRATES = value("caisses", 8, 0, 8, "Caisses à bord du navire abandonné.");
     }
 
     public static final ForgeConfigSpec SPEC = B.pop().build();
@@ -201,9 +235,17 @@ public final class SeaSettings {
         return B.comment(comment).defineInRange(name, plan, min, max);
     }
 
+    static Map<SeaEvent, Integer> callOdds() {
+        return read(CALL_ODDS);
+    }
+
     static Map<SeaEvent, Integer> odds() {
+        return read(ODDS);
+    }
+
+    private static Map<SeaEvent, Integer> read(Map<SeaEvent, IntValue> settings) {
         Map<SeaEvent, Integer> odds = new EnumMap<>(SeaEvent.class);
-        ODDS.forEach((event, chances) -> odds.put(event, chances.get()));
+        settings.forEach((event, chances) -> odds.put(event, chances.get()));
         return odds;
     }
 }

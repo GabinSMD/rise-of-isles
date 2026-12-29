@@ -50,7 +50,8 @@ public final class ChartScreen extends Screen {
     private static final int TILES_EVERY = 5;
 
     /** D'une ouverture à l'autre, on retrouve la carte comme on l'a laissée. */
-    private static ChartView view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
+    private static ChartView view = new ChartView(false, List.of(), List.of(), List.of(), List.of(),
+        List.of(), false);
     private static int zoom = USUAL;
 
     private int left;
@@ -83,7 +84,8 @@ public final class ChartScreen extends Screen {
     }
 
     static void forget() {
-        view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
+        view = new ChartView(false, List.of(), List.of(), List.of(), List.of(),
+        List.of(), false);
         zoom = USUAL;
     }
 
@@ -311,6 +313,7 @@ public final class ChartScreen extends Screen {
     private void marks(GuiGraphics graphics) {
         plates.clear();
         plates.add(new ScreenRectangle(right - 80, bottom - 68, 80, 68)); // la rose et l'échelle
+        view.zones().forEach(zone -> search(graphics, zone));
         // Le premier nom posé garde sa place : les ports, puis les îles tenues, puis les plus proches.
         for (ChartView.Port port : view.ports()) {
             int px = (int) Math.round(screenX(port.x()));
@@ -357,15 +360,74 @@ public final class ChartScreen extends Screen {
             .ifPresent(eye -> turned(graphics, screenX(eye.x), screenY(eye.z), gaze(), 32, 0, 11, 13));
     }
 
+    /** Un cercle à fouiller, ou une croix d'or une fois trouvé. Hors du cadre, une flèche au bord dit où regarder. */
+    private void search(GuiGraphics graphics, ChartView.Zone zone) {
+        double px = screenX(zone.x());
+        double py = screenY(zone.z());
+        double reach = Math.max(9, zone.radius() / ZOOMS[zoom]);
+        double edgeX = Mth.clamp(px, left + 14, right - 14);
+        double edgeY = Mth.clamp(py, top + 14, bottom - 14);
+        int half = font.width(Look.strong(zone.name())) / 2 + 8;
+        double within = Mth.clamp(px, left + half, right - half);
+        if (Math.hypot(px - edgeX, py - edgeY) > reach) {
+            toward(graphics, edgeX, edgeY, (float) Math.toDegrees(Math.atan2(px - edgeX, edgeY - py)));
+            plate(graphics, zone.name(), "", within, Look.GOLD, edgeY + 12, edgeY - 28);
+            return;
+        }
+        ring(graphics, px, py, reach);
+        if (zone.radius() == 0) {
+            mark(graphics, px, py, Look.GOLD);
+        }
+        plate(graphics, zone.name(), "", within, Look.GOLD, py + reach + 4, py - reach - 19, py + 6, py - 7);
+    }
+
+    /** Une pointe d'or, pour qu'on ne la prenne pas pour la flèche rouge du joueur. */
+    private static void toward(GuiGraphics graphics, double px, double py, float degrees) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(px, py, 0);
+        graphics.pose().mulPose(Axis.ZP.rotationDegrees(degrees));
+        for (int row = 0; row < 11; row++) {
+            graphics.fill(-row / 2 - 2, row - 7, row / 2 + 2, row - 5, Look.BARK);
+        }
+        for (int row = 0; row < 9; row++) {
+            graphics.fill(-row / 2 - 1, row - 5, row / 2 + 1, row - 4, Look.GOLD);
+        }
+        graphics.pose().popPose();
+    }
+
+    /** Une encre claire, et un bord en tirets qui tourne lentement. Ligne par ligne : l'interface ne sait pas courber. */
+    private void ring(GuiGraphics graphics, double px, double py, double reach) {
+        int least = (int) Math.max(top, Math.floor(py - reach));
+        int most = (int) Math.min(bottom, Math.ceil(py + reach));
+        for (int y = least; y < most; y++) {
+            double half = Math.sqrt(Math.max(0, reach * reach - (y + 0.5 - py) * (y + 0.5 - py)));
+            graphics.fill((int) Math.round(px - half), y, (int) Math.round(px + half), y + 1, 0x38F2C14E);
+        }
+        double spin = System.currentTimeMillis() % 60_000 / 60_000.0 * 2 * Math.PI;
+        int dashes = Math.max(8, (int) (2 * Math.PI * reach / 12));
+        for (int dash = 0; dash < dashes; dash++) {
+            for (int dot = 0; dot < 7; dot++) {
+                double angle = spin + (dash + dot / 11.0) * 2 * Math.PI / dashes;
+                int x = (int) Math.round(px + reach * Math.cos(angle));
+                int y = (int) Math.round(py + reach * Math.sin(angle));
+                graphics.fill(x - 1, y - 1, x + 1, y + 1, 0xFFF2C14E);
+            }
+        }
+    }
+
     /** Une croix de trois pixels de large, à l'encre rouge. */
     private static void cross(GuiGraphics graphics, double px, double py) {
+        mark(graphics, px, py, 0xFFC03A2B);
+    }
+
+    private static void mark(GuiGraphics graphics, double px, double py, int ink) {
         graphics.pose().pushPose();
         graphics.pose().translate(px, py, 0);
         graphics.pose().mulPose(Axis.ZP.rotationDegrees(45));
         graphics.fill(-7, -2, 7, 2, Look.BARK);
         graphics.fill(-2, -7, 2, 7, Look.BARK);
-        graphics.fill(-6, -1, 6, 1, 0xFFC03A2B);
-        graphics.fill(-1, -6, 1, 6, 0xFFC03A2B);
+        graphics.fill(-6, -1, 6, 1, ink);
+        graphics.fill(-1, -6, 1, 6, ink);
         graphics.pose().popPose();
     }
 
@@ -456,6 +518,12 @@ public final class ChartScreen extends Screen {
                 return words(sight.name(), sight.x(), sight.z(), sight.treasure()
                     ? line("Creusez sous la croix de terre", Look.SAIL)
                     : sight.hostile() ? line("Pirate", Look.CORAL) : line("Marchand", Look.SAIL));
+            }
+        }
+        for (ChartView.Zone zone : view.zones()) {
+            if (near(mouseX, mouseY, zone.x(), zone.z(), Math.max(9, zone.radius() / ZOOMS[zoom]))) {
+                return words(zone.name(), zone.x(), zone.z(), line(zone.clue(), Look.SAIL),
+                    line("Encore " + zone.minutes() + " min", Palette.mist()));
             }
         }
         for (ChartView.Port port : view.ports()) {

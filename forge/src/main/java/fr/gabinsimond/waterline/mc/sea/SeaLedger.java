@@ -35,6 +35,8 @@ public final class SeaLedger extends SavedData {
 
     private final Map<Long, Voyager> voyagers = new LinkedHashMap<>();
     private final List<Hoard> hoards = new ArrayList<>();
+    private final List<SunkenWreck.Ruin> ruins = new ArrayList<>();
+    private Call call;
 
     public static SeaLedger of(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SeaLedger::load, SeaLedger::new, FILE);
@@ -75,6 +77,30 @@ public final class SeaLedger extends SavedData {
         setDirty();
     }
 
+    /** L'appel en cours, ou null. */
+    Call call() {
+        return call;
+    }
+
+    void call(Call next) {
+        call = next;
+        setDirty();
+    }
+
+    List<SunkenWreck.Ruin> ruins() {
+        return ruins.isEmpty() ? List.of() : List.copyOf(ruins);
+    }
+
+    void ruin(SunkenWreck.Ruin ruin) {
+        ruins.add(ruin);
+        setDirty();
+    }
+
+    void cleared(SunkenWreck.Ruin ruin) {
+        ruins.remove(ruin);
+        setDirty();
+    }
+
     @Override
     public CompoundTag save(CompoundTag tag) {
         ListTag ships = new ListTag();
@@ -89,6 +115,12 @@ public final class SeaLedger extends SavedData {
             chests.add(one);
         }
         tag.put("hoards", chests);
+        ListTag wrecks = new ListTag();
+        ruins.forEach(ruin -> wrecks.add(ruin.save()));
+        tag.put("ruins", wrecks);
+        if (call != null) {
+            tag.put("call", call.save());
+        }
         return tag;
     }
 
@@ -102,6 +134,12 @@ public final class SeaLedger extends SavedData {
             CompoundTag one = (CompoundTag) raw;
             ledger.hoards.add(new Hoard(BlockPos.of(one.getLong("pos")), one.getString("isle"),
                 one.getBoolean("buried")));
+        }
+        for (Tag raw : tag.getList("ruins", Tag.TAG_COMPOUND)) {
+            ledger.ruins.add(SunkenWreck.Ruin.load((CompoundTag) raw));
+        }
+        if (tag.contains("call")) {
+            ledger.call = Call.load(tag.getCompound("call"));
         }
         return ledger;
     }

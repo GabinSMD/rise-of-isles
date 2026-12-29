@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import fr.gabinsimond.waterline.mc.sea.Calls;
 import fr.gabinsimond.waterline.mc.sea.SeaEvents;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
@@ -210,7 +211,7 @@ public final class Charts {
             ports.add(new ChartView.Port(Ports.RELAY, place.pos().getX(), place.pos().getZ())));
         WaterlineNetwork.show(player, new ChartView(ArchipelWorld.of(server).isPresent(),
             Isles.onChart(server, at(player).orElse(Vec3.ZERO), MOST_ISLES), ports, ships(player),
-            SeaEvents.sights(player), open));
+            SeaEvents.sights(player), Calls.zones(player), open));
     }
 
     /**
