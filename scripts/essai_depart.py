@@ -34,12 +34,16 @@ def console():
 
 def load(rcon, box):
     x1, z1, x2, z2 = box
-    rcon.quiet(f"forceload add {x1 - 16} {z1 - 16} {x2 + 16} {z2 + 16}")
-    for x, z in ((x1, z1), (x1, z2), (x2, z1), (x2, z2)):
-        for _ in range(60):
-            if passed(rcon, f"loaded {x} 64 {z}"):
-                break
-            time.sleep(1)
+    # Minecraft refuse plus de 256 tronçons d'un coup, et un bloc pas chargé passerait pour faux.
+    strips = [(x, z) for x in range(x1 - 16, x2 + 17, 240) for z in range(z1 - 16, z2 + 17, 240)]
+    for x, z in strips:
+        rcon.quiet(f"forceload add {x} {z} {min(x + 239, x2 + 16)} {min(z + 239, z2 + 16)}")
+    for x, z in strips:
+        for at in ((x, z), (min(x + 239, x2 + 16), min(z + 239, z2 + 16))):
+            for _ in range(60):
+                if passed(rcon, f"loaded {at[0]} 64 {at[1]}"):
+                    break
+                time.sleep(1)
 
 
 def whole(rcon, index, cells, x, z):
@@ -82,6 +86,39 @@ def guarded(rcon, index, cells, left, top):
     time.sleep(1)
     essai.picture("depart-casser")
     check("un joueur ne peut rien y casser", passed(rcon, f"block {x} {y} {z} {cells[at][0]}"), (x, y, z))
+
+
+def peopled(rcon, index, left, top):
+    """Ce qui n'est pas des blocs : le tableau et les gens."""
+    if "tableau" in index:
+        x, y, z, facing = index["tableau"]
+        check("le tableau est posé", passed(rcon, f"block {left + x} {y} {top + z} waterline:port_board[facing={facing}]"))
+    if "gens" in index:
+        said = rcon.quiet("execute if entity @e[tag=waterline_ilien]")
+        check("tous les habitants sont là, une seule fois", f"count: {len(index['gens'])}" in said, said)
+
+
+def born(rcon, index, left, top):
+    """On naît sur l'île, on y revient, et son tableau sert un nouveau venu sans remplacer les vrais ports."""
+    if "naissance" not in index:
+        return
+    x, y, z, _ = index["naissance"]
+    here = f"entity @a[name=Essai,x={left + x},y={y},z={top + z},distance=..4]"
+    check("un nouveau venu naît sur l'île", passed(rcon, here), rcon.quiet("data get entity Essai Pos"))
+    rcon("gamerule doImmediateRespawn true")
+    rcon("tp Essai 0 200 0")
+    time.sleep(3)
+    rcon("kill Essai")
+    time.sleep(8)
+    check("sans lit, il y revient", passed(rcon, here), rcon.quiet("data get entity Essai Pos"))
+    if "tableau" in index:
+        x, y, z, _ = index["tableau"]
+        rcon(f"tp Essai {left + x}.5 {y} {top + z + 1}.5 180 0")
+        time.sleep(1)
+        rcon("execute as Essai run contrat accepter courrier")
+        check("il y prend un courrier pour Port-Braise", "waterline:letter" in rcon.quiet("data get entity Essai Inventory"))
+        rcon("execute as Essai run contrat livrer")
+        check("il ne le livre pas sur place", "waterline:letter" in rcon.quiet("data get entity Essai Inventory"))
 
 
 def photograph(rcon, index, x, z):
@@ -153,8 +190,10 @@ def main():
         check("après un redémarrage, elle n'est pas bâtie deux fois", "déjà bâtie" in rcon("naval depart batir confirmer"))
         load(rcon, box)
         whole(rcon, index, cells, x, z)
+        peopled(rcon, index, left, top)
         if PLAYER:
             client = essai.join(rcon)
+            born(rcon, index, left, top)
             photograph(rcon, index, x, z)
             guarded(rcon, index, cells, left, top)
         check("le serveur tourne toujours", server.poll() is None)

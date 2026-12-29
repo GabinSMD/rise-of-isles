@@ -21,6 +21,9 @@ un fichier JSON dont tout est facultatif :
     "poses"    [[x, y, z, "barrel[facing=up]"], …] : des blocs voulus à une place précise, qui passent avant tout.
     "contour"  [[x, z], …] : la terre à garder. Au-delà, elle descend en pente jusqu'à la mer. Sert à détacher une
                ville d'un continent trop grand.
+    "naissance" [x, y, z, regard], "tableau" [x, y, z, "south"], "pontons" [[x, y, z, "north"], …] tournés vers le large,
+               "gens" [{"ou": [x, y, z], "nom": "…", "metier": "farmer", "dit": ["…"], "accueil": true}, …] : recopiés
+               dans l'index de l'île. « accueil » marque celui qui reçoit les nouveaux venus.
     "creux"    [[x1, z1, x2, z2, y], …] : des caves à garder plus bas que le socle ordinaire.
 
 Bibliothèque standard seulement. Le serveur se télécharge chez Mojang, et demande d'accepter son contrat (EULA).
@@ -37,7 +40,9 @@ MARGIN = 2            # tronçons copiés en plus, pour que l'eau et les clôtur
 BOTTOM = 12           # plus bas que nos fonds : ce que le vieux monde avait dessous ne sert à rien
 VANILLA = 175         # le dernier bloc de Minecraft 1.7.10
 SPOKEN = ("sign", "banner", "skull", "head")   # les blocs dont on garde le contenu : jamais un coffre
+EXTRAS = "tableau", "naissance", "gens", "pontons"   # ce que l'index dit en plus des blocs
 SLOPE = 26            # la largeur de la pente, au-delà du contour
+DEEP = 24             # à peu près nos grands fonds : le talus s'arrête là
 FOOT = "minecraft:structure_void", ()          # sous une colonne : le mod comble jusqu'au fond, à partir d'ici
 
 # Ce qui trahit une main humaine, par numéro de bloc : planches, verre, laine, briques, clôtures, escaliers, dalles…
@@ -595,7 +600,32 @@ def cut_out(cells, floor):
     return kept
 
 
-def save(cells, written, out, name):
+def skirt(cells, shelf):
+    """Un talus tout autour : nos fonds sont bien plus bas que ceux du vieux monde, et l'île finirait en mur noyé."""
+    feet = {(x, z): 0 for (x, _, z), kind in cells.items() if kind == FOOT}
+    near, edge = dict(feet), list(feet)
+    while edge:
+        after = []
+        for x, z in edge:
+            far = near[x, z] + 1
+            if shelf - 1.7 * far < DEEP:
+                continue
+            for u, v in FACES.values():
+                if (x + u, z + v) not in near:
+                    near[x + u, z + v] = far
+                    after.append((x + u, z + v))
+        edge = after
+    for (x, z), far in near.items():
+        if not far:
+            continue
+        top = max(DEEP, min(shelf - 1, round(shelf - 1.7 * far + 3 * wave(x, z, 7, 4))))
+        skin = "minecraft:" + ("stone" if wave(x, z, 5, 5) > .3 else "gravel" if wave(x, z, 11, 6) > 0 else "sand")
+        cells[x, top, z] = skin, ()
+        cells[x, top - 1, z] = "minecraft:stone", ()
+        cells[x, top - 2, z] = FOOT
+
+
+def save(cells, written, out, name, extras=()):
     """Écrit l'île en carreaux, et l'index que le mod relit."""
     solid = [at for at, kind in cells.items() if kind[0] != "minecraft:air"]
     if not solid:
@@ -628,6 +658,12 @@ def save(cells, written, out, name):
         places_kept.append([i, k])
     index = {"largeur": high[0] - low[0] + 1, "profondeur": high[2] - low[2] + 1, "bas": low[1], "haut": high[1],
              "carreau": TILE, "carreaux": places_kept, "origine": [low[0], low[2]]}
+    def here(at):
+        return [at[0] - low[0], at[1], at[2] - low[2], *at[3:]]
+
+    for key, value in dict(extras).items():
+        index[key] = [here(one) for one in value] if key == "pontons" else \
+            [{**one, "ou": here(one["ou"])} for one in value] if key == "gens" else here(value)
     (out / f"{name}.json").write_text(json.dumps(index) + "\n")
     return index
 
@@ -676,9 +712,10 @@ def main():
     if "contour" in plan:
         carve(cells, floor, plan["contour"])
     kept = cut_out(cells, floor)
+    skirt(kept, WATER_TOP - args.fond)
     (out / FILES).mkdir(parents=True, exist_ok=True)
     (out / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": 15, "description": "Île de départ"}}) + "\n")
-    index = save(kept, {at: tag for at, tag in written.items() if at in kept}, out / FILES, "ile")
+    index = save(kept, {at: tag for at, tag in written.items() if at in kept}, out / FILES, "ile", {key: plan[key] for key in EXTRAS if key in plan})
     print(f"île de {index['largeur']} × {index['profondeur']}, de y {index['bas']} à {index['haut']}, "
           f"{len(index['carreaux'])} structures dans {out}")
     for name, count in lost.most_common():

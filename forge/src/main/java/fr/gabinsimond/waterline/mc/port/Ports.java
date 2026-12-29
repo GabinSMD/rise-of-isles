@@ -24,9 +24,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -46,6 +48,22 @@ public final class Ports {
 
     /** @param done vrai si l'action a eu lieu ; {@code message} dit au joueur ce qui s'est passé */
     public record Outcome(boolean done, String message) {}
+
+    /**
+     * Le tableau qu'on a devant soi. Celui de l'île de départ est un relais : on y prend un contrat, on s'y ravitaille
+     * et on y lit les cours, mais on livre et on commerce dans les vrais ports, sinon la traversée ne servirait à rien.
+     */
+    public record Desk(Harbour port, BlockPos board, boolean relay) {
+
+        public String title() {
+            return relay ? RELAY : port.title();
+        }
+    }
+
+    public static final String RELAY = "L'île de départ";
+
+    /** Le relais affiche ce que Fort-Galet afficherait : son courrier mène donc un nouveau venu à Port-Braise. */
+    private static final Harbour RELAYED = Harbour.GALET;
 
     public static Outcome no(String message) {
         return new Outcome(false, message);
@@ -104,7 +122,42 @@ public final class Ports {
             + board.getX() + ", " + board.getY() + ", " + board.getZ());
     }
 
+    /** Pose le tableau de l'île de départ. */
+    public static void relay(ServerLevel level, BlockPos board, Direction facing) {
+        level.setBlockAndUpdate(board, PortRegistry.BOARD.get().defaultBlockState()
+            .setValue(PortBoardBlock.FACING, facing));
+        PortLedger.of(level.getServer()).relay(GlobalPos.of(level.dimension(), board.immutable()));
+    }
+
     // ------------------------------------------------------------------ le port du joueur
+
+    private static List<Desk> desks(MinecraftServer server, ResourceKey<Level> dimension) {
+        PortLedger ledger = PortLedger.of(server);
+        List<Desk> desks = new ArrayList<>();
+        for (Harbour harbour : Harbour.values()) {
+            ledger.where(harbour).filter(place -> place.dimension().equals(dimension))
+                .ifPresent(place -> desks.add(new Desk(harbour, place.pos(), false)));
+        }
+        ledger.relay().filter(place -> place.dimension().equals(dimension))
+            .ifPresent(place -> desks.add(new Desk(RELAYED, place.pos(), true)));
+        return desks;
+    }
+
+    /** Le tableau le plus proche, port ou relais, si loin soit-il. */
+    public static Optional<Desk> nearest(ServerPlayer player) {
+        return desks(player.server, player.level().dimension()).stream()
+            .min(Comparator.comparingDouble(desk -> desk.board().distToCenterSqr(player.position())));
+    }
+
+    /** Le tableau à portée du joueur, port ou relais. */
+    public static Optional<Desk> desk(ServerPlayer player) {
+        return nearest(player).filter(desk -> withinReach(player, desk.board()));
+    }
+
+    public static Optional<Desk> desk(ServerPlayer player, BlockPos board) {
+        return desks(player.server, player.level().dimension()).stream()
+            .filter(desk -> desk.board().equals(board)).findFirst();
+    }
 
     /** Le port dont le tableau est à portée du joueur. */
     public static Optional<Harbour> nearby(ServerPlayer player) {
@@ -117,12 +170,6 @@ public final class Ports {
             }
         }
         return Optional.empty();
-    }
-
-    /** Le port de ce tableau, ou vide si ce bloc n'est le tableau de personne. */
-    public static Optional<Harbour> at(ServerPlayer player, BlockPos board) {
-        return PortLedger.of(player.server)
-            .at(GlobalPos.of(player.level().dimension(), board));
     }
 
     /** Le tableau d'un port fondé. */
@@ -152,28 +199,26 @@ public final class Ports {
     }
 
     /** Distance de traversée, ou vide si l'autre port n'existe pas dans ce monde. */
-    private static Optional<Double> crossing(PortLedger ledger, Harbour here) {
-        GlobalPos from = ledger.where(here).orElse(null);
-        GlobalPos to = ledger.where(here.other()).orElse(null);
-        if (from == null || to == null || !from.dimension().equals(to.dimension())) {
-            return Optional.empty();
-        }
-        return Optional.of(Math.sqrt(from.pos().distSqr(to.pos())));
+    private static Optional<Double> crossing(ServerPlayer player, Desk here) {
+        return PortLedger.of(player.server).where(here.port().other())
+            .filter(to -> to.dimension().equals(player.level().dimension()))
+            .map(to -> Math.sqrt(here.board().distSqr(to.pos())));
     }
 
     // ------------------------------------------------------------------ accepter
 
     public static Outcome accept(ServerPlayer player, ContractKind kind) {
-        Harbour here = nearby(player).orElse(null);
-        if (here == null) {
+        Desk desk = desk(player).orElse(null);
+        if (desk == null) {
             return noPort();
         }
+        Harbour here = desk.port();
         PortLedger ledger = PortLedger.of(player.server);
         PortLedger.Entry current = ledger.contractOf(player.getUUID()).orElse(null);
         if (current != null) {
             return no("Un contrat à la fois : « " + current.contract().title() + " » est en cours.");
         }
-        Optional<Double> crossing = crossing(ledger, here);
+        Optional<Double> crossing = crossing(player, desk);
         if (kind != ContractKind.EPAVE && crossing.isEmpty()) {
             return no(here.other().title() + " n'est pas encore fondé.");
         }
@@ -183,16 +228,16 @@ public final class Ports {
         Contract contract = Contract.accept(ledger.nextId(), offer);
         List<BlockPos> wreck = List.of();
         if (kind == ContractKind.EPAVE) {
-            wreck = sink(player.serverLevel(), ledger.where(here).orElseThrow().pos(), contract);
+            wreck = sink(player.serverLevel(), desk.board(), contract);
             if (wreck.isEmpty()) {
-                return no("Aucun petit fond autour de " + here.title() + " : pas d'épave ce soir.");
+                return no("Aucun petit fond autour d'ici : pas d'épave ce soir.");
             }
         } else {
             Goods.give(player, Goods.stack(contract, contract.quantity()));
         }
         ledger.write(player.getUUID(), contract, wreck);
         Waterline.LOGGER.info("contrat {} accepté par {} : {} à {}", contract.id(),
-            player.getScoreboardName(), kind.id(), here.title());
+            player.getScoreboardName(), kind.id(), desk.title());
         return yes("Contrat accepté.\n" + goal(player, ledger.contractOf(player.getUUID()).get()));
     }
 
@@ -355,18 +400,19 @@ public final class Ports {
 
     private static void show(ServerPlayer player, BlockPos board, String message, boolean open) {
         PortLedger ledger = PortLedger.of(player.server);
-        Harbour here = ledger.at(GlobalPos.of(player.level().dimension(), board)).orElse(null);
-        if (here == null) {
+        Desk desk = desk(player, board).orElse(null);
+        if (desk == null) {
             player.displayClientMessage(Component.literal(
                 "Ce tableau n'appartient à aucun port."), true);
             return;
         }
+        Harbour here = desk.port();
         PortLedger.Entry entry = ledger.contractOf(player.getUUID()).orElse(null);
-        Optional<Double> crossing = crossing(ledger, here);
+        Optional<Double> crossing = crossing(player, desk);
         List<BoardView.Sheet> sheets = new ArrayList<>();
         for (ContractKind kind : ContractKind.values()) {
             if (entry != null && entry.contract().kind() == kind) {
-                sheets.add(current(player, board, here, entry));
+                sheets.add(current(player, desk, entry));
                 continue;
             }
             Offer offer = ContractBoard.offer(kind, here, crossing.orElse(0.0),
@@ -380,15 +426,14 @@ public final class Ports {
         }
         String footer = !message.isEmpty() ? message
             : entry != null ? goal(player, entry) : "Rien n'expire : prenez votre temps.";
-        WaterlineNetwork.show(player, new BoardView(board, here.title(),
+        WaterlineNetwork.show(player, new BoardView(board, desk.title(),
             player.server.getPlayerCount(), sheets, footer, entry != null, open));
     }
 
-    private static BoardView.Sheet current(ServerPlayer player, BlockPos board, Harbour here,
-                                           PortLedger.Entry entry) {
+    private static BoardView.Sheet current(ServerPlayer player, Desk desk, PortLedger.Entry entry) {
         Contract c = entry.contract();
-        boolean arrived = here == c.to();
-        int ready = ready(player, board, arrived, c);
+        boolean arrived = !desk.relay() && desk.port() == c.to();
+        int ready = ready(player, desk.board(), arrived, c);
         String text = arrived && ready == 0 && c.kind() == ContractKind.CARGAISON
             ? "Amenez le navire à moins de " + (int) Goods.DOCKSIDE + " blocs du tableau."
             : arrived
