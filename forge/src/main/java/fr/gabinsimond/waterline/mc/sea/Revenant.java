@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.mc.hands.Shipmate;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleOptions;
@@ -24,6 +25,7 @@ import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -35,7 +37,7 @@ import org.joml.Vector3f;
  * Un marin que la mer a gardé, ou son capitaine. Il marche au fond comme sur un pont. Le capitaine fauche tout autour
  * de lui avec son ancre : un cercle au sol prévient.
  */
-public final class Revenant extends PathfinderMob {
+public final class Revenant extends PathfinderMob implements Enemy {
 
     private static final EntityDataAccessor<Boolean> WINDING =
         SynchedEntityData.defineId(Revenant.class, EntityDataSerializers.BOOLEAN);
@@ -106,6 +108,7 @@ public final class Revenant extends PathfinderMob {
         goalSelector.addGoal(3, new RandomLookAroundGoal(this));
         targetSelector.addGoal(0, new HurtByTargetGoal(this, Revenant.class).setAlertOthers());
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, false));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Shipmate.class, false));
     }
 
     @Override

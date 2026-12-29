@@ -100,7 +100,14 @@ final class Haunting extends SeaFight {
             }
             case CAPTAIN -> {
                 if (!captain.isAlive()) {
-                    retreat(null); // tombé sans qu'un joueur l'ait frappé
+                    // Tombé sous les coups d'un marin engagé : la victoire est à celui qui le paie.
+                    ServerPlayer winner = crew.stream().findFirst().orElse(null);
+                    if (winner == null) {
+                        retreat(null);
+                    } else {
+                        hit(winner);
+                        slain(winner);
+                    }
                 } else if (now % 40 == 0) {
                     pursue(hull);
                 }

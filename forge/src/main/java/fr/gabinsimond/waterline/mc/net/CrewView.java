@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.net;
 
+import fr.gabinsimond.waterline.mc.hands.Hands;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.network.FriendlyByteBuf;
@@ -14,12 +15,13 @@ import net.minecraft.network.FriendlyByteBuf;
  * @param most        marins au plus
  * @param guests      joueurs en mer sans équipage, seulement pour le capitaine
  * @param invitations équipages qui attendent ce joueur
+ * @param hands       les marins engagés par ce joueur, qui le servent où qu'il soit
  * @param purse       doublons que le joueur a sur lui
  * @param open        vrai pour ouvrir l'écran, faux pour ne mettre à jour que s'il est déjà ouvert
  */
 public record CrewView(String name, int colour, boolean captain, List<Sailor> sailors, int most,
                        List<Holding> isles, List<Guest> guests, List<String> invitations,
-                       int purse, String footer, boolean open) {
+                       List<Hands.Line> hands, int purse, String footer, boolean open) {
 
     public record Sailor(UUID id, String name, boolean online) {
 
@@ -72,6 +74,7 @@ public record CrewView(String name, int colour, boolean captain, List<Sailor> sa
         buf.writeCollection(isles, (out, isle) -> isle.write(out));
         buf.writeCollection(guests, (out, guest) -> guest.write(out));
         buf.writeCollection(invitations, FriendlyByteBuf::writeUtf);
+        buf.writeCollection(hands, (out, one) -> out.writeUUID(one.id()).writeUtf(one.name()).writeUtf(one.trade()).writeUtf(one.doing()));
         buf.writeVarInt(purse).writeUtf(footer);
         buf.writeBoolean(open);
     }
@@ -79,7 +82,8 @@ public record CrewView(String name, int colour, boolean captain, List<Sailor> sa
     static CrewView read(FriendlyByteBuf buf) {
         return new CrewView(buf.readUtf(), buf.readInt(), buf.readBoolean(),
             buf.readList(Sailor::read), buf.readVarInt(), buf.readList(Holding::read),
-            buf.readList(Guest::read), buf.readList(FriendlyByteBuf::readUtf), buf.readVarInt(),
+            buf.readList(Guest::read), buf.readList(FriendlyByteBuf::readUtf),
+            buf.readList(in -> new Hands.Line(in.readUUID(), in.readUtf(), in.readUtf(), in.readUtf())), buf.readVarInt(),
             buf.readUtf(), buf.readBoolean());
     }
 }

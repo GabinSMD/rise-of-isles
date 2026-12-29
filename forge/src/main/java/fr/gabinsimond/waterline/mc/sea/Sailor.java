@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.mc.hands.Shipmate;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -105,6 +106,8 @@ public class Sailor extends PathfinderMob {
         goalSelector.addGoal(3, new RandomLookAroundGoal(this));
         targetSelector.addGoal(0, new HurtByTargetGoal(this, Sailor.class).setAlertOthers());
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+            victim -> pirate()));
+        targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Shipmate.class, 10, true, false,
             victim -> pirate()));
     }
 
