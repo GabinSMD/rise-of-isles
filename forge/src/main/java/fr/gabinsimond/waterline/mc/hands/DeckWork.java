@@ -20,6 +20,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.level.block.Block;
@@ -216,7 +217,7 @@ final class DeckWork {
                     one.face(pump);
                     hull.pump(pump.getX(), pump.getY(), pump.getZ(), PumpBlock.HOSE, STROKE);
                     if (crew.now() % 20 < 5) {
-                        one.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                        one.swing(InteractionHand.MAIN_HAND);
                         crew.level.playSound(null, pump, SoundEvents.BUCKET_FILL, SoundSource.BLOCKS, 0.4f, 0.7f);
                     }
                 }
@@ -267,7 +268,7 @@ final class DeckWork {
             : any instanceof Enemy || grudge && any instanceof Shipmate;
     }
 
-    private static Cell cell(ShipDeck deck, LivingEntity one) {
+    static Cell cell(ShipDeck deck, LivingEntity one) {
         Vector3d at = deck.ship.getTransform().getWorldToShip()
             .transformPosition(new Vector3d(one.getX(), one.getY() + 0.3, one.getZ()));
         return new Cell((int) Math.floor(at.x), (int) Math.floor(at.y), (int) Math.floor(at.z));

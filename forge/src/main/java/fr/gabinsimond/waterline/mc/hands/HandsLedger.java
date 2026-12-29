@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -96,7 +97,7 @@ public final class HandsLedger extends SavedData {
     }
 
     /** Oublie les navires qui n'existent plus. */
-    public void retainShips(java.util.Set<Long> alive) {
+    public void retainShips(Set<Long> alive) {
         if (wounds.keySet().retainAll(alive)) {
             setDirty();
         }

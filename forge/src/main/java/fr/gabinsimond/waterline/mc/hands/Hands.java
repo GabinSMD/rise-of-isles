@@ -12,12 +12,14 @@ import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.sea.Voyages;
 import fr.gabinsimond.waterline.mc.ship.ShipBlocks;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
-import java.util.HashSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
@@ -72,10 +74,16 @@ public final class Hands {
                 aboard.merge(ship.getId(), Math.min(most, company.hands.size()), Integer::sum);
             }
         }
-        CREWS.forEach((captain, crew) -> {
-            if (!serving.contains(captain) && crew.deck != null) {
+        CREWS.values().removeIf(crew -> {
+            if (!serving.contains(crew.captain) && crew.deck != null) {
                 crew.ashore();
             }
+            // Le dernier est mort ou débarqué : le navire retrouve toute son allure.
+            boolean over = ledger.companyOf(crew.captain).isEmpty();
+            if (over && crew.ship != null) {
+                crew.helm.handOver();
+            }
+            return over;
         });
     }
 
@@ -116,7 +124,7 @@ public final class Hands {
 
     /** Ce joueur vient de prendre cette barre : ses marins le suivent, et celui qui la tenait la lâche. */
     public static void follow(ServerPlayer player, long ship) {
-        CREWS.values().stream().filter(crew -> crew.deck != null && crew.ship.getId() == ship)
+        CREWS.values().stream().filter(crew -> crew.ship != null && crew.ship.getId() == ship)
             .forEach(crew -> crew.helm.handOver());
         HandsLedger ledger = HandsLedger.of(player.server);
         ledger.companyOf(player.getUUID()).ifPresent(company -> {
@@ -150,7 +158,7 @@ public final class Hands {
 
     public static Muster.Recruit candidate(ServerPlayer player, Duty duty) {
         return Muster.draw(duty, HandsLedger.of(player.server).handsOf(player.getUUID()).stream().map(Hand::name)
-            .collect(Collectors.toSet()), new java.util.Random(player.getRandom().nextLong()));
+            .collect(Collectors.toSet()), new Random(player.getRandom().nextLong()));
     }
 
     /** @param free sans payer, pour un essai */
@@ -161,7 +169,7 @@ public final class Hands {
         }
         int fee = free ? 0 : fee(recruit.duty());
         if (fee > 0 && !Goods.charge(player, fee)) {
-            return Ports.no("Il demande " + fee + " doublons, et vous en avez " + Goods.purse(player) + " sur vous.");
+            return Ports.no("La prime est de " + fee + " doublons, et vous en avez " + Goods.purse(player) + " sur vous.");
         }
         HandsLedger ledger = HandsLedger.of(player.server);
         ledger.enlist(player.getUUID(), Hand.of(recruit));
@@ -183,7 +191,7 @@ public final class Hands {
             .filter(ship -> dimension.equals(ship.getChunkClaimDimension()) && !crews.isWreck(ship.getId())
                 && crews.masterOf(ship.getId()).filter(player.getUUID()::equals).isPresent())
             .filter(ship -> distance(player, ship) < HAIL)
-            .min(java.util.Comparator.comparingDouble(ship -> distance(player, ship)));
+            .min(Comparator.comparingDouble(ship -> distance(player, ship)));
     }
 
     public static Outcome discharge(ServerPlayer player, UUID hand) {

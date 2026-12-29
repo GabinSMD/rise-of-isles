@@ -268,6 +268,9 @@ public final class CrewScreen extends Screen {
         if (!view.footer().isEmpty()) {
             return view.footer();
         }
+        if (hired) {
+            return "À bord, la touche des ordres leur parle.";
+        }
         return alone() && !view.invitations().isEmpty()
                 ? "Cliquez sur un équipage qui vous invite pour le rejoindre."
             : alone() ? "Un équipage partage ses navires et tient des îles."
@@ -301,7 +304,7 @@ public final class CrewScreen extends Screen {
         for (int i = 0; i < view.hands().size(); i++) {
             var hand = view.hands().get(i);
             int y = row(2 * i);
-            Look.draw(graphics, Look.text(Look.clip(hand.name(), 104)), left + 13, y, Look.SAIL);
+            Look.draw(graphics, Look.text(Look.clip(hand.name(), hand.id().equals(doomed) ? 100 : 148)), left + 13, y, Look.SAIL);
             Look.draw(graphics, Look.text(Look.clip(hand.trade() + ", " + hand.doing(), LIST_WIDTH - 24)), left + 13, y + 11,
                 Palette.mist());
         }

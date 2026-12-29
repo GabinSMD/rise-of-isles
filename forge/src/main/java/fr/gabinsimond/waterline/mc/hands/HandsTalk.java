@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.ItemTags;
@@ -167,7 +168,7 @@ public final class HandsTalk {
     }
 
     /** Une réponse qui donne un ordre, puis rend la parole au marin. */
-    private static Talk.Reply order(String words, Shipmate one, ShipHands crew, java.util.function.Supplier<String> order) {
+    private static Talk.Reply order(String words, Shipmate one, ShipHands crew, Supplier<String> order) {
         return Talk.ask(words, who -> new Talk.Page(order.get(), List.of(
             Talk.ask("Autre chose", again -> all(crew, one, "À vos ordres.")), Talk.bye())));
     }

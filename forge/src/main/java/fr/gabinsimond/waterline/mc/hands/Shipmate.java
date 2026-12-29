@@ -6,8 +6,9 @@ import fr.gabinsimond.waterline.core.crew.Duty;
 import fr.gabinsimond.waterline.core.folk.Attire;
 import fr.gabinsimond.waterline.core.folk.Garb;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
-import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import fr.gabinsimond.waterline.mc.folk.Speaker;
+import fr.gabinsimond.waterline.mc.gunnery.CannonballEntity;
+import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -54,6 +55,8 @@ public final class Shipmate extends PathfinderMob implements Speaker {
     private static final double PACE = 0.16;
     /** D'un bout à l'autre du navire, on l'entend quand on l'appelle. */
     private static final double EARSHOT = 64;
+    /** Le plus qu'un boulet lui enlève. */
+    private static final float BALL = 7;
 
     /** À qui il obéit. Nul chez le client, et tant qu'il n'est pas à bord. */
     private UUID captain;
@@ -264,7 +267,7 @@ public final class Shipmate extends PathfinderMob implements Speaker {
         } else {
             step();
         }
-        if (tickCount % 200 == 0) {
+        if (tickCount % 100 == 0) {
             heal(1);
         }
         hand.health = getHealth();
@@ -319,6 +322,12 @@ public final class Shipmate extends PathfinderMob implements Speaker {
             return ours(player) || deck != null && Hands.sheltered(deck);
         }
         return source.getEntity() instanceof Shipmate || super.isInvulnerableTo(source);
+    }
+
+    /** Un joueur se met à couvert, lui reste à son poste : un boulet le blesse, il faut le toucher plusieurs fois. */
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        return super.hurt(source, source.getDirectEntity() instanceof CannonballEntity ? Math.min(amount, BALL) : amount);
     }
 
     /** Vrai pour son capitaine et ceux de son équipage. */

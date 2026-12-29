@@ -162,9 +162,9 @@ final class ShipHands {
         deck = null;
     }
 
-    /** Les cases où se tiennent les autres. */
+    /** Les cases où se tiennent les autres, capitaine compris. */
     List<Cell> taken(Shipmate but) {
-        List<Cell> taken = new ArrayList<>();
+        List<Cell> taken = new ArrayList<>(List.of(DeckWork.cell(deck, master)));
         bodies.values().stream().filter(one -> one != but && one.deck() != null).forEach(one -> taken.add(one.cell()));
         return taken;
     }
