@@ -79,6 +79,7 @@ class Skins(
     companion object {
         private val TIMEOUT: Duration = Duration.ofSeconds(8)
         private val NAME = Regex("[A-Za-z0-9_]{1,16}")
+        fun isName(name: String) = NAME.matches(name)
         private val USER = Regex("Setting user: ([A-Za-z0-9_]{1,16})")
 
         /** Qui a joué ici en dernier, d'après le journal du jeu. */

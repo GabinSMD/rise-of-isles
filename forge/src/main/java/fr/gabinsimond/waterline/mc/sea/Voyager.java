@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.core.season.Deed;
 import net.minecraft.nbt.CompoundTag;
 
 /** Un navire qui mène seul sa route. Ce qui suit est sauvegardé ; ce qui se recalcule vit dans {@link Voyages}. */
@@ -52,6 +53,16 @@ public final class Voyager {
     /** Ce que vaut sa perte, en doublons. Couler un marchand ne rapporte que ce qu'on repêche. */
     public int bounty() {
         return kind == Kind.PIRATE ? SeaSettings.PIRATE_BOUNTY.get() : 0;
+    }
+
+    /** Ce que sa perte vaut au rang de saison. */
+    public Deed deed() {
+        return kind == Kind.PIRATE ? Deed.PIRATE : Deed.PRISE;
+    }
+
+    /** Vrai s'il avait encore des marins : vaincu puis coulé, il ne compte qu'une fois. */
+    public boolean manned() {
+        return hands > 0;
     }
 
     /** Vrai tant qu'il a encore quelqu'un pour le mener. */

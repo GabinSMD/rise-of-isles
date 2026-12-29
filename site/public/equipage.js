@@ -49,7 +49,18 @@ function hisser(equipage) {
   $('mat').replaceChildren(cv); flotter();
 }
 
+/** Les marins de la saison. Un plus : si la capitainerie ne sait pas encore les compter, la page s'en passe. */
+async function meilleurs() {
+  const { saison, marins } = await lire('marins').catch(() => ({ marins: [] }));
+  if (!marins.length) return;
+  $('saison').textContent = saison;
+  $('classement').append(...marins.slice(0, 10).map(m =>
+    ligne([creer('b', m.nom), ...(m.equipageNom ? [`, ${m.equipageNom}`] : [])], m.titre)));
+  $('meilleurs').hidden = $('course').hidden = false;
+}
+
 async function course() {
+  meilleurs();
   const [{ equipages }, { iles }] = await Promise.all([lire('equipages'), lire('iles')]);
   if (!equipages.length) {
     hisser(null);
@@ -87,7 +98,7 @@ async function fiche() {
     [String(contrats), contrats > 1 ? 'contrats honorés' : 'contrat honoré']];
   $('faits').append(...faits.map(([n, quoi]) => creer('div', [creer('dt', quoi), creer('dd', n)])));
 
-  $('marins').append(...marins.map(m => ligne(m.nom, chef(m) && 'capitaine')));
+  $('marins').append(...marins.map(m => ligne(m.nom + (chef(m) ? ', capitaine' : ''), m.rang?.titre)));
   if (!marins.length) $('marins').append(ligne('Personne à bord pour l’instant.'));
   $('iles').append(...e.iles.map(i => ligne(i.nom, i.conteste && 'attaquée', 'alerte')));
   if (!e.iles.length) $('iles').append(ligne('Aucune île pour l’instant.'));

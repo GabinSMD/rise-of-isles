@@ -14,6 +14,7 @@ import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.state.Settings
+import fr.gabinsimond.waterline.launcher.server.Isle
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.URI
@@ -211,6 +212,33 @@ class LauncherModelTest {
         } finally {
             harbour.stop(0)
             minecraft.close()
+        }
+    }
+
+    @Test
+    fun `reads the isles and the next meeting from the harbour`(@TempDir dir: Path) = runBlocking {
+        val soon = System.currentTimeMillis() + 3_600_000
+        val harbour = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        harbour.createContext("/") { ex ->
+            val body = when (ex.requestURI.path) {
+                "/v1/etat" -> """{"ouvert":true,"joueurs":2}"""
+                "/v1/iles" -> """{"iles":[{"id":"a","nom":"Marétos","equipage":null,"x":1158,"z":38,"conteste":false}]}"""
+                "/v1/journal" -> """{"evenements":[{"texte":"Loin","rendezvous":${soon + 9}},{"texte":"Bientôt","rendezvous":$soon},{"texte":"Passé","rendezvous":5}]}"""
+                else -> "{}"
+            }.toByteArray()
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        harbour.start()
+        read = { pack().copy(links = Links("http://127.0.0.1:${harbour.address.port}")) }
+        try {
+            val model = model(this, dir)
+            model.check(); settle()
+            model.lookAtSea()
+            assertEquals(listOf(Isle("Marétos", 1158.0, 38.0)), model.sea.isles)
+            assertEquals("Bientôt", model.sea.meeting?.texte)
+        } finally {
+            harbour.stop(0)
         }
     }
 

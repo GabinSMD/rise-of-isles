@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.23.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.24.1.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -23,6 +23,8 @@ Avec --bataille, un second client rejoint : blocus puis bataille entre deux équ
 puis rendue parce que l'assaut est annulé. Hors de l'essai
 automatique, car deux clients demandent une bonne machine.
 
+Avec --rang, il gagne de l'expérience de saison, prend ses pavillons, porte un perroquet, et change de saison.
+
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
 """
 import base64, gzip, hashlib, http.client, http.server, json, math, os, pathlib, re, shutil, signal, socket, struct, subprocess, sys, threading, time, urllib.request, uuid
@@ -36,6 +38,7 @@ HELM_ONLY = "--barre" in sys.argv
 BATTLE = "--bataille" in sys.argv
 WELCOME = "--accueil" in sys.argv
 TEAM_ONLY = "--equipe" in sys.argv
+RANK_ONLY = "--rang" in sys.argv
 LUCKPERMS = ("https://cdn.modrinth.com/data/Vebnzrzj/versions/AudvOzqV/LuckPerms-Forge-5.4.102.jar",
              "935beff65a4d248880e004ccb5fc2f1cc5d63d3f24870ff8d472cbefa31016da")
 WAKE_ONLY = PLAYER and "--reveil" in sys.argv
@@ -1084,6 +1087,11 @@ def trial(rcon):
     time.sleep(5)
     if BATTLE:
         battle(rcon)
+        return
+    if RANK_ONLY:
+        sys.modules["essai_serveur"] = sys.modules[__name__]  # une seule liste d'échecs
+        import essai_rang
+        essai_rang.trial(rcon)
         return
     chosen = PORTS_ONLY or GUNS_ONLY or ISLES_ONLY or HELM_ONLY
     if PORTS_ONLY or not chosen:

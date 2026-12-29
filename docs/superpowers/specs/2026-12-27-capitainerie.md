@@ -63,6 +63,7 @@ interroger plus souvent.
 | `GET /v1/equipages` | `{ "equipages": […] }`, avec le nombre de membres |
 | `GET /v1/equipages/{id}` | un équipage ; `membres` y devient la liste de leurs fiches, et `iles` ses îles |
 | `GET /v1/iles` | `{ "iles": […] }`, avec qui les tient |
+| `GET /v1/marins` | `{ "saison", "marins": […] }` : les 20 plus expérimentés de la saison en cours |
 | `GET /v1/journal?apres={n}` | `{ "evenements": [ { "n", "quand", "genre", "texte", "joueur", "equipage", "rendezvous" } ] }` : les 50 derniers, du plus récent au plus ancien, ou ceux d'après `n` dans l'ordre |
 
 ```jsonc
@@ -91,7 +92,10 @@ il a changé.
   "capitaines": [ { "uuid": "…", "nom": "Morvan", "contratsHonores": 7,
                     "contrat": { "titre": "…", "genre": "courrier", "vers": "Fort-Galet",
                                  "livre": 2, "quantite": 5 },   // null sans contrat
-                    "equipage": "tenaces", "role": "capitaine", "renom": 120, "pavillon": "marchand" } ],
+                    "equipage": "tenaces", "role": "capitaine", "renom": 120, "pavillon": "marchand",
+                    // Le rang de saison. `suivant` est null pour une Légende ; `passees` : les saisons finies.
+                    "rang": { "saison": 2, "titre": "Gabier", "experience": 320, "suivant": 650,
+                              "passees": [ { "saison": 1, "titre": "Légende", "roi": true } ] } } ],
   // Listes entières : ce qui n'y est plus a disparu.
   "equipages": [ { "id": "tenaces", "nom": "Les Tenaces", "pavillon": "marchand", "renom": 340,
                    "chef": "uuid", "membres": 4 } ],
@@ -138,12 +142,13 @@ HarbourLink.tell("ile-prise", "Anse aux Cendres prise par Les Tenaces.", null, "
 HarbourLink.tell("bataille", "Bataille pour Les Salines…", null, "tenaces", heure);   // avec rendez-vous
 HarbourLink.crews(server -> listeDEquipages);   // une fois, au démarrage
 HarbourLink.isles(server -> listeDIles);
+HarbourLink.sailors(server -> joueursConnusMemeAbsents);
 HarbourLink.captains((server, uuid, fiche) -> fiche.addProperty("renom", 120));
 ```
 
 La liaison appelle ces fonctions sur le fil du serveur, compare, et n'envoie que ce qui change.
 Genres d'événements déjà pris : `contrat-honore`, `equipage-fonde`, `naufrage`, `ile-prise`,
-`ile-perdue`, `blocus`, `bataille`, `loi`, `couronne`, `saison`. Pas encore envoyés : le renom et le pavillon,
+`ile-perdue`, `blocus`, `bataille`, `loi`, `couronne`, `saison`, `legende`. Pas encore envoyés : le renom et le pavillon,
 qui n'existent pas en jeu.
 
 ## Les ordres du panel

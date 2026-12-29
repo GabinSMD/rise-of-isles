@@ -17,6 +17,9 @@ import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
 import fr.gabinsimond.waterline.mc.sea.SeaSettings;
+import fr.gabinsimond.waterline.mc.season.RankReport;
+import fr.gabinsimond.waterline.mc.season.SeasonFlags;
+import fr.gabinsimond.waterline.mc.season.SeasonSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -46,6 +49,7 @@ public final class Waterline {
         GunneryRegistry.register(bus);
         IsleRegistry.register();
         SeaRegistry.register(bus);
+        SeasonFlags.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
         WaterlineNetwork.register();
@@ -53,10 +57,12 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, HarbourLink.CONFIG);
         CrewReport.register();
         IsleReport.register();
+        RankReport.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeaSettings.SPEC, "waterline-mer.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
         bus.addListener(Waterline::setup);
