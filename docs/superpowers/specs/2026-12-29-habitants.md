@@ -1,6 +1,6 @@
 # Les habitants : une fenêtre pour leur parler, et des habits de marins
 
-**Date** : 2026-12-29 · **Version** : 0.30.0
+**Date** : 2026-12-29 · **Version** : 0.32.0
 **Demande** : parler aux habitants dans une vraie interface plutôt que dans le chat, et voir des pirates et des
 corsaires plutôt que des villageois de Minecraft.
 
