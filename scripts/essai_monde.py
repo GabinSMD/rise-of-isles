@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.36.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--marins] [--kraken] [--pieces] [--chantier] [--accueil]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.37.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -14,6 +14,7 @@ Avec --carte à la place, il ouvre la carte des mers, la déplace, la zoome, et 
 Avec --mer à la place, un pirate l'attaque, un convoi passe, la tempête se lève et une carte mène à un trésor.
 Avec --marins à la place, il engage des marins, qui mènent son navire, le défendent et le réparent.
 Avec --kraken à la place, le kraken attaque son navire, et il en vient à bout.
+Avec --monstres à la place, il affronte le serpent, les noyés et le grand crabe, et parle à la sirène.
 Avec --pieces à la place, il porte ses récompenses de rang et hisse un pavillon en haut d'un mât.
 Avec --chantier à la place, il achète des plans de navires, les fait construire et prend la mer avec chacun.
 Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
@@ -25,6 +26,7 @@ import essai_chantier
 import essai_marins
 import essai_mer
 import essai_kraken
+import essai_monstres
 import essai_pieces
 import essai_serveur as essai
 from essai_serveur import HOME, PLAYER, WELCOME, check
@@ -37,6 +39,8 @@ YARD = "--chantier" in sys.argv
 HANDS = "--marins" in sys.argv
 PIECES = "--pieces" in sys.argv
 KRAKEN = "--kraken" in sys.argv
+MONSTERS = next((arg.partition("=")[2] or ",".join(essai_monstres.PARTS)
+                 for arg in sys.argv if arg.startswith("--monstres")), None)
 SEED = os.environ.get("GRAINE", "2017")
 
 
@@ -656,6 +660,9 @@ def main():
         elif KRAKEN:
             client = essai.join(rcon)
             essai_kraken.trial(rcon)
+        elif MONSTERS:
+            client = essai.join(rcon)
+            essai_monstres.trial(rcon, parts=MONSTERS.split(","))
         elif EVENTS:
             client = essai.join(rcon)
             essai_mer.trial(rcon)
