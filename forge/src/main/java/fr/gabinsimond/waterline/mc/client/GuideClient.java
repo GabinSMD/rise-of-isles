@@ -10,6 +10,7 @@ import fr.gabinsimond.waterline.mc.net.ContractView;
 import fr.gabinsimond.waterline.mc.net.StepView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.resources.ResourceLocation;
@@ -55,6 +56,10 @@ public final class GuideClient {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (step.number() == 0 || player == null || minecraft.options.hideGui || minecraft.options.renderDebug) {
+            return;
+        }
+        // Nos écrans laissent voir le monde : le guide s'efface, sinon ses mots se mêlent aux leurs.
+        if (minecraft.screen != null && !(minecraft.screen instanceof ChatScreen)) {
             return;
         }
         var font = minecraft.font;

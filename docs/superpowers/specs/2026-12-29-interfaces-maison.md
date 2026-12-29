@@ -40,4 +40,8 @@ Le jeu dessine une police TrueType une fois, à la finesse `oversample`, puis l'
 finesse n'est pas l'échelle de l'interface, les lettres bavent. Il y a donc `text_1` à `text_8`, et de même
 `strong` et `head`, choisies à chaque dessin selon l'échelle. Un signe absent (▲, ▼) vient de la police du jeu.
 
+Le jeu compte aussi deux fois la marge gauche de chaque lettre : « les îles » devenait « lesîles ». Dans nos deux
+fichiers Hanken Grotesk, cette marge est donc à zéro dans la table `hmtx` ; le dessin des lettres n'est pas touché. À
+refaire si on les remplace.
+
 Le mod SmootherFont répond au même problème mais ne vise pas Forge 1.20.1 ; le jeu sait déjà le faire seul.

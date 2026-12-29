@@ -1,1 +1,1 @@
-{"providers": [{"type": "space", "advances": {" ": 3.5, "\u00a0": 3.5}}, {"type": "ttf", "file": "waterline:hanken_grotesk_bold.ttf", "size": 13.0, "oversample": 1.0, "shift": [0.0, 0.0]}, {"type": "reference", "id": "minecraft:default"}]}
+{"providers": [{"type": "ttf", "file": "waterline:hanken_grotesk_bold.ttf", "size": 13.0, "oversample": 1.0, "shift": [0.0, 0.0]}, {"type": "reference", "id": "minecraft:default"}]}
