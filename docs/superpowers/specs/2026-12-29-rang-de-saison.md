@@ -81,6 +81,8 @@ ne changent pas, et un navire sans livrée ne coûte rien de plus.
 - **Elle reste au navire.** Pris par un autre, il la garde jusqu'à ce que son nouveau maître la retire. Une prise se voit.
 - **Tous les bois comptent**, ceux des autres mods aussi : sombres pour la coque, clairs pour le bordage, puis rondins, barrières et
   trappes, puis mâts et vergues. Pierre, métal, verre et laine restent tels quels.
+- **Cinq couleurs et de l'or.** Les flancs changent selon la hauteur : trois rangs de coque, une bande, une frise dorée, sur six
+  blocs. Un bord libre porte un filet d'or, un mât des bagues, une voile des galons. Ce qu'on foule est un pont, en bois.
 - **Une livrée sombre ne porte pas de crâne** : on ne la confond pas avec un pirate de la mer.
 - Dessins faits par `scripts/peindre_livrees.py`. Essai : `COURT=livrees essai_monde.py --joueur --pieces`.
 

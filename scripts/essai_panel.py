@@ -174,9 +174,11 @@ def trial(rcon):
 
 def until(test, seconds):
     end = time.time() + seconds
-    while not test() and time.time() < end:
+    while True:
+        found = test()  # une seule fois par tour : un test peut presser un bouton
+        if found or time.time() > end:
+            return found
         time.sleep(1)
-    return test()
 
 
 def online(rcon):
