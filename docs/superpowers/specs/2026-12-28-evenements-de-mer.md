@@ -43,6 +43,8 @@ canons, et ses navires ne prennent pas l'eau.
 `scripts/batir_navires.py` transforme les coques : carène plus profonde, cloisons, ponts qui ferment, nos canons, nos
 voiles, notre barre. `scripts/habiller_marins.py` prépare les habits. Les deux partent du jar de Valkyrien Pirates.
 
+Depuis la 0.44.0, piller un marchand ou vaincre un pirate change la [réputation](2026-12-29-reputation.md), et un forban croise moins de pirates.
+
 ## Essais
 
 - `PilotTest` et `SeaTest`, sans Minecraft : traversées, chasse, visée, tirage des événements, lieu du trésor.
@@ -52,6 +54,5 @@ voiles, notre barre. `scripts/habiller_marins.py` prépare les habits. Les deux 
 
 | Absent | Raison |
 |---|---|
-| Une réputation quand on pille un marchand | Il n'y a pas encore de système de réputation |
 | Des navires qui voyagent sans témoin | Valkyrien Skies les laisse immobiles loin des joueurs |
 | Des marins qui courent sur le pont | Ils tiennent leur poste : une entité libre glisse d'un pont qui bouge |
