@@ -107,7 +107,8 @@ def hoisted(rcon):
     time.sleep(15)
     rcon(f"fill {x - 3} 49 {z - 3} {x + 17} 62 {z + 39} water")  # une algue suffit à l'amarrer au fond
     rcon(f"place template waterline:mer/pirate {x} {KEEL} {z}")
-    rcon(f"fill {x + 7} {KEEL + 34} {z + 25} {x + 7} {KEEL + 41} {z + 36} air")  # le pavillon de son plan
+    rcon(f"fill {x + 7} {KEEL + 34} {z + 25} {x + 7} {KEEL + 41} {z + 36} air")
+    rcon(f"setblock {x + MAST[0]} {KEEL + 38} {z + MAST[1]} air")  # le pavillon de son plan
     for low in range(KEEL, KEEL + 41, 20):
         rcon(f"fill {x} {low} {z} {x + 14} {low + 19} {z + 36} air replace minecraft:structure_block")
     check("le pavillon se prend", "hisser" in essai.sailor(rcon, "rang prendre pavillon"))
@@ -147,13 +148,9 @@ def underway(rcon):
     check("on trouve son grand mât", top, top)
     px, pz = top
     py = y + 33
-    while "passed" not in rcon.quiet(f"execute if block {px} {py} {pz} air"):
+    while py < y + 45 and "passed" not in rcon.quiet(f"execute if block {px} {py} {pz} waterline:great_flag"):
         py += 1
-    rcon(f'setblock {px} {py} {pz} waterline:great_flag{{season:1,piece:"pavillon"}}')
-    check("il est hissé sur le navire", "passed" in rcon(f"execute if block {px} {py} {pz} waterline:great_flag"))
-    for cloth in ("black_wool", "white_wool"):  # son propre pavillon, en blocs, cacherait le nôtre
-        rcon(f"fill {px - 12} {py - 3} {pz - 12} {px + 12} {py + 3} {pz + 12} air replace minecraft:{cloth}")
-    rcon(f"fill {px - 12} {py - 3} {pz - 12} {px + 12} {py + 3} {pz + 12} air replace waterline:sail")
+    check("son pavillon y flotte", py < y + 45)
     key("F1")
     for n, (dx, dy, dz) in enumerate(((12, 40, 10), (-14, 43, -9), (34, 22, 30), (24, 6, -26))):
         (at, along), cap = essai_mer.pose(rcon, ship)
@@ -161,6 +158,45 @@ def underway(rcon):
         print("cap", round(cap, 2))
         essai.picture(f"pieces-11-en-mer-{n}")
     print("allure", essai.speed(rcon(f"naval debug {ship}")))
+    key("F1")
+
+
+def canvas(rcon):
+    """Les voiles des deux navires, à l'ancre dans un ciel vide : neuves, trouées, usées, repliées, puis une flotte."""
+    x, z = SEA[0] + 140, SEA[1]
+    y = 80
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x} 100 {z}")
+    time.sleep(12)
+    for n, kind in enumerate(("pirate", "marchand")):
+        at = x + 40 * n
+        rcon(f"place template waterline:mer/{kind} {at} {y} {z}")
+        for low in range(y, y + 41, 20):
+            rcon(f"fill {at} {low} {z} {at + 14} {low + 19} {z + 44} air replace minecraft:structure_block")
+    key("F1")
+
+    def shots(name, at, spots):
+        for n, (dx, dy, dz) in enumerate(spots):
+            look(rcon, at + 7 + dx, y + dy, z + 20 + dz, (at + 7, y + 21, z + 20))
+            essai.picture(f"voiles-{name}-{n}")
+    around = (24, 24, -34), (-26, 18, 32), (0, 20, -48), (42, 22, 0)
+    shots("pirate", x, around)
+    shots("marchand", x + 40, around)
+    # Un boulet arrache trois blocs de la grand-voile, un grain use le reste d'un bord.
+    rcon(f"fill {x + 4} {y + 19} {z + 7} {x + 5} {y + 20} {z + 12} air replace waterline:sail")
+    for wear, low in ((3, 8), (1, 11)):
+        rcon(f"fill {x + low} {y + 16} {z + 7} {x + low + 2} {y + 23} {z + 12} "
+             f"waterline:sail[hoisted=true,black=true,integrity={wear}] replace waterline:sail")
+    shots("trouees", x, ((8, 22, -30), (-10, 20, 24)))
+    for low in (y, y + 20):
+        rcon(f"fill {x} {low} {z} {x + 14} {low + 19} {z + 40} waterline:sail[hoisted=false,black=true] "
+             "replace waterline:sail")
+    shots("repliees", x, around[:1])
+    for n in range(8):
+        rcon(f"place template waterline:mer/pirate {x - 60 + 25 * n} {y} {z + 60}")
+    look(rcon, x + 20, y + 40, z - 30, (x + 20, y + 15, z + 60))
+    time.sleep(8)
+    essai.picture("voiles-flotte")
     key("F1")
 
 
@@ -187,5 +223,7 @@ def trial(rcon):
         widen()
     else:
         ashore(rcon)
-    hoisted(rcon)
+    canvas(rcon)
+    if os.environ.get("COURT") != "voiles":
+        hoisted(rcon)
     underway(rcon)

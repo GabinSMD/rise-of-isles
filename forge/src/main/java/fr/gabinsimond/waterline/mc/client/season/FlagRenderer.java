@@ -26,7 +26,6 @@ import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3d;
-import org.valkyrienskies.core.api.ships.Ship;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 /**
@@ -44,9 +43,6 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
 
     /** Au mât, il doit se lire du pont d'un autre navire. */
     private static final float GREAT = 1.5f;
-
-    /** La brise, en blocs par seconde : un navire lancé l'emporte. */
-    private static final double BREEZE = 2.5;
 
     public static final IClientItemExtensions ITEM = new IClientItemExtensions() {
 
@@ -84,13 +80,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
     }
 
     private static float heading(GreatFlag flag, float time) {
-        double angle = 0.7 + 0.5 * Math.sin(time * Math.PI / 3600) + 0.06 * Math.sin(time * 0.021);
-        Vector3d way = new Vector3d(Math.cos(angle), 0, Math.sin(angle)).mul(BREEZE);
-        Ship ship = VSGameUtilsKt.getShipManagingPos(flag.getLevel(), flag.getBlockPos());
-        if (ship != null) {
-            way.sub(ship.getVelocity());
-            ship.getTransform().getShipToWorldRotation().transformInverse(way);
-        }
+        Vector3d way = Breeze.apparent(VSGameUtilsKt.getShipManagingPos(flag.getLevel(), flag.getBlockPos()), time);
         float aim = (float) Math.atan2(-way.z, way.x);
         long now = Util.getMillis();
         float given = Mth.clamp((now - flag.drawn) / 1200f, 0, 1);

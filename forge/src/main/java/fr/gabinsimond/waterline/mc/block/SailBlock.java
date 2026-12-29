@@ -10,6 +10,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
@@ -36,6 +37,12 @@ public class SailBlock extends Block {
             .setValue(HOISTED, Boolean.FALSE)
             .setValue(BLACK, Boolean.FALSE)
             .setValue(INTEGRITY, 4));
+    }
+
+    /** Le bloc ne se dessine pas : {@code client.sail.Canvas} tend une seule toile sur tous ceux d'une voile. */
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
     }
 
     /** Une pièce de laine recoud un cran. Sans cela, une voile déchirée par un grain le resterait. */

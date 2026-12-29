@@ -382,9 +382,70 @@ def etoffe():
     out.save(ASSETS / "textures/entity/recompense/pavillon_crane.png", optimize=True)
 
 
+def voiles():
+    """La toile des voiles : quatre blocs sur quatre, neuve, usée, déchirée. Puis le crâne des pirates."""
+    size, big = 64, 8
+    for name, base in (("voile_claire", 0xD8C9A3), ("voile_noire", 0x2B282F)):
+        sheet = Image.new("RGBA", (size, size * 3))
+        for level in range(3):
+            tears = []
+            for n in range((0, 5, 9)[level]):
+                dice = random.Random(f"{level}{n}")
+                tears.append((dice.uniform(0, size), dice.uniform(0, size), dice.uniform(1, 2.2) * level,
+                              dice.uniform(2, 5) * level))
+            for y in range(size):
+                for x in range(size):
+                    # De biais, comme un accroc. Le motif se répète : on mesure à travers les bords.
+                    gap = min((max(abs((x - tx + (y - ty) * .3 + 32) % 64 - 32) / rx,
+                                   abs((y - ty + 32) % 64 - 32) / ry) + noise(level, x, y) * .22
+                               for tx, ty, rx, ry in tears), default=9)
+                    if gap < 1:
+                        continue
+                    k = noise("voile", x // 2, y // 3) * .035 + noise("voile", x, y) * .03
+                    k += .06 * math.sin(x * math.pi / 16)
+                    if x % 32 == 0:
+                        k -= .2  # la couture de deux laizes
+                    elif x % 32 == 1 or x % 32 == 31 and y % 3:
+                        k += .07
+                    if y % 64 in (20, 24) or 20 < y % 64 < 24 and x % 8 == 4:
+                        k -= .16  # une bande de ris et ses œillets
+                    if gap < 1.35:
+                        k -= .22
+                    k -= .05 * level * (noise("sale", x // 5, y // 6) > .1)
+                    sheet.putpixel((x, y + level * size), lit(rgb(base), k) + (255,))
+        sheet.save(ASSETS / f"textures/entity/recompense/{name}.png", optimize=True)
+    w, h, edge = 80, 80, 24
+    art = Image.new("L", (w * big, h * big))
+    pen = ImageDraw.Draw(art)
+    at = lambda *points: [(x * big, y * big) for x, y in points]
+    blob = lambda x, y, rx, ry, c: pen.ellipse(at((x - rx, y - ry), (x + rx, y + ry)), fill=c)
+    for side in (-1, 1):
+        pen.line(at((40 - 33 * side, 50), (40 + 33 * side, 74)), fill=255, width=6 * big)
+        for x, y in ((40 - 33 * side, 50), (40 + 33 * side, 74)):
+            blob(x, y - 3, 4.4, 4.4, 255)
+            blob(x, y + 3, 4.4, 4.4, 255)
+    pen.rectangle(at((22, 40), (58, 62)), fill=0)
+    blob(40, 27, 24, 23, 255)
+    pen.rectangle(at((26, 40), (54, 59)), fill=255)
+    for side in (-1, 1):
+        blob(40 + side * 10.5, 31, 7, 7.6, 0)
+    pen.polygon(at((40, 38), (35, 46), (45, 46)), fill=0)
+    for x in (32, 37.3, 42.7, 48):
+        pen.rectangle(at((x - .7, 51), (x + .7, 59)), fill=0)
+    mask = art.resize((w, h), Image.BOX)
+    out = Image.new("RGBA", (w + 2 * edge, h + 2 * edge))
+    for y in range(h):
+        for x in range(w):
+            if mask.getpixel((x, y)) > 120 and noise("peint", x, y) < .93:  # peint à la brosse, un peu mangé
+                out.putpixel((x + edge, y + edge), lit(rgb(BONE), -.1 + noise("os", x // 2, y // 2) * .06
+                                         + noise("os", x, y) * .04) + (255,))
+    out.save(ASSETS / "textures/entity/recompense/voile_crane.png", optimize=True)
+
+
 if __name__ == "__main__":
     singe()
     flibustier()
     manteau()
     hampe()
     etoffe()
+    voiles()

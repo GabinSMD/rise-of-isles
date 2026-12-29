@@ -17,9 +17,12 @@ import net.minecraft.world.phys.AABB;
 public final class GreatFlag extends BlockEntity {
 
     private static final String NAME = "name";
+    private static final String PIRATE = "pirate";
 
     private Worn piece = SeasonFlags.read((CompoundTag) null);
     private Component name;
+    /** Hissé par un navire pirate : personne ne l'a gagné, il ne se vole donc pas. */
+    private boolean pirate;
 
     /** Où l'étoffe pointait à l'image d'avant, pour qu'elle tourne sans à-coup. Au dessin seulement. */
     public float heading = Float.NaN;
@@ -31,6 +34,10 @@ public final class GreatFlag extends BlockEntity {
 
     public Worn piece() {
         return piece;
+    }
+
+    boolean pirate() {
+        return pirate;
     }
 
     void name(Component name) {
@@ -54,6 +61,9 @@ public final class GreatFlag extends BlockEntity {
     protected void saveAdditional(CompoundTag tag) {
         tag.putInt(SeasonFlags.SEASON, piece.season());
         tag.putString(SeasonFlags.PIECE, piece.reward().id());
+        if (pirate) {
+            tag.putBoolean(PIRATE, true);
+        }
         if (name != null) {
             tag.putString(NAME, Component.Serializer.toJson(name));
         }
@@ -63,6 +73,7 @@ public final class GreatFlag extends BlockEntity {
     public void load(CompoundTag tag) {
         super.load(tag);
         piece = SeasonFlags.read(tag);
+        pirate = tag.getBoolean(PIRATE);
         if (tag.contains(NAME)) {
             name = Component.Serializer.fromJson(tag.getString(NAME));
         }
