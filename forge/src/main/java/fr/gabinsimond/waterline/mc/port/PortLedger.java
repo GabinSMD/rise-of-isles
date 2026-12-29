@@ -44,6 +44,8 @@ public final class PortLedger extends SavedData {
     private final Map<Harbour, Integer> razings = new EnumMap<>(Harbour.class);
     private final Map<UUID, Entry> contracts = new HashMap<>();
     private final Map<UUID, Integer> honoured = new HashMap<>();
+    /** Le tableau de l'île de départ, ou {@code null}. Ce n'est pas un port : voir {@link Ports.Desk}. */
+    private GlobalPos relay;
     private int lastId;
 
     public static PortLedger of(MinecraftServer server) {
@@ -57,9 +59,21 @@ public final class PortLedger extends SavedData {
         return Optional.ofNullable(ports.get(harbour));
     }
 
-    Optional<Harbour> at(GlobalPos pos) {
-        return ports.entrySet().stream()
-            .filter(e -> e.getValue().equals(pos)).map(Map.Entry::getKey).findFirst();
+
+    public Optional<GlobalPos> relay() {
+        return Optional.ofNullable(relay);
+    }
+
+    /** Tous les tableaux du monde : ceux des ports, et celui de l'île de départ. */
+    public List<GlobalPos> boards() {
+        List<GlobalPos> all = new ArrayList<>(ports.values());
+        relay().ifPresent(all::add);
+        return all;
+    }
+
+    void relay(GlobalPos pos) {
+        relay = pos;
+        setDirty();
     }
 
     void found(Harbour harbour, GlobalPos pos) {
@@ -68,6 +82,9 @@ public final class PortLedger extends SavedData {
     }
 
     void close(GlobalPos pos) {
+        if (pos.equals(relay)) {
+            relay(null);
+        }
         if (ports.values().removeIf(pos::equals)) {
             setDirty();
         }
@@ -151,6 +168,12 @@ public final class PortLedger extends SavedData {
             portTags.add(one);
         });
         tag.put("ports", portTags);
+        if (relay != null) {
+            CompoundTag one = new CompoundTag();
+            one.putString("dimension", relay.dimension().location().toString());
+            one.putLong("pos", relay.pos().asLong());
+            tag.put("relay", one);
+        }
 
         ListTag workTags = new ListTag();
         works.forEach((harbour, boxes) -> {
@@ -206,6 +229,11 @@ public final class PortLedger extends SavedData {
                 GlobalPos.of(ResourceKey.create(Registries.DIMENSION,
                     new ResourceLocation(one.getString("dimension"))),
                     BlockPos.of(one.getLong("pos")))));
+        }
+        if (tag.contains("relay")) {
+            CompoundTag one = tag.getCompound("relay");
+            ledger.relay = GlobalPos.of(ResourceKey.create(Registries.DIMENSION,
+                new ResourceLocation(one.getString("dimension"))), BlockPos.of(one.getLong("pos")));
         }
         for (Tag raw : tag.getList("works", Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag) raw;

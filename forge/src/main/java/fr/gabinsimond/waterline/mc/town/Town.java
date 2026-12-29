@@ -137,8 +137,11 @@ public final class Town {
         return build(server, harbour, false);
     }
 
-    /** On arrive désormais sur le ponton de Port-Braise, le port devant soi. */
+    /** On arrive désormais sur le ponton de Port-Braise, le port devant soi ; sauf si l'île de départ accueille. */
     public static void welcome(ServerLevel level, PortSite site) {
+        if (StartIsle.receives(level.getServer())) {
+            return;
+        }
         Cell landing = TownPlan.landing(site);
         level.setDefaultSpawnPos(new BlockPos(landing.x(), PortSite.Y, landing.z()), inland(site));
         // Minecraft éparpille les arrivants sur dix blocs, et le ponton n'en fait que cinq de large.

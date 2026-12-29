@@ -17,7 +17,6 @@ import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -25,8 +24,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.util.GsonHelper;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -58,12 +59,8 @@ public final class StartIsle {
 
     private StartIsle() {}
 
-    /** Où se tient un passeur, depuis le coin nord-ouest de l'île, et le large qu'il regarde. */
-    private record Pontoon(int x, int y, int z, Direction seaward) {}
-
     /** Ce qu'écrit l'outil d'import. {@code low} est la hauteur de la première couche, la mer étant à la nôtre. */
-    private record Plan(int width, int depth, int low, int high, int tile, List<int[]> tiles,
-                        List<Pontoon> pontoons) {
+    private record Plan(int width, int depth, int low, int high, int tile, List<int[]> tiles, JsonObject root) {
 
         int radius() {
             return (Math.max(width, depth) + 1) / 2;
@@ -124,18 +121,62 @@ public final class StartIsle {
                 // Une grande île pèse lourd, et elle ne se bâtit qu'une fois : rien n'en reste en mémoire.
                 manager.remove(pieces.get(i));
             }
+            settle(level, plan.root, new BlockPos(box.minX(), 0, box.minZ()), ledger);
             return 0;
         });
         ledger.built(box, site);
         Roads.survey(level, box);
-        for (Pontoon one : plan.pontoons) {
-            BlockPos at = new BlockPos(box.minX() + one.x, one.y, box.minZ() + one.z);
-            // L'index peut donner la planche ou ce qui est dessus.
-            Ferryman.settle(server, level.getBlockState(at).blocksMotion() ? at.above() : at, one.seaward.toYRot());
-        }
         world.settle(site);
         Waterline.LOGGER.info("départ : île bâtie en {} ms", System.currentTimeMillis() - started);
         return Ports.yes("L'île de départ est bâtie en " + site.x() + ", " + site.z() + ".");
+    }
+
+    /** Ce qui n'est pas des blocs : le tableau, les gens, les passeurs, et l'endroit où l'on naît. L'index peut n'en dire rien. */
+    private static void settle(ServerLevel level, JsonObject root, BlockPos corner, Ledger ledger) {
+        if (root.has("tableau")) {
+            JsonArray board = root.getAsJsonArray("tableau");
+            Direction facing = Direction.byName(board.get(3).getAsString());
+            Ports.relay(level, spot(corner, board), facing == null ? Direction.SOUTH : facing);
+        }
+        for (JsonElement one : GsonHelper.getAsJsonArray(root, "gens", new JsonArray())) {
+            JsonObject who = one.getAsJsonObject();
+            Islanders.settle(level, spot(corner, who.getAsJsonArray("ou")), who);
+        }
+        for (JsonElement one : GsonHelper.getAsJsonArray(root, "pontons", new JsonArray())) {
+            JsonArray pier = one.getAsJsonArray();
+            BlockPos at = spot(corner, pier);
+            Direction seaward = Direction.byName(pier.get(3).getAsString());
+            // L'index donne la planche ; le passeur se tient dessus.
+            Ferryman.settle(level.getServer(), level.getBlockState(at).blocksMotion() ? at.above() : at,
+                seaward == null ? 0 : seaward.toYRot());
+        }
+        if (root.has("naissance")) {
+            JsonArray birth = root.getAsJsonArray("naissance");
+            ledger.birth = spot(corner, birth);
+            ledger.gaze = birth.get(3).getAsFloat();
+            level.setDefaultSpawnPos(ledger.birth, ledger.gaze);
+            level.getGameRules().getRule(GameRules.RULE_SPAWN_RADIUS).set(1, level.getServer());
+        }
+    }
+
+    private static BlockPos spot(BlockPos corner, JsonArray at) {
+        return corner.offset(at.get(0).getAsInt(), at.get(1).getAsInt(), at.get(2).getAsInt());
+    }
+
+    /** Vrai si l'on naît sur l'île de départ. */
+    static boolean receives(MinecraftServer server) {
+        return Ledger.of(server).birth != null;
+    }
+
+    /** @return faux si l'île n'accueille personne dans ce monde */
+    static boolean welcome(ServerPlayer player) {
+        Ledger ledger = Ledger.of(player.server);
+        if (ledger.birth == null) {
+            return false;
+        }
+        player.teleportTo(player.server.overworld(), ledger.birth.getX() + 0.5, ledger.birth.getY(),
+            ledger.birth.getZ() + 0.5, ledger.gaze, 0);
+        return true;
     }
 
     /** À l'ouverture d'un monde où elle est déjà bâtie : les pilotes doivent la connaître. */
@@ -209,15 +250,9 @@ public final class StartIsle {
                     JsonArray place = one.getAsJsonArray();
                     tiles.add(new int[] {place.get(0).getAsInt(), place.get(1).getAsInt()});
                 }
-                List<Pontoon> pontoons = new ArrayList<>();
-                for (JsonElement one : GsonHelper.getAsJsonArray(root, "pontons", new JsonArray())) {
-                    JsonArray place = one.getAsJsonArray();
-                    pontoons.add(new Pontoon(place.get(0).getAsInt(), place.get(1).getAsInt(), place.get(2).getAsInt(),
-                        Objects.requireNonNullElse(Direction.byName(place.get(3).getAsString()), Direction.NORTH)));
-                }
                 return Optional.of(new Plan(GsonHelper.getAsInt(root, "largeur"),
                     GsonHelper.getAsInt(root, "profondeur"), GsonHelper.getAsInt(root, "bas"),
-                    GsonHelper.getAsInt(root, "haut"), GsonHelper.getAsInt(root, "carreau"), tiles, pontoons));
+                    GsonHelper.getAsInt(root, "haut"), GsonHelper.getAsInt(root, "carreau"), tiles, root));
             } catch (IOException | JsonParseException | IllegalStateException e) {
                 Waterline.LOGGER.warn("départ : index de l'île illisible", e);
                 return Optional.empty();
@@ -232,6 +267,9 @@ public final class StartIsle {
 
         private BoundingBox box;
         private StartSite site;
+        /** Où l'on naît, et vers où l'on regarde ; {@code null} si l'île n'accueille personne. */
+        private BlockPos birth;
+        private float gaze;
 
         static Ledger of(MinecraftServer server) {
             return server.overworld().getDataStorage().computeIfAbsent(Ledger::load, Ledger::new, FILE);
@@ -251,6 +289,10 @@ public final class StartIsle {
                 ledger.box = new BoundingBox(b[0], b[1], b[2], b[3], b[4], b[5]);
                 ledger.site = new StartSite(s[0], s[1], s[2]);
             }
+            if (tag.contains("birth")) {
+                ledger.birth = BlockPos.of(tag.getLong("birth"));
+                ledger.gaze = tag.getFloat("gaze");
+            }
             return ledger;
         }
 
@@ -260,6 +302,10 @@ public final class StartIsle {
                 tag.putIntArray("box", new int[] {box.minX(), box.minY(), box.minZ(),
                     box.maxX(), box.maxY(), box.maxZ()});
                 tag.putIntArray("site", new int[] {site.x(), site.z(), site.radius()});
+            }
+            if (birth != null) {
+                tag.putLong("birth", birth.asLong());
+                tag.putFloat("gaze", gaze);
             }
             return tag;
         }

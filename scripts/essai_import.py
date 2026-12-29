@@ -117,6 +117,8 @@ def main():
     (home / "plan.json").write_text(json.dumps({
         "table": {"shipsmod:hull:3": "dark_oak_planks", "torch": "lantern"},
         "poses": [[MIDDLE[0] + 6, 69 - LOWER, MIDDLE[1] + 5, "spruce_fence"]],
+        "naissance": [*MIDDLE[:1], 69, MIDDLE[1], 180], "pontons": [[MIDDLE[0] + 30, 62, MIDDLE[1], "east"]],
+        "gens": [{"ou": [MIDDLE[0], 69, MIDDLE[1] + 1], "nom": "Le passeur"}],
         # Une droite coupe l'île : à l'ouest, elle doit descendre jusqu'à la mer.
         "contour": [[MIDDLE[0] + a, MIDDLE[1] + b] for a, b in ((-12, -60), (60, -60), (60, 60), (-12, 60))]}))
     seen = subprocess.run([sys.executable, SCRIPT, "regarder", home / "vieux"], capture_output=True, text=True, check=True).stdout
@@ -161,7 +163,13 @@ def main():
     check("l'île ne s'écrit pas dans le dépôt", refused.returncode and "public" in refused.stderr, refused.stderr)
     check("la mer n'est pas emportée", not any(name == "minecraft:water" for name, _ in cells.values()))
     check("le sable en l'air ne tombera pas", at(8, 75, 0)[0] == "sandstone", at(8, 75, 0))
-    check("le large non plus", (x + 40, 40, z) not in cells and index["largeur"] <= 2 * RADIUS + 1, index)
+    check("le large non plus", (x + 48, 40, z) not in cells and index["largeur"] <= 2 * (RADIUS + 16) + 1, index)
+    edge = [max(y for a, y, b in cells if (a, b) == (x + u, z)) for u in range(28, 41, 2)]
+    check("la côte descend jusqu'au fond, sans mur", all(0 <= a - b <= 10 for a, b in zip(edge, edge[1:])) and edge[-1] < 45, edge)
+    ox, oz = index["origine"]
+    check("l'index dit où l'on naît, qui est là et où accoster", index["naissance"] == [x - ox, 69, z - oz, 180]
+          and index["gens"] == [{"ou": [x - ox, 69, z + 1 - oz], "nom": "Le passeur"}]
+          and index["pontons"] == [[x + 30 - ox, 62, z - oz, "east"]], index)
     sys.exit(f"{len(failures)} échec(s)" if failures else 0)
 
 
