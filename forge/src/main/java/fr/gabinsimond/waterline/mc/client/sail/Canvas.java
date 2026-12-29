@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.client.sail;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import java.util.List;
@@ -33,8 +34,20 @@ final class Canvas {
 
     /** Une étoffe après l'autre, pour toutes les voiles en vue : la carte graphique n'est dérangée que trois fois. */
     static final List<RenderType> LAYERS = List.of(RenderType.entityCutout(sheet("voile_claire")),
-        RenderType.entityCutout(sheet("voile_noire")), RenderType.entityCutout(sheet("voile_crane")));
+        RenderType.entityCutout(sheet("voile_noire")), RenderType.entityCutout(sheet("voile_crane")),
+        RenderType.entityCutout(sheet("voile_sang")), RenderType.entityCutout(sheet("voile_nuit")),
+        RenderType.entityCutout(sheet("voile_fantome")));
     private static final int PAINT = 2;
+
+    /** La toile d'une livrée remplace les autres ; -1 sans livrée. */
+    static int cloth(Reward livery) {
+        return livery == null ? -1 : switch (livery) {
+            case LIVREE_SANG -> 3;
+            case LIVREE_NUIT -> 4;
+            case LIVREE_FANTOME -> 5;
+            default -> -1;
+        };
+    }
 
     /** Deux mailles par bloc : assez pour une courbe, assez peu pour une flotte. De loin, une seule. */
     private static final int MESH = 2;
@@ -81,6 +94,7 @@ final class Canvas {
     private float open;
     private PoseStack.Pose pose;
     private Vector3f eye;
+    private int coat = -1;
     private int step;
     private int light;
     /** De quel côté elle se creuse déjà ; zéro si elle est plate. */
@@ -351,8 +365,11 @@ final class Canvas {
      *
      * @param pose  posée sur {@link #origin}
      * @param windX où va le vent apparent, dans le repère des blocs, et sa force de zéro à un
+     * @param coat  l'étoffe d'une livrée, ou -1
+     * @param from  l'œil, avant {@code pose}
      */
-    void trim(PoseStack.Pose pose, BlockAndTintGetter level, float time, float windX, float windZ) {
+    void trim(PoseStack.Pose pose, BlockAndTintGetter level, float time, float windX, float windZ, int coat, Vector3f from) {
+        this.coat = coat;
         this.pose = pose;
         light = LevelRenderer.getLightColor(level, middle);
         open = openness();
@@ -362,7 +379,7 @@ final class Canvas {
         float push = alongX ? windZ : windX;
         float side = lean != 0 ? lean : push < 0 ? -1 : 1;
         float swell = open * side * (0.35f + 0.65f * Math.min(1, Math.abs(push))) * Math.min(1.5f, columns / (float) MESH * 0.12f);
-        eye = new Matrix4f(pose.pose()).invertAffine().transformPosition(new Vector3f());
+        eye = new Matrix4f(pose.pose()).invertAffine().transformPosition(new Vector3f(from));
         step = eye.distance(middle.getX() - origin.getX(), middle.getY() - origin.getY(),
             middle.getZ() - origin.getZ()) > FAR ? MESH : 1;
         float phase = Math.floorMod(origin.asLong(), 61);
@@ -391,29 +408,33 @@ final class Canvas {
     void draw(int layer, VertexConsumer sink) {
         if (!heap.isEmpty()) {
             heap.forEach((at, state) -> {
-                if (layer == (state.getValue(SailBlock.BLACK) ? 1 : 0)) {
+                if (layer == plain(state.getValue(SailBlock.BLACK))) {
                     bale(sink, at, wear(state.getValue(SailBlock.INTEGRITY)));
                 }
             });
             return;
         }
-        if (open < 1 && layer == (black ? 1 : 0)) {
+        if (open < 1 && layer == plain(black)) {
             roll(sink, Mth.sqrt(1 - open));
         }
         if (open <= SHUT) {
             return;
         }
-        if (layer == PAINT && !emblem) {
+        if (layer == PAINT && (!emblem || coat >= 0)) {
             return;
         }
         for (int i = 0; i < columns; i += step) {
             for (int j = 0; j < rows; j += step) {
                 if (layer == PAINT ? (wear[i][j] == 0 || wear[i][j] == 1) && dark[i][j] && painted(i, j) && painted(i + step, j + step)
-                        : wear[i][j] >= 0 && dark[i][j] == (layer == 1)) {
+                        : wear[i][j] >= 0 && layer == plain(dark[i][j])) {
                     face(sink, i, j, layer == PAINT ? step * 0.03f : 0);
                 }
             }
         }
+    }
+
+    private int plain(boolean night) {
+        return coat >= 0 ? coat : night ? 1 : 0;
     }
 
     private boolean painted(int i, int j) {

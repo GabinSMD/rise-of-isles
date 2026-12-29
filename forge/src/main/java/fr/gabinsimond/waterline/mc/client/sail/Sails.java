@@ -6,6 +6,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.client.season.Breeze;
+import fr.gabinsimond.waterline.mc.client.season.Livery;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -20,6 +21,7 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -33,6 +35,7 @@ import net.minecraftforge.event.level.ChunkEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Vector3d;
+import org.joml.Vector3f;
 import org.valkyrienskies.core.api.ships.ClientShip;
 import org.valkyrienskies.mod.common.VSClientGameUtils;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
@@ -180,7 +183,7 @@ public final class Sails {
     }
 
     /** Une voile par groupe de blocs qui se touchent, même par un coin, et sont hissés ou repliés ensemble. */
-    private static List<Canvas> split(ClientLevel level, Map<BlockPos, BlockState> all) {
+    static List<Canvas> split(BlockGetter level, Map<BlockPos, BlockState> all) {
         List<Canvas> sails = new ArrayList<>();
         for (boolean hoisted : new boolean[] {true, false}) {
             Set<BlockPos> left = new HashSet<>();
@@ -286,7 +289,8 @@ public final class Sails {
                     VSClientGameUtils.transformRenderWithShip(ship.getRenderTransform(), pose, sail.origin,
                         eye.x, eye.y, eye.z);
                 }
-                sail.trim(pose.last(), level, time, (float) wind.x / 5, (float) wind.z / 5);
+                sail.trim(pose.last(), level, time, (float) wind.x / 5, (float) wind.z / 5,
+                    Canvas.cloth(Livery.at(sail.origin)), new Vector3f());
                 seen.add(sail);
                 if (building && !sail.hoisted() && sail.middle.distToCenterSqr(hand) < WORKSHOP * WORKSHOP) {
                     VertexConsumer chalk = buffers.getBuffer(RenderType.lines());

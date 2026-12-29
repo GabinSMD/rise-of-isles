@@ -7,6 +7,7 @@ import fr.gabinsimond.waterline.mc.command.IsleCommands;
 import fr.gabinsimond.waterline.mc.command.NavalCommands;
 import fr.gabinsimond.waterline.mc.command.RankCommands;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.season.Liveries;
 import fr.gabinsimond.waterline.mc.gunnery.Shipwrecks;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigScanner;
@@ -156,6 +157,7 @@ public final class NavalTicker {
             }
             PAINTERS.keySet().retainAll(alive);
             CrewLedger.of(level.getServer()).retainShips(alive);
+            Liveries.of(level.getServer()).retainShips(alive);
         }
     }
 
