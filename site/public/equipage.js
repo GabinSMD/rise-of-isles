@@ -1,7 +1,7 @@
 (() => {
 'use strict';
 /* Les équipages, tels que le jeu les raconte à la capitainerie. Sans ?id=, la course ; avec, un équipage. */
-const { $, titrer, pavillon } = window.Commun;
+const { $, pavillon } = window.Commun;
 const SERVICE = 'https://capitainerie.gabin-simond.fr/v1/';
 const id = new URLSearchParams(location.search).get('id');
 
@@ -40,7 +40,7 @@ function classer(equipages, iles) {
 const place = n => (n === 1 ? '1er' : `${n}e`);
 
 function dire(titre, phrase, action, vers) {
-  titrer($('titre'), titre); $('sous').textContent = phrase;
+  $('titre').textContent = titre; $('sous').textContent = phrase;
   $('action').hidden = !action;
   if (action) { $('action').textContent = action; $('action').href = vers; }
 }
