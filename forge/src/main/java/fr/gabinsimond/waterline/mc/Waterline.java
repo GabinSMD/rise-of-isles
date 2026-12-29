@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
 import fr.gabinsimond.waterline.mc.sea.SeaSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.trade.TradeSettings;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -53,6 +54,7 @@ public final class Waterline {
         IsleReport.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeaSettings.SPEC, "waterline-mer.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
         bus.addListener(Waterline::setup);

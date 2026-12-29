@@ -4,11 +4,12 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.mc.trade.Counter;
+import fr.gabinsimond.waterline.mc.trade.Exchange;
 import fr.gabinsimond.waterline.mc.trade.Supply;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 
-/** {@code /comptoir} : les gestes du comptoir, pour qui préfère taper. Il faut être au tableau. */
+/** {@code /comptoir} : les gestes du comptoir, pour qui préfère taper. Il faut être au tableau, sauf pour les cours. */
 public final class CounterCommands {
 
     private CounterCommands() {}
@@ -33,6 +34,11 @@ public final class CounterCommands {
                 .executes(ctx -> ContractCommands.run(ctx.getSource(),
                     player -> Counter.supply(player, one))));
         }
-        dispatcher.register(Commands.literal("comptoir").then(buy).then(sell).then(supply));
+        dispatcher.register(Commands.literal("comptoir").then(buy).then(sell).then(supply)
+            .then(Commands.literal("cours").executes(ctx -> {
+                Exchange.of(ctx.getSource().getServer()).bulletin()
+                    .forEach(line -> ctx.getSource().sendSuccess(() -> line, false));
+                return 1;
+            })));
     }
 }

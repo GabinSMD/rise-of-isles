@@ -21,7 +21,12 @@ final class PlankButton extends AbstractButton {
     private final Runnable action;
 
     PlankButton(int x, int y, String label, Runnable action) {
-        super(x, y, WIDTH, HEIGHT, Component.literal(label));
+        this(x, y, WIDTH, label, action);
+    }
+
+    /** Plus étroite que l'image : ses deux bouts, cloués, et rien du milieu. */
+    PlankButton(int x, int y, int width, String label, Runnable action) {
+        super(x, y, width, HEIGHT, Component.literal(label));
         this.action = action;
     }
 
@@ -34,7 +39,10 @@ final class PlankButton extends AbstractButton {
     @Override
     protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
         int state = !active ? 0 : isHoveredOrFocused() ? 2 : 1;
-        graphics.blit(TEXTURE, getX(), getY(), 414, 124 + state * 18, width, height, 512, 256);
+        int half = width / 2;
+        graphics.blit(TEXTURE, getX(), getY(), 414, 124 + state * 18, half, height, 512, 256);
+        graphics.blit(TEXTURE, getX() + half, getY(), 414 + WIDTH - (width - half), 124 + state * 18,
+            width - half, height, 512, 256);
         var font = Minecraft.getInstance().font;
         graphics.drawString(font, getMessage(),
             getX() + (width - font.width(getMessage())) / 2, getY() + 4, INK, false);

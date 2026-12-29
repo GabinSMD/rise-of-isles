@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.19.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.20.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -397,12 +397,16 @@ def counter(rcon, deck):
     screen_click(316, 201)
     time.sleep(1)
     picture("11-comptoir")
-    screen_click(206, 91)
+    screen_click(225, 66)
     time.sleep(1)
     picture("12-sucre-achete")
     spent = 200 - held(rcon, "waterline:doubloon")
-    check("huit caisses de sucre achetées à l'écran", held(rcon, "waterline:crate") == 8 and spent > 90, spent)
+    check("huit caisses de sucre achetées à l'écran", held(rcon, "waterline:crate") == 8 and spent > 60, spent)
     subprocess.run(["xdotool", "key", "Escape"], check=False)
+    check("une caisse de rhum", "1 caisse de rhum pour" in sailor(rcon, "comptoir acheter rhum"))
+    check("les épices viennent d'en face", "à acheter à Fort-Galet" in sailor(rcon, "comptoir acheter epices"))
+    news = sailor(rcon, "comptoir cours")
+    check("les cours des deux ports", all(word in news for word in ("Rhum", "Épices", "→", "Encore")), news)
     check("le canot est offert", "offert" in sailor(rcon, "comptoir prendre canot"))
     check("un seul canot", "déjà" in sailor(rcon, "comptoir prendre canot"))
     sailor(rcon, "comptoir prendre planches")
