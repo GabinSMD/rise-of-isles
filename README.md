@@ -34,7 +34,7 @@ et rester fluide. Pour une image plus fine, mettre `pleine_definition = true` so
 
 ### Les écrans du jeu
 
-Accueil, menu pause, inventaire, coffres, fours, établis, options : tout Minecraft prend les
+Accueil, menu pause, inventaire, coffres, fours, établis, options, chat, liste des joueurs : tout Minecraft prend les
 lettres du launcher. Des cartes sombres, le monde visible derrière, et les objets du jeu
 par-dessus. Rien à installer ni à régler.
 
@@ -438,9 +438,9 @@ Avec `--joueur --rang`, il monte en rang, hisse ses pavillons, porte un singe et
 un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt ni dans le jar.
 `scripts/essai_import.py` et `scripts/essai_depart.py` l'essaient.
 
-`scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
-
 `scripts/essai_barque.py`, avec `--joueur`, essaie la rade, la barque et le passeur autour d'une île inventée.
+
+`scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
 
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
 `scripts/habiller_habitants.py` redessine leurs apparences.

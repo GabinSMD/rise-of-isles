@@ -1,6 +1,6 @@
 # Des interfaces à nous
 
-**Date** : 2026-12-29 · **Version** : 0.28.0
+**Date** : 2026-12-29 · **Version** : 0.29.0
 **Demande** : des écrans propres à Rise of Isles, sans la police de Minecraft, sans dénaturer le jeu et
 sans l'air d'un MMORPG. D'abord la pause, le contrat et le comptoir ; puis, l'allure approuvée, tout le reste.
 
@@ -32,6 +32,12 @@ endroit ; le fichier n'existe pas avant la première partie. Le site garde la co
   « Forcer la police Unicode » reste possible.
 - `Dresser` remplace les gris des fenêtres par nos tons, enlève leur relief et arrondit leurs coins. Les
   boutons et la barre d'objets sont dessinés, sans image à nous.
+- `Muster` remplace la liste des joueurs (Tab) : tête, équipage, nom, connexion ; dix marins par colonne, puis
+  vingt au-delà de quarante. Le texte que le serveur ajoute à cette liste s'écrit en bas de la carte.
+- Le chat prend le fond du joueur et s'efface vers la droite. Sa force suit toujours l'option du jeu. Il se tait
+  sous les menus, où il se mêlait aux boutons, et reste visible avec un coffre ou l'inventaire.
+- Les titres des écrans du jeu s'écrivent comme les nôtres, en passant par `drawCenteredString`. Les réglettes
+  montrent leur valeur sous le texte, et les listes laissent voir le monde au lieu d'un mur de terre.
 - Au tableau, les boutons ne sont dorés que s'il y a de quoi livrer.
 
 ## Une police par échelle d'interface

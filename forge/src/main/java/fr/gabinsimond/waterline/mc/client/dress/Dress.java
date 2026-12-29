@@ -9,7 +9,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.social.PlayerEntry;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
@@ -126,6 +129,100 @@ public final class Dress {
         graphics.drawString(font, button.getMessage(), left - (int) Mth.lerp(swing, 0, excess), y,
             colour, false);
         graphics.disableScissor();
+    }
+
+    /** Une réglette : pleine jusqu'à sa valeur, avec un repère au bout. */
+    public static void slider(GuiGraphics graphics, AbstractWidget slider, double value) {
+        int x = slider.getX();
+        int y = slider.getY();
+        int width = slider.getWidth();
+        int height = slider.getHeight();
+        boolean lit = slider.active && slider.isHoveredOrFocused();
+        int filled = (int) (Mth.clamp(value, 0, 1) * width);
+        Look.pill(graphics, x, y, width, height, Palette.glass(0xC0, Palette.hollow()));
+        graphics.enableScissor(x, y, x + filled, y + height);
+        Look.pill(graphics, x, y, width, height, lit ? Look.VEIL_LIT : Look.VEIL);
+        graphics.disableScissor();
+        // La valeur se lit sur un filet, sous le texte : rien ne passe sur les lettres.
+        int track = width - 8;
+        int gauge = (int) (Mth.clamp(value, 0, 1) * (track - 3));
+        int colour = !slider.active ? Palette.faint() : lit ? Look.GLOW : Look.GOLD;
+        graphics.fill(x + 4, y + height - 3, x + 4 + track, y + height - 2, Palette.glass(0x30, Palette.SAIL));
+        graphics.fill(x + 4, y + height - 3, x + 4 + gauge, y + height - 2, colour);
+        graphics.fill(x + 4 + gauge, y + height - 4, x + 7 + gauge, y + height - 1, colour);
+        label(graphics, Minecraft.getInstance().font, slider, 0xFF000000);
+    }
+
+    /** Le titre d'un écran du jeu, dans les lettres des nôtres. Faux si ce texte n'en est pas un. */
+    public static boolean title(GuiGraphics graphics, Component text, int middle, int y) {
+        Screen screen = Minecraft.getInstance().screen;
+        if (!worn || screen == null || text != screen.getTitle() || y > 24) {
+            return false;
+        }
+        Look.titleCentered(graphics, text.getString(), middle, y - 3);
+        return true;
+    }
+
+    public static void sailorsTitle(GuiGraphics graphics, int x, int y) {
+        var connection = Minecraft.getInstance().getConnection();
+        int count = connection == null ? 0 : connection.getOnlinePlayers().size();
+        Look.title(graphics, "En mer", x, y - 7);
+        Look.drawRight(graphics, Look.strong(count > 1 ? count + " marins" : count + " marin"), x + 222, y - 4, Look.GOLD);
+    }
+
+    /** Les deux gris des joueurs : présent, puis parti. Le voile posé sur leur tête ne change pas. */
+    public static int sailorGround(int colour) {
+        return !worn ? colour : colour == PlayerEntry.BG_FILL ? Palette.edge()
+            : colour == PlayerEntry.BG_FILL_REMOVED ? Palette.shade() : colour;
+    }
+
+    /**
+     * Le fond d'une liste du jeu : le monde reste visible derrière, ou la flotte à l'accueil.
+     *
+     * @param edge les bandeaux du haut et du bas, un peu plus fermés que la liste
+     */
+    public static void listGround(GuiGraphics graphics, int x, int y, int width, int height, boolean edge) {
+        Minecraft minecraft = Minecraft.getInstance();
+        graphics.setColor(1, 1, 1, 1);
+        if (minecraft.level == null) {
+            graphics.enableScissor(x, y, x + width, y + height);
+            sea(graphics, minecraft.getWindow().getGuiScaledWidth(), minecraft.getWindow().getGuiScaledHeight());
+            graphics.disableScissor();
+        }
+        blend();
+        graphics.fill(x, y, x + width, y + height, Palette.glass(edge ? 0xE0 : 0xB0, edge ? Palette.ground() : Palette.night()));
+    }
+
+    // ------------------------------------------------------------------ discussion
+
+    /** Sous un menu, la discussion se mélangerait aux boutons. Elle reste avec les coffres et l'inventaire. */
+    public static boolean hushed() {
+        Screen screen = Minecraft.getInstance().screen;
+        return worn && screen != null && !(screen instanceof ChatScreen)
+            && !(screen instanceof AbstractContainerScreen<?>);
+    }
+
+    /** Une ligne de discussion : pleine sous le texte, puis elle s'efface. La force reste au choix du joueur. */
+    public static void chatLine(GuiGraphics graphics, int left, int top, int right, int bottom, int alpha) {
+        int strong = Math.min(0xF0, alpha * 7 / 5);
+        int steps = 16;
+        int fade = left + (right - left) * 5 / 8;
+        graphics.fill(left, top, fade, bottom, Palette.glass(strong, Palette.ground()));
+        for (int i = 0; i < steps; i++) {
+            graphics.fill(fade + (right - fade) * i / steps, top, fade + (right - fade) * (i + 1) / steps, bottom,
+                Palette.glass(strong * (steps - i) / (steps + 1), Palette.ground()));
+        }
+    }
+
+    /** Le trait gris devant les messages du serveur devient doré. Les autres couleurs préviennent : on les laisse. */
+    public static int chatMark(int colour) {
+        int red = colour >> 16 & 0xFF;
+        boolean grey = red == (colour >> 8 & 0xFF) && red == (colour & 0xFF);
+        return worn && grey ? Palette.glass(colour >>> 24, Look.GOLD) : colour;
+    }
+
+    public static void chatInput(GuiGraphics graphics, int left, int top, int right, int bottom) {
+        Look.pill(graphics, left, top, right - left, bottom - top, Palette.glass(0xF0, Palette.ground()));
     }
 
     // ------------------------------------------------------------------ décors communs
