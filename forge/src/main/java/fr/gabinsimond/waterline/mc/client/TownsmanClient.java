@@ -6,7 +6,8 @@ import fr.gabinsimond.waterline.core.folk.Attire;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.client.season.Sculpture;
 import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
-import fr.gabinsimond.waterline.mc.folk.Townsman;
+import fr.gabinsimond.waterline.mc.folk.Speaker;
+import fr.gabinsimond.waterline.mc.hands.HandsRegistry;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
@@ -25,13 +26,15 @@ import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** L'allure des habitants : le corps d'un joueur, et par-dessus leurs chapeaux, leurs barbes, leurs basques. */
+/** L'allure des habitants et des marins engagés : le corps d'un joueur, et par-dessus leurs chapeaux, leurs barbes, leurs basques. */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class TownsmanClient {
 
@@ -40,15 +43,17 @@ public final class TownsmanClient {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(FolkRegistry.TOWNSMAN.get(), Portrait::new);
+        event.registerEntityRenderer(HandsRegistry.SHIPMATE.get(), Portrait::new);
+        event.registerEntityRenderer(HandsRegistry.PERCH.get(), NoopRenderer::new);
     }
 
-    private static final class Body extends PlayerModel<Townsman> {
+    private static final class Body<T extends Mob & Speaker> extends PlayerModel<T> {
         Body(ModelPart root, boolean slim) {
             super(root, slim);
         }
 
         @Override
-        public void setupAnim(Townsman one, float swing, float amount, float age, float yaw, float pitch) {
+        public void setupAnim(T one, float swing, float amount, float age, float yaw, float pitch) {
             super.setupAnim(one, swing, amount, age, yaw, pitch);
             if (TalkScreen.speaking(one)) { // il parle avec la main
                 rightArm.xRot = -0.75f + Mth.sin(age * 0.35f) * 0.22f;
@@ -63,51 +68,51 @@ public final class TownsmanClient {
         }
     }
 
-    private static final class Portrait extends HumanoidMobRenderer<Townsman, PlayerModel<Townsman>> {
+    private static final class Portrait<T extends Mob & Speaker> extends HumanoidMobRenderer<T, PlayerModel<T>> {
 
-        private final PlayerModel<Townsman> man;
-        private final PlayerModel<Townsman> woman;
+        private final PlayerModel<T> man;
+        private final PlayerModel<T> woman;
         private final Map<Attire, ResourceLocation> skins = new HashMap<>();
 
         Portrait(EntityRendererProvider.Context context) {
-            super(context, new Body(context.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
+            super(context, new Body<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
             man = model;
-            woman = new Body(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
-            addLayer(new Pieces(this, context.getModelSet()));
+            woman = new Body<>(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
+            addLayer(new Pieces<>(this, context.getModelSet()));
         }
 
         @Override
-        public void render(Townsman one, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
+        public void render(T one, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
             model = one.attire().woman() ? woman : man;
             super.render(one, yaw, partial, pose, buffers, light);
         }
 
         /** La taille d'un joueur, et non celle d'un modèle nu. */
         @Override
-        protected void scale(Townsman one, PoseStack pose, float partial) {
+        protected void scale(T one, PoseStack pose, float partial) {
             pose.scale(0.9375f, 0.9375f, 0.9375f);
         }
 
         @Override
-        protected boolean shouldShowName(Townsman one) {
+        protected boolean shouldShowName(T one) {
             return !TalkScreen.facing(one) && super.shouldShowName(one);
         }
 
         @Override
-        public ResourceLocation getTextureLocation(Townsman one) {
+        public ResourceLocation getTextureLocation(T one) {
             return skins.computeIfAbsent(one.attire(), attire ->
                 new ResourceLocation(Waterline.MOD_ID, "textures/entity/habitant/" + attire.id() + ".png"));
         }
     }
 
     /** Ce qui dépasse du corps. Qui porte quoi est écrit par {@code scripts/habiller_habitants.py}. */
-    private static final class Pieces extends RenderLayer<Townsman, PlayerModel<Townsman>> {
+    private static final class Pieces<T extends Mob & Speaker> extends RenderLayer<T, PlayerModel<T>> {
 
         private static final String NAME = "coiffes";
         private final Map<String, List<String>> worn = read();
         private final ModelPart root;
 
-        Pieces(RenderLayerParent<Townsman, PlayerModel<Townsman>> parent, EntityModelSet models) {
+        Pieces(RenderLayerParent<T, PlayerModel<T>> parent, EntityModelSet models) {
             super(parent);
             root = models.bakeLayer(Sculpture.layer(NAME));
         }
@@ -128,7 +133,7 @@ public final class TownsmanClient {
         }
 
         @Override
-        public void render(PoseStack pose, MultiBufferSource buffers, int light, Townsman one, float swing, float amount,
+        public void render(PoseStack pose, MultiBufferSource buffers, int light, T one, float swing, float amount,
                            float partial, float age, float yaw, float pitch) {
             if (one.isInvisible()) {
                 return;

@@ -85,6 +85,11 @@ public final class Roads {
         return of(level).filter(road -> road.holds(x, z)).isPresent();
     }
 
+    /** Vrai là où la rade retient les navires : il n'y a pas assez de fond. */
+    public static boolean shallow(ServerLevel level, double x, double z) {
+        return of(level).filter(road -> road.shallow(x, z)).isPresent();
+    }
+
     /** Vrai pour un navire dans la rade, à l'ancre ou non. */
     public static boolean within(ServerLevel level, LoadedServerShip ship) {
         var at = ship.getTransform().getPositionInWorld();

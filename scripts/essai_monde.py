@@ -5,13 +5,14 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.32.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--pieces] [--kraken] [--accueil]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.33.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--marins] [--kraken] [--pieces] [--accueil]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
 Avec --traversee à la place, il joue une cargaison entière, d'un port à l'autre, à la souris et au clavier.
 Avec --carte à la place, il ouvre la carte des mers, la déplace, la zoome, et y suit ses îles et son navire.
 Avec --mer à la place, un pirate l'attaque, un convoi passe, la tempête se lève et une carte mène à un trésor.
+Avec --marins à la place, il engage des marins, qui mènent son navire, le défendent et le réparent.
 Avec --kraken à la place, le kraken attaque son navire, et il en vient à bout.
 Avec --pieces à la place, il porte ses récompenses de rang et hisse un pavillon en haut d'un mât.
 Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
@@ -19,6 +20,7 @@ Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le gu
 import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
 import essai_accueil
+import essai_marins
 import essai_mer
 import essai_kraken
 import essai_pieces
@@ -29,6 +31,7 @@ CONQUEST = "--conquete" in sys.argv
 CROSSING = "--traversee" in sys.argv
 CHART = "--carte" in sys.argv
 EVENTS = "--mer" in sys.argv
+HANDS = "--marins" in sys.argv
 PIECES = "--pieces" in sys.argv
 KRAKEN = "--kraken" in sys.argv
 SEED = os.environ.get("GRAINE", "2017")
@@ -653,12 +656,15 @@ def main():
         elif EVENTS:
             client = essai.join(rcon)
             essai_mer.trial(rcon)
+        elif HANDS:
+            client = essai.join(rcon)
+            essai_marins.trial(rcon)
         elif WELCOME:
             client = essai.join(rcon)
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or KRAKEN or PIECES or WELCOME):
+        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or KRAKEN or HANDS or PIECES or WELCOME):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

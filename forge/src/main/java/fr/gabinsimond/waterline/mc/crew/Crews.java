@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.crew;
 
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.crew.CrewRoster;
+import fr.gabinsimond.waterline.mc.hands.Hands;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.net.CrewView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
@@ -146,7 +147,7 @@ public final class Crews {
         if (crew == null) {
             WaterlineNetwork.show(player, new CrewView("", Isles.colour(0), false, List.of(),
                 CrewRoster.MAX_MEMBERS, List.of(), List.of(),
-                roster.invitationsOf(player.getUUID()).stream().map(Crew::name).toList(), purse,
+                roster.invitationsOf(player.getUUID()).stream().map(Crew::name).toList(), Hands.roll(player), purse,
                 message, open));
             return;
         }
@@ -161,6 +162,6 @@ public final class Crews {
                     roster.invitationsOf(p.getUUID()).contains(crew))).toList();
         WaterlineNetwork.show(player, new CrewView(crew.name(), Isles.colour(crew.id()), captain,
             sailors, CrewRoster.MAX_MEMBERS, Isles.holdings(server, crew.id()), guests, List.of(),
-            purse, message, open));
+            Hands.roll(player), purse, message, open));
     }
 }

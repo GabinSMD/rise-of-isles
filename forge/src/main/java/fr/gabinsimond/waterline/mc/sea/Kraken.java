@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
+import fr.gabinsimond.waterline.mc.hands.Scars;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
@@ -541,9 +542,11 @@ final class Kraken {
                 .map(Berth::plank).orElse(null);
             // Jamais un coffre ni une pièce : on ne perd que du bois.
             if (plank != null && level.getBlockEntity(plank) == null && plank.distManhattan(arm.berth.plank()) < 7
-                    && level.getBlockState(plank).getDestroySpeed(level, plank) >= 0
-                    && level.destroyBlock(plank, true, arm)) {
-                torn++;
+                    && level.getBlockState(plank).getDestroySpeed(level, plank) >= 0) {
+                Scars.note(level, plank); // le charpentier du bord saura le reboucher
+                if (level.destroyBlock(plank, true, arm)) {
+                    torn++;
+                }
             }
         }
         if (torn > 0) {
