@@ -36,6 +36,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -224,6 +225,11 @@ public final class StartIsle {
         }
     }
 
+    /** Le coffre d'une épave ou le gravier d'une ruine, que personne n'a encore ouvert : Minecraft l'a semé là. */
+    private static boolean unopened(BlockEntity block) {
+        return block != null && block.saveWithoutMetadata().contains("LootTable");
+    }
+
     /** Ce qui empêche de bâtir là, ou {@code null}. */
     private static String taken(ServerLevel level, BoundingBox box) {
         PortLedger ledger = PortLedger.of(level.getServer());
@@ -242,7 +248,7 @@ public final class StartIsle {
                     && !state.is(Tags.Blocks.ORES) && !ArchipelWorld.bedded(level, pos, state)) {
                 return state.getBlock().getName().getString() + " en " + pos.toShortString();
             }
-            if (state.hasBlockEntity()) {
+            if (state.hasBlockEntity() && !unopened(level.getBlockEntity(pos))) {
                 return "un coffre ou une machine en " + pos.toShortString();
             }
         }
