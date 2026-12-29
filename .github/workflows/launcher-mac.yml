@@ -1,0 +1,62 @@
+name: Launcher Mac
+
+# L'application ne se construit et ne s'ouvre que sur un Mac. À part, comme celle de Windows.
+on:
+  push:
+    branches: [main]
+    paths: ['launcher/**', 'launcher-ui/**', 'build.gradle', 'settings.gradle', 'gradle/**', '.github/workflows/launcher-mac.yml']
+  pull_request:
+    paths: ['launcher/**', 'launcher-ui/**', 'build.gradle', 'settings.gradle', 'gradle/**', '.github/workflows/launcher-mac.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Application Mac (${{ matrix.cible }})
+    # Forgejo n'a pas de Mac.
+    if: github.server_url == 'https://github.com'
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { machine: macos-15-intel, cible: macos-x64 }
+          - { machine: macos-15, cible: macos-arm64 }
+    env:
+      WATERLINE_SANS_FORGE: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a  # v4
+
+      # Sans adresse de pack, comme sous Windows : la fenêtre s'ouvre et le dit.
+      - name: Application
+        run: |
+          ./gradlew -Dorg.gradle.jvmargs=-Xmx2g :launcher-ui:jarUnique -Pcible=${{ matrix.cible }}
+          launcher-ui/macos/construire.sh launcher-ui/build/libs/rise-of-isles-launcher-${{ matrix.cible }}.jar sortie
+
+      - name: Ouvrir
+        run: launcher-ui/macos/essayer.sh "sortie/Rise of Isles.app" "$RUNNER_TEMP/captures"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launcher-${{ matrix.cible }}
+          path: |
+            ${{ runner.temp }}/captures/*.png
+            ~/Library/Logs/DiagnosticReports/*.ips
+            ~/Library/Logs/rise-of-isles-launcher.log
