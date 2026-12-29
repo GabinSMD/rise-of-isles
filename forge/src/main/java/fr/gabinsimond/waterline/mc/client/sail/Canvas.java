@@ -11,6 +11,8 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.Vec3i;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.BlockAndTintGetter;
@@ -73,6 +75,8 @@ final class Canvas {
     private final boolean emblem;
     private final float centre;
     private final float brow;
+    /** Un toit ou un tas de toile, pas une voile : chaque bloc se dessine alors pour lui-même. Vide sinon. */
+    private final Map<BlockPos, BlockState> heap;
 
     private static ResourceLocation sheet(String name) {
         return new ResourceLocation(Waterline.MOD_ID, "textures/entity/recompense/" + name + ".png");
@@ -111,6 +115,13 @@ final class Canvas {
             tint[u][v] = one.getValue().getValue(SailBlock.BLACK);
             state[u][v] = count[u][v]++ == 0 ? whole : Math.min(state[u][v], whole);
         }
+        int seen = 0;
+        for (int[] column : count) {
+            for (int here : column) {
+                seen += here > 0 ? 1 : 0;
+            }
+        }
+        heap = cells.size() > 2 * seen ? Map.copyOf(cells) : Map.of();
         float[][] hollow = spread(sum, count, wide, tall);
         float[] left = new float[tall];
         float[] right = new float[tall];
@@ -163,7 +174,7 @@ final class Canvas {
             for (int j = 0; j < rows; j++) {
                 int u = Mth.clamp((int) ((along[i][j] + along[i + 1][j + 1]) / 2), 0, wide - 1);
                 int v = Mth.clamp((int) ((height[i][j] + height[i + 1][j + 1]) / 2), 0, tall - 1);
-                wear[i][j] = count[u][v] > 0 ? (state[u][v] == 4 ? 0 : state[u][v] >= 2 ? 1 : 2)
+                wear[i][j] = count[u][v] > 0 ? wear(state[u][v])
                     : surrounded(count, u, v) && !crossed(filled, u, v, hollow[u][v] - 0.5f)
                         && !crossed(filled, u, v, hollow[u][v] + 0.5f) ? -1 : 0;
                 dark[i][j] = count[u][v] > 0 ? tint[u][v] : black;
@@ -175,6 +186,11 @@ final class Canvas {
         emblem = black && wide >= GRAND && tall >= 6;
         centre = (along[0][rows / 2] + along[columns][rows / 2]) / 2;
         brow = height[columns / 2][0] - Math.max(0.6f, (height[columns / 2][0] - height[columns / 2][rows] - EMBLEM) / 2);
+    }
+
+    /** Neuve, usée ou déchirée : le rang de l'image, de haut en bas. */
+    private static int wear(int integrity) {
+        return integrity == 4 ? 0 : integrity >= 2 ? 1 : 2;
     }
 
     private boolean crossed(Predicate<BlockPos> filled, int u, int v, float d) {
@@ -277,7 +293,7 @@ final class Canvas {
     void trim(PoseStack.Pose pose, BlockAndTintGetter level, float time, float windX, float windZ) {
         this.pose = pose;
         light = LevelRenderer.getLightColor(level, middle);
-        if (!hoisted) {
+        if (!hoisted || !heap.isEmpty()) {
             return;
         }
         float push = alongX ? windZ : windX;
@@ -309,6 +325,14 @@ final class Canvas {
     }
 
     void draw(int layer, VertexConsumer sink) {
+        if (!heap.isEmpty()) {
+            heap.forEach((at, state) -> {
+                if (layer == (state.getValue(SailBlock.BLACK) ? 1 : 0)) {
+                    bale(sink, at, wear(state.getValue(SailBlock.INTEGRITY)));
+                }
+            });
+            return;
+        }
         if (!hoisted) {
             if (layer == (black ? 1 : 0)) {
                 roll(sink);
@@ -371,6 +395,32 @@ final class Canvas {
         sink.vertex(pose.pose(), alongX ? x : d, y, alongX ? d : x).color(shade, shade, shade, 1).uv(u, v)
             .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
             .normal(pose.normal(), alongX ? nu : nd, nv, alongX ? nd : nu).endVertex();
+    }
+
+    /** Un bloc de toile, seulement par où il se voit. Repliée, la toile n'est qu'un rouleau en haut du bloc. */
+    private void bale(VertexConsumer sink, BlockPos at, int worn) {
+        float in = hoisted ? 0 : 0.38f;
+        float low = hoisted ? 0 : 0.75f;
+        for (Direction way : Direction.values()) {
+            if (hoisted && heap.containsKey(at.relative(way))) {
+                continue;
+            }
+            Vec3i n = way.getNormal();
+            Vec3i a = way.getAxis() == Direction.Axis.Y ? Direction.EAST.getNormal() : Direction.UP.getNormal();
+            Vec3i b = n.cross(a);
+            float shade = way == Direction.DOWN ? 0.7f : way.getAxis() == Direction.Axis.Y ? 1 : 0.9f;
+            for (int k = 0; k < 4; k++) {
+                int s = k == 1 || k == 2 ? 1 : -1;
+                int t = k > 1 ? 1 : -1;
+                float x = 0.5f + (n.getX() + s * a.getX() + t * b.getX()) * 0.5f;
+                float y = 0.5f + (n.getY() + s * a.getY() + t * b.getY()) * 0.5f;
+                float z = 0.5f + (n.getZ() + s * a.getZ() + t * b.getZ()) * 0.5f;
+                sink.vertex(pose.pose(), at.getX() - origin.getX() + x, at.getY() - origin.getY() + Math.max(low, y),
+                        at.getZ() - origin.getZ() + Mth.clamp(z, in, 1 - in)).color(shade, shade, shade, 1)
+                    .uv((s + 1) / 8f + 0.02f, (worn + (t + 1) / 8f + 0.02f) / 3).overlayCoords(OverlayTexture.NO_OVERLAY)
+                    .uv2(light).normal(pose.normal(), n.getX(), n.getY(), n.getZ()).endVertex();
+            }
+        }
     }
 
     /** Repliée : un seul boudin de toile serré sous la vergue. */

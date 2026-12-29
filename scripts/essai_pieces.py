@@ -192,6 +192,11 @@ def canvas(rcon):
         rcon(f"fill {x} {low} {z} {x + 14} {low + 19} {z + 40} waterline:sail[hoisted=false,black=true] "
              "replace waterline:sail")
     shots("repliees", x, around[:1])
+    # Un toit de toile, ce n'est pas une voile : ses blocs doivent rester visibles, hissés ou repliés.
+    rcon(f"fill {x + 4} {y + 45} {z - 20} {x + 12} {y + 45} {z - 12} waterline:sail[hoisted=true]")
+    rcon(f"fill {x + 16} {y + 45} {z - 20} {x + 24} {y + 45} {z - 12} waterline:sail[hoisted=false,black=true]")
+    look(rcon, x + 14, y + 53, z - 32, (x + 14, y + 45, z - 16))
+    essai.picture("voiles-toits")
     for n in range(8):
         rcon(f"place template waterline:mer/pirate {x - 60 + 25 * n} {y} {z + 60}")
     look(rcon, x + 20, y + 40, z - 30, (x + 20, y + 15, z + 60))
