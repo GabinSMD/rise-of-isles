@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.block;
 
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.hands.Hands;
 import fr.gabinsimond.waterline.mc.isle.IsleGuard;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.rig.HelmAssembler;
@@ -85,6 +86,7 @@ public class HelmBlock extends HorizontalDirectionalBlock {
                     .filter(master -> ledger.roster().together(master, player.getUUID()))
                     .isPresent();
                 ledger.take(existing.getId(), player.getUUID());
+                Hands.follow((ServerPlayer) player, existing.getId());
                 Helmsman.sit((ServerPlayer) player, pos, !mine);
                 return InteractionResult.CONSUME;
             }
@@ -116,6 +118,7 @@ public class HelmBlock extends HorizontalDirectionalBlock {
         ServerShip ship = IsleJournal.unrecorded(
             () -> ShipAssembler.assembleToShip(server, structure.get(), 1.0));
         CrewLedger.of(server.getServer()).take(ship.getId(), player.getUUID());
+        Hands.follow((ServerPlayer) player, ship.getId());
         player.displayClientMessage(Component.literal(
             "Navire " + ship.getId() + " assemblé — " + structure.get().size() + " blocs"), true);
         return InteractionResult.CONSUME;

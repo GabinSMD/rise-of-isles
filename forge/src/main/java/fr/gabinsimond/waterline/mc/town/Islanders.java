@@ -9,6 +9,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
 import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
+import fr.gabinsimond.waterline.mc.hands.HandsTalk;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.tavern.Smugglers;
@@ -142,7 +143,10 @@ public final class Islanders {
     private static Talk.Page page(ServerPlayer player, CompoundTag data, List<String> says, int at) {
         List<Talk.Reply> replies = new ArrayList<>();
         switch (data.getString(TRADE)) {
-            case "taverne" -> replies.add(Talk.main("Voir les avis", Tavern::open));
+            case "taverne" -> {
+                replies.add(Talk.main("Voir les avis", Tavern::open));
+                replies.add(HandsTalk.tavern(false, who -> page(who, data, says, at)));
+            }
             case "marche-noir" -> replies.add(new Talk.Reply("Voir la marchandise", true, who ->
                 Smugglers.open(who).map(no -> new Talk.Page(no, List.of(Talk.bye()))).orElse(null)));
             default -> { }

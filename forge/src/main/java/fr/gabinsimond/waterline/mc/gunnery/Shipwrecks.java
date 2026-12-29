@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.season.Seasons;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.network.chat.Component;
@@ -62,6 +63,11 @@ public final class Shipwrecks {
     public static boolean underFire(long ship, long now) {
         Hit hit = HITS.get(ship);
         return hit != null && now - hit.tick() < HOT_TICKS;
+    }
+
+    /** Qui a touché ce navire depuis moins de tant de ticks, ou vide. */
+    public static Optional<UUID> assailant(long ship, long now, long within) {
+        return Optional.ofNullable(HITS.get(ship)).filter(hit -> now - hit.tick() < within).map(Hit::gunner);
     }
 
     /** En solo la JVM survit au monde : rien de celui-ci ne doit passer dans le suivant. */

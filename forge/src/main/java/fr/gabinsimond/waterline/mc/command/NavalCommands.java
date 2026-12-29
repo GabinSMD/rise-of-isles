@@ -139,6 +139,8 @@ public final class NavalCommands {
                     .executes(ctx -> testPorts(ctx.getSource()))))
             .then(port)
             .then(start)
+            .then(HandsCommands.trial())
+            .then(HandsCommands.roll())
             .then(Commands.literal("ile")
                 .then(Commands.argument("id", StringArgumentType.word())
                     .then(Commands.argument("nom", StringArgumentType.greedyString())

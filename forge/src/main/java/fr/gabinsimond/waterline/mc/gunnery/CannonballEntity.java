@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.core.gunnery.Vec3;
 import fr.gabinsimond.waterline.core.gunnery.VoxelTraversal.Voxel;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import fr.gabinsimond.waterline.mc.hands.Scars;
 import fr.gabinsimond.waterline.mc.isle.IsleGuard;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import java.util.ArrayList;
@@ -150,6 +151,7 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
                               Predicate<BlockPos> tearable) {
         for (Voxel voxel : result.broken()) {
             BlockPos pos = new BlockPos(voxel.x(), voxel.y(), voxel.z());
+            Scars.note(level, pos);
             // Une caisse éventrée rend son contenu, sinon couler un marchand ruinerait la prise.
             level.destroyBlock(pos, level.getBlockState(pos).is(PortRegistry.CRATE.get()));
         }

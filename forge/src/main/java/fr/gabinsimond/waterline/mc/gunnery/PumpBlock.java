@@ -31,7 +31,7 @@ public class PumpBlock extends Block {
     static final double STROKE = 0.25;
 
     /** Longueur du tuyau, en blocs, du pont jusqu'à la cale. */
-    static final int HOSE = 8;
+    public static final int HOSE = 8;
 
     private static final VoxelShape SHAPE = Block.box(4, 0, 4, 12, 16, 12);
 

@@ -25,7 +25,7 @@ public class CannonBlockEntity extends BlockEntity {
         return cycle;
     }
 
-    void advance(LoadingCycle next) {
+    public void advance(LoadingCycle next) {
         cycle = next;
         setChanged();
         if (level != null) {

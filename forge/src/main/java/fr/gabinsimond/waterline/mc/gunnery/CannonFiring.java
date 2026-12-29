@@ -103,10 +103,15 @@ public final class CannonFiring {
             Vec3.ZERO, Vec3.ZERO, Vec3.ZERO, gunner);
     }
 
-    /** Le coup d'une pièce de navire autonome, pointée par {@code Gunlayer} : son canonnier vise moins bien qu'un tube. */
-    public static void volley(ServerLevel level, Vec3 muzzle, Vec3 direction, int charges, double error, Vec3 drift) {
+    /**
+     * Le coup d'une pièce sans joueur, pointée par {@code Gunlayer} : son canonnier vise moins bien qu'un tube.
+     *
+     * @param captain le joueur pour qui il tire, ou {@code null}
+     */
+    public static void volley(ServerLevel level, Vec3 muzzle, Vec3 direction, int charges, double error, Vec3 drift,
+                              Entity captain) {
         shoot(level, muzzle, Muzzle.scatter(direction, error, ThreadLocalRandom.current()), charges, drift,
-            Vec3.ZERO, Vec3.ZERO, null);
+            Vec3.ZERO, Vec3.ZERO, captain);
     }
 
     private static void shoot(ServerLevel level, Vec3 muzzle, Vec3 direction, int charges,

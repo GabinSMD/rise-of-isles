@@ -6,7 +6,7 @@ import fr.gabinsimond.waterline.mc.client.dress.LookButton;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
 import fr.gabinsimond.waterline.mc.client.dress.Palette;
 import fr.gabinsimond.waterline.mc.folk.Talk;
-import fr.gabinsimond.waterline.mc.folk.Townsman;
+import fr.gabinsimond.waterline.mc.folk.Speaker;
 import fr.gabinsimond.waterline.mc.net.TalkAction;
 import fr.gabinsimond.waterline.mc.net.TalkView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
@@ -160,10 +160,10 @@ public final class TalkScreen extends Screen {
         said = Math.min(letters, said + PACE);
         // On s'éloigne, il s'en va, ou l'on se fait frapper : la conversation s'arrête.
         if (minecraft.player.hurtTime > 0 || !(minecraft.level.getEntity(view.who()) instanceof LivingEntity one)
-                || one.distanceToSqr(minecraft.player) > Talk.REACH * Talk.REACH) {
+                || !(one instanceof Speaker speaker) || !speaker.hears(minecraft.player)) {
             onClose();
-        } else if (one instanceof Townsman townsman) {
-            townsman.spokenTo();
+        } else {
+            speaker.spokenTo();
         }
     }
 
