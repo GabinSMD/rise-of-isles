@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.40.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.40.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -19,6 +19,7 @@ Avec --monstres à la place, il affronte le serpent, les noyés et le grand crab
 Avec --pieces à la place, il porte ses récompenses de rang et hisse un pavillon en haut d'un mât.
 Avec --chantier à la place, il achète des plans de navires, les fait construire et prend la mer avec chacun.
 Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
+Avec --panel à la place, l'équipe amène, bannit, gracie et expulse un second joueur, puis lance un événement en mer.
 """
 import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
@@ -28,6 +29,7 @@ import essai_marins
 import essai_mer
 import essai_kraken
 import essai_monstres
+import essai_panel
 import essai_pieces
 import essai_serveur as essai
 import essai_vent
@@ -39,6 +41,7 @@ CHART = "--carte" in sys.argv
 EVENTS = "--mer" in sys.argv
 WIND = "--vent" in sys.argv
 YARD = "--chantier" in sys.argv
+PANEL = "--panel" in sys.argv
 HANDS = "--marins" in sys.argv
 PIECES = "--pieces" in sys.argv
 KRAKEN = "--kraken" in sys.argv
@@ -623,6 +626,7 @@ def main():
         threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
                          daemon=True).start()
     client = None
+    others = []
     log = open(HOME / "console.log", "w")
     server = subprocess.Popen(["bash", "run.sh", "nogui"], cwd=HOME, stdout=log,
                               stderr=subprocess.STDOUT, stdin=subprocess.PIPE, text=True)
@@ -678,19 +682,24 @@ def main():
         elif HANDS:
             client = essai.join(rcon)
             essai_marins.trial(rcon)
+        elif PANEL:
+            others.append(essai.join(rcon, "Rival"))
+            client = essai.join(rcon)
+            essai_panel.at_sea(rcon, others)
         elif WELCOME:
             client = essai.join(rcon)
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME):
+        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)
         check("le serveur tourne toujours", server.poll() is None)
     finally:
-        if client:
-            os.killpg(client.pid, signal.SIGTERM)
+        for one in others + [client] * bool(client):
+            if one.poll() is None:
+                os.killpg(one.pid, signal.SIGTERM)
         if server.poll() is None:
             server.communicate("stop\n", timeout=90)
         text = (HOME / "console.log").read_text(errors="replace")

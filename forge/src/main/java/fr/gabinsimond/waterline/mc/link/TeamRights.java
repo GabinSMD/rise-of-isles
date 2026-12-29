@@ -20,7 +20,7 @@ import net.minecraftforge.fml.ModList;
  * <p>LuckPerms les applique. Sans lui, rien ne change. Une capitainerie muette ou débranchée de Discord
  * ne retire de droits à personne.
  */
-final class TeamRights {
+public final class TeamRights {
 
     /** Les rangs connus, et les noms de leurs groupes LuckPerms. Tout autre rang est ignoré. */
     static final Set<String> RANKS = Set.of("admin", "moderateur");
@@ -63,6 +63,11 @@ final class TeamRights {
                 }
             }
         }));
+    }
+
+    /** Vrai si Discord le dit de l'équipe, même absent du jeu. */
+    public static boolean listed(UUID player) {
+        return applied != null && applied.containsKey(player);
     }
 
     /** Un autre monde va s'ouvrir dans la même JVM : ses droits sont à revoir. */
