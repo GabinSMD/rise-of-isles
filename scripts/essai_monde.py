@@ -574,6 +574,18 @@ def charting(rcon, chart):
         os.killpg(rival.pid, signal.SIGTERM)
 
 
+def crown_in_towns(rcon, towns):
+    for x, _, z in towns:
+        rcon.quiet(f"forceload add {x - 16} {z - 16} {x + 16} {z + 16}")
+    time.sleep(4)
+    rcon("naval couronner")
+    # Le panneau est à deux cases du tableau, et une vers la mer, d'un côté ou de l'autre.
+    around = [(a, b) for a in (-2, -1, 1, 2) for b in (-2, -1, 1, 2) if abs(a) != abs(b)]
+    raised = [any(passed(rcon, f"block {x + dx} {y + 1} {z + dz} minecraft:dark_oak_wall_sign")
+                  for dx, dz in around) for x, y, z in towns]
+    check("la stèle des rois se dresse dans les deux villes", raised == [True, True], raised)
+
+
 def main():
     essai.install()
     properties = HOME / "server.properties"
@@ -601,19 +613,14 @@ def main():
             isles = read_chart()["iles"][:6]
             client = essai.join(rcon)
             conquer(rcon, isles)
+            towns = [tuple(map(int, at)) for at in re.findall(  # avant l'arrêt : le journal repart de zéro
+                r"(?:Port-Braise|Fort-Galet) fondé en (-?\d+), (-?\d+), (-?\d+)",
+                (HOME / "console.log").read_text(errors="replace"))]
             os.killpg(client.pid, signal.SIGTERM)
             client = None
             server.communicate("stop\n", timeout=90)
             server = essai.start()
-            rcon = essai.Rcon()
-            ports = [isle["port"] for isle in read_chart()["iles"] if isle["id"] in ("braise", "galet")]
-            for port in ports:
-                load(rcon, port["x"], port["z"], 16)
-            rcon("naval couronner")
-            check("la stèle des rois se dresse dans les deux villes", [any(passed(
-                rcon, f"block {port['x'] + dx} {port['y'] + 1} {port['z'] + dz} minecraft:dark_oak_wall_sign")
-                for dx, dz in ((a, b) for a in (-2, -1, 1, 2) for b in (-2, -1, 1, 2) if abs(a) != abs(b)))
-                for port in ports] == [True, True])
+            crown_in_towns(essai.Rcon(), towns)
             check("après un redémarrage, le roi a bien ses six îles", "Couronne de la saison 1 : Les Embruns, avec 6 îles"
                   in (HOME / "console.log").read_text(errors="replace"))
         elif CROSSING:
