@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.20.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.22.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -34,6 +34,7 @@ GUNS_ONLY = "--canons" in sys.argv
 ISLES_ONLY = "--iles" in sys.argv
 HELM_ONLY = "--barre" in sys.argv
 BATTLE = "--bataille" in sys.argv
+WELCOME = "--accueil" in sys.argv
 TEAM_ONLY = "--equipe" in sys.argv
 LUCKPERMS = ("https://cdn.modrinth.com/data/Vebnzrzj/versions/AudvOzqV/LuckPerms-Forge-5.4.102.jar",
              "935beff65a4d248880e004ccb5fc2f1cc5d63d3f24870ff8d472cbefa31016da")
@@ -126,9 +127,11 @@ def install():
     (HOME / "config").mkdir(exist_ok=True)
     (HOME / "config/waterline-common.toml").write_text(
         '[capitainerie]\nadresse = "http://127.0.0.1:8788"\ncle = "essai"\n')
+    settings = HOME / "world/serverconfig"
+    settings.mkdir(parents=True, exist_ok=True)
+    if not WELCOME:  # les règles couvriraient l'écran de tous les autres essais
+        (settings / "waterline-accueil.toml").write_text("[regles]\nactives = false\n[premiersPas]\nactifs = false\n")
     if BATTLE:
-        settings = HOME / "world/serverconfig"
-        settings.mkdir(parents=True, exist_ok=True)
         (settings / "waterline-server.toml").write_text(
             "[conquete]\nminutesDeBlocus = 1\nsecondesAuMat = 15\n")
     (HOME / "user_jvm_args.txt").write_text("-Xmx4G\n")
