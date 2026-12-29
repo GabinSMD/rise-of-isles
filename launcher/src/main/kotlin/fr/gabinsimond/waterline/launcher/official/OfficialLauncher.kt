@@ -42,11 +42,14 @@ data class GameProfile(
  * @param program sur Mac, le programme du lanceur Minecraft, à démarrer nous-mêmes. macOS accorde le
  * micro à l'application dont descend le jeu, et le lanceur Minecraft ne le demande pas : ouvert à
  * part, il rend le joueur muet sans rien dire (MCL-19889).
+ * @param names sur Windows, les programmes du lanceur Minecraft. Déjà ouvert, il ne relit pas ses
+ * installations : la nôtre n'y apparaîtrait pas.
  */
 class OfficialLauncher(
     val dir: Path,
     private val openCommands: List<List<String>>,
     private val program: Path? = null,
+    private val names: Set<String> = emptySet(),
 ) {
 
     @Volatile
@@ -147,15 +150,27 @@ class OfficialLauncher(
         }
     }
 
-    /** Un lanceur déjà ouvert garderait la main : ni notre installation, ni le micro n'y seraient. */
-    fun refuseIfOpenElsewhere() {
-        if (program == null || started?.isAlive == true) return
+    /**
+     * Un lanceur déjà ouvert garderait la main : ni notre installation, ni le micro n'y seraient.
+     * Sans micro en jeu, il ne gêne pas s'il connaît déjà [versionId].
+     */
+    fun refuseIfOpenElsewhere(versionId: String? = null) {
+        if (started?.isAlive == true) return
         val updated = dir.resolve("launcher").toString() + "/"
         val open = ProcessHandle.allProcesses().anyMatch { process ->
             val command = process.info().command().orElse("")
-            !isOurs(process) && (command == program.toString() || command.startsWith(updated))
+            if (program == null) {
+                command.substringAfterLast('\\').lowercase() in names
+            } else {
+                !isOurs(process) && (command == program.toString() || command.startsWith(updated))
+            }
         }
-        if (open) throw OfficialLauncherAlreadyOpen()
+        if (open && (program != null || !knows(versionId))) throw OfficialLauncherAlreadyOpen()
+    }
+
+    private fun knows(versionId: String?): Boolean = profileFiles.all { file ->
+        val ours = profilesIn(file)[PROFILE_KEY] as? JsonObject
+        ours != null && (ours["lastVersionId"] as? JsonPrimitive)?.content == versionId
     }
 
     /**
@@ -212,7 +227,9 @@ class OfficialLauncher(
                         Path.of(System.getenv("APPDATA") ?: "$home\\AppData\\Roaming", ".minecraft"),
                         listOf(
                             listOf("$programs\\Minecraft Launcher\\MinecraftLauncher.exe"),
-                            listOf("explorer.exe", "shell:AppsFolder\\$STORE_APP")))
+                            listOf("explorer.exe", "shell:AppsFolder\\$STORE_APP")),
+                        // Le premier vient du site de Minecraft, le second du Microsoft Store.
+                        names = setOf("minecraftlauncher.exe", "minecraft.exe"))
                 }
                 Os.LINUX -> OfficialLauncher(
                     home.resolve(".minecraft"), listOf(listOf("minecraft-launcher")))
