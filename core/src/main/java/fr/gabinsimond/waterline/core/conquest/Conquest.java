@@ -76,7 +76,7 @@ public final class Conquest {
      * Un nom gravé : le roi d'une saison finie. Tout y est en toutes lettres, car l'équipage peut se
      * dissoudre et ses marins partir.
      *
-     * @param id      le numéro de l'équipage, ou 0 pour un roi d'avant la 0.21.0
+     * @param id      le numéro de l'équipage, ou 0 pour un roi d'avant la 0.23.0
      * @param at      quand il a été couronné, ou 0
      * @param sailors ses marins ce soir-là, le capitaine d'abord
      */

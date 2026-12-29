@@ -65,6 +65,16 @@ jobs:
       - run: npm test
         working-directory: capitainerie
 
+  # Les sauvegardes et la garde du serveur. Essayées avec le vrai restic, pas avec un faux.
+  vigie:
+    name: Vigie
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq restic >/dev/null
+      - run: python3 -m unittest discover infra/serveur
+      - run: bash -n infra/serveur/installer.sh
+
   # La couche Minecraft ensuite. Elle est lente par nature : ForgeGradle télécharge et décompile
   # le jeu. Le cache Gradle rend les passages suivants supportables.
   forge:

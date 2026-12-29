@@ -13,6 +13,7 @@ export async function etat(base, maintenant) {
     ouvert: vivant && !maintenance,
     joueurs: vivant ? s.valeur.joueurs.length : 0,
     max: s?.valeur.max ?? null,
+    navires: vivant ? s.valeur.navires : null,
     version: s?.valeur.version ?? null,
     vuLe: s?.quand ?? null,
     maintenance,

@@ -1,0 +1,14 @@
+[Unit]
+Description=Sauvegarde du serveur Minecraft
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vigie sauver
+# Tuée en route, elle laisserait le jeu sans enregistrement automatique.
+ExecStopPost=/usr/local/sbin/vigie reprendre
+TimeoutStartSec=2h
+# Le jeu passe d'abord.
+Nice=10
+IOSchedulingClass=idle

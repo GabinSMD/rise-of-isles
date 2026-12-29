@@ -4,7 +4,7 @@
 **Vient de** : la liste de ce qui manque avant d'ouvrir à de vrais joueurs, validée par Gabin. La durée (huit semaines)
 vient du plan. Le déroulé de la fin est un choix de Claude, tout y est réglable.
 
-Une saison, une couronne et des îles qui se libèrent existaient depuis la 0.7.0. La 0.21.0 en fait un rendez-vous, et
+Une saison, une couronne et des îles qui se libèrent existaient depuis la 0.7.0. La 0.23.0 en fait un rendez-vous, et
 en garde la trace.
 
 ## Ce qui se passe

@@ -15,7 +15,7 @@ import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.social.SocialInteractionsScreen;
 import net.minecraft.network.chat.Component;
 
-/** Le menu pause : la partie en haut (contrat, couronne, équipage), le jeu en dessous. */
+/** Le menu pause : la partie en haut (les cinq écrans de jeu), le jeu en dessous. */
 final class AnchorScreen extends PauseScreen {
 
     private static final int WIDTH = 274;

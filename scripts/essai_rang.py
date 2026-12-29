@@ -73,8 +73,13 @@ def trial(rcon):
     time.sleep(2)
     essai.picture("rang-6-porte")
     key("Escape")
+    rcon("gamemode survival Essai")  # les onglets ne sont pas sur l'inventaire du mode créatif
     key("e", 2)
     essai.picture("rang-7-inventaire")
+    key("Escape")
+    rcon("gamemode creative Essai")
+    key("Escape", 2)
+    essai.picture("rang-7-pause")
     key("Escape")
 
     # De dos, puis de face : le perroquet se voit sur l'épaule, et les pavillons flottent.
