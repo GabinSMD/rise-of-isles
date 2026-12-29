@@ -33,7 +33,7 @@ import org.valkyrienskies.core.api.ships.LoadedServerShip;
  * toute la mer à la fois, comme la pluie de Minecraft.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
-final class Storm {
+public final class Storm {
 
     /** L'instant où elle éclate, puis celui où elle finit. Zéro par beau temps. */
     private static long breaks;
@@ -42,7 +42,7 @@ final class Storm {
 
     private Storm() {}
 
-    static boolean brewing() {
+    public static boolean brewing() {
         return ends != 0;
     }
 

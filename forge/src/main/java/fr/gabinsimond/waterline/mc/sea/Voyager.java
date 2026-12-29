@@ -65,8 +65,12 @@ public final class Voyager {
         return hands > 0;
     }
 
+    public boolean pirate() {
+        return kind == Kind.PIRATE;
+    }
+
     /** Vrai tant qu'il a encore quelqu'un pour le mener. */
-    boolean sails() {
+    public boolean sails() {
         return ended == 0;
     }
 

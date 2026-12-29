@@ -48,6 +48,8 @@ public final class CrewScreen extends Screen {
 
     private CrewView view;
     private boolean inviting;
+    /** Montre les marins engagés au lieu des joueurs. */
+    private boolean hired;
     /** Le marin qu'un premier clic a désigné, ou soi-même pour quitter : le second le débarque. */
     private UUID doomed;
     private String typed = "";
@@ -66,6 +68,7 @@ public final class CrewScreen extends Screen {
             screen.view = view;
             screen.doomed = null;
             screen.inviting &= view.captain();
+            screen.hired &= !view.hands().isEmpty();
             screen.rebuildWidgets();
         } else if (view.open()) {
             minecraft.setScreen(new CrewScreen(view));
@@ -88,20 +91,43 @@ public final class CrewScreen extends Screen {
         top = (height - HEIGHT) / 2;
         field = null;
         Tabs.bar(left + WIDTH / 2, top, Tabs.CREW, this::addRenderableWidget);
+        if (!view.hands().isEmpty()) {
+            addRenderableWidget(new LookButton(left + WIDTH - buttons() * (BUTTON_WIDTH + 4) + 4, top + FOOT, BUTTON_WIDTH, 20,
+                Kind.LOOSE, hired ? "Retour" : "Marins", () -> {
+                    hired = !hired;
+                    inviting = false;
+                    doomed = null;
+                    rebuildWidgets();
+                }));
+        }
+        if (hired) {
+            for (int i = 0; i < view.hands().size(); i++) {
+                UUID hand = view.hands().get(i).id();
+                boolean marked = hand.equals(doomed);
+                gesture(2 * i, marked ? "Débarquer ?" : "×", marked ? 62 : 13, true,
+                    () -> twice(hand, CrewAction.about(Verb.DISCHARGE, hand)));
+            }
+        }
         if (alone()) {
-            founding();
+            if (!hired) {
+                founding();
+            }
             return;
         }
         if (view.captain()) {
             addRenderableWidget(new LookButton(left + WIDTH - 2 * BUTTON_WIDTH - 4, top + FOOT, BUTTON_WIDTH, 20,
                 Kind.LOOSE, inviting ? "Retour" : "Inviter", () -> {
                     inviting = !inviting;
+                    hired = false;
                     doomed = null;
                     rebuildWidgets();
                 }));
         }
         addRenderableWidget(new LookButton(left + WIDTH - BUTTON_WIDTH, top + FOOT, BUTTON_WIDTH, 20, Kind.LOOSE,
             me().equals(doomed) ? "Vraiment ?" : "Quitter", () -> twice(me(), CrewAction.leave())));
+        if (hired) {
+            return;
+        }
         if (inviting) {
             for (int i = 0; i < view.guests().size(); i++) {
                 CrewView.Guest guest = view.guests().get(i);
@@ -198,20 +224,30 @@ public final class CrewScreen extends Screen {
             top + TOP + 13);
         Look.draw(graphics, Look.text(alone() ? "Vous naviguez seul" : strength()), left + 56, top + TOP + 30,
             Palette.mist());
+        if (hired) {
+            hands(graphics);
+        }
         if (alone()) {
             invitation(graphics);
         } else {
-            if (inviting) {
+            if (hired) {
+                // déjà dessinés
+            } else if (inviting) {
                 guests(graphics);
             } else {
                 sailors(graphics);
             }
             isles(graphics);
         }
-        int room = alone() ? WIDTH : WIDTH - (view.captain() ? 2 : 1) * (BUTTON_WIDTH + 4) - 2;
+        int room = buttons() == 0 ? WIDTH : WIDTH - buttons() * (BUTTON_WIDTH + 4) - 2;
         Look.footer(graphics, footer(), left, top + FOOT, room,
             doomed == null ? Palette.mist() : Look.CORAL);
         super.render(graphics, mouseX, mouseY, partial);
+    }
+
+    /** Les boutons du bas. */
+    private int buttons() {
+        return (alone() ? 0 : view.captain() ? 2 : 1) + (view.hands().isEmpty() ? 0 : 1);
     }
 
     private String strength() {
@@ -222,12 +258,18 @@ public final class CrewScreen extends Screen {
     }
 
     private String footer() {
+        if (doomed != null && hired) {
+            return "Cliquez encore : il ne reviendra pas.";
+        }
         if (doomed != null) {
             return me().equals(doomed) && view.sailors().size() == 1
                 ? "L'équipage sera dissous, ses îles libérées." : "Cliquez encore pour confirmer.";
         }
         if (!view.footer().isEmpty()) {
             return view.footer();
+        }
+        if (hired) {
+            return "À bord, la touche des ordres leur parle.";
         }
         return alone() && !view.invitations().isEmpty()
                 ? "Cliquez sur un équipage qui vous invite pour le rejoindre."
@@ -255,6 +297,17 @@ public final class CrewScreen extends Screen {
             person(graphics, i, sailor.id(), sailor.name(), sailor.online());
         }
         Look.drawRight(graphics, Look.text("capitaine"), left + LIST_WIDTH - 11, row(0), Look.GOLD);
+    }
+
+    /** Deux lignes par marin : qui il est, et ce qu'il fait. */
+    private void hands(GuiGraphics graphics) {
+        for (int i = 0; i < view.hands().size(); i++) {
+            var hand = view.hands().get(i);
+            int y = row(2 * i);
+            Look.draw(graphics, Look.text(Look.clip(hand.name(), hand.id().equals(doomed) ? 100 : 148)), left + 13, y, Look.SAIL);
+            Look.draw(graphics, Look.text(Look.clip(hand.trade() + ", " + hand.doing(), LIST_WIDTH - 24)), left + 13, y + 11,
+                Palette.mist());
+        }
     }
 
     private void guests(GuiGraphics graphics) {
@@ -318,8 +371,10 @@ public final class CrewScreen extends Screen {
     }
 
     private void invitation(GuiGraphics graphics) {
-        Look.wrap(graphics, Look.text("Hissez vos couleurs sur les îles, partagez vos navires, et invitez jusqu'à "
+        if (!hired) {
+            Look.wrap(graphics, Look.text("Hissez vos couleurs sur les îles, partagez vos navires, et invitez jusqu'à "
             + (view.most() - 1) + " marins."), left + 12, row(0) + 6, LIST_WIDTH - 24, 4, Palette.mist());
+        }
         int x = left + SIDE_LEFT + 10;
         Look.draw(graphics, Look.strong("Invitations"), x, top + TOP + 10, Look.SAIL);
         if (view.invitations().isEmpty()) {

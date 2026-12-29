@@ -8,6 +8,7 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
 
 /**
  * Une conversation : l'habitant dit une page, le joueur choisit une réponse, et la réponse mène à une autre page ou fait
@@ -26,7 +27,11 @@ public final class Talk {
 
     public record Page(String text, List<Reply> replies) {}
 
-    private record Open(Townsman one, Page page, int turn) {}
+    private record Open(LivingEntity one, Page page, int turn) {
+        Speaker speaker() {
+            return (Speaker) one;
+        }
+    }
 
     private static final Map<ServerPlayer, Open> OPEN = new WeakHashMap<>();
     private static int turns;
@@ -54,10 +59,14 @@ public final class Talk {
 
     // ------------------------------------------------------------------ parler
 
-    public static void show(ServerPlayer player, Townsman one, Page page) {
+    public static <T extends LivingEntity & Speaker> void show(ServerPlayer player, T one, Page page) {
+        open(player, one, page);
+    }
+
+    private static void open(ServerPlayer player, LivingEntity one, Page page) {
         int turn = ++turns;
         OPEN.put(player, new Open(one, page, turn));
-        one.listenTo(player);
+        ((Speaker) one).listenTo(player);
         WaterlineNetwork.show(player, new TalkView(turn, one.getId(), one.getName().getString(), page.text(),
             page.replies().stream().map(reply -> new TalkView.Choice(reply.words(), reply.main())).toList()));
     }
@@ -69,20 +78,20 @@ public final class Talk {
             return;
         }
         OPEN.remove(player);
-        if (open.one.listensTo(player)) {
-            open.one.listenTo(null);
+        if (open.speaker().listensTo(player)) {
+            open.speaker().listenTo(null);
         }
         if (choice == LEAVE) {
             return;
         }
         boolean near = open.one.isAlive() && open.one.level() == player.level() && player.isAlive()
-            && open.one.distanceToSqr(player) <= REACH * REACH;
+            && open.speaker().hears(player);
         Page next = near && choice >= 0 && choice < open.page.replies().size()
             ? open.page.replies().get(choice).then().apply(player) : null;
         if (next == null) {
             WaterlineNetwork.show(player, TalkView.OVER);
         } else {
-            show(player, open.one, next);
+            open(player, open.one, next);
         }
     }
 }

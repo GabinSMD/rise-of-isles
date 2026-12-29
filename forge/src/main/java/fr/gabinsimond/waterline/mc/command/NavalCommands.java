@@ -132,13 +132,17 @@ public final class NavalCommands {
                 .then(Commands.literal("rigged")
                     .executes(ctx -> riggedTestHull(ctx.getSource())))
                 .then(Commands.literal("mouillage")
-                    .executes(ctx -> mooredTestHull(ctx.getSource())))
+                    .executes(ctx -> mooredTestHull(ctx.getSource(), false)))
+                .then(Commands.literal("arme")
+                    .executes(ctx -> mooredTestHull(ctx.getSource(), true)))
                 .then(Commands.literal("canons")
                     .executes(ctx -> testGuns(ctx.getSource())))
                 .then(Commands.literal("ports")
                     .executes(ctx -> testPorts(ctx.getSource()))))
             .then(port)
             .then(start)
+            .then(HandsCommands.trial())
+            .then(HandsCommands.roll())
             .then(Commands.literal("ile")
                 .then(Commands.argument("id", StringArgumentType.word())
                     .then(Commands.argument("nom", StringArgumentType.greedyString())
@@ -496,7 +500,7 @@ public final class NavalCommands {
      * Le même navire, mis à l'eau en pleine mer ou au port, sans creuser de bassin : centré sur la
      * commande, l'étrave du côté où elle regarde.
      */
-    private static int mooredTestHull(CommandSourceStack source) {
+    private static int mooredTestHull(CommandSourceStack source, boolean armed) {
         ServerLevel level = source.getLevel();
         BlockPos at = BlockPos.containing(source.getPosition()).atY(level.getSeaLevel());
         Direction ahead = Direction.fromYRot(source.getRotation().y);
@@ -514,7 +518,7 @@ public final class NavalCommands {
                 return 0;
             }
         }
-        ServerShip ship = build(level, plan, berthed, turn, false);
+        ServerShip ship = build(level, plan, berthed, turn, armed);
         if (ship == null) {
             source.sendFailure(Component.literal("l'assemblage a échoué"));
             return 0;

@@ -8,6 +8,8 @@ import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import fr.gabinsimond.waterline.mc.guide.WelcomeSettings;
+import fr.gabinsimond.waterline.mc.hands.HandsRegistry;
+import fr.gabinsimond.waterline.mc.hands.HandsSettings;
 import fr.gabinsimond.waterline.mc.isle.ConquestSettings;
 import fr.gabinsimond.waterline.mc.isle.IsleRegistry;
 import fr.gabinsimond.waterline.mc.isle.IsleReport;
@@ -55,6 +57,7 @@ public final class Waterline {
         IsleRegistry.register();
         SeaRegistry.register(bus);
         FolkRegistry.register(bus);
+        HandsRegistry.register(bus);
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         WaterlineBlocks.register(bus);
@@ -72,6 +75,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MooringSettings.SPEC, "waterline-mouillage.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TavernSettings.SPEC, "waterline-taverne.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, HandsSettings.SPEC, "waterline-marins.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientSettings.SPEC));
         bus.addListener(Waterline::setup);
