@@ -86,6 +86,7 @@ public final class SeaEvents {
             case CONVOI -> Voyages.convoy(player);
             case TEMPETE -> Storm.gather(player.serverLevel());
             case TRESOR -> Treasure.bottle(player);
+            case KRAKEN -> Kraken.rouse(player);
         };
         Waterline.LOGGER.info("mer : événement « {} » près de {} : {}", event.id(),
             player.getGameProfile().getName(), done ? "lancé" : "pas la place");
@@ -111,6 +112,7 @@ public final class SeaEvents {
         }
         order.then(Commands.literal("calme").executes(context -> {
             Storm.calm(context.getSource().getServer().overworld());
+            Kraken.calm();
             context.getSource().sendSuccess(() -> Component.literal("beau temps"), true);
             return 1;
         }));
@@ -167,6 +169,7 @@ public final class SeaEvents {
         if (Storm.brewing()) {
             lines.add(Storm.describe(level));
         }
+        lines.addAll(Kraken.describe(player));
         Treasure.read(player).ifPresent(lines::add);
         String all = lines.isEmpty() ? "Rien à l'horizon." : String.join("\n", lines);
         source.sendSuccess(() -> Component.literal(all), false);
