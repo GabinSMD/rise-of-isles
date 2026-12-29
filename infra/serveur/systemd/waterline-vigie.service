@@ -1,0 +1,7 @@
+[Unit]
+Description=Tour de garde du serveur Minecraft
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vigie veiller
+TimeoutStartSec=120

@@ -65,6 +65,14 @@ export function sanction(origine, d) {
   signale && { type: 1, components: [{ type: 2, style: 5, label: 'Ouvrir le panel', url: origine }] }));
 }
 
+/** L'état de la machine, pour l'équipe. Seule une panne notifie, et seulement `qui`. */
+export function alerte(origine, { titre, phrase, qui, grave = false, bien = false }) {
+  return { ...message(carte(grave ? ROUGE : bien ? VERT : OR,
+    texte([`## ${titre}`, phrase && brut(phrase), grave && qui && `<@${qui}>`].filter(Boolean).join('\n')),
+    grave && { type: 1, components: [{ type: 2, style: 5, label: 'Ouvrir le panel', url: origine }] })),
+  ...(grave && qui && { allowed_mentions: { users: [qui] } }) };
+}
+
 export const accueil = origine => message(carte(VERT, image(origine, 'port', 'Un port au bord de l’eau'),
   texte('## Monte à bord\n1. En jeu, tape `/lier`. Tu reçois un code.\n2. Donne-le ici.\n\nTon rang te suit sur Discord.'),
   bouton('Relier mon compte', 'lier')));
