@@ -1,6 +1,9 @@
 package fr.gabinsimond.waterline.mc.client;
 
-import fr.gabinsimond.waterline.mc.client.dress.Dress;
+import fr.gabinsimond.waterline.mc.client.dress.Look;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton;
+import fr.gabinsimond.waterline.mc.client.dress.Palette;
+import fr.gabinsimond.waterline.mc.client.dress.LookButton.Kind;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.net.WelcomeAction;
 import fr.gabinsimond.waterline.mc.net.WelcomeView;
@@ -20,11 +23,9 @@ public final class WelcomeScreen extends Screen {
 
     private static final int WIDTH = 304;
     private static final int TALLEST = 230;
-    private static final int PAPER_TOP = 32;
+    private static final int PAPER_TOP = 36;
     private static final int BUTTONS = 32;
-    private static final int LINE = 10;
-    private static final int FADED_INK = 0xFF5B3B1A;
-    private static final int RULE = 0xFF7C5C36;
+    private static final int LINE = 11;
     private static final int NUMBER = 16;
 
     private WelcomeView view;
@@ -57,24 +58,24 @@ public final class WelcomeScreen extends Screen {
         left = (width - WIDTH) / 2;
         top = (super.height - height) / 2;
         scroll = Mth.clamp(scroll, 0, hidden());
-        int y = top + height - 27;
+        int y = top + height - 28;
         if (view.due()) {
-            addRenderableWidget(new PlankButton(left + 14, y, 60, "Quitter", this::leave));
+            addRenderableWidget(new LookButton(left + 14, y, 60, 20, Kind.QUIET, "Quitter", this::leave));
             if (view.guide() == Offer.NONE) {
-                addRenderableWidget(new PlankButton(left + WIDTH - 104, y, 90, "J'accepte",
+                addRenderableWidget(new LookButton(left + WIDTH - 104, y, 90, 20, Kind.MAIN, "J'accepte",
                     () -> answer(false)));
                 return;
             }
-            addRenderableWidget(new PlankButton(left + 82, y, 98, "J'accepte, seul",
+            addRenderableWidget(new LookButton(left + 82, y, 98, 20, Kind.QUIET, "J'accepte, seul",
                 () -> answer(false)));
-            addRenderableWidget(new PlankButton(left + 184, y, 106, "J'accepte, guidé",
+            addRenderableWidget(new LookButton(left + 184, y, 106, 20, Kind.MAIN, "J'accepte, guidé",
                 () -> answer(true)));
             return;
         }
-        addRenderableWidget(new PlankButton(left + 14, y, 60, "Fermer", this::onClose));
+        addRenderableWidget(new LookButton(left + 14, y, 60, 20, Kind.QUIET, "Fermer", this::onClose));
         if (view.guide() != Offer.NONE) {
             boolean start = view.guide() == Offer.START;
-            addRenderableWidget(new PlankButton(left + WIDTH - 120, y, 106,
+            addRenderableWidget(new LookButton(left + WIDTH - 120, y, 106, 20, Kind.MAIN,
                 start ? "Me guider" : "Ranger le guide", () -> answer(start)));
         }
     }
@@ -93,7 +94,7 @@ public final class WelcomeScreen extends Screen {
     // ------------------------------------------------------------------ le texte
 
     private int room() {
-        return WIDTH - 28 - 16;
+        return WIDTH - 32;
     }
 
     private int textHeight() {
@@ -113,22 +114,22 @@ public final class WelcomeScreen extends Screen {
         int y = from;
         for (int i = 0; i < view.rules().size(); i++) {
             if (graphics != null) {
-                graphics.drawString(font, String.valueOf(i + 1), x, y, RULE, false);
+                Look.draw(graphics, Look.strong(String.valueOf(i + 1)), x, y, Look.GOLD);
             }
-            y = lines(graphics, view.rules().get(i), x + NUMBER, y, room() - NUMBER, Dress.INK) + 3;
+            y = lines(graphics, view.rules().get(i), x + NUMBER, y, room() - NUMBER, Look.SAIL) + 3;
         }
         if (!view.notice().isEmpty()) {
             if (graphics != null) {
-                graphics.fill(x, y + 1, x + room(), y + 2, RULE);
+                Look.rule(graphics, x, y + 1, room());
             }
-            y = lines(graphics, view.notice(), x, y + 6, room(), FADED_INK);
+            y = lines(graphics, view.notice(), x, y + 6, room(), Palette.mist());
         }
         return y - from;
     }
 
     private int lines(GuiGraphics graphics, String text, int x, int from, int room, int colour) {
         int y = from;
-        for (FormattedCharSequence line : font.split(Component.literal(text), room)) {
+        for (FormattedCharSequence line : font.split(Look.text(text), room)) {
             if (graphics != null) {
                 graphics.drawString(font, line, x, y, colour, false);
             }
@@ -139,19 +140,18 @@ public final class WelcomeScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        renderBackground(graphics);
-        Dress.panel(graphics, left, top, WIDTH, height);
-        graphics.drawString(font, title.copy().withStyle(Dress.TITLE), left + 15, top + 12, Dress.GOLD);
+        Look.dusk(graphics, width, super.height);
+        Look.card(graphics, left, top, WIDTH, height);
+        Look.title(graphics, title.getString(), left + 16, top + 14);
         int paper = top + PAPER_TOP;
-        Dress.paper(graphics, left + 14, paper - 4, WIDTH - 28, page() + 12);
         graphics.enableScissor(left + 14, paper, left + WIDTH - 14, paper + page() + 2);
-        write(graphics, left + 22, paper + 2 - scroll);
+        write(graphics, left + 16, paper + 2 - scroll);
         graphics.disableScissor();
         if (hidden() > 0) { // de longues règles : dire qu'il en reste, et où l'on en est
             int track = page();
             int thumb = Math.max(10, track * page() / textHeight());
             int at = paper + (track - thumb) * scroll / hidden();
-            graphics.fill(left + WIDTH - 19, at, left + WIDTH - 17, at + thumb, RULE);
+            graphics.fill(left + WIDTH - 9, at, left + WIDTH - 7, at + thumb, Palette.faint());
         }
         super.render(graphics, mouseX, mouseY, partial);
     }

@@ -1,7 +1,6 @@
 package fr.gabinsimond.waterline.mc.client.dress;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import fr.gabinsimond.waterline.mc.Waterline;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -24,9 +23,6 @@ final class DressedPack implements PackResources {
 
     private static final String FOLDER = "textures/gui/";
     private static final String SUFFIX = ".png";
-    private static final ResourceLocation SHEET =
-        new ResourceLocation(Waterline.MOD_ID, FOLDER + "habillage.png");
-
     private static final Set<String> NAMES = Set.copyOf(List.of(
         "widgets", "icons", "slider", "checkbox", "tab_button", "recipe_button", "recipe_book",
         "accessibility", "report_button", "toasts", "social_interactions", "demo_background",
@@ -41,6 +37,13 @@ final class DressedPack implements PackResources {
         "container/creative_inventory/tabs", "container/creative_inventory/tab_items",
         "container/creative_inventory/tab_item_search",
         "container/creative_inventory/tab_inventory"));
+
+    /** Le jeu recharge une image oubliée dès qu'il en a besoin : elle revient à la couleur du moment. */
+    static void repaint() {
+        for (String name : NAMES) {
+            Minecraft.getInstance().getTextureManager().release(new ResourceLocation(FOLDER + name + SUFFIX));
+        }
+    }
 
     @Override
     public IoSupplier<InputStream> getResource(PackType type, ResourceLocation place) {
@@ -61,23 +64,11 @@ final class DressedPack implements PackResources {
         }
         try (InputStream in = original.get(); NativeImage image = NativeImage.read(in)) {
             int[] pixels = pixels(image);
-            new Dresser(sheet()).dress(name, pixels, image.getWidth());
+            Dresser.dress(name, pixels, image.getWidth());
             for (int i = 0; i < pixels.length; i++) {
                 image.setPixelRGBA(i % image.getWidth(), i / image.getWidth(), swap(pixels[i]));
             }
             return new ByteArrayInputStream(image.asByteArray());
-        }
-    }
-
-    private static int[] sheet() throws IOException {
-        try (InputStream in = DressedPack.class.getResourceAsStream(
-                "/assets/" + SHEET.getNamespace() + "/" + SHEET.getPath())) {
-            if (in == null) {
-                throw new IOException("Image absente du mod : " + SHEET);
-            }
-            try (NativeImage image = NativeImage.read(in)) {
-                return pixels(image);
-            }
         }
     }
 

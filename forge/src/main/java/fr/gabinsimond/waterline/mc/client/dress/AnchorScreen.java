@@ -2,8 +2,6 @@ package fr.gabinsimond.waterline.mc.client.dress;
 
 import java.util.function.Supplier;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.GenericDirtMessageScreen;
 import net.minecraft.client.gui.screens.OptionsScreen;
 import net.minecraft.client.gui.screens.PauseScreen;
@@ -14,15 +12,15 @@ import net.minecraft.client.gui.screens.achievement.StatsScreen;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.social.SocialInteractionsScreen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
 /** Le menu pause : la partie en haut (les cinq écrans de jeu), le jeu en dessous. */
 final class AnchorScreen extends PauseScreen {
 
-    private static final int WIDTH = 274;
-    private static final int HEIGHT = 194;
-    private static final int MARGIN = 16;
+    private static final int WIDTH = 256;
+    private static final int HEIGHT = 200;
     private static final int GAP = 4;
-    private static final int ROW = 24;
+    private static final int TILE = 40;
 
     private int left;
     private int top;
@@ -33,34 +31,41 @@ final class AnchorScreen extends PauseScreen {
 
     @Override
     protected void init() {
-        left = (width - WIDTH) / 2;
+        left = Math.max(16, width / 14);
         top = (height - HEIGHT) / 2;
-        int inside = WIDTH - 2 * MARGIN;
-        addRenderableWidget(new PlaqueButton(left + MARGIN, top + 45, inside, 28, "Reprendre",
-            b -> resume()));
+        addRenderableWidget(new LookButton(left, top + 46, WIDTH, 28, LookButton.Kind.MAIN, "Reprendre",
+            this::resume));
 
-        int y = top + 78;
+        for (Tint tint : Tint.values()) {
+            addRenderableWidget(new TintButton(tints() + tint.ordinal() * (TintButton.SIZE + GAP), top + 8, tint));
+        }
+
+        int y = top + 82;
         for (Tabs tab : Tabs.values()) {
             order(tab, y);
         }
-        y += ROW + 5;
-        open(0, y, "Progrès", () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements()));
-        open(1, y, "Statistiques", () -> new StatsScreen(this, minecraft.player.getStats()));
-        y += ROW;
+        y += TILE + 12;
         open(0, y, "Options", () -> new OptionsScreen(this, minecraft.options));
         if (minecraft.hasSingleplayerServer() && !minecraft.getSingleplayerServer().isPublished()) {
             open(1, y, "Ouvrir en LAN", () -> new ShareToLanScreen(this));
         } else {
             open(1, y, "Joueurs", SocialInteractionsScreen::new);
         }
-        y += ROW;
-        addRenderableWidget(Button.builder(
-                Component.literal(minecraft.isLocalServer() ? "Sauvegarder et quitter" : "Quitter le serveur"),
-                button -> {
-                    button.active = false;
-                    minecraft.getReportingContext().draftReportHandled(minecraft, this, this::leave, true);
-                })
-            .bounds(left + MARGIN, y, inside, 20).build());
+        y += 18 + GAP;
+        open(0, y, "Progrès", () -> new AdvancementsScreen(minecraft.player.connection.getAdvancements()));
+        open(1, y, "Statistiques", () -> new StatsScreen(this, minecraft.player.getStats()));
+        y += 18 + GAP;
+        LookButton[] quit = new LookButton[1];
+        quit[0] = new LookButton(left, y, WIDTH, 18, LookButton.Kind.LOOSE,
+            minecraft.isLocalServer() ? "Sauvegarder et quitter" : "Quitter le serveur", () -> {
+                quit[0].active = false;
+                minecraft.getReportingContext().draftReportHandled(minecraft, this, this::leave, true);
+            });
+        addRenderableWidget(quit[0]);
+    }
+
+    private int tints() {
+        return left + WIDTH + GAP - Tint.values().length * (TintButton.SIZE + GAP);
     }
 
     private void resume() {
@@ -68,21 +73,21 @@ final class AnchorScreen extends PauseScreen {
         minecraft.mouseHandler.grabMouse();
     }
 
-    private Button place(int column, int columns, int y, String label, Runnable action) {
-        int size = (WIDTH - 2 * MARGIN - (columns - 1) * GAP) / columns;
-        return addRenderableWidget(Button.builder(Component.literal(label), b -> action.run())
-            .bounds(left + MARGIN + column * (size + GAP), y, size, 20).build());
-    }
-
     private void open(int column, int y, String label, Supplier<Screen> next) {
-        place(column, 2, y, label, () -> minecraft.setScreen(next.get()));
+        int size = (WIDTH - GAP) / 2;
+        addRenderableWidget(new LookButton(left + column * (size + GAP), y, size, 18,
+            LookButton.Kind.LOOSE, label, () -> minecraft.setScreen(next.get())));
     }
 
     private void order(Tabs tab, int y) {
-        Button button = addRenderableWidget(Button.builder(Component.literal(tab.label), b -> Orders.give(tab.command))
-            .bounds(left + MARGIN + tab.offset(GAP), y, tab.width, 20).build());
+        int count = Tabs.values().length;
+        int from = tab.ordinal() * (WIDTH + GAP) / count;
+        int to = (tab.ordinal() + 1) * (WIDTH + GAP) / count - GAP;
+        LookButton button = new LookButton(left + from, y, to - from, TILE, LookButton.Kind.LOOSE,
+            tab.label, new ItemStack(tab.icon.get()), () -> Orders.give(tab.command));
         button.active = Orders.known(tab.command);
-        button.setTooltip(Tooltip.create(Component.literal(tab.help)));
+        button.setTooltip(Look.hint(tab.help));
+        addRenderableWidget(button);
     }
 
     private void leave() {
@@ -98,11 +103,11 @@ final class AnchorScreen extends PauseScreen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partial) {
-        renderBackground(graphics);
-        Dress.panel(graphics, left, top, WIDTH, HEIGHT);
-        graphics.drawString(font, Component.literal("À l'ancre").withStyle(Dress.TITLE),
-            left + MARGIN, top + 13, Dress.GOLD);
-        graphics.drawString(font, where(), left + MARGIN, top + 31, Dress.CREAM);
+        Look.duskFromLeft(graphics, width, height, left + WIDTH + 130);
+        Look.title(graphics, "À l'ancre", left, top + 10);
+        Look.drawRight(graphics, Look.text("Couleur"), tints() - 6, top + 11, Palette.mist());
+        graphics.fill(left, top + 32, left + 4, top + 36, Look.GREEN);
+        Look.draw(graphics, Look.text(where()), left + 9, top + 30, Look.SAIL);
         for (var widget : renderables) {
             widget.render(graphics, mouseX, mouseY, partial);
         }

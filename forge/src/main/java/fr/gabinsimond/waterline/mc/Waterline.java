@@ -2,7 +2,7 @@ package fr.gabinsimond.waterline.mc;
 
 import com.mojang.logging.LogUtils;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
-import fr.gabinsimond.waterline.mc.client.RetinaWindow;
+import fr.gabinsimond.waterline.mc.client.ClientSettings;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
@@ -66,7 +66,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TavernSettings.SPEC, "waterline-taverne.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
-            ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, RetinaWindow.CONFIG));
+            ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientSettings.SPEC));
         bus.addListener(Waterline::setup);
         LOGGER.info("Waterline : cœur naval chargé");
     }
