@@ -3,6 +3,7 @@ package fr.gabinsimond.waterline.mc.sea;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Spot;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
+import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
@@ -16,6 +17,7 @@ import java.util.Map;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -62,6 +64,9 @@ final class SunkenWreck {
     private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
     /** Autour de la coque, on fauche les algues. */
     private static final int GLADE = 6;
+    /** La tête du mât, bien au-dessus de l'eau, et la moitié de sa vergue. */
+    private static final int MASTHEAD = Archipelago.SEA_LEVEL + 8;
+    private static final int YARD = 4;
     /** Personne ne voit une épave s'effacer. */
     private static final double UNSEEN = 200;
 
@@ -115,8 +120,9 @@ final class SunkenWreck {
             }
         }
         BlockPos keel = corner.atY(floor);
+        Vec3i tall = size.offset(2 * GLADE, Math.max(0, MASTHEAD + 2 - floor - size.getY()), 2 * GLADE);
         StructureTemplate before = new StructureTemplate();
-        before.fillFromWorld(level, keel.offset(-GLADE, 0, -GLADE), size.offset(2 * GLADE, 0, 2 * GLADE), false, null);
+        before.fillFromWorld(level, keel.offset(-GLADE, 0, -GLADE), tall, false, null);
         ledger.ruin(new Ruin(keel.offset(-GLADE, 0, -GLADE), before.save(new CompoundTag()), 0));
 
         Rotation turn = level.getRandom().nextBoolean() ? Rotation.NONE : Rotation.CLOCKWISE_180;
@@ -157,21 +163,29 @@ final class SunkenWreck {
         }).forEach(pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), QUIET));
     }
 
-    /** Un reste de voile et un fanal au plus haut du mât : c'est ce qu'on voit de loin, de jour et de nuit. */
+    /** Le grand mât, rallongé s'il est brisé, sa vergue, des lambeaux de voile et un fanal : ce qu'on voit de loin. */
     private static void rags(ServerLevel level, BlockPos keel, Vec3i size) {
-        BlockPos top = BlockPos.betweenClosedStream(keel, keel.offset(size).offset(-1, -1, -1))
+        BlockPos stump = BlockPos.betweenClosedStream(keel, keel.offset(size).offset(-1, -1, -1))
             .filter(pos -> level.getBlockState(pos).is(BlockTags.LOGS)).map(BlockPos::immutable)
             .max(Comparator.comparingInt(BlockPos::getY)).orElse(null);
-        if (top == null) {
+        if (stump == null) {
             return;
         }
+        BlockState wood = level.getBlockState(stump).getBlock().defaultBlockState();
+        for (int y = stump.getY(); y <= MASTHEAD; y++) {
+            level.setBlock(stump.atY(y), wood, Block.UPDATE_CLIENTS);
+        }
+        BlockPos top = stump.atY(Math.max(stump.getY(), MASTHEAD));
         level.setBlock(top.above(), Blocks.LANTERN.defaultBlockState(), Block.UPDATE_CLIENTS);
-        for (int side = -3; side <= 3; side++) {
-            int length = 1 + level.getRandom().nextInt(4);
-            for (int down = 0; down < length; down++) {
-                BlockPos cloth = top.offset(side, -down, 1);
-                if (cloth.getX() >= keel.getX() - GLADE && level.getBlockState(cloth).isAir()) {
-                    level.setBlock(cloth, Blocks.WHITE_WOOL.defaultBlockState(), Block.UPDATE_CLIENTS);
+        for (int side = -YARD; side <= YARD; side++) {
+            BlockPos yard = top.offset(side, -1, 0);
+            if (side != 0) {
+                level.setBlock(yard, wood.setValue(BlockStateProperties.AXIS, Direction.Axis.X), Block.UPDATE_CLIENTS);
+            }
+            int length = 1 + level.getRandom().nextInt(5);
+            for (int down = 1; side != 0 && down <= length; down++) {
+                if (level.getBlockState(yard.below(down)).isAir()) {
+                    level.setBlock(yard.below(down), Blocks.WHITE_WOOL.defaultBlockState(), Block.UPDATE_CLIENTS);
                 }
             }
         }

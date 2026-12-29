@@ -26,9 +26,16 @@ def called(kind):
     return [int(n) for n in found[-1]]
 
 
-def chart(name):
-    key("n", 6)
+def chart(name, clicks=2):
+    key("n", 3)
+    window = subprocess.run("xdotool search --name Minecraft | tail -1", shell=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["xdotool", "mousemove", "--window", window, "420", "240"], check=False)
+    for _ in range(clicks):
+        essai.click("5")
+    time.sleep(6)
     essai.picture(name)
+    for _ in range(clicks):
+        essai.click("4")
     key("n")
 
 
