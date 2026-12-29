@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.rig;
 
 import fr.gabinsimond.waterline.core.Propulsion;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import java.util.Map;
@@ -82,6 +83,7 @@ public final class Helmsman {
             .ifPresent(ship -> {
                 NEXT.put(player, now + REPEAT);
                 say(player, Component.literal(turn(ship, player.xxa < 0)));
+                Quests.helmed(player);
             });
     }
 

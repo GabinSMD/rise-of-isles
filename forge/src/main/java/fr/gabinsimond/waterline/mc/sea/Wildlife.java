@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.town.StartIsle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -66,10 +67,11 @@ public final class Wildlife {
             ? level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at) : null;
     }
 
+    /** Pas sur l'île de départ : on y chasse d'autres crabes, pour les quêtes, et ceux-ci ne compteraient pas. */
     private static void crabs(ServerLevel level, ServerPlayer player, RandomSource dice) {
         for (int tries = 0; tries < 24; tries++) {
             BlockPos at = around(level, player, dice, 18, 42);
-            if (at != null && beach(level, at)) {
+            if (at != null && beach(level, at) && !StartIsle.holds(level, at)) {
                 for (int i = 1 + dice.nextInt(3); i > 0; i--) {
                     BlockPos one = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                         at.offset(dice.nextInt(5) - 2, 0, dice.nextInt(5) - 2));

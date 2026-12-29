@@ -21,6 +21,7 @@ des petits accourent.
 ## Les créatures
 
 - **Crabe de rivage** : sur les plages, de sable ou de galets. Il file de côté dès qu'on approche.
+  Aucun sur l'île de départ : les crabes des quêtes y sont une autre bête, et ceux-ci ne compteraient pas.
 - **Matelot noyé** : l'équipage du capitaine.
 - **Sirène** : rare, au large, loin des ports. Elle chante. Contre 25 doublons, elle donne une carte au trésor, une fois,
   puis plonge. Frappée, elle crie (nausée, faiblesse) et s'enfuit.

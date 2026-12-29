@@ -448,7 +448,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.33.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.34.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -466,6 +466,9 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
 `scripts/habiller_habitants.py` redessine leurs apparences.
+
+`scripts/essai_quetes.py`, avec `--joueur --ile <paquet>`, joue toutes les quêtes d'une île de départ avec un vrai client.
+`scripts/peindre_crabe.py` repeint les crabes.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.
