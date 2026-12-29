@@ -15,8 +15,11 @@ import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
@@ -46,6 +49,9 @@ public final class Sails {
 
     /** En dessous, ce n'est pas une voile mais un bout de la voisine. */
     private static final int SCRAP = 12;
+
+    /** Jusqu'où l'on voit les blocs d'une voile en chantier. */
+    private static final double WORKSHOP = 32;
 
     /** La clé des voiles posées à terre. Les navires ont la leur, jamais négative. */
     private static final long GROUND = -1;
@@ -144,6 +150,8 @@ public final class Sails {
                 }
             });
             List<Canvas> hung = split(level, all);
+            List<Canvas> before = HUNG.getOrDefault(owner, List.of());
+            hung.forEach(sail -> sail.follow(before));
             if (hung.isEmpty()) {
                 HUNG.remove(owner);
             } else {
@@ -248,6 +256,9 @@ public final class Sails {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         float time = level.getGameTime() % 72_000 + event.getPartialTick();
         List<Canvas> seen = new ArrayList<>();
+        // Une voile repliée ne montre que son rouleau : qui en construit une doit voir où sont ses blocs.
+        Player player = Minecraft.getInstance().player;
+        boolean building = player != null && player.isHolding(WaterlineBlocks.SAIL.get().asItem());
         HUNG.forEach((owner, sails) -> {
             ClientShip ship = owner == GROUND ? null
                 : VSGameUtilsKt.getLoadedShipManagingPos(level, sails.get(0).origin);
@@ -262,6 +273,7 @@ public final class Sails {
                 }
             }
             Vector3d wind = Breeze.felt(ship, time);
+            Vec3 hand = ship == null ? eye : inside(ship, eye);
             for (Canvas sail : sails) {
                 if (ship == null && (sail.middle.distToCenterSqr(eye) > SIGHT * SIGHT
                         || !event.getFrustum().isVisible(new AABB(sail.middle).inflate(16)))) {
@@ -276,9 +288,17 @@ public final class Sails {
                 }
                 sail.trim(pose.last(), level, time, (float) wind.x / 5, (float) wind.z / 5);
                 seen.add(sail);
+                if (building && !sail.hoisted() && sail.middle.distToCenterSqr(hand) < WORKSHOP * WORKSHOP) {
+                    VertexConsumer chalk = buffers.getBuffer(RenderType.lines());
+                    for (BlockPos at : sail.cells()) {
+                        BlockPos from = at.subtract(sail.origin);
+                        LevelRenderer.renderLineBox(pose, chalk, new AABB(from).deflate(0.02), 0.95f, 0.88f, 0.68f, 0.7f);
+                    }
+                }
                 pose.popPose();
             }
         });
+        buffers.endBatch(RenderType.lines());
         for (int layer = 0; layer < Canvas.LAYERS.size() && !seen.isEmpty(); layer++) {
             VertexConsumer sink = buffers.getBuffer(Canvas.LAYERS.get(layer));
             for (Canvas sail : seen) {
@@ -286,5 +306,10 @@ public final class Sails {
             }
             buffers.endBatch(Canvas.LAYERS.get(layer));
         }
+    }
+
+    private static Vec3 inside(ClientShip ship, Vec3 eye) {
+        Vector3d at = ship.getRenderTransform().getWorldToShip().transformPosition(new Vector3d(eye.x, eye.y, eye.z));
+        return new Vec3(at.x, at.y, at.z);
     }
 }

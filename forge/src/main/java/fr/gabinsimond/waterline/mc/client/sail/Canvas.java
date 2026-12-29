@@ -6,7 +6,9 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
+import net.minecraft.Util;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -39,6 +41,11 @@ final class Canvas {
 
     private static final float FAR = 36;
 
+    /** Le temps de la hisser ou de l'affaler, en millisecondes. */
+    private static final float TRAVEL = 2400;
+    /** En dessous, il ne pend plus rien. */
+    private static final float SHUT = 0.02f;
+
     /** Le crâne peint, en blocs. */
     private static final float EMBLEM = 5;
     /** Son image, marge vide comprise : une maille déborde toujours un peu du dessin. */
@@ -66,6 +73,12 @@ final class Canvas {
     private final float[][] out;
     private final float[][] slopeU;
     private final float[][] slopeV;
+    private final Set<BlockPos> cells;
+    /** La manœuvre en cours : d'où elle est partie, zéro repliée, un déployée, et quand. */
+    private float from;
+    private long since;
+    /** Ce qui en pend à cette image. */
+    private float open;
     private PoseStack.Pose pose;
     private Vector3f eye;
     private int step;
@@ -84,6 +97,7 @@ final class Canvas {
 
     /** @param filled vrai où un autre bloc, une vergue ou un mât, prend la place de la toile : elle passe devant */
     Canvas(Map<BlockPos, BlockState> cells, Predicate<BlockPos> filled) {
+        this.cells = Set.copyOf(cells.keySet());
         int[] low = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE};
         int[] high = {Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
         int night = 0;
@@ -98,6 +112,7 @@ final class Canvas {
         origin = new BlockPos(low[0], low[1], low[2]);
         middle = new BlockPos((low[0] + high[0]) / 2, (low[1] + high[1]) / 2, (low[2] + high[2]) / 2);
         hoisted = cells.values().iterator().next().getValue(SailBlock.HOISTED);
+        from = hoisted ? 1 : 0;
         black = night * 2 > cells.size();
         alongX = high[0] - low[0] >= high[2] - low[2];
         int wide = (alongX ? high[0] - low[0] : high[2] - low[2]) + 1;
@@ -182,7 +197,14 @@ final class Canvas {
         }
         float edge = (depth[0][rows / 2] + depth[columns][rows / 2]) / 2;
         float belly = depth[columns / 2][rows / 2] - edge;
-        lean = Math.abs(belly) < 0.4f ? 0 : Math.signum(belly);
+        int backed = 0; // un mât juste derrière : elle se gonfle de l'autre côté, sans quoi il la traverserait
+        for (BlockPos at : cells.keySet()) {
+            BlockPos ahead = alongX ? at.south() : at.east();
+            BlockPos behind = alongX ? at.north() : at.west();
+            backed += (!cells.containsKey(ahead) && filled.test(ahead) ? 1 : 0)
+                - (!cells.containsKey(behind) && filled.test(behind) ? 1 : 0);
+        }
+        lean = Math.abs(belly) >= 0.4f ? Math.signum(belly) : -Integer.signum(backed);
         emblem = black && wide >= GRAND && tall >= 6;
         centre = (along[0][rows / 2] + along[columns][rows / 2]) / 2;
         brow = height[columns / 2][0] - Math.max(0.6f, (height[columns / 2][0] - height[columns / 2][rows] - EMBLEM) / 2);
@@ -284,6 +306,46 @@ final class Canvas {
 
     // ------------------------------------------------------------------ dessiner
 
+    Set<BlockPos> cells() {
+        return cells;
+    }
+
+    boolean hoisted() {
+        return hoisted;
+    }
+
+    /** Déployée à combien, à cet instant. Elle part et arrive en douceur. */
+    private float openness() {
+        float done = Mth.clamp((Util.getMillis() - since) / TRAVEL, 0, 1);
+        return Mth.lerp(done * done * (3 - 2 * done), from, hoisted ? 1 : 0);
+    }
+
+    /** Reprend la manœuvre là où en était la voile qu'elle remplace, au lieu de sauter d'un état à l'autre. */
+    void follow(List<Canvas> before) {
+        Canvas old = null;
+        int most = 0;
+        for (Canvas one : before) {
+            int shared = 0;
+            for (BlockPos at : cells) {
+                shared += one.cells.contains(at) ? 1 : 0;
+            }
+            if (shared > most) {
+                most = shared;
+                old = one;
+            }
+        }
+        if (old != null) {
+            boolean same = old.hoisted == hoisted;
+            from = same ? old.from : old.openness();
+            since = same ? old.since : Util.getMillis();
+        }
+    }
+
+    /** La hauteur d'un nœud : la toile se ramasse vers la vergue. */
+    private float high(int i, int j) {
+        return height[i][0] + (height[i][j] - height[i][0]) * open;
+    }
+
     /**
      * La tend au vent pour l'image qui vient.
      *
@@ -293,21 +355,23 @@ final class Canvas {
     void trim(PoseStack.Pose pose, BlockAndTintGetter level, float time, float windX, float windZ) {
         this.pose = pose;
         light = LevelRenderer.getLightColor(level, middle);
-        if (!hoisted || !heap.isEmpty()) {
+        open = openness();
+        if (open <= SHUT || !heap.isEmpty()) {
             return;
         }
         float push = alongX ? windZ : windX;
         float side = lean != 0 ? lean : push < 0 ? -1 : 1;
-        float swell = side * (0.35f + 0.65f * Math.min(1, Math.abs(push))) * Math.min(1.5f, columns / (float) MESH * 0.12f);
+        float swell = open * side * (0.35f + 0.65f * Math.min(1, Math.abs(push))) * Math.min(1.5f, columns / (float) MESH * 0.12f);
         eye = new Matrix4f(pose.pose()).invertAffine().transformPosition(new Vector3f());
         step = eye.distance(middle.getX() - origin.getX(), middle.getY() - origin.getY(),
             middle.getZ() - origin.getZ()) > FAR ? MESH : 1;
         float phase = Math.floorMod(origin.asLong(), 61);
+        float gather = 0.22f * Mth.sqrt(1 - open); // à demi serrée, elle fait des plis
         for (int i = 0; i <= columns; i += step) {
             for (int j = 0; j <= rows; j += step) {
                 float x = along[i][j];
                 float y = height[i][j];
-                out[i][j] = depth[i][j] + free[i][j] * (swell
+                out[i][j] = depth[i][j] + (j == 0 ? 0 : (j / step) % 2 == 0 ? gather : -gather) + free[i][j] * (swell
                     + 0.10f * Mth.sin(x * 0.8f + y * 0.5f - time * 0.13f + phase)
                     + 0.05f * Mth.sin(x * 1.7f - y * 0.9f - time * 0.21f + phase));
             }
@@ -319,7 +383,7 @@ final class Canvas {
                 int up = Math.max(0, j - step);
                 int down = Math.min(rows, j + step);
                 slopeU[i][j] = (out[after][j] - out[before][j]) / Math.max(0.2f, along[after][j] - along[before][j]);
-                slopeV[i][j] = (out[i][up] - out[i][down]) / Math.max(0.2f, height[i][up] - height[i][down]);
+                slopeV[i][j] = (out[i][up] - out[i][down]) / Math.max(0.2f, high(i, up) - high(i, down));
             }
         }
     }
@@ -333,10 +397,10 @@ final class Canvas {
             });
             return;
         }
-        if (!hoisted) {
-            if (layer == (black ? 1 : 0)) {
-                roll(sink);
-            }
+        if (open < 1 && layer == (black ? 1 : 0)) {
+            roll(sink, Mth.sqrt(1 - open));
+        }
+        if (open <= SHUT) {
             return;
         }
         if (layer == PAINT && !emblem) {
@@ -361,7 +425,7 @@ final class Canvas {
     private void face(VertexConsumer sink, int i, int j, float lift) {
         float seenU = (alongX ? eye.x : eye.z) - along[i][j];
         float seenD = (alongX ? eye.z : eye.x) - out[i][j];
-        boolean back = seenD - slopeU[i][j] * seenU - slopeV[i][j] * (eye.y - height[i][j]) < 0;
+        boolean back = seenD - slopeU[i][j] * seenU - slopeV[i][j] * (eye.y - high(i, j)) < 0;
         int near = back != alongX ? i : i + step;
         int far = back != alongX ? i + step : i;
         point(sink, near, j, i, j, lift, back);
@@ -379,6 +443,7 @@ final class Canvas {
         float shade = Mth.clamp(0.9f + 0.25f * nv + 0.12f * nu, 0.6f, 1);
         float x = along[i][j];
         float y = height[i][j];
+        float hung = high(i, j);
         float d = out[i][j] + lift * side;
         float u;
         float v;
@@ -392,7 +457,7 @@ final class Canvas {
             u = (x - centre) / SHEET + 0.5f;
             v = (brow - y + (SHEET - EMBLEM) / 2) / SHEET;
         }
-        sink.vertex(pose.pose(), alongX ? x : d, y, alongX ? d : x).color(shade, shade, shade, 1).uv(u, v)
+        sink.vertex(pose.pose(), alongX ? x : d, hung, alongX ? d : x).color(shade, shade, shade, 1).uv(u, v)
             .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
             .normal(pose.normal(), alongX ? nu : nd, nv, alongX ? nd : nu).endVertex();
     }
@@ -424,23 +489,23 @@ final class Canvas {
     }
 
     /** Repliée : un seul boudin de toile serré sous la vergue. */
-    private void roll(VertexConsumer cloth) {
+    private void roll(VertexConsumer cloth, float full) {
         float top = height[0][0] - 0.3f;
         for (int i = 0; i < columns; i++) {
             for (int k = 0; k < 8; k++) {
                 int near = alongX ? i + 1 : i;
                 int far = alongX ? i : i + 1;
-                ring(cloth, near, k, top);
-                ring(cloth, far, k, top);
-                ring(cloth, far, k + 1, top);
-                ring(cloth, near, k + 1, top);
+                ring(cloth, near, k, top, full);
+                ring(cloth, far, k, top, full);
+                ring(cloth, far, k + 1, top, full);
+                ring(cloth, near, k + 1, top, full);
             }
         }
     }
 
-    private void ring(VertexConsumer sink, int i, int k, float top) {
+    private void ring(VertexConsumer sink, int i, int k, float top, float full) {
         boolean end = i == 0 || i == columns;
-        float thick = end ? 0.06f : i % 3 == 0 ? 0.21f : 0.31f; // serré par un raban tous les trois nœuds
+        float thick = full * (end ? 0.06f : i % 3 == 0 ? 0.21f : 0.31f); // serré par un raban tous les trois nœuds
         float angle = k * Mth.PI / 4;
         float ny = Mth.cos(angle);
         float nd = Mth.sin(angle);
