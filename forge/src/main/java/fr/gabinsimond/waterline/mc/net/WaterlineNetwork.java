@@ -31,7 +31,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "16";
+    private static final String PROTOCOL = "18";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,

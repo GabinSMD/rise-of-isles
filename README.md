@@ -313,6 +313,14 @@ Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À q
 votre équipage ne peut y toucher, et le quai lui-même ne se démonte pas. Au large, tout est permis. Un
 opérateur n'est jamais arrêté par ces protections.
 
+### Des marins à engager
+
+Seul en mer, on engage jusqu'à quatre marins à la taverne : timonier, gabier, canonnier, charpentier, sabreur. Le timonier mène
+le navire d'un port à l'autre, le gabier s'occupe des voiles, le canonnier charge et tire, le charpentier rebouche la coque et
+pompe, le sabreur défend le pont et suit à l'abordage. Ils se servent dans les coffres du bord : poudre, boulets, planches, laine.
+La touche O, ou un clic droit sur l'un d'eux, donne les ordres ; `/ordres` aussi. Plus il y a de joueurs connectés dans l'équipage,
+moins il y a de marins au travail. Réglages : `serverconfig/waterline-marins.toml`.
+
 ### Le lien avec le site, le launcher et Discord
 
 Un petit service, la [capitainerie](capitainerie/README.md), relie les outils et porte le panel
@@ -344,7 +352,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque`, `/ordres` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -359,6 +367,9 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval depart batir confirmer` | Pose l'île de départ en mer entre les deux ports, si son paquet de données est dans le monde |
 | `/naval passeur poser` ou `retirer` | Place un passeur aux pieds du joueur, sur un ponton de l'île de départ, ou retire le plus proche |
 | `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
+| `/naval testhull arme` | Le même, avec deux canons et une pompe |
+| `/naval marin <métier>` | Engage un marin sans payer : `timonier`, `gabier`, `canonnier`, `charpentier` ou `sabreur` |
+| `/naval marins` | Dit ce que fait chacun de vos marins |
 | `/naval ile <id> <nom>` | Dresse le mât d'une île à prendre, aux pieds du joueur |
 | `/naval bataille <id>` | Commence tout de suite la bataille d'une île bloquée |
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
@@ -450,7 +461,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.31.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.33.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -544,6 +555,7 @@ n'est ouvert qu'à son équipe.
 | [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Quatre plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
+| [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |

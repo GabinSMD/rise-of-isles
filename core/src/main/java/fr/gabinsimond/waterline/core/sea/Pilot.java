@@ -46,11 +46,11 @@ public final class Pilot {
 
     /** Jusqu'où la route est libre à ce cap, en blocs, sans dépasser {@code reach}. */
     public static int clear(Depths sea, double x, double z, double heading, int reach) {
-        return clear(sea, x, z, heading, heading, reach);
+        return clear(sea, DRAUGHT, x, z, heading, heading, reach);
     }
 
     /** La même chose pour un navire qui doit d'abord virer jusqu'à ce cap : c'est sa courbe qu'on sonde. */
-    static int clear(Depths sea, double x, double z, double now, double heading, int reach) {
+    static int clear(Depths sea, int draught, double x, double z, double now, double heading, int reach) {
         double left = wrap(heading - now);
         double bow = now;
         for (int far = STEP; far <= reach; far += STEP) {
@@ -62,7 +62,7 @@ public final class Pilot {
             x += ahead * STEP;
             z += south * STEP;
             for (int side = -HALF_BEAM; side <= HALF_BEAM; side += HALF_BEAM) {
-                if (sea.at((int) Math.floor(x - south * side), (int) Math.floor(z + ahead * side)) < DRAUGHT) {
+                if (sea.at((int) Math.floor(x - south * side), (int) Math.floor(z + ahead * side)) < draught) {
                     return far - STEP;
                 }
             }
@@ -77,13 +77,23 @@ public final class Pilot {
      * @param now le cap actuel : entre deux détours pareils, le navire garde le côté où il penche déjà
      */
     public static double course(Depths sea, double x, double z, double wanted, double now) {
+        return course(sea, DRAUGHT, LOOKOUT, x, z, wanted, now);
+    }
+
+    /**
+     * La même chose pour un navire qui cale moins, ou qui va jeter l'ancre.
+     *
+     * @param draught l'eau qu'il lui faut, en blocs
+     * @param reach   jusqu'où la route doit être libre
+     */
+    public static double course(Depths sea, int draught, int reach, double x, double z, double wanted, double now) {
         double best = wanted;
         int farthest = -1;
         double lean = wrap(now - wanted) >= 0 ? 1 : -1;
         for (int turn = 0; turn <= 24; turn++) {
             double tried = wrap(wanted + lean * ((turn + 1) / 2) * SWING * (turn % 2 == 1 ? 1 : -1));
-            int far = clear(sea, x, z, now, tried, LOOKOUT);
-            if (far >= LOOKOUT) {
+            int far = clear(sea, draught, x, z, now, tried, reach);
+            if (far >= reach) {
                 return tried;
             }
             if (far > farthest) {

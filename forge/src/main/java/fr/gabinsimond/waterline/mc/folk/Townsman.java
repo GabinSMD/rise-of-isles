@@ -28,7 +28,7 @@ import net.minecraft.world.level.Level;
  * Un habitant : la vie d'un villageois de Minecraft (il travaille, se promène, dort), et l'allure d'un pirate, d'un
  * corsaire ou d'un marchand.
  */
-public class Townsman extends Villager {
+public class Townsman extends Villager implements Speaker {
 
     private static final EntityDataAccessor<String> LOOK =
         SynchedEntityData.defineId(Townsman.class, EntityDataSerializers.STRING);
@@ -67,6 +67,7 @@ public class Townsman extends Villager {
         setDropChance(EquipmentSlot.MAINHAND, 0);
     }
 
+    @Override
     public Attire attire() {
         return Attire.byId(entityData.get(LOOK)).orElseGet(() -> new Attire(Garb.MATELOT, false, 0));
     }
@@ -88,16 +89,22 @@ public class Townsman extends Villager {
 
     // ------------------------------------------------------------------ écouter
 
-    /** Tant qu'on lui parle, il s'arrête et regarde. */
-    void listenTo(Player player) {
+    @Override
+    public void listenTo(Player player) {
         partner = player;
         if (player != null && isSleeping()) {
             stopSleeping();
         }
     }
 
-    boolean listensTo(Player player) {
+    @Override
+    public boolean listensTo(Player player) {
         return partner == player;
+    }
+
+    @Override
+    public boolean hears(Player player) {
+        return distanceToSqr(player) <= Talk.REACH * Talk.REACH;
     }
 
     @Override
@@ -139,7 +146,7 @@ public class Townsman extends Villager {
         setXRot(Mth.approachDegrees(getXRot(), pitch, 5));
     }
 
-    /** Côté client : la fenêtre ouverte le rappelle à chaque tick. */
+    @Override
     public void spokenTo() {
         spokenAt = tickCount;
     }
