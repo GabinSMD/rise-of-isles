@@ -605,7 +605,11 @@ public final class Voyages {
     }
 
     static String where(ServerPlayer player, double[] at) {
-        return "à " + WreckSite.direction((int) (at[0] - player.getX()), (int) (at[1] - player.getZ()));
+        return where(at[0] - player.getX(), at[1] - player.getZ());
+    }
+
+    static String where(double dx, double dz) {
+        return "à " + WreckSite.direction((int) dx, (int) dz);
     }
 
     @SubscribeEvent
