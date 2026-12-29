@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.sea.BurialSite;
+import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.Isle;
@@ -15,6 +16,7 @@ import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.season.Seasons;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -261,6 +263,7 @@ final class Treasure {
             player.server.getPlayerList().broadcastSystemMessage(Component.literal(news).withStyle(ChatFormatting.GOLD),
                 false);
             HarbourLink.tell("tresor", news, player.getUUID(), CrewReport.of(player.server, player.getUUID()));
+            Seasons.share(player, Deed.TRESOR);
             ambush(player, one.pos.above(DEPTH + 1));
         });
     }

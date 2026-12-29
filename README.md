@@ -39,7 +39,7 @@ et le parchemin du serveur. Rien à installer ni à régler.
 
 - À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
   joueurs y sont.
-- Le menu pause et l'inventaire ouvrent le **contrat**, la **couronne** et l'**équipage**. L'inventaire
+- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage** et le **rang**. L'inventaire
   montre aussi la bourse.
 - Un pack de ressources du joueur peut passer devant : le placer au-dessus de « Rise of Isles » dans
   *Options, Packs de ressources*.
@@ -251,11 +251,20 @@ Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur l
 `serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
 à ses valeurs d'origine. `actifs = false` éteint tout.
 
+### Rang de saison
+
+Contrats, commerce, trésors, pirates, batailles : tout ce qu'on réussit en mer donne de l'expérience, de
+**Mousse** à **Légende**. Se répéter rapporte moins. `/rang` montre l'échelle et ses pièces : des pavillons à
+hisser et un perroquet sur l'épaule. **De la décoration seulement.** Le rang repart de zéro à chaque saison ;
+les pièces restent, portent son numéro et ne se regagnent plus. L'équipage du roi reçoit son propre pavillon.
+
+Vitesse et affichage se règlent dans `serverconfig/waterline-rang.toml`, dans le dossier du monde, serveur arrêté.
+
 ### Équipages
 
 `/equipage` ouvre l'écran de l'équipage : marins, pavillon, îles tenues et doublons à y toucher. On y fonde,
 invite, rejoint et débarque ; les mêmes gestes se tapent (`/equipage fonder <nom>`, puis `inviter`, `rejoindre`,
-`quitter`, `debarquer`). Contrat, couronne et équipage passent de l'un à l'autre par leurs onglets, et s'ouvrent
+`quitter`, `debarquer`). Contrat, couronne, équipage et rang passent de l'un à l'autre par leurs onglets, et s'ouvrent
 aussi depuis la pause et l'inventaire. Huit marins au plus. Le
 nom s'affiche devant celui du joueur, et deux membres d'un même bord ne se blessent pas.
 
@@ -294,7 +303,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -314,6 +323,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipa
 | `/naval evenement pirate\|convoi\|tempete\|tresor [joueur]` | Lance un événement de mer autour d'un joueur |
 | `/naval evenement calme` | Arrête la tempête |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
+| `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
 | `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
@@ -357,6 +367,7 @@ horizontalité, et la navigation à la voile.
 | **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
 | **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
+| **Rang de saison** | 🚧 rang, pavillons, perroquet. Réussi dans l'essai automatique. Le rythme reste à juger en jouant ; site et Discord à venir |
 
 ## Cible technique
 
@@ -395,12 +406,13 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.23.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.24.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
 ne le ralentit pas. Avec `--joueur`, comme la CI à chaque PR, un vrai client rejoint le serveur, puis
 lance, hisse, perce, rebouche et désassemble un navire. Le port 25575 doit être libre.
+Avec `--joueur --rang`, il monte en rang, hisse ses pavillons, porte un perroquet et change de saison.
 
 `scripts/essai_monde.py` prend les mêmes arguments et essaie le monde Rise of Isles : ports, îles,
 mâts, chenaux, carte et temps de génération.
@@ -473,6 +485,7 @@ n'est ouvert qu'à son équipe.
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
+| [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |

@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.trade;
 
 import fr.gabinsimond.waterline.core.port.Harbour;
+import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.trade.Market;
 import fr.gabinsimond.waterline.mc.Waterline;
@@ -9,6 +10,7 @@ import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.season.Seasons;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
@@ -70,6 +72,7 @@ public final class Counter {
         Goods.unload(player.serverLevel(), crates);
         exchange.trade(port, commodity, crates.size());
         Goods.pay(player, gain);
+        Seasons.award(player, Deed.COMMERCE, Deed.sale(crates.size()));
         Waterline.LOGGER.info("vente de {} {} à {} par {} : {} doublons", crates.size(),
             commodity.id(), port.id(), player.getScoreboardName(), gain);
         return Ports.yes(plural(crates.size(), commodity) + " : " + gain + " doublons.");

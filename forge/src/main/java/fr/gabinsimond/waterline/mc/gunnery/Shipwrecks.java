@@ -3,6 +3,7 @@ package fr.gabinsimond.waterline.mc.gunnery;
 import fr.gabinsimond.waterline.core.Compartment;
 import fr.gabinsimond.waterline.core.HullGrid;
 import fr.gabinsimond.waterline.core.Plane;
+import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
@@ -10,10 +11,11 @@ import fr.gabinsimond.waterline.mc.crew.Names;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
-import fr.gabinsimond.waterline.mc.ship.HullModel;
-import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.sea.Voyager;
 import fr.gabinsimond.waterline.mc.sea.Voyages;
+import fr.gabinsimond.waterline.mc.season.Seasons;
+import fr.gabinsimond.waterline.mc.ship.HullModel;
+import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -91,6 +93,9 @@ public final class Shipwrecks {
             if (bounty > 0 && winner != null) {
                 Goods.pay(winner, bounty);
                 news += " Prime : " + bounty + " doublons.";
+            }
+            if (winner != null && (voyager == null || voyager.manned())) {
+                Seasons.share(winner, voyager == null ? Deed.NAVIRE : voyager.deed());
             }
         }
         Waterline.LOGGER.info("naufrage du navire {} : {}", ship.getId(), news);

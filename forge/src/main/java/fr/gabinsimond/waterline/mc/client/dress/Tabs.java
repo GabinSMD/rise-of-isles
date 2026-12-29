@@ -11,7 +11,8 @@ public enum Tabs {
     CHART("Carte", "carte", 36, "Les îles, les ports et votre navire"),
     CONTRACT("Contrat", "contrat", 48, "Votre contrat en cours et le cap à suivre"),
     CROWN("Couronne", "couronne", 54, "Le classement, et l'île où vous êtes"),
-    CREW("Équipage", "equipage", 53, "Votre équipage et vos compagnons");
+    CREW("Équipage", "equipage", 53, "Votre équipage et vos compagnons"),
+    RANK("Rang", "rang", 34, "Votre rang de saison et vos récompenses");
 
     public static final int HEIGHT = 16;
     static final int GAP = 1;
