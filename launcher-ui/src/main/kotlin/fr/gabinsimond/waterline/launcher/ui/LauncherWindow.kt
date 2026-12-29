@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import fr.gabinsimond.waterline.launcher.manifest.SitePage
 import fr.gabinsimond.waterline.launcher.server.Skin
 import fr.gabinsimond.waterline.launcher.state.Settings
+import fr.gabinsimond.waterline.launcher.state.Tint
 
 val DESIGN_WIDTH = 1280.dp
 val DESIGN_HEIGHT = 720.dp
@@ -48,6 +49,7 @@ class Actions(
     val signOut: () -> Unit = {},
     val link: () -> Unit = {},
     val change: (Settings) -> Unit = {},
+    val dye: (Tint) -> Unit = {},
     val openFolder: (Folder) -> Unit = {},
     val repair: () -> Unit = {},
     val leaveMicrosoft: () -> Unit = {},
