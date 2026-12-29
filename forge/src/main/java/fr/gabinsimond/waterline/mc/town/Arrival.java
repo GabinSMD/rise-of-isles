@@ -22,6 +22,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingAttackEvent;
 import net.minecraftforge.event.entity.living.MobSpawnEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -124,6 +125,16 @@ public final class Arrival {
             Component.literal(subtitle).withStyle(ChatFormatting.GRAY)));
         player.connection.send(new ClientboundSetTitleTextPacket(
             Component.literal(title).withStyle(ChatFormatting.GOLD)));
+    }
+
+    /** Terre neutre : on y croise celui qu'on chasse, et on attend qu'il reprenne la mer. */
+    @SubscribeEvent
+    public static void onAttack(LivingAttackEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && event.getSource().getEntity() instanceof ServerPlayer other
+                && other != player && StartIsle.holds(player.serverLevel(), player.blockPosition())) {
+            other.displayClientMessage(Component.literal("Terre neutre : pas de sang ici."), true);
+            event.setCanceled(true);
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
