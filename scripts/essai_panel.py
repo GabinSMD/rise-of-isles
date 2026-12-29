@@ -1,5 +1,6 @@
-"""Le panel de l'équipe, joué par deux vrais clients : l'un a le rang, l'autre subit. Lancé par essai_serveur.py --panel."""
-import re, subprocess, time
+"""Le panel de l'équipe, joué par deux vrais clients : l'un a le rang, l'autre subit. Lancé par essai_serveur.py --panel ;
+la suite, dans le monde Rise of Isles, par essai_monde.py --panel."""
+import os, re, signal, subprocess, time
 
 import essai_serveur as essai
 from essai_serveur import HOME, Harbour, check, offline_id
@@ -169,6 +170,100 @@ def trial(rcon):
     essai_.press(316 - 60, 28 + 80)
     essai.picture("panel-12-registre-avec-le-site")
     check("un ordre du site ne lui revient pas en action", "parole" not in [a["genre"] for a in Harbour.told("actions")])
+
+
+def until(test, seconds):
+    end = time.time() + seconds
+    while not test() and time.time() < end:
+        time.sleep(1)
+    return test()
+
+
+def online(rcon):
+    return "Rival" in rcon.quiet("list")
+
+
+def at_sea(rcon, others):
+    """Ce qui écarte un joueur, puis un événement : il faut un second client à relancer, et le large."""
+    first, second, third = 28 + 64 + 7, 28 + 64 + 18 + 7, 28 + 64 + 36 + 7  # les trois rangées de la fiche
+    confirm = (110 + 100, 28 + 94 + 13)
+
+    def back(done):
+        """Il ferme son jeu et le relance. Forge plante parfois au démarrage, avant d'ouvrir sa fenêtre : trois essais."""
+        for _ in range(3):
+            game = others.pop()
+            if game.poll() is None:
+                os.killpg(game.pid, signal.SIGTERM)
+                game.wait()
+            time.sleep(3)
+            others.append(essai.open_client("Rival"))
+            until(lambda: done() or others[0].poll() is not None, 180)
+            if done():
+                return True
+        return False
+
+    essai_ = Hand("Essai")
+    rank(rcon, "moderateur")
+    essai_.focus()
+    here = place(rcon, "Essai")
+    rcon(f"tp Rival {here[0] + 40} 120 {here[2]}")
+    rcon("effect give Rival minecraft:slow_falling 60")
+    essai_.key("k")
+    essai_.press(50, 28 + 29 + 14 + 7)
+    essai_.press(213, first, 2)
+    there, here = place(rcon, "Rival"), place(rcon, "Essai")
+    check("un bouton l'amène", max(abs(a - b) for a, b in zip(there, here)) <= 2, f"{there} près de {here}")
+
+    essai_.press(213, third)
+    essai_.type("triche")
+    essai.picture("panel-14-bannir")
+    essai_.press(*confirm, 3)
+    check("banni, il est mis dehors", not online(rcon) and "Rival" in rcon("banlist") and "triche" in rcon("banlist"))
+    check("banni, il ne rentre pas", back(lambda: "banned from this server" in log()) and not online(rcon))
+    # Absent, sa fiche s'ouvre par son pseudo.
+    essai_.focus()
+    essai_.press(50, 28 + 16)
+    essai_.type("Rival")
+    essai_.key("Return")
+    essai.picture("panel-15-banni")
+    essai_.press(213, third, 2)
+    check("gracié, il n'est plus banni", "Rival" not in rcon("banlist"))
+    check("gracié, il rentre", back(lambda: online(rcon)))
+    time.sleep(5)
+
+    essai_.focus()
+    essai_.press(150, third)
+    essai_.type("calme-toi")
+    essai_.press(*confirm, 3)
+    check("un bouton l'expulse, sans le bannir", not online(rcon) and "Rival" not in rcon("banlist"))
+
+    rank(rcon, "admin")
+    rcon("gamemode spectator Essai")
+    rcon("tp Essai 700 75 1100 90 0")  # le large, loin des deux ports de la graine 2017
+    time.sleep(12)
+    essai_.focus()
+    tabs(essai_, 2, 5)
+
+    def pirate():
+        essai_.press(144 + 26, 28 + 96 + 7, 2)
+        return "événement « pirate » près de Essai : lancé" in log()
+
+    check("un bouton lance un pirate", until(pirate, 60))
+    essai.picture("panel-16-pirate")
+    storm, calm = (144 + 2 * 55 + 26, 28 + 96 + 7), (144 + 55 + 26, 28 + 96 + 36 + 7)
+    gathered = "événement « tempete » près de Essai : lancé"
+    essai_.press(*storm, 3)
+    check("un bouton lève la tempête", log().count(gathered) == 1 and "Le ciel se charge" in log("client-Essai"))
+    essai_.press(*storm, 3)
+    check("elle ne se lève pas deux fois", log().count(gathered) == 1)
+    essai_.press(*calm, 3)
+    essai_.press(*storm, 3)
+    check("« Calmer » la chasse : une autre peut venir", log().count(gathered) == 2)
+    essai_.press(*calm, 3)
+    time.sleep(11)
+    kinds = [a["genre"] for a in Harbour.told("actions")]
+    check("le registre du site a tout reçu", kinds[:4] == ["amener", "bannir", "gracier", "expulser"]
+          and kinds[4:] == ["evenement"] * 5, kinds)
 
 
 # Le milieu de chaque onglet, mesuré sur les captures : la rangée est centrée et dépend des noms.

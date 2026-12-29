@@ -433,7 +433,12 @@ public final class StaffScreen extends Screen {
                 return true;
             }
         }
-        return super.mouseClicked(x, y, button);
+        boolean taken = super.mouseClicked(x, y, button);
+        if (sentence != null && field != null) {
+            // Minecraft rend le focus au bouton pressé, déjà disparu : les premières lettres de la raison se perdraient.
+            setFocused(field);
+        }
+        return taken;
     }
 
     @Override

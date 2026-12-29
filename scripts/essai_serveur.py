@@ -1123,8 +1123,8 @@ def chest_contents(rcon):
     return "coffre introuvable"
 
 
-def join(rcon, name="Essai"):
-    """Lance le client de développement et attend qu'il soit en jeu."""
+def open_client(name="Essai"):
+    """Lance le client de développement, qui rejoint le serveur tout seul."""
     run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
     run.mkdir(exist_ok=True)
     (run / "options.txt").write_text(
@@ -1133,10 +1133,16 @@ def join(rcon, name="Essai"):
         f"guiScale:{os.environ.get('ECHELLE', '2')}\n")
     if name == "Essai":  # ce que laisse le launcher à un joueur connecté à Discord
         (run / "waterline-passe").write_text(f"127.0.0.1:25565\n{PASS}\n")
-    client = subprocess.Popen(
+    return subprocess.Popen(
         ["./gradlew", ":forge:runClient", "-Prejoindre=127.0.0.1:25565",
          f"-Pmarin={name}"], cwd=ROOT,
         stdout=open(HOME / f"client-{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
+
+
+def join(rcon, name="Essai"):
+    """Lance un client et attend qu'il soit en jeu."""
+    run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
+    client = open_client(name)
     for _ in range(420):
         if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
             break
