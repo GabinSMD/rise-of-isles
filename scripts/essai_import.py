@@ -114,15 +114,19 @@ def main():
     home = pathlib.Path(sys.argv[2] if len(sys.argv) > 2 else tempfile.mkdtemp(prefix="essai-import-"))
     build(home / "vieux")
     before = {path: path.read_bytes() for path in (home / "vieux").rglob("*") if path.is_file()}
-    (home / "table.json").write_text(json.dumps({"shipsmod:hull:3": "dark_oak_planks", "torch": "lantern"}))
+    (home / "plan.json").write_text(json.dumps({
+        "table": {"shipsmod:hull:3": "dark_oak_planks", "torch": "lantern"},
+        "poses": [[MIDDLE[0] + 6, 69 - LOWER, MIDDLE[1] + 5, "spruce_fence"]],
+        # Une droite coupe l'île : à l'ouest, elle doit descendre jusqu'à la mer.
+        "contour": [[MIDDLE[0] + a, MIDDLE[1] + b] for a, b in ((-12, -60), (60, -60), (60, 60), (-12, 60))]}))
     seen = subprocess.run([sys.executable, SCRIPT, "regarder", home / "vieux"], capture_output=True, text=True, check=True).stdout
     print(seen)
     corners = [MIDDLE[0] - 50, MIDDLE[1] - 50, MIDDLE[0] + 50, MIDDLE[1] + 50]
     told = subprocess.run([sys.executable, SCRIPT, "importer", home / "vieux", *map(str, corners), "--serveur", server,
-                           "--table", home / "table.json", "--sortie", home / "ile"], capture_output=True, text=True)
+                           "--plan", home / "plan.json", "--sortie", home / "ile"], capture_output=True, text=True)
     print(told.stdout, told.stderr)
     told.check_returncode()
-    index, cells, written = reread(home / "ile")
+    index, cells, written = reread(home / "ile" / outil.FILES)
     x, z = MIDDLE
     failures = []
 
@@ -149,6 +153,12 @@ def main():
     check("le coffre est là, et vide", at(0, 69, -4)[0] == "chest" and (x, 69, z - 4) not in written)
     check("le panneau garde son texte", "Conquest" in str(written.get((x, 69, z + 6))), written.get((x, 69, z + 6)))
     check("la cave reste sèche", at(0, 56, 0)[0] == "air", at(0, 56, 0))
+    check("un bloc posé à la main se relie à son voisin", at(6, 69, 5)[1].get("west") == "true", at(6, 69, 5))
+    peaks = {u: max((y for (a, y, b) in cells if (a, b) == (x + u, z)), default=0) for u in range(-30, 0)}
+    check("au-delà du contour, la terre descend sans falaise", peaks[-10] > 64 and peaks[-29] <= 62, peaks)
+    refused = subprocess.run([sys.executable, SCRIPT, "importer", home / "vieux", *map(str, corners), "--serveur", server,
+                              "--sortie", outil.ROOT / "ile"], capture_output=True, text=True)
+    check("l'île ne s'écrit pas dans le dépôt", refused.returncode and "public" in refused.stderr, refused.stderr)
     check("la mer n'est pas emportée", not any(name == "minecraft:water" for name, _ in cells.values()))
     check("le sable en l'air ne tombera pas", at(8, 75, 0)[0] == "sandstone", at(8, 75, 0))
     check("le large non plus", (x + 40, 40, z) not in cells and index["largeur"] <= 2 * RADIUS + 1, index)

@@ -3,11 +3,11 @@
 
     python3 scripts/essai_depart.py forge/build/libs/waterline-forge-0.23.0.jar [dossier] --ile DOSSIER [--ouvert] [--joueur]
 
-« --ile » est ce qu'a écrit scripts/importer_ile.py : ses fichiers sont ajoutés à une copie du jar.
+« --ile » est le paquet de données qu'a écrit scripts/importer_ile.py : il se pose dans le dossier du monde.
 Sans « --ouvert », le monde naît avec l'île. Avec, il s'ouvre d'abord sans elle, puis un opérateur la fait bâtir.
 Avec « --joueur », un vrai client la photographie et essaie d'y casser un bloc.
 """
-import json, os, pathlib, random, re, shutil, signal, subprocess, sys, tempfile, threading, time, http.server, zipfile
+import json, os, pathlib, random, re, shutil, signal, subprocess, sys, tempfile, threading, time, http.server
 
 AT = sys.argv.index("--ile")
 ISLE = pathlib.Path(sys.argv[AT + 1]).resolve()
@@ -17,20 +17,11 @@ OPEN = "--ouvert" in sys.argv
 import essai_serveur as essai
 from essai_serveur import HOME, PLAYER, check
 from essai_import import reread
+from importer_ile import FILES
 
-FOLDER = "data/waterline/structures/depart/"
-
-
-def fitted(jar):
-    """Une copie du jar, avec l'île dedans."""
-    copy = pathlib.Path(tempfile.mkdtemp(prefix="depart-")) / jar.name
-    with zipfile.ZipFile(jar) as before, zipfile.ZipFile(copy, "w", zipfile.ZIP_DEFLATED) as after:
-        for name in before.namelist():
-            if not name.startswith(FOLDER):
-                after.writestr(name, before.read(name))
-        for path in sorted(ISLE.glob("ile*")):
-            after.writestr(FOLDER + path.name, path.read_bytes())
-    return copy
+def lay():
+    """Pose le paquet de données dans le monde, comme le ferait celui qui tient le serveur."""
+    shutil.copytree(ISLE, HOME / "world/datapacks/ile-de-depart", dirs_exist_ok=True)
 
 
 def passed(rcon, test):
@@ -55,7 +46,7 @@ def whole(rcon, index, cells, x, z):
     """Un échantillon des blocs de l'île, là où ils doivent être ; ils ont gardé leur sens."""
     ox, oz = index["origine"]
     left, top = x - index["largeur"] // 2, z - index["profondeur"] // 2
-    solid = [at for at in cells if cells[at][0] != "minecraft:air"]
+    solid = [at for at in cells if cells[at][0] not in ("minecraft:air", "minecraft:structure_void")]
     wrong = []
     for at in random.Random(1).sample(solid, min(400, len(solid))):
         name, props = cells[at]
@@ -68,9 +59,10 @@ def whole(rcon, index, cells, x, z):
     wet = [at for at in random.Random(2).sample(dry, min(100, len(dry)))
            if passed(rcon, f"block {at[0] - ox + left} {at[1]} {at[2] - oz + top} minecraft:water")]
     check("les cales et les caves restent sèches", not wet, wet[:5])
-    low = [at for at in solid if at[1] == index["bas"]]
+    low = [at for at in cells if cells[at][0] == "minecraft:structure_void"]
     floating = [at for at in random.Random(3).sample(low, min(40, len(low)))
-                if passed(rcon, f"block {at[0] - ox + left} {at[1] - 1} {at[2] - oz + top} minecraft:water")]
+                if any(passed(rcon, f"block {at[0] - ox + left} {at[1] - down} {at[2] - oz + top} minecraft:{kind}")
+                       for down in (0, 1, 3) for kind in ("water", "structure_void"))]
     check("l'île repose sur le fond", not floating, floating[:5])
     return left, top
 
@@ -111,8 +103,8 @@ def start(jar):
 
 
 def main():
-    index, cells, _ = reread(ISLE)
-    jar = fitted(essai.JAR)
+    index, cells, _ = reread(ISLE / FILES)
+    jar = essai.JAR
     essai.install()
     settings = HOME / "server.properties"
     settings.write_text(settings.read_text().replace(
@@ -124,9 +116,10 @@ def main():
     try:
         built = r"L'île de départ est bâtie en (-?\d+), (-?\d+)"
         if OPEN:
-            server, rcon = start(essai.JAR)
-            check("sans ses fichiers, rien n'est bâti", "ne contient pas d'île de départ" in rcon("naval depart batir confirmer"))
+            server, rcon = start(jar)
+            check("sans ses fichiers, rien n'est bâti", "son paquet de données manque" in rcon("naval depart batir confirmer"))
             server.communicate("stop\n", timeout=90)
+            lay()
             server, rcon = start(jar)
             check("un monde ouvert n'est pas touché tout seul", not re.search(built, console()))
             x, z = map(int, os.environ.get("PLACE", "586 -69").split())
@@ -140,6 +133,7 @@ def main():
             rcon(f"setblock {x} 63 {z} minecraft:air")
             found = re.search(built, rcon("naval depart batir confirmer"))
         else:
+            lay()
             server, rcon = start(jar)
             for _ in range(120):  # les villes et l'île se bâtissent après le « Done » du serveur
                 if found := re.search(built, console()):

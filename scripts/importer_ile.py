@@ -4,31 +4,41 @@
     python3 scripts/importer_ile.py regarder MONDE
         Ce que contient le monde : sa version, ses mods, où l'on a bâti, ses personnages.
 
-    python3 scripts/importer_ile.py importer MONDE x1 z1 x2 z2 --serveur server.jar [--table table.json] [--sortie DOSSIER]
-        Découpe ce rectangle, le convertit en blocs de Minecraft 1.20.1 et l'écrit en structures.
+    python3 scripts/importer_ile.py importer MONDE x1 z1 x2 z2 --serveur server.jar --sortie DOSSIER [--plan plan.json]
+        Découpe ce rectangle, le convertit en blocs de Minecraft 1.20.1 et l'écrit en paquet de données. Ce dossier se
+        pose dans « datapacks », dans le dossier du monde : l'île reste chez celui qui tient le serveur. L'outil refuse
+        de l'écrire dans ce dépôt, qui est public.
 
 Le monde d'origine n'est jamais modifié : on travaille sur une copie des seuls tronçons utiles.
 
 La conversion des blocs de Minecraft est faite par Minecraft lui-même : son serveur 1.20.1 ouvre la copie, et sait
-lire tous les mondes depuis la 1.2. Les blocs des vieux mods lui sont inconnus. On les remplace ici d'après la
-table, un fichier JSON : {"mod:bloc": "oak_planks", "mod:bloc:3": "spruce_stairs[facing=east]"}. La même table rajeunit
-une construction : {"minecraft:torch": "lantern"} s'applique après la conversion. Un bloc de mod absent de la table
-est laissé vide et compté dans le compte rendu.
+lire tous les mondes depuis la 1.2. Les blocs des vieux mods lui sont inconnus. On les remplace ici d'après le plan,
+un fichier JSON dont tout est facultatif :
+
+    "table"    {"mod:bloc": "oak_planks", "mod:bloc:3": "spruce_stairs[facing=east]"}. Elle rajeunit aussi une
+               construction : {"minecraft:torch": "lantern"} s'applique après la conversion. Un bloc de mod qui n'y est
+               pas est laissé vide et compté dans le compte rendu.
+    "poses"    [[x, y, z, "barrel[facing=up]"], …] : des blocs voulus à une place précise, qui passent avant tout.
+    "contour"  [[x, z], …] : la terre à garder. Au-delà, elle descend en pente jusqu'à la mer. Sert à détacher une
+               ville d'un continent trop grand.
+    "creux"    [[x1, z1, x2, z2, y], …] : des caves à garder plus bas que le socle ordinaire.
 
 Bibliothèque standard seulement. Le serveur se télécharge chez Mojang, et demande d'accepter son contrat (EULA).
 """
-import argparse, collections, gzip, json, pathlib, re, struct, subprocess, sys, tempfile, time, zlib
+import argparse, collections, gzip, json, math, pathlib, re, struct, subprocess, sys, tempfile, time, zlib
 
-from ports.etabli import DATA_VERSION, state
+from ports.etabli import DATA_VERSION, FACES, state
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-OUT = ROOT / "forge/src/main/resources/data/waterline/structures/depart"
+FILES = "data/waterline/structures/depart"   # dans le paquet de données, là où le mod les cherche
 TILE = 48             # le côté d'une structure, en blocs
 WATER_TOP = 62        # le même dans Minecraft et dans nos mers
 MARGIN = 2            # tronçons copiés en plus, pour que l'eau et les clôtures aient leurs voisins
 BOTTOM = 12           # plus bas que nos fonds : ce que le vieux monde avait dessous ne sert à rien
 VANILLA = 175         # le dernier bloc de Minecraft 1.7.10
 SPOKEN = ("sign", "banner", "skull", "head")   # les blocs dont on garde le contenu : jamais un coffre
+SLOPE = 26            # la largeur de la pente, au-delà du contour
+FOOT = "minecraft:structure_void", ()          # sous une colonne : le mod comble jusqu'au fond, à partir d'ici
 
 # Ce qui trahit une main humaine, par numéro de bloc : planches, verre, laine, briques, clôtures, escaliers, dalles…
 HANDMADE = frozenset((5, 20, 22, 23, 25, 26, 35, 41, 42, 43, 44, 45, 47, 53, 54, 57, 58, 61, 63, 64, 65, 67, 68, 85, 89,
@@ -277,7 +287,7 @@ def copy(world, names, box, target):
             level.pop("TileTicks", None)
             level["TileEntities"] = Tag(9, (10, [
                 one for one in listed(chunk, "TileEntities")
-                if any(word in one["id"].value.lower() for word in SPOKEN)]))
+                if any(word in one["id"].value.lower() for word in (*SPOKEN, "flowerpot"))]))
             for section in sections(chunk):
                 ids, base = section_ids(section), section["Y"].value * 16
                 known = set(ids)
@@ -360,8 +370,8 @@ def named(entry):
         if "Properties" in entry else ()
 
 
-def modern(world, box):
-    """Les blocs convertis du rectangle : {place: (nom, propriétés)}, et ce qui est écrit dessus."""
+def modern(world, box, floor):
+    """Les blocs convertis du rectangle, au-dessus de « floor » : {place: (nom, propriétés)}, et ce qui y est écrit."""
     x1, z1, x2, z2 = box
     cells, written, version = {}, {}, None
     for path in sorted((world / "region").glob("r.*.*.mca")):
@@ -374,7 +384,7 @@ def modern(world, box):
                 sys.exit(f"tronçon {cx} {cz} resté en version {version} : le serveur donné n'est pas en 1.20.1")
             for section in chunk["sections"][1]:
                 base = section["Y"].value * 16
-                if base < 0 or "block_states" not in section:
+                if base + 15 < min(floor.values()) or "block_states" not in section:
                     continue
                 states = section["block_states"].value
                 palette = [named(entry) for entry in states["palette"].value[1]]
@@ -386,7 +396,7 @@ def modern(world, box):
                 for i in range(4096):
                     kind = palette[words[i // each] >> i % each * bits & mask] if words else palette[0]
                     x, z = cx * 16 + (i & 15), cz * 16 + (i >> 4 & 15)
-                    if kind[0] != "minecraft:air" and x1 <= x <= x2 and z1 <= z <= z2:
+                    if kind[0] != "minecraft:air" and base + (i >> 8) >= floor.get((x, z), 999):
                         cells[x, base + (i >> 8), z] = kind
             for one in chunk["block_entities"][1]:
                 at = one["x"].value, one["y"].value, one["z"].value
@@ -395,7 +405,7 @@ def modern(world, box):
     return cells, written
 
 
-def translate(cells, written, strange, table, box):
+def translate(cells, written, strange, table, poses, box):
     """Pose les blocs de la table, et rend le compte de ceux qu'elle ne connaît pas."""
     x1, z1, x2, z2 = box
     lost = collections.Counter()
@@ -415,7 +425,33 @@ def translate(cells, written, strange, table, box):
             lost[f"{name}:{meta}"] += 1
         elif state(block)[0] != "minecraft:air":
             cells[at] = state(block)
-    return lost
+    for x, y, z, block in poses:
+        lost_name = strange.get((x, y, z))
+        if lost_name and table.get(f"{lost_name[0]}:{lost_name[1]}", table.get(lost_name[0])) is None:
+            lost[f"{lost_name[0]}:{lost_name[1]}"] -= 1
+        cells.pop((x, y, z), None)
+        if state(block)[0] != "minecraft:air":
+            cells[x, y, z] = state(block)
+    join(cells, [at for at in strange if at in cells] + [(x, y, z) for x, y, z, _ in poses if (x, y, z) in cells])
+    return +lost
+
+
+def join(cells, places):
+    """Relie à leurs voisins les clôtures et les barreaux que la table vient de poser : Minecraft ne les a pas vus."""
+    def slim(name):
+        return name.endswith(("_fence", "_bars", "glass_pane"))
+
+    def holds(name, other):
+        if slim(other):
+            return name.endswith("_fence") == other.endswith("_fence")
+        return other.endswith(("planks", "stone", "bricks", "cobblestone", "_log", "_wood", "dirt", "grass_block", "terracotta"))
+
+    for x, y, z in places:
+        name, props = cells[x, y, z]
+        if slim(name):
+            sides = {side: "true" if holds(name, cells.get((x + u, y, z + v), ("", ()))[0]) else "false"
+                     for side, (u, v) in FACES.items()}
+            cells[x, y, z] = name, tuple(sorted({**dict(props), **sides}.items()))
 
 
 # Dans un vieux monde, du sable tient en l'air tant que rien n'y touche. Chez nous, il tomberait dès la pose.
@@ -442,27 +478,120 @@ def lift(places, up):
     return {(x, y + up, z): what for (x, y, z), what in places.items()}
 
 
-def cut_out(cells, box, depth):
-    """
-    Sépare l'île de sa mer. On garde les colonnes où quelque chose monte à moins de « depth » blocs sous l'eau. La
-    mer, elle, est déjà dans notre monde ; l'air d'une cale ou d'une cave, sous l'eau, se garde comme du vide.
-    """
+def bottoms(box, depth, holes):
+    """La première couche gardée de chaque colonne. Plus bas, le mod comble avec de la pierre."""
     x1, z1, x2, z2 = box
+    floor = {(x, z): max(BOTTOM, WATER_TOP - depth) for x in range(x1, x2 + 1) for z in range(z1, z2 + 1)}
+    for a, b, c, d, y in holes:
+        for x in range(a, c + 1):
+            for z in range(b, d + 1):
+                if (x, z) in floor:
+                    floor[x, z] = min(floor[x, z], y)
+    return floor
+
+
+def chance(x, z, salt):
+    """Un hasard qui rend toujours la même chose au même endroit."""
+    n = (x * 374761393 + z * 668265263 + salt * 2147483647) & 0xFFFFFFFF
+    n = (n ^ n >> 13) * 1274126177 & 0xFFFFFFFF
+    return (n ^ n >> 16) / 0xFFFFFFFF
+
+
+def wave(x, z, size, salt):
+    """Le même hasard, adouci sur « size » blocs : de -1 à 1."""
+    u, v = x / size, z / size
+    i, k = math.floor(u), math.floor(v)
+    s, t = ((w - math.floor(w)) ** 2 * (3 - 2 * (w - math.floor(w))) for w in (u, v))
+    rows = [chance(i, k + n, salt) * (1 - s) + chance(i + 1, k + n, salt) * s for n in (0, 1)]
+    return 2 * (rows[0] * (1 - t) + rows[1] * t) - 1
+
+
+def beyond(x, z, line):
+    """À combien de blocs du contour on se trouve ; 0 dedans."""
+    inside, near = False, 1e9
+    for (ax, az), (bx, bz) in zip(line, line[1:] + line[:1]):
+        if (az > z) != (bz > z) and x < (bx - ax) * (z - az) / (bz - az) + ax:
+            inside = not inside
+        t = max(0, min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2 or 1)))
+        near = min(near, math.hypot(ax + t * (bx - ax) - x, az + t * (bz - az) - z))
+    return 0 if inside else near
+
+
+TREE = ("_log", "_leaves", "_wood", "vine", "cocoa")
+SOFT = ("grass", "fern", "flower", "_leaves", "_log", "snow", "vine", "poppy", "dandelion", "tulip", "torch", "sapling",
+        "mushroom", "bluet", "daisy", "orchid", "allium", "lilac", "peony", "rose_bush", "cocoa", "dead_bush")
+
+
+def carve(cells, floor, line):
+    """Au-delà du contour, la terre descend jusqu'au fond : une côte, là où le vieux monde continuait."""
+    slope = {}
+    for x, z in floor:
+        far = beyond(x, z, line)
+        if far:
+            far += 5 * wave(x, z, 17, 1) + 2.5 * wave(x, z, 6, 2)
+            slope[x, z] = round(WATER_TOP + 24 * (1 - max(far, 0) / SLOPE) + 2 * wave(x, z, 9, 3))
+    tops = {}
+    for (x, y, z), (name, _) in cells.items():
+        if (x, z) in slope and name.removeprefix("minecraft:") not in SOFT and not name.endswith(SOFT) \
+                and not is_water((name, ())) and y > tops.get((x, z), -1):
+            tops[x, z] = y
+    for x, y, z in [at for at in cells if (at[0], at[2]) in slope]:
+        if y > slope[x, z] or cells[x, y, z][0].endswith(TREE):
+            del cells[x, y, z]
+    for (x, z), top in slope.items():
+        if tops.get((x, z), -1) <= top:
+            continue                      # déjà plus bas, ou de la mer
+        steep = max(abs(top - slope.get((x + u, z + v), top)) for u, v in FACES.values()) > 2
+        skin = "stone" if steep else "grass_block" if top > WATER_TOP + 2 else "sand" if top > WATER_TOP - 6 else "gravel"
+        for y in range(max(floor[x, z], top - 3), top + 1):
+            cells[x, y, z] = "minecraft:" + ("dirt" if skin == "grass_block" and y < top else skin), \
+                (("snowy", "false"),) if skin == "grass_block" and y == top else ()
+        if skin != "grass_block":
+            continue
+        luck = chance(x, z, 7)
+        if luck < .012 and all(slope.get((x + u, z + v), 0) > WATER_TOP + 2 for u in (-2, 2) for v in (-2, 2)):
+            plant(cells, x, top + 1, z, 4 + int(luck * 250))
+        elif luck > .8 and (x, top + 1, z) not in cells:
+            cells[x, top + 1, z] = "minecraft:" + ("fern" if luck > .95 else "grass"), ()
+
+
+def plant(cells, x, y, z, height):
+    """Un petit chêne, comme en fait Minecraft."""
+    for up in range(height - 2, height + 2):
+        wide = 2 if up < height else 1
+        for u in range(-wide, wide + 1):
+            for v in range(-wide, wide + 1):
+                if abs(u) == abs(v) == wide and (up > height or chance(x + u, z + v, up) < .5):
+                    continue
+                cells.setdefault((x + u, y + up, z + v), ("minecraft:oak_leaves", (
+                    ("distance", "1"), ("persistent", "true"), ("waterlogged", "false"))))
+    for up in range(height):
+        cells[x, y + up, z] = "minecraft:oak_log", (("axis", "y"),)
+
+
+def cut_out(cells, floor):
+    """
+    Sépare l'île de sa mer. On garde les colonnes où quelque chose monte plus haut que le socle. La mer, elle, est
+    déjà dans notre monde ; l'air d'une cale ou d'une cave, sous l'eau, se garde comme du vide.
+    """
     tops = {}
     for (x, y, z), kind in cells.items():
         if not is_water(kind) and y > tops.get((x, z), -1):
             tops[x, z] = y
-    island = {at for at, top in tops.items() if top >= WATER_TOP - depth}
+    base = max(floor.values())
+    island = {at for at, top in tops.items() if top >= base}
     kept = {at: kind for at, kind in cells.items()
-            if (at[0], at[2]) in island and at[1] >= BOTTOM and not (at[1] <= WATER_TOP and is_water(kind))}
-    lowest = min(at[1] for at in kept) if kept else 0
+            if (at[0], at[2]) in island and (at[1] < base or at[1] > WATER_TOP or not is_water(kind))}
     for (x, y, z), kind in kept.items():
-        if kind[0] in FALLING and y > lowest and (x, y - 1, z) not in kept:
+        if kind[0] in FALLING and y > floor[x, z] and (x, y - 1, z) not in kept:
             kept[x, y, z] = FALLING[kind[0]], ()
     for x, z in island:
-        for y in range(lowest, min(WATER_TOP, tops[x, z]) + 1):
+        low = floor[x, z]
+        for y in range(low, min(WATER_TOP, tops[x, z]) + 1):
             if (x, y, z) not in cells:
-                kept[x, y, z] = "minecraft:air", ()
+                kept[x, y, z] = ("minecraft:stone" if y == low else "minecraft:air"), ()
+        if (x, low, z) in kept and not is_water(kept[x, low, z]):
+            kept[x, low - 1, z] = FOOT
     return kept
 
 
@@ -512,33 +641,46 @@ def main():
     for corner in ("x1", "z1", "x2", "z2"):
         take.add_argument(corner, type=int)
     take.add_argument("--serveur", type=pathlib.Path, required=True)
-    take.add_argument("--table", type=pathlib.Path)
-    take.add_argument("--sortie", type=pathlib.Path, default=OUT)
+    take.add_argument("--plan", type=pathlib.Path)
+    take.add_argument("--sortie", type=pathlib.Path, required=True)
     take.add_argument("--mer", type=int, help="la dernière couche d'eau du vieux monde ; devinée sinon")
     take.add_argument("--fond", type=int, default=12, help="jusqu'à combien de blocs sous l'eau l'île se prolonge")
     args = parser.parse_args()
     if args.ordre == "regarder":
         return look(args.monde)
     box = min(args.x1, args.x2), min(args.z1, args.z2), max(args.x1, args.x2), max(args.z1, args.z2)
-    table = {key if ":" in key else "minecraft:" + key: block
-             for key, block in (json.loads(args.table.read_text()) if args.table else {}).items()}
+    out = args.sortie.resolve()
+    if ROOT == out or ROOT in out.parents:
+        sys.exit("ce dépôt est public : l'île s'écrit ailleurs")
+    plan = json.loads(args.plan.read_text()) if args.plan else {}
+    table = {key if ":" in key else "minecraft:" + key: block for key, block in plan.get("table", {}).items()}
     _, names = old_names(args.monde)
     with tempfile.TemporaryDirectory(prefix="ile-") as folder:
         home = pathlib.Path(folder)
         strange, seen = copy(args.monde, names, box, home / "world")
         print(f"{seen} tronçons copiés, {len(strange)} blocs de mods", flush=True)
         convert(home, args.serveur.resolve(), box)
-        cells, written = modern(home / "world", box)
-    lost = translate(cells, written, strange, table, box)
+        # La hauteur de la vieille mer n'est connue qu'après lecture : on garde de la marge dessous.
+        spare = 0 if args.mer == WATER_TOP else 24
+        cells, written = modern(home / "world", box, bottoms(box, args.fond + spare, plan.get("creux", [])))
+    lost = translate(cells, written, strange, table, plan.get("poses", []), box)
     sea = args.mer if args.mer is not None else sea_level(cells)
     if sea is None:
         sys.exit("pas de mer dans ce rectangle : donnez sa hauteur avec --mer")
-    print(f"la mer du vieux monde est à y {sea}, la nôtre à {WATER_TOP}")
-    cells, written = lift(cells, WATER_TOP - sea), lift(written, WATER_TOP - sea)
-    kept = cut_out(cells, box, args.fond)
-    index = save(kept, {at: tag for at, tag in written.items() if at in kept}, args.sortie, "ile")
+    print(f"la mer du vieux monde est à y {sea}, la nôtre à {WATER_TOP}", flush=True)
+    up = WATER_TOP - sea
+    if up:
+        cells, written = lift(cells, up), lift(written, up)
+    floor = bottoms(box, args.fond, [[*hole[:4], hole[4] + up] for hole in plan.get("creux", [])])
+    cells = {at: kind for at, kind in cells.items() if at[1] >= floor[at[0], at[2]]}
+    if "contour" in plan:
+        carve(cells, floor, plan["contour"])
+    kept = cut_out(cells, floor)
+    (out / FILES).mkdir(parents=True, exist_ok=True)
+    (out / "pack.mcmeta").write_text(json.dumps({"pack": {"pack_format": 15, "description": "Île de départ"}}) + "\n")
+    index = save(kept, {at: tag for at, tag in written.items() if at in kept}, out / FILES, "ile")
     print(f"île de {index['largeur']} × {index['profondeur']}, de y {index['bas']} à {index['haut']}, "
-          f"{len(index['carreaux'])} structures dans {args.sortie}")
+          f"{len(index['carreaux'])} structures dans {out}")
     for name, count in lost.most_common():
         print(f"à traduire dans la table : {name}, {count} blocs laissés vides")
 
