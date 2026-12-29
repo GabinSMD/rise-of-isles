@@ -27,14 +27,14 @@ public final class MarketLedger extends SavedData {
         return port.id() + "." + commodity.id();
     }
 
-    double glut(Harbour port, Commodity commodity, long now) {
+    double glut(Harbour port, Commodity commodity, Market market, long now) {
         Stall stall = stalls.get(key(port, commodity));
-        return stall == null ? 0.0 : Market.settle(stall.glut(), now - stall.tick());
+        return stall == null ? 0.0 : market.settle(stall.glut(), now - stall.tick());
     }
 
-    void trade(Harbour port, Commodity commodity, int count, long now) {
+    void trade(Harbour port, Commodity commodity, int count, Market market, long now) {
         stalls.put(key(port, commodity), new Stall(
-            Market.after(port, commodity, glut(port, commodity, now), count), now));
+            Market.after(port, commodity, glut(port, commodity, market, now), count), now));
         setDirty();
     }
 
