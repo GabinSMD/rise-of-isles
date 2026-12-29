@@ -15,12 +15,12 @@ public final class SeaSettings {
 
     private static final ForgeConfigSpec.Builder B = new ForgeConfigSpec.Builder().push("evenements");
 
-    static final BooleanValue ACTIVE = B
+    public static final BooleanValue ACTIVE = B
         .comment("Éteint, plus rien n'arrive tout seul. La commande /naval evenement marche toujours.")
         .define("actifs", true);
-    static final IntValue SOONEST = value("minutesEntreDeuxMin", 5, 1, 240,
+    public static final IntValue SOONEST = value("minutesEntreDeuxMin", 5, 1, 240,
         "Temps en mer entre deux événements, au plus court. Il ne passe ni à terre, ni à quai.");
-    static final IntValue LATEST = value("minutesEntreDeuxMax", 10, 1, 240,
+    public static final IntValue LATEST = value("minutesEntreDeuxMax", 10, 1, 240,
         "Le même temps, au plus long.");
     private static final Map<SeaEvent, IntValue> ODDS = new EnumMap<>(SeaEvent.class);
 
@@ -36,7 +36,7 @@ public final class SeaSettings {
             "L'équipage noyé. Il ne vient que la nuit ou dans la tempête."));
     }
 
-    static final IntValue SHIPS = value("naviresAuPlus", 4, 0, 20,
+    public static final IntValue SHIPS = value("naviresAuPlus", 4, 0, 20,
         "Navires sans joueur en mer au même moment, sur tout le serveur.");
     static final IntValue LINGER = value("minutesDesEpaves", 10, 1, 240,
         "Temps avant qu'une épave ou un navire abandonné de ce genre disparaisse.");

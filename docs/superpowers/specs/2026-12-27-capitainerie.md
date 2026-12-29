@@ -111,6 +111,9 @@ il a changé.
                  "par": "Morvan", "raison": "insultes",
                  "fin": 1798405892000,     // muet seulement ; absent, c'est pour toujours
                  "lieu": "overworld 120 64 -340" } ],   // signalement seulement
+  // Ce que l'équipe a fait en jeu : le registre du panel. `signalement` : celui que « regler » ferme.
+  "actions": [ { "id": "uuid", "quand": 1798402292000, "genre": "muet", "par": "Morvan", "joueur": "Rival",
+                 "duree": "1h", "raison": "insultes" } ],    // `texte` pour les autres genres
   "resultats": [ { "ordre": 12, "reussi": true, "message": "Annonce faite." } ] }
 ```
 
@@ -163,6 +166,7 @@ qui n'existent pas en jeu.
 | `parole` | `joueur` | 7 jours |
 | `inviter`, `retirer` (liste blanche) | `joueur` | 7 jours |
 | `sauvegarder` | | 10 min |
+| `regler` | `joueur`, `signalement` | 7 jours |
 
 Une annonce s'affiche aussi sur le site et dans le launcher, jusqu'à ce qu'on la retire. La
 maintenance prévient les outils que le serveur est fermé ; elle n'expulse personne. Chaque action du

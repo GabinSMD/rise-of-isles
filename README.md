@@ -353,6 +353,9 @@ donnent aussi des commandes en jeu, au compte Minecraft relié. Sans LuckPerms, 
 `/signaler <joueur> <raison>` est ouverte à tous. L'équipe a `/avertir`, `/muet <joueur> <30m, 2h, 7j ou toujours>
 [raison]`, `/parole` et `/dossier`, en jeu comme au panel.
 
+Touche K, ou `/panel` : la même équipe a son [panel en jeu](docs/superpowers/specs/2026-12-29-panel-equipe.md). Joueurs,
+signalements et registre pour un modérateur ; le serveur et ses réglages en plus pour un admin.
+
 Pour savoir qui a cassé un bloc ou vidé un coffre, à terre ou à bord, ajouter
 [GriefLogger 2.0.1](https://modrinth.com/mod/grieflogger) côté serveur seulement, avec ses deux bibliothèques Knot 2.1.2 et YAML
 Config 2.1.0 : `/grieflogger inspect` puis cliquer, ou `/grieflogger lookup user.Rival time.1h`. Il note aussi le chat
@@ -469,7 +472,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.38.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.39.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

@@ -78,6 +78,9 @@ const GENRES = {
   sauvegarder: () => 'Sauvegarder le monde', 'retirer-annonce': () => "Retirer l'annonce",
   avertir: d => `Avertir ${d.joueur}`, muet: d => `Rendre ${d.joueur} muet (${d.duree})`, parole: d => `Rendre la parole à ${d.joueur}`,
   regler: d => `Régler le signalement de ${d.joueur}`,
+  aller: d => (d.joueur ? `Rejoindre ${d.joueur}` : `Se rendre sur ${d.texte}`), amener: d => `Amener ${d.joueur} à soi`,
+  observer: d => `Observer ${d.joueur}`, evenement: d => `Lancer ${d.texte}${d.joueur ? ` près de ${d.joueur}` : ''}`,
+  meteo: d => `Régler ${d.texte}`, heure: d => `Régler ${d.texte}`, reglage: d => `Régler ${d.texte}`,
   maintenance: d => (d.actif ? 'Fermer pour maintenance' : 'Rouvrir après maintenance'),
 };
 const SORTS = { attente: 'En route', fait: 'Fait', echec: 'Refusé', oublie: 'Jamais reçu' };
@@ -137,7 +140,8 @@ function dessiner(t) {
     'Rien à raconter pour l’instant.');
   lister('ordres', t.ordres, o => h('li', {},
     h('span', {}, GENRES[o.genre]?.(o.details) ?? o.genre,
-      h('small', {}, age(o.quand), ` · ${o.par ?? 'Clé de secours'}`, o.message ? ` · ${o.message}` : '')),
+      h('small', {}, age(o.quand), ` · ${o.par ?? 'Clé de secours'}${o.jeu ? ', en jeu' : ''}`,
+        o.details.raison ? ` · ${o.details.raison}` : '', o.message ? ` · ${o.message}` : '')),
     h('span', { className: `sort ${o.etat}` }, SORTS[o.etat])), 'Aucun ordre donné.');
   vieillir();
 }

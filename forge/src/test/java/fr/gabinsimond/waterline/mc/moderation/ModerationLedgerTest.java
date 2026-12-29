@@ -64,6 +64,21 @@ class ModerationLedgerTest {
     }
 
     @Test
+    void aReportIsSettledOnceAndStaysSettled() {
+        ModerationLedger ledger = new ModerationLedger();
+        Entry first = entry("signaler", MORVAN, "il vole", 0);
+        Entry second = entry("signaler", LIA, "elle triche", 0);
+        Entry warning = entry("avertir", MORVAN, "", 0);
+        List.of(first, second, warning).forEach(ledger::write);
+        assertEquals(List.of(second, first), ledger.reports());
+        assertEquals(first, ledger.settle(first.id()));
+        assertNull(ledger.settle(first.id()));
+        assertNull(ledger.settle(warning.id()), "ce n'est pas un signalement");
+        assertEquals(List.of(second), reload(ledger).reports());
+        assertEquals(2, reload(ledger).about(MORVAN, 10).size(), "réglé, il reste au dossier");
+    }
+
+    @Test
     void readsAndSaysDurations() {
         assertEquals(1_800_000, Duration.parse("30m"));
         assertEquals(7 * 86_400_000L, Duration.parse("7j"));
