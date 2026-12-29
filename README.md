@@ -183,6 +183,24 @@ montre le prix du moment dans les deux ports, et si le cours monte ou baisse.
 font la même chose que l'écran, devant le tableau. Prix, cours et nouvelles se règlent dans
 `serverconfig/waterline-commerce.toml`, dans le dossier du monde, serveur arrêté.
 
+### Chantier naval
+
+`/chantier`, dans un port, montre quatre navires en 3D : on les tourne à la souris, la molette approche. Le charpentier de
+Port-Braise et le maître du port de chaque ville ouvrent le même écran.
+
+| Navire | Canons | Marins | Plan | Construction |
+|---|---|---|---|---|
+| **Pinasse** | 0 | 1 à 3 | 30 | 20 |
+| **Cotre** | 6 | 3 à 6 | 150 | 300 |
+| **Brick** | 0 | 2 à 5 | 250 | 150 |
+| **Trois-mâts** | 20 | 6 à 12 | 800 | 1000 |
+
+- Prix en doublons gagnés en jeu. Le plan s'achète une fois et reste au joueur ; chaque navire construit se paie.
+- Le navire attend à l'ancre devant le port, voiles hissées, et personne d'autre n'y touche. On monte, on lève l'ancre, on
+  prend la barre. Il faut l'emmener avant d'en commander un autre.
+
+Les prix se règlent, en pour cent, dans `serverconfig/waterline-chantier.toml`, dans le dossier du monde, serveur arrêté.
+
 ### Canon, pompe et naufrage
 
 Pour essayer tout de suite : `/naval testhull canons` lance un navire armé, une cible par son
@@ -334,7 +352,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque`, `/ordres` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque`, `/ordres` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -403,6 +421,7 @@ horizontalité, et la navigation à la voile.
 | **Ports et contrats** | 🚧 deux ports, trois contrats, doublons. Traversée chargée réussie dans l'essai automatique, essai par un joueur à faire. |
 | **Comptoir et équipages** | 🚧 trois marchandises à prix variable, fournitures, équipages, port abrité. Achat, traversée et vente réussis dans l'essai automatique |
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
+| **Chantier naval** | 🚧 quatre navires à acheter, aperçu 3D. Achat, construction et navigation réussis dans l'essai automatique. Les prix restent à juger en jouant |
 | **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau, livrées de navire. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
 
 ## Cible technique
@@ -442,7 +461,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.35.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.36.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -536,6 +555,7 @@ n'est ouvert qu'à son équipe.
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
+| [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Quatre plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |

@@ -6,6 +6,7 @@ import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
+import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -138,9 +139,9 @@ public final class HavenGuard {
         return ship == null ? onQuay(level, pos) : docked(level, ship) || Roads.within(level, ship);
     }
 
-    /** Vrai pour un navire dont le bord est à portée de livraison d'un port, ou à l'ancre dans la rade de l'île de départ. */
+    /** Vrai pour un navire dont le bord est à portée de livraison d'un port, à l'ancre dans la rade de l'île de départ, ou neuf. */
     public static boolean docked(ServerLevel level, LoadedServerShip ship) {
-        return Roads.moored(level, ship) || Ports.boardWithin(level,
+        return Roads.moored(level, ship) || Shipyard.guards(level, ship) || Ports.boardWithin(level,
             board -> Goods.distance(ship.getWorldAABB(), board) <= Goods.DOCKSIDE).isPresent();
     }
 
