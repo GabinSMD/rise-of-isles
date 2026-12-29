@@ -186,6 +186,16 @@ public final class ArchipelGenerator extends ChunkGenerator {
         return steepest;
     }
 
+    /** Le bloc que ce monde a posé là en naissant, avant les plantes. */
+    static BlockState born(Archipelago isles, int x, int y, int z) {
+        Terrain here = isles.at(x, z);
+        int slope = 0;
+        for (Terrain next : new Terrain[] {isles.at(x - 1, z), isles.at(x + 1, z), isles.at(x, z - 1), isles.at(x, z + 1)}) {
+            slope = Math.max(slope, Math.abs(next.height() - here.height()));
+        }
+        return block(isles, here, isles.ground(here, x, z, slope), x, y, z);
+    }
+
     private static BlockState block(Archipelago isles, Terrain here, Ground ground,
                                     int x, int y, int z) {
         if (y > here.height()) {

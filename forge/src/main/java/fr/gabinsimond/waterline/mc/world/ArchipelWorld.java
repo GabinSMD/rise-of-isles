@@ -32,6 +32,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.event.TickEvent;
@@ -82,6 +83,12 @@ public final class ArchipelWorld {
     public static Optional<Isle> isleAt(ServerLevel level, double x, double z) {
         return level.dimension() == Level.OVERWORLD
             ? of(level.getServer()).flatMap(world -> world.watersAt(x, z)) : Optional.empty();
+    }
+
+    /** Vrai si ce bloc est la roche d'une de nos îles, et pas l'ouvrage d'un joueur. */
+    public static boolean bedded(ServerLevel level, BlockPos pos, BlockState state) {
+        return of(level.getServer()).filter(world ->
+            state.is(ArchipelGenerator.born(world, pos.getX(), pos.getY(), pos.getZ()).getBlock())).isPresent();
     }
 
     // ------------------------------------------------------------------ à la création du monde

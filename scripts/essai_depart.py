@@ -191,6 +191,10 @@ def main():
             rcon(f"setblock {x} 63 {z} minecraft:oak_planks")
             check("une construction de joueur l'arrête", "est prise" in rcon("naval depart batir confirmer"))
             rcon(f"setblock {x} 63 {z} minecraft:air")
+            rcon(f"setblock {x} 30 {z} minecraft:chest")
+            check("un coffre de joueur au fond l'arrête aussi", "est prise" in rcon("naval depart batir confirmer"))
+            # Celui d'une épave, que personne n'a ouvert, est à la mer : l'île peut le recouvrir.
+            rcon(f'data merge block {x} 30 {z} {{LootTable:"minecraft:chests/shipwreck_supply"}}')
             found = re.search(built, rcon("naval depart batir confirmer"))
         else:
             lay()
