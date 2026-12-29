@@ -36,11 +36,11 @@ public final class SeaLedger extends SavedData {
     private final Map<Long, Voyager> voyagers = new LinkedHashMap<>();
     private final List<Hoard> hoards = new ArrayList<>();
 
-    static SeaLedger of(MinecraftServer server) {
+    public static SeaLedger of(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SeaLedger::load, SeaLedger::new, FILE);
     }
 
-    Optional<Voyager> voyager(long ship) {
+    public Optional<Voyager> voyager(long ship) {
         return Optional.ofNullable(voyagers.get(ship));
     }
 

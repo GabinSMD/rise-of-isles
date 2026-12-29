@@ -6,6 +6,6 @@
   "refmap": "waterline.refmap.json",
   "mixins": ["MixinLevelChunk", "MixinVSGamePacketsServer"],
   "client": ["MixinAbstractButton", "MixinAbstractSelectionList", "MixinCapeLayer", "MixinClientLevelChunk", "MixinEditBox", "MixinFont",
-    "MixinGameRenderer", "MixinGuiGraphics", "MixinHumanoidArmorLayer", "MixinScreen", "MixinVSGamePackets"],
+    "MixinGameRenderer", "MixinGuiGraphics", "MixinHumanoidArmorLayer", "MixinHumanoidModel", "MixinScreen", "MixinVSGamePackets"],
   "injectors": { "defaultRequire": 1 }
 }
