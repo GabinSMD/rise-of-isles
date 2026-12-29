@@ -15,6 +15,7 @@ import fr.gabinsimond.waterline.mc.net.ChartSheet;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
+import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaEvents;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -205,6 +206,8 @@ public final class Charts {
                 .ifPresent(place -> ports.add(new ChartView.Port(harbour.title(), place.pos().getX(),
                     place.pos().getZ())));
         }
+        PortLedger.of(server).relay().filter(place -> place.dimension() == Level.OVERWORLD).ifPresent(place ->
+            ports.add(new ChartView.Port(Ports.RELAY, place.pos().getX(), place.pos().getZ())));
         WaterlineNetwork.show(player, new ChartView(ArchipelWorld.of(server).isPresent(),
             Isles.onChart(server, at(player).orElse(Vec3.ZERO), MOST_ISLES), ports, ships(player),
             SeaEvents.sights(player), open));

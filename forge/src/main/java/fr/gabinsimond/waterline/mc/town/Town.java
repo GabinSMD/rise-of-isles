@@ -137,8 +137,11 @@ public final class Town {
         return build(server, harbour, false);
     }
 
-    /** On arrive désormais sur le ponton de Port-Braise, le port devant soi. */
+    /** On arrive désormais sur le ponton de Port-Braise, le port devant soi ; sauf si l'île de départ accueille. */
     public static void welcome(ServerLevel level, PortSite site) {
+        if (StartIsle.receives(level.getServer())) {
+            return;
+        }
         Cell landing = TownPlan.landing(site);
         level.setDefaultSpawnPos(new BlockPos(landing.x(), PortSite.Y, landing.z()), inland(site));
         // Minecraft éparpille les arrivants sur dix blocs, et le ponton n'en fait que cinq de large.
@@ -235,7 +238,7 @@ public final class Town {
             .anyMatch(structure -> level.structureManager().getStructureWithPieceAt(pos, structure).isValid());
     }
 
-    private static boolean natural(BlockState state) {
+    static boolean natural(BlockState state) {
         return state.isAir() || state.canBeReplaced() || plant(state)
             || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(BlockTags.TERRACOTTA)
             || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.SNOW) || state.is(BlockTags.ICE)

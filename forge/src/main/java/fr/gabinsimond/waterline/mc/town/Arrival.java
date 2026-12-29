@@ -5,8 +5,11 @@ import fr.gabinsimond.waterline.core.world.PortSite;
 import fr.gabinsimond.waterline.core.world.TownPlan;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
+import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
+import java.util.Collections;
 import java.util.Map;
+import java.util.Set;
 import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.GlobalPos;
@@ -39,6 +42,9 @@ public final class Arrival {
 
     private static final Map<ServerPlayer, Harbour> INSIDE = new WeakHashMap<>();
 
+    /** Ceux qui sont sur l'île de départ, et à qui on l'a dit. */
+    private static final Set<ServerPlayer> ASHORE = Collections.newSetFromMap(new WeakHashMap<>());
+
     private Arrival() {}
 
     /** Minecraft pose un nouveau venu face au sud, où que soit le port. On le tourne vers les maisons. */
@@ -58,6 +64,9 @@ public final class Arrival {
     }
 
     private static void land(ServerPlayer player) {
+        if (StartIsle.welcome(player)) {
+            return;
+        }
         if (PortLedger.of(player.server).works(Harbour.BRAISE).isEmpty()) {
             return;
         }
@@ -75,6 +84,7 @@ public final class Arrival {
                 || player.tickCount % 20 != 0) {
             return;
         }
+        ashore(player);
         Harbour was = INSIDE.get(player);
         if (was != null && within(player, was, LEAVE)) {
             return;
@@ -96,16 +106,33 @@ public final class Arrival {
     }
 
     private static void announce(ServerPlayer player, Harbour harbour) {
+        announce(player, harbour.title(), "Port neutre : on n'y tire pas");
+    }
+
+    private static void ashore(ServerPlayer player) {
+        boolean there = StartIsle.holds(player.serverLevel(), player.blockPosition());
+        if (there && ASHORE.add(player)) {
+            announce(player, Ports.RELAY, "Terre neutre : elle ne se prend pas");
+        } else if (!there) {
+            ASHORE.remove(player);
+        }
+    }
+
+    private static void announce(ServerPlayer player, String title, String subtitle) {
         player.connection.send(new ClientboundSetTitlesAnimationPacket(15, 50, 25));
         player.connection.send(new ClientboundSetSubtitleTextPacket(
-            Component.literal("Port neutre : on n'y tire pas").withStyle(ChatFormatting.GRAY)));
+            Component.literal(subtitle).withStyle(ChatFormatting.GRAY)));
         player.connection.send(new ClientboundSetTitleTextPacket(
-            Component.literal(harbour.title()).withStyle(ChatFormatting.GOLD)));
+            Component.literal(title).withStyle(ChatFormatting.GOLD)));
     }
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onSpawn(MobSpawnEvent.PositionCheck event) {
         if (event.getSpawnType() != MobSpawnType.NATURAL || !(event.getEntity() instanceof Enemy)) {
+            return;
+        }
+        if (StartIsle.holds(event.getLevel().getLevel(), event.getEntity().blockPosition())) {
+            event.setResult(Event.Result.DENY);
             return;
         }
         PortLedger ledger = PortLedger.of(event.getLevel().getLevel().getServer());
