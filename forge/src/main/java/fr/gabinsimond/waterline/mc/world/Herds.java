@@ -28,7 +28,7 @@ final class Herds {
     private static final int RARE = 11;
 
     /**
-     * @param wanted l'espèce d'Alex's Mobs quand il est installé
+     * @param wanted la nôtre, ou celle d'Alex's Mobs quand il est installé
      * @param known  celle de Minecraft, sinon
      */
     private record Kind(String wanted, String known, int least, int most) {
@@ -46,9 +46,11 @@ final class Herds {
     // Boucaniers et naufragés ont laissé partout des cochons et des chèvres.
     private static final List<Kind> JUNGLE = List.of(Kind.of("parrot", 3, 6), Kind.of("pig", 3, 5),
         new Kind("alexsmobs:capuchin_monkey", "ocelot", 2, 4), new Kind("alexsmobs:toucan", "parrot", 2, 4),
-        new Kind("alexsmobs:gorilla", "panda", 2, 4));
+        new Kind("alexsmobs:gorilla", "panda", 2, 4),
+        new Kind("waterline:giant_tortoise", "turtle", 1, 3));
     private static final List<Kind> SAVANNA = List.of(Kind.of("goat", 3, 5), Kind.of("horse", 3, 6),
-        new Kind("alexsmobs:gazelle", "donkey", 4, 7), new Kind("alexsmobs:elephant", "llama", 2, 3));
+        new Kind("alexsmobs:gazelle", "donkey", 4, 7), new Kind("alexsmobs:elephant", "llama", 2, 3),
+        new Kind("waterline:giant_tortoise", "turtle", 1, 3));
     private static final List<Kind> SANDS = List.of(Kind.of("camel", 2, 3), Kind.of("rabbit", 3, 5),
         new Kind("alexsmobs:roadrunner", "goat", 2, 4));
     private static final List<Kind> GREEN = List.of(Kind.of("pig", 3, 5), Kind.of("goat", 3, 5),

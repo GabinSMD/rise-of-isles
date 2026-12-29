@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#waterline:pousse_indigo",
+  "features": "waterline:indigo",
+  "step": "vegetal_decoration"
+}
