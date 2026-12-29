@@ -8,7 +8,7 @@ public final class HandsSettings {
 
     private static final ForgeConfigSpec.Builder B = new ForgeConfigSpec.Builder().push("marins");
 
-    static final IntValue MOST = value("auPlus", 4, 0, 12,
+    public static final IntValue MOST = value("auPlus", 4, 0, 12,
         "Marins qu'un joueur seul peut engager. Chaque compagnon connecté de son équipage prend la place de l'un d'eux.");
     static final IntValue FEE = value("primeEnPourCent", 100, 0, 1000, "Prime d'engagement, en pour cent du prix prévu.");
     static final IntValue WAGE = value("solde", 2, 0, 1000, "Doublons par marin à chaque solde.");

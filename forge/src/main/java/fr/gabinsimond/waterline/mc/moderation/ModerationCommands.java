@@ -6,6 +6,8 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.staff.StaffLog;
+import fr.gabinsimond.waterline.mc.staff.Watch;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -51,10 +53,10 @@ public final class ModerationCommands {
                 .executes(ctx -> mute(ctx, ""))
                 .then(reason().executes(ctx -> mute(ctx, text(ctx, "raison")))))));
         dispatcher.register(Commands.literal("parole").requires(source -> source.hasPermission(3))
-            .then(player().executes(ctx -> answer(ctx,
+            .then(player().executes(ctx -> noted(ctx, "parole", "", "",
                 Moderation.unmute(ctx.getSource().getServer(), text(ctx, "joueur"), by(ctx))))));
         dispatcher.register(Commands.literal("avertir").requires(source -> source.hasPermission(3))
-            .then(player().then(reason().executes(ctx -> answer(ctx,
+            .then(player().then(reason().executes(ctx -> noted(ctx, "avertir", "", text(ctx, "raison"),
                 Moderation.warn(ctx.getSource().getServer(), text(ctx, "joueur"), text(ctx, "raison"), by(ctx)))))));
         dispatcher.register(Commands.literal("dossier").requires(source -> source.hasPermission(3))
             .then(player().executes(ModerationCommands::file)));
@@ -62,7 +64,8 @@ public final class ModerationCommands {
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> player() {
         return Commands.argument("joueur", StringArgumentType.word()).suggests((ctx, builder) ->
-            SharedSuggestionProvider.suggest(ctx.getSource().getOnlinePlayerNames(), builder));
+            SharedSuggestionProvider.suggest(ctx.getSource().getServer().getPlayerList().getPlayers().stream()
+                .filter(one -> !Watch.hidden(one)).map(one -> one.getGameProfile().getName()), builder));
     }
 
     private static RequiredArgumentBuilder<CommandSourceStack, String> reason() {
@@ -86,9 +89,19 @@ public final class ModerationCommands {
         return 1;
     }
 
+    /** Une commande tapée laisse au registre la même ligne qu'un bouton. */
+    private static int noted(CommandContext<CommandSourceStack> ctx, String kind, String extra, String reason,
+                             Moderation.Outcome outcome) {
+        if (outcome.success()) {
+            StaffLog.note(ctx.getSource().getServer(), kind, by(ctx), text(ctx, "joueur"), extra,
+                Moderation.clean(reason));
+        }
+        return answer(ctx, outcome);
+    }
+
     private static int mute(CommandContext<CommandSourceStack> ctx, String reason) {
-        return answer(ctx, Moderation.mute(ctx.getSource().getServer(), text(ctx, "joueur"),
-            text(ctx, "duree"), reason, by(ctx)));
+        return noted(ctx, "muet", text(ctx, "duree"), reason, Moderation.mute(ctx.getSource().getServer(),
+            text(ctx, "joueur"), text(ctx, "duree"), reason, by(ctx)));
     }
 
     private static int report(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
