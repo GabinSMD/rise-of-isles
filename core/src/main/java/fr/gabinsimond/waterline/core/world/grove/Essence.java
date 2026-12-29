@@ -41,7 +41,7 @@ public enum Essence {
         }
     },
     /** Le géant de la jungle : des contreforts plus hauts qu'un homme, des étages de feuillage. */
-    FROMAGER(7, 2) {
+    FROMAGER(7, 3) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -53,7 +53,7 @@ public enum Essence {
             plant.cloud(0, height + 1.8, 0, 5.4, 3);
         }
     },
-    BOIS_DE_JUNGLE(5, 2) {
+    BOIS_DE_JUNGLE(5, 5) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -79,7 +79,7 @@ public enum Essence {
             }
         }
     },
-    PARASOL(6, 2) {
+    PARASOL(6, 3) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -122,7 +122,7 @@ public enum Essence {
 
     // ------------------------------------------------------------------ les terres tempérées
 
-    CHENE(5, 2) {
+    CHENE(5, 4) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -134,7 +134,7 @@ public enum Essence {
         }
     },
     /** Celui sous lequel on enterre un coffre. */
-    VIEUX_CHENE(8, 1) {
+    VIEUX_CHENE(8, 2) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -145,7 +145,7 @@ public enum Essence {
             plant.cloud(0, height + 3, 0, 4.4, 3.4);
         }
     },
-    CHENE_NOIR(6, 1) {
+    CHENE_NOIR(6, 3) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -156,7 +156,7 @@ public enum Essence {
             plant.cloud(0, height + 1.8, 0, 4.6, 2.7);
         }
     },
-    BOULEAU(3, 2) {
+    BOULEAU(3, 5) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -172,7 +172,7 @@ public enum Essence {
             plant.cloud(top[0], height + 0.8, top[1], 2, 2.8);
         }
     },
-    CYPRES(3, 3) {
+    CYPRES(3, 5) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -182,7 +182,7 @@ public enum Essence {
             column(plant, random, 2, height + 2, 1.7 + 0.5 * size);
         }
     },
-    PIN_PARASOL(6, 3) {
+    PIN_PARASOL(6, 5) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -205,7 +205,7 @@ public enum Essence {
             weeping(plant, random, 5);
         }
     },
-    CERISIER_PLEUREUR(7, 1) {
+    CERISIER_PLEUREUR(7, 2) {
         @Override
         void grow(Plant plant, Random random) {
             weeping(plant, random, 4);
@@ -214,7 +214,7 @@ public enum Essence {
 
     // ------------------------------------------------------------------ les terres froides
 
-    SAPIN(4, 3) {
+    SAPIN(4, 6) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -225,7 +225,7 @@ public enum Essence {
             tiers(plant, random, 2 + random.nextInt(2), height + 2, 3.4 + 1.3 * size);
         }
     },
-    SAPIN_GEANT(6, 2) {
+    SAPIN_GEANT(6, 5) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -236,7 +236,7 @@ public enum Essence {
             tiers(plant, random, 6 + random.nextInt(4), height + 2, 6.6);
         }
     },
-    PIN_HAUT(5, 2) {
+    PIN_HAUT(5, 5) {
         @Override
         void grow(Plant plant, Random random) {
             double size = size(random);
@@ -286,7 +286,7 @@ public enum Essence {
             }
         }
     },
-    BUISSON(2, 4) {
+    BUISSON(2, 5) {
         @Override
         void grow(Plant plant, Random random) {
             plant.put(0, 0, 0, Part.ECORCE);

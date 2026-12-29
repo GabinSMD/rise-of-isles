@@ -43,15 +43,7 @@ final class Heights {
         Noise plains = reliefs.plains();
         Noise edge = reliefs.plains();
         return switch (isle.kind()) {
-            case MONTAGNE -> {
-                Noise mountains = reliefs.mountains();
-                yield (inland, x, z) -> {
-                    double massif = smooth(0.24, 0.8, inland + 0.3 * (edge.compute(x, z) - 0.4));
-                    double peaks = scale * massif * (0.16 + 0.76 * mountains.compute(x, z));
-                    return lowland(inland, radius, 4 * plains.compute(x, z))
-                        + cap(peaks * dale(valleys.compute(x, z), 0.9));
-                };
-            }
+            case MONTAGNE -> (inland, x, z) -> lowland(inland, radius, 4 * plains.compute(x, z));
             case FALAISES -> {
                 Noise plateau = reliefs.plateau();
                 yield (inland, x, z) -> {
@@ -65,39 +57,26 @@ final class Heights {
                     return lowland(inland, radius, 1.4 * plains.compute(x, z)) + walls * open;
                 };
             }
-            case LANDES -> {
-                Noise hills = reliefs.hills();
-                Noise crests = reliefs.mountains();
-                yield (inland, x, z) -> {
-                    double massif = smooth(0.2, 0.6, inland + 0.3 * (edge.compute(x, z) - 0.4));
-                    return lowland(inland, radius, 2.5 * plains.compute(x, z)) + cap(scale * massif
-                        * (0.3 * hills.compute(x, z) + 0.42 * Math.pow(crests.compute(x, z), 1.6))
-                        * dale(valleys.compute(x, z), 0.88));
-                };
-            }
+            case LANDES -> (inland, x, z) -> lowland(inland, radius, 2.5 * plains.compute(x, z));
             case JUNGLE -> {
-                Noise hills = reliefs.dales();
                 Noise towers = reliefs.towers();
-                yield (inland, x, z) -> {
-                    double massif = smooth(0.2, 0.5, inland + 0.3 * (edge.compute(x, z) - 0.4));
-                    double tower = smooth(0.58, 0.7, towers.compute(x, z)) * smooth(0.1, 0.25, inland);
-                    return lowland(inland, radius, 4 * plains.compute(x, z))
-                        + scale * (0.23 * massif * hills.compute(x, z) + tower * (0.14 + 0.16 * massif))
-                        * dale(valleys.compute(x, z), 0.7);
-                };
-            }
-            case COLLINES -> {
-                Noise hills = reliefs.dales();
                 yield (inland, x, z) -> lowland(inland, radius, 4 * plains.compute(x, z))
-                    + 0.44 * scale * smooth(0.1, 0.55, inland + 0.3 * (edge.compute(x, z) - 0.4))
-                    * hills.compute(x, z) * dale(valleys.compute(x, z), 0.6);
+                    + 0.17 * scale * smooth(0.64, 0.75, towers.compute(x, z)) * smooth(0.1, 0.25, inland)
+                    * dale(valleys.compute(x, z), 0.7);
             }
+            case COLLINES -> (inland, x, z) -> lowland(inland, radius, 4 * plains.compute(x, z));
             case DESERT -> {
-                Noise buttes = reliefs.torridonian();
+                Noise tables = reliefs.tables();
                 Noise dunes = reliefs.dunes();
-                yield (inland, x, z) -> lowland(inland, radius, 4 * plains.compute(x, z) + 9 * dunes.compute(x, z))
-                    + 0.5 * scale * smooth(0.2, 0.42, inland + 0.3 * (edge.compute(x, z) - 0.4))
-                    * Math.max(0, buttes.compute(x, z) - 0.15);
+                yield (inland, x, z) -> {
+                    double at = tables.compute(x, z) - 0.09
+                        - 0.3 * (1 - smooth(0.12, 0.42, inland)) - 0.2 * smooth(0.7, 0.92, valleys.compute(x, z));
+                    // Un long talus, la muraille, puis un toit à peine bombé.
+                    double mesa = 0.1 * smooth(0.28, 0.41, at) + 0.16 * smooth(0.41, 0.43, at)
+                        + 0.08 * smooth(0.53, 0.55, at) + 0.05 * smooth(0.43, 0.8, at);
+                    return lowland(inland, radius, 3 * plains.compute(x, z)
+                        + 17 * dunes.compute(x, z) * (1 - smooth(0.2, 0.32, at))) + scale * mesa;
+                };
             }
             case AIGUILLES -> {
                 Noise hills = reliefs.hills();
@@ -125,10 +104,50 @@ final class Heights {
                     double ground = lowland(inland, radius, 11 * plains.compute(x, z)
                         + 4 * foot.compute(x, z));
                     return Math.max(ground, Archipelago.SEA_LEVEL + cone)
+                        // Des ravines descendent du sommet en étoile.
+                        - 0.3 * cone * smooth(0.12, 0.4, down)
+                        * Math.pow(1 - Math.abs(Math.sin(7 * Math.atan2(z, x) + 5 * foot.compute(x, z))), 2)
                         + 20 * Math.min(1, cone / 24) * smooth(0, 0.16, down) * foot.compute(x, z);
                 };
             }
             case PLAINE, ATOLL, MARAIS -> Upland.recipe(isle, reliefs);
+        };
+    }
+
+    /**
+     * Le massif d'une île, que l'eau sculpte ensuite : voir {@link Erosion}.
+     *
+     * @param lift où la terre se soulève, de 0 à 1
+     * @param top la hauteur du plus haut sommet, en blocs
+     * @param steepest la pente la plus raide qui tienne, en blocs par bloc
+     */
+    record Massif(Upland.Recipe lift, double top, double steepest) {}
+
+    /** Le massif de cette île, ou {@code null} si son relief ne vient pas de l'eau. */
+    static Massif massif(Isle isle, Reliefs reliefs, Noise valleys) {
+        double foot = switch (isle.kind()) {
+            case MONTAGNE -> 0.12;
+            case JUNGLE, LANDES, COLLINES -> 0.16;
+            default -> -1;
+        };
+        if (foot < 0) {
+            return null;
+        }
+        Noise edge = reliefs.plains();
+        Noise blocks = reliefs.lowlands();
+        Upland.Recipe lift = (inland, x, z) -> {
+            // La plaine garde un côté de l'île : le massif y vient mourir en pente douce.
+            double in = inland - foot - (isle.kind() == IsleKind.JUNGLE ? 0.5 : 0.4) * edge.compute(x, z);
+            double valley = valleys.compute(x, z);
+            return valley > 0.92 || in <= 0 ? 0
+                : (0.25 + 0.75 * smooth(0, 0.45, in)) * (0.35 + 0.65 * blocks.compute(x, z)) * (1 - 0.75 * smooth(0.7, 0.92, valley));
+        };
+        double radius = isle.radius();
+        return switch (isle.kind()) {
+            case MONTAGNE -> new Massif(lift, Math.min(240, 90 + 0.66 * radius), 1.7);
+            case JUNGLE -> new Massif(lift, 24 + 0.42 * radius, 2);
+            case LANDES -> new Massif(lift, 24 + 0.42 * radius, 1.6);
+            default -> new Massif(lift, 16 + 0.32 * radius, 1.1);
         };
     }
 

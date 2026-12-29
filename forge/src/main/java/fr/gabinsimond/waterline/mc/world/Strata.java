@@ -37,6 +37,10 @@ final class Strata {
         Blocks.ORANGE_TERRACOTTA, Blocks.TERRACOTTA, Blocks.YELLOW_TERRACOTTA, Blocks.RED_TERRACOTTA,
         Blocks.TERRACOTTA, Blocks.WHITE_TERRACOTTA, Blocks.BROWN_TERRACOTTA};
     /** Les bancs qu'une falaise laisse voir, de bas en haut. */
+    private static final Block[] CRAG = {Blocks.STONE, Blocks.STONE, Blocks.STONE, Blocks.ANDESITE, Blocks.ANDESITE,
+        Blocks.TUFF, Blocks.COBBLESTONE};
+    private static final Block[] SCREE = {Blocks.GRAVEL, Blocks.COBBLESTONE, Blocks.GRAVEL, Blocks.ANDESITE,
+        Blocks.COARSE_DIRT};
     private static final Block[] CLIFF = {Blocks.STONE, Blocks.STONE, Blocks.ANDESITE, Blocks.STONE,
         Blocks.DIORITE, Blocks.STONE, Blocks.TUFF};
 
@@ -80,6 +84,8 @@ final class Strata {
             case MOUSSE -> soil(MOSS, depth, x, z);
             case TERRE_SECHE -> soil(DRY, depth, x, z);
             case COULEE -> depth < 2 ? Blocks.MAGMA_BLOCK.defaultBlockState() : Blocks.BLACKSTONE.defaultBlockState();
+            case ROCHE_MELEE -> pick(CRAG, x + y, z + y / 2, 5);
+            case EBOULIS -> depth < 3 ? pick(SCREE, x, z, 3) : null;
             case ROCHE, TERRE_CUITE -> null;
         };
     }

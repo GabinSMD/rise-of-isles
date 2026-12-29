@@ -12,6 +12,8 @@ import java.util.stream.IntStream;
 final class Upland {
 
     static final int STEP = 2;
+    /** Les torrents se calculent sur une maille plus large. */
+    private static final int COARSE = 2;
 
     /** La hauteur d'une plage, là où la pluie n'emporte plus rien. */
     private static final float LOW = Archipelago.SEA_LEVEL + 1;
@@ -53,7 +55,53 @@ final class Upland {
                     : (float) recipe.height(inland, x - isle.x(), z - isle.z());
             }
         });
+        Heights.Massif massif = wild ? Heights.massif(isle, reliefs, valleys) : null;
+        if (massif != null) {
+            raise(massif, coast, seed);
+        }
         Rain.fall(heights, size, LOW, seed);
+    }
+
+    /** Pose le massif sur la plaine : creusé sur une grille deux fois plus large, puis lissé d'une case à l'autre. */
+    private void raise(Heights.Massif massif, Coast coast, long seed) {
+        int wide = size / COARSE + 3;
+        double[] lift = new double[wide * wide];
+        IntStream.range(1, wide - 1).parallel().forEach(row -> {
+            for (int column = 1; column < wide - 1; column++) {
+                int x = west + (column - 1) * COARSE * STEP;
+                int z = north + (row - 1) * COARSE * STEP;
+                double inland = coast.inland(x, z);
+                lift[row * wide + column] = inland <= 0 ? 0 : massif.lift().height(inland, x - middleX, z - middleZ);
+            }
+        });
+        double[] rock = Erosion.carve(lift, wide, seed);
+        for (int i = 0; i < rock.length; i++) {
+            rock[i] *= massif.top();
+        }
+        Erosion.crumble(rock, wide, massif.steepest() * COARSE * STEP);
+        for (int row = 0; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                heights[row * size + column] += (float) spline(rock, wide, 1 + (double) column / COARSE, 1 + (double) row / COARSE);
+            }
+        }
+    }
+
+    /** Une surface sans pli d'une case à l'autre (B-spline quadratique). */
+    private static double spline(double[] map, int wide, double column, double row) {
+        int c = (int) Math.round(column);
+        int r = (int) Math.round(row);
+        double dx = column - c;
+        double dz = row - r;
+        double[] wx = {0.5 * (0.5 - dx) * (0.5 - dx), 0.75 - dx * dx, 0.5 * (0.5 + dx) * (0.5 + dx)};
+        double[] wz = {0.5 * (0.5 - dz) * (0.5 - dz), 0.75 - dz * dz, 0.5 * (0.5 + dz) * (0.5 + dz)};
+        double sum = 0;
+        for (int j = 0; j < 3; j++) {
+            for (int i = 0; i < 3; i++) {
+                int at = Math.min(wide - 1, Math.max(0, r + j - 1)) * wide + Math.min(wide - 1, Math.max(0, c + i - 1));
+                sum += wx[i] * wz[j] * map[at];
+            }
+        }
+        return sum;
     }
 
     /** La hauteur du sol, jamais sous l'eau. */

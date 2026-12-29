@@ -113,8 +113,13 @@ public final class Reliefs {
 
     /** Des dunes : un long dos, puis une crête vive, par paquets. */
     public Noise dunes() {
-        Noise crests = powCurve(warp(ridge(next(), 74, 1), next(), 60, 1, 34), 1.5F);
+        Noise crests = powCurve(warp(ridge(next(), 105, 1), next(), 90, 1, 50), 1.5F);
         return mul(crests, map(clampNoise(perlin(next(), 150, 1), 0.4F, 0.65F), 0, 1));
+    }
+
+    /** De grands plateaux au bord découpé. */
+    public Noise tables() {
+        return warp(warp(perlin(next(), scaled(190), 2), next(), 70, 1, 40), next(), 18, 2, 10);
     }
 
     /** Des pains de sucre : presque rien entre eux, puis une paroi. */

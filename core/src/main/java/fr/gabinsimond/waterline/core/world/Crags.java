@@ -99,8 +99,9 @@ final class Crags {
     private double ledge(Isle isle, int x, int z, double height) {
         double above = height - Archipelago.SEA_LEVEL - 8;
         double strength = switch (isle.kind()) {
-            case MONTAGNE, LANDES, FALAISES, AIGUILLES -> 1;
-            case JUNGLE, COLLINES -> 0.6;
+            case FALAISES, AIGUILLES -> 1;
+            case MONTAGNE, LANDES, JUNGLE -> 0.35; // l'eau a déjà fait le travail
+            case COLLINES -> 0;
             default -> 0;
         };
         if (above <= 0 || strength == 0) {
@@ -179,9 +180,22 @@ final class Crags {
         };
     }
 
+    /** La pierre à nu d'une montagne, ou {@code null} là où la terre et la neige tiennent. */
+    Ground scar(Clime clime, int x, int z, int slope) {
+        double patch = patches.fractal(x / 34.0, z / 34.0, 2) + 0.45 * grain.fractal(x / 9.0, z / 9.0, 2);
+        return switch (clime) {
+            case SOMMET -> slope <= 1 && patch > 0.2 ? Ground.HERBE : patch < -0.22 ? Ground.EBOULIS : Ground.ROCHE_MELEE;
+            // Plus c'est raide, moins la neige tient ; jamais au même endroit pour deux pentes voisines.
+            case NEIGE, BOSQUET_ENNEIGE, PICS_GELES, PICS_ACERES, PICS_DE_GLACE -> slope >= 6
+                || patch > 0.5 - 0.17 * slope ? patch > 0.45 && slope < 4 ? Ground.EBOULIS : Ground.ROCHE_MELEE : null;
+            default -> slope >= 5 || slope == 4 && patch > -0.12 || slope == 3 && patch > 0.24
+                ? Ground.ROCHE_MELEE : slope == 2 && patch > 0.52 ? Ground.EBOULIS : null;
+        };
+    }
+
     /** Une veine de roche dans une pente d'herbe. */
     boolean vein(int x, int z, int slope) {
-        return slope >= 2 && grain.fractal(x / 21.0, z / 21.0, 2) > (slope > 2 ? -0.25 : 0.22);
+        return slope >= 2 && grain.fractal(x / 21.0, z / 21.0, 2) > (slope > 2 ? 0.05 : 0.3);
     }
 
     /** L'épaisseur du bois : 0 dans une clairière, 1 au cœur d'un bosquet. */

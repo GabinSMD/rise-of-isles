@@ -82,7 +82,7 @@ final class Wilds {
             int z = corner.getZ() + random.nextInt(16);
             Terrain here = isles.at(x, z);
             Grove grove = Grove.at(isles, here, x, z);
-            if (random.nextDouble() * TRIES >= grove.trees() * grove.thickness(isles.stand(x, z)) * Grove.wildness(here, x, z)) {
+            if (random.nextDouble() * TRIES >= grove.trees() * grove.thickness(isles.stand(here, x, z)) * Grove.wildness(here, x, z)) {
                 continue;
             }
             Essence essence = grove.draw(here.isle(), isles.family(x, z), random);
@@ -166,7 +166,9 @@ final class Wilds {
     private static boolean holds(Essence essence, BlockState soil) {
         return switch (essence) {
             case ARBRE_MORT, PIN_TORDU, DRAGONNIER, BOIS_FLOTTE -> soil.isSolid();
-            case COCOTIER, PALMETTE, BUISSON, PIN_PARASOL -> soil.is(BlockTags.DIRT) || soil.is(BlockTags.SAND);
+            // Un sapin s'accroche à la roche d'une pente.
+            case SAPIN, PIN_HAUT, PIN_PARASOL, BOIS_DE_JUNGLE -> soil.isSolid();
+            case COCOTIER, PALMETTE, BUISSON -> soil.is(BlockTags.DIRT) || soil.is(BlockTags.SAND);
             default -> soil.is(BlockTags.DIRT) || soil.is(BlockTags.SNOW) || soil.is(BlockTags.TERRACOTTA)
                 || soil.is(Blocks.RED_SAND);
         };
@@ -287,7 +289,7 @@ final class Wilds {
         Terrain here = isles.at(x, z);
         Grove grove = Grove.at(isles, here, x, z);
         // Peu d'arbres sur une plage ou un sommet : peu de buissons aussi.
-        double much = Math.min(1, 0.2 + grove.trees() / 3) * Grove.wildness(here, x, z) * (1 - 0.6 * isles.stand(x, z));
+        double much = Math.min(1, 0.2 + grove.trees() / 3) * Grove.wildness(here, x, z) * (1 - 0.6 * isles.stand(here, x, z));
         if (grove.trees() > 0.25 && random.nextDouble() < much && slope(here, x, z) <= Essence.BUISSON.steepest()) {
             plant(random.nextInt(14) == 0 ? Essence.TRONC_COUCHE : Essence.BUISSON, here, x, z);
         }

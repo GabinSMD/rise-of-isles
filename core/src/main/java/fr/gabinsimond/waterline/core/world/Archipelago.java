@@ -441,8 +441,13 @@ public final class Archipelago {
     }
 
     /** L'épaisseur du bois en ce point d'un monde neuf : 0 dans une clairière, 1 au cœur d'un bosquet. */
-    public double stand(int x, int z) {
-        return crags.stand(x, z);
+    public double stand(Terrain here, int x, int z) {
+        double stand = crags.stand(x, z);
+        if (here.isle() == null || rocky(here.isle().kind())) {
+            return stand;
+        }
+        // Une pente ne se défriche pas : la forêt la couvre d'un bord à l'autre.
+        return Math.max(stand, 0.8 * smooth(9, 24, here.height() - SEA_LEVEL));
     }
 
     /** Le même tirage pour tous les arbres d'un bosquet. */
@@ -549,7 +554,13 @@ public final class Archipelago {
         if (kind == null) {
             return slope >= 4 || here.height() > SEA_LEVEL + 4 ? Ground.ROCHE : Ground.SABLE;
         }
-        if (slope >= (rocky(kind) ? 3 : 4)) {
+        if (crags != null && !rocky(kind) && kind != IsleKind.VOLCAN && kind != IsleKind.CALDEIRA
+                && !here.isle().flora().baked() && here.height() > SEA_LEVEL + 6) {
+            Ground bare = crags.scar(clime(here, x, z), x, z, slope);
+            if (bare != null) {
+                return bare;
+            }
+        } else if (slope >= (rocky(kind) ? 3 : 4)) {
             return switch (kind) {
                 case VOLCAN, CALDEIRA -> Ground.BASALTE;
                 default -> here.isle().flora().baked() ? Ground.TERRE_CUITE : Ground.ROCHE;
@@ -606,7 +617,14 @@ public final class Archipelago {
             case VOLCAN -> here.height() > blackLine(isle, x, z) ? Clime.SOMMET : null;
             case AIGUILLES -> here.height() > SEA_LEVEL + 26 && !isle.flora().baked() ? Clime.SOMMET : null;
             case DESERT -> here.height() > SEA_LEVEL + 11 ? Clime.MESA : null;
-            case MONTAGNE -> switch (isle.flora().zone()) {
+            case MONTAGNE -> wild() ? switch (isle.flora().zone()) {
+                // La forêt monte à mi-pente, puis s'éclaircit sous la neige.
+                case CHAUD -> rise > 0.44 ? Clime.SOMMET : null;
+                case GLACE -> rise > 0.31 ? Clime.PICS_GELES : rise > 0.23 ? Clime.NEIGE
+                    : rise > 0.08 ? Clime.BOSQUET_ENNEIGE : null;
+                default -> rise > 0.34 ? Clime.PICS_ACERES : rise > 0.29 ? Clime.NEIGE
+                    : rise > 0.22 ? Clime.BOSQUET_ENNEIGE : rise > 0.06 ? Clime.TAIGA : null;
+            } : switch (isle.flora().zone()) {
                 case CHAUD -> rise > 0.24 ? Clime.SOMMET : null;
                 case GLACE -> rise > 0.24 ? Clime.PICS_GELES : rise > 0.14 ? Clime.NEIGE
                     : rise > 0.08 ? Clime.BOSQUET_ENNEIGE : null;
@@ -625,7 +643,7 @@ public final class Archipelago {
 
     /** Au-dessus, plus rien ne pousse sur un volcan. */
     private double blackLine(Isle isle, int x, int z) {
-        return SEA_LEVEL + 0.11 * isle.radius() + 9 * detail.at(x / 27.0, z / 27.0);
+        return SEA_LEVEL + (wild() ? 0.2 * Heights.scale(isle) : 0.11 * isle.radius()) + 9 * detail.at(x / 27.0, z / 27.0);
     }
 
     private static boolean beach(Terrain here) {
