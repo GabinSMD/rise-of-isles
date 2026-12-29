@@ -235,7 +235,7 @@ public final class Town {
             .anyMatch(structure -> level.structureManager().getStructureWithPieceAt(pos, structure).isValid());
     }
 
-    private static boolean natural(BlockState state) {
+    static boolean natural(BlockState state) {
         return state.isAir() || state.canBeReplaced() || plant(state)
             || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(BlockTags.TERRACOTTA)
             || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.SNOW) || state.is(BlockTags.ICE)

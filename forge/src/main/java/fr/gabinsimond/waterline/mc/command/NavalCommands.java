@@ -25,6 +25,7 @@ import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.ship.SeaLevelSampler;
+import fr.gabinsimond.waterline.mc.town.StartIsle;
 import fr.gabinsimond.waterline.mc.town.Town;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -110,6 +111,15 @@ public final class NavalCommands {
                 }
                 return built;
             })));
+        var start = Commands.literal("depart").then(Commands.literal("batir")
+            .executes(ctx -> {
+                ctx.getSource().sendSuccess(() -> Component.literal("L'île de départ sera posée en mer, entre les deux "
+                    + "ports. Il n'y a pas de retour en arrière : sauvegardez le monde, puis lancez "
+                    + "/naval depart batir confirmer"), false);
+                return 0;
+            })
+            .then(Commands.literal("confirmer").executes(ctx -> IsleCommands.report(ctx.getSource(),
+                StartIsle.build(ctx.getSource().getServer(), false)))));
         dispatcher.register(Commands.literal("naval")
             .requires(source -> source.hasPermission(2))
             .then(Commands.literal("debug")
@@ -128,6 +138,7 @@ public final class NavalCommands {
                 .then(Commands.literal("ports")
                     .executes(ctx -> testPorts(ctx.getSource()))))
             .then(port)
+            .then(start)
             .then(Commands.literal("ile")
                 .then(Commands.argument("id", StringArgumentType.word())
                     .then(Commands.argument("nom", StringArgumentType.greedyString())
