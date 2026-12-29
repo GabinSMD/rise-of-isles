@@ -1,9 +1,10 @@
 package fr.gabinsimond.waterline.mc.client.dress;
 
+import java.util.Arrays;
 import java.util.Map;
 
 /**
- * Rhabille une image d'interface du jeu : drap vert, bois clair, cases de cale, laiton.
+ * Rhabille une image d'interface du jeu aux couleurs de {@link Look}.
  *
  * <p>Les images de Minecraft ne peuvent pas être copiées dans ce dépôt, même recolorées. On part donc
  * de celles que le joueur a déjà, au chargement : le gris du jeu est toujours fait des mêmes teintes, et
@@ -13,16 +14,15 @@ import java.util.Map;
  */
 final class Dresser {
 
-    /** Côté, en pixels, de la planche de matières {@code habillage.png}. */
-    static final int SHEET = 256;
+    /** Les coins arrondis, en marches d'un pixel du jeu : de combien rentre chaque ligne. */
+    static final int[] SMALL = {2, 1};
+    static final int[] LARGE = {3, 1, 1};
 
-    static final int INK = 0xFF1A1008;
-    private static final int DARK_CLOTH = 0xFF10271D;
-    private static final int SEAM = 0xFF0C1A13;
-
-    /** Les gris du jeu, et le bois qui les remplace, du plus sombre au plus clair. */
-    private static final int[][] WOOD = {
-        {0, 0x1A1008}, {44, 0x3A2614}, {117, 0x8F6238}, {198, 0xC99A60}, {255, 0xF2D79A}};
+    /** Un bouton éteint, prêt, sous la souris : le verre de {@link LookButton}, déjà mélangé. */
+    private static int[] buttons() {
+        return new int[] {Palette.glass(0xD8, Palette.deep()), Palette.glass(0xE8, Palette.edge()),
+            Palette.glass(0xF0, Palette.rim())};
+    }
 
     /** Un panneau : son coin et sa taille dans l'image. */
     record Panel(int x, int y, int width, int height) {
@@ -32,7 +32,7 @@ final class Dresser {
         }
     }
 
-    /** Les curseurs de défilement : du bois, sinon ils se perdent sur le drap. */
+    /** Les curseurs de défilement : plus clairs, sinon ils se perdent sur le fond. */
     private static final Map<String, Panel> KNOBS = Map.of(
         "container/creative_inventory/tabs", new Panel(232, 0, 24, 15),
         "container/loom", new Panel(232, 0, 24, 15),
@@ -52,43 +52,35 @@ final class Dresser {
     private static final Panel USUAL = new Panel(0, 0, 176, 166);
     private static final Panel CREATIVE = new Panel(0, 0, 195, 136);
 
-    private final int[] sheet;
-
-    /** @param sheet les pixels ARGB de {@code habillage.png} */
-    Dresser(int[] sheet) {
-        this.sheet = sheet;
-    }
-
     /**
      * @param name   chemin sous {@code textures/gui/}, sans extension
      * @param pixels pixels ARGB de l'image du jeu, modifiés sur place
      */
-    void dress(String name, int[] pixels, int width) {
+    static void dress(String name, int[] pixels, int width) {
         switch (name) {
             case "widgets" -> widgets(pixels, width);
             case "icons" -> brass(pixels, width);
-            // Le jeu assombrit lui-même le premier, pas le second.
-            case "options_background" -> hull(pixels, width, 1);
-            case "light_dirt_background" -> hull(pixels, width, 0.3f);
+            // Le jeu assombrit lui-même le premier, huit fois ; pas le second.
+            case "options_background" -> Arrays.fill(pixels, eightfold(Palette.hollow()));
+            case "light_dirt_background" -> Arrays.fill(pixels, Palette.hollow());
             case "slider", "checkbox", "recipe_button", "accessibility", "report_button" ->
-                wood(pixels, 0, pixels.length, 1);
-            // Déjà brun, mais très sombre : trois fois plus clair, il tombe dans le bois.
-            case "tab_button" -> wood(pixels, 0, pixels.length, 3);
+                tones(pixels, 0, pixels.length, 1);
+            // Déjà brun, mais très sombre : trois fois plus clair, il rejoint les autres.
+            case "tab_button" -> tones(pixels, 0, pixels.length, 3);
             default -> container(name, pixels, width);
         }
     }
 
     // ------------------------------------------------------------------ coffres, fours, inventaires
 
-    private void container(String name, int[] pixels, int width) {
-        int hollow = name.equals("recipe_book") ? DARK_CLOTH : INK;
+    private static void container(String name, int[] pixels, int width) {
         Panel knob = KNOBS.get(name);
         for (int i = 0; i < pixels.length; i++) {
             if (knob != null && knob.holds(i % width, i / width)) {
-                wood(pixels, i, i + 1, 1);
+                tones(pixels, i, i + 1, 1);
                 continue;
             }
-            pixels[i] = fabric(pixels[i], i % width, i / width, hollow);
+            pixels[i] = glass(pixels[i]);
         }
         Panel panel = panel(name);
         if (panel != null) {
@@ -113,7 +105,7 @@ final class Dresser {
         };
     }
 
-    private int fabric(int argb, int x, int y, int hollow) {
+    private static int glass(int argb) {
         int alpha = argb >>> 24;
         int r = argb >> 16 & 255;
         int g = argb >> 8 & 255;
@@ -122,42 +114,35 @@ final class Dresser {
             return argb;
         }
         if (hovered(r, g, b)) {
-            return alpha << 24 | plank(Math.min(255, r + 60));
+            return alpha << 24 | Palette.tone(Math.min(255, r + 60));
         }
         if (Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) > 6 || alpha < 255) {
             return argb;
         }
         return switch (r) {
-            case 0xC6 -> tile(64, 110, x, y);
-            case 0x8B -> tile(192, 110, x, y);
-            case 0x37 -> hollow;
-            case 0x00 -> INK;
-            case 0x55 -> 0xFF3A2814;
-            case 0x20, 0x21 -> DARK_CLOTH;
-            case 0xDE -> 0xFFE6D4A8;
-            case 0xFF -> 0xFFB98D55;
-            default -> 0xFF000000 | plank(r);
+            case 0xC6 -> Palette.deep();
+            case 0x8B -> Palette.hollow();
+            case 0x37, 0x00 -> Palette.shade();
+            case 0x55 -> 0xFF000000 | Palette.ground();
+            case 0x20, 0x21 -> 0xFF000000 | Palette.ground();
+            case 0xFF -> Palette.edge();
+            default -> 0xFF000000 | Palette.tone(r);
         };
     }
 
-    /** Quatre planches et un cordage à chaque coin. Rien du jeu ne commence à moins de six pixels du bord. */
-    private void frame(int[] pixels, int width, Panel panel) {
+    /** Le relief gris du bord disparaît : une carte unie, un liseré en haut, des coins en marches d'un pixel. */
+    private static void frame(int[] pixels, int width, Panel panel) {
         for (int y = 0; y < panel.height; y++) {
             for (int x = 0; x < panel.width; x++) {
                 int fromSide = Math.min(x, panel.width - 1 - x);
                 int fromEnd = Math.min(y, panel.height - 1 - y);
-                int depth = Math.min(fromSide, fromEnd);
                 int at = (panel.y + y) * width + panel.x + x;
-                if (fromSide < 7 && fromEnd < 7) {
-                    boolean rope = fromSide >= 1 && fromSide <= 5 && fromEnd >= 1 && fromEnd <= 5;
-                    pixels[at] = rope ? tile(64, 174, fromSide - 1, fromEnd - 1) : INK;
-                } else if (depth == 0) {
-                    pixels[at] = INK;
-                } else if (depth <= 3) {
-                    int colour = fromEnd <= fromSide ? tile(128, 110, x, y) : tile(128, 110, y, x);
-                    pixels[at] = scale(colour, depth == 1 ? 1.15f : depth == 3 ? 0.75f : 1f);
-                } else if (depth == 4) {
-                    pixels[at] = SEAM;
+                if (fromEnd < LARGE.length && fromSide < LARGE[fromEnd]) {
+                    pixels[at] = 0;
+                } else if (y == 0) {
+                    pixels[at] = Palette.edge();
+                } else if (Math.min(fromSide, fromEnd) <= 3) {
+                    pixels[at] = Palette.deep();
                 }
             }
         }
@@ -171,10 +156,10 @@ final class Dresser {
                 int colour;
                 if (y < horizon) {
                     int band = y * 8 / horizon;
-                    colour = mix(0x1D3447, 0xC98A5C, band / 7f);
+                    colour = Palette.mix(0x1D3447, 0xC98A5C, band / 7f);
                 } else {
                     boolean glint = y % 3 == 0 && (x / 3 * 31 + y * 17) % 7 == 0;
-                    colour = glint ? 0x8E7258 : mix(0x2C4A5A, 0x122430, (y - horizon) / (float) (h - horizon));
+                    colour = glint ? 0x8E7258 : Palette.mix(0x2C4A5A, 0x122430, (y - horizon) / (float) (h - horizon));
                 }
                 pixels[(top + y) * width + left + x] = 0xFF000000 | colour;
             }
@@ -183,16 +168,51 @@ final class Dresser {
 
     // ------------------------------------------------------------------ boutons, barres et fonds
 
-    private void widgets(int[] pixels, int width) {
-        copy(pixels, width, 0, 60, 182, 22, 0, 0);
-        copy(pixels, width, 0, 82, 24, 24, 0, 22);
-        copy(pixels, width, 24, 83, 22, 22, 24, 23);
-        copy(pixels, width, 24, 83, 22, 22, 60, 23);
-        copy(pixels, width, 0, 0, 200, 60, 0, 46);
-        wood(pixels, 106 * width, 206 * width, 1);
+    private static void widgets(int[] pixels, int width) {
+        pill(pixels, width, 0, 0, 182, 22, Palette.glass(0xC8, Palette.ground()));
+        for (int i = 0; i < 9; i++) {
+            slot(pixels, width, 2 + 20 * i, 2);
+        }
+        clear(pixels, width, 0, 22, 82, 24);
+        pill(pixels, width, 0, 22, 24, 22, Palette.GOLD);
+        clear(pixels, width, 2, 24, 20, 18);
+        for (int x : new int[] {24, 60}) { // la seconde main, à gauche ou à droite
+            pill(pixels, width, x, 23, 22, 22, Palette.glass(0xC8, Palette.ground()));
+            slot(pixels, width, x + 2, 25);
+        }
+        for (int state = 0; state < 3; state++) {
+            pill(pixels, width, 0, 46 + 20 * state, 200, 20, buttons()[state]);
+        }
+        tones(pixels, 106 * width, 206 * width, 1);
     }
 
-    /** La barre d'expérience, de laiton plutôt que verte. */
+    private static void slot(int[] pixels, int width, int left, int top) {
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 18; x++) {
+                boolean dark = x == 0 || y == 0;
+                pixels[(top + y) * width + left + x] = dark ? Palette.glass(0xE0, Palette.shade())
+                    : x == 17 || y == 17 ? Palette.glass(0xD0, Palette.edge()) : Palette.glass(0xD0, Palette.hollow());
+            }
+        }
+    }
+
+    private static void clear(int[] pixels, int width, int left, int top, int w, int h) {
+        for (int y = top; y < top + h; y++) {
+            Arrays.fill(pixels, y * width + left, y * width + left + w, 0);
+        }
+    }
+
+    private static void pill(int[] pixels, int width, int left, int top, int w, int h, int colour) {
+        clear(pixels, width, left, top, w, h);
+        for (int y = 0; y < h; y++) {
+            int fromEnd = Math.min(y, h - 1 - y);
+            int in = fromEnd < SMALL.length ? SMALL[fromEnd] : 0;
+            int row = (top + y) * width + left;
+            Arrays.fill(pixels, row + in, row + w - in, colour);
+        }
+    }
+
+    /** La barre d'expérience, dorée plutôt que verte. */
     private static void brass(int[] pixels, int width) {
         for (int y = 64; y < 74; y++) {
             for (int x = 0; x < 182; x++) {
@@ -205,14 +225,8 @@ final class Dresser {
         }
     }
 
-    private void hull(int[] pixels, int width, float light) {
-        for (int i = 0; i < pixels.length; i++) {
-            pixels[i] = scale(tile(72, 174, i % width % 16, i / width % 16), light);
-        }
-    }
-
-    /** Les gris deviennent du bois ; les vraies couleurs ne changent pas, sauf si on éclaircit. */
-    private static void wood(int[] pixels, int from, int to, int brighter) {
+    /** Les gris deviennent les nôtres ; les vraies couleurs ne changent pas, sauf si on éclaircit. */
+    private static void tones(int[] pixels, int from, int to, int brighter) {
         for (int i = from; i < Math.min(to, pixels.length); i++) {
             int argb = pixels[i];
             int r = argb >> 16 & 255;
@@ -220,9 +234,9 @@ final class Dresser {
             int b = argb & 255;
             boolean grey = Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b)) <= 12;
             if (argb >>> 24 != 0 && hovered(r, g, b)) {
-                pixels[i] = argb & 0xFF000000 | plank(Math.min(255, r + 60));
+                pixels[i] = argb & 0xFF000000 | Palette.tone(Math.min(255, r + 60));
             } else if (argb >>> 24 != 0 && (grey || brighter > 1)) {
-                pixels[i] = argb & 0xFF000000 | plank(Math.min(255, (r + g + b) / 3 * brighter));
+                pixels[i] = argb & 0xFF000000 | Palette.tone(Math.min(255, (r + g + b) / 3 * brighter));
             }
         }
     }
@@ -232,42 +246,12 @@ final class Dresser {
         return Math.abs(r - g) <= 12 && b - r >= 25 && b - r <= 75 && r > 50;
     }
 
-    private void copy(int[] pixels, int width, int fromX, int fromY, int w, int h, int toX, int toY) {
-        for (int y = 0; y < h; y++) {
-            System.arraycopy(sheet, (fromY + y) * SHEET + fromX, pixels, (toY + y) * width + toX, w);
-        }
-    }
-
     // ------------------------------------------------------------------ couleurs
 
-    private int tile(int left, int top, int x, int y) {
-        return sheet[(top + y % 64) * SHEET + left + x % 64];
-    }
-
-    static int plank(int grey) {
-        for (int i = 1; i < WOOD.length; i++) {
-            if (grey <= WOOD[i][0]) {
-                return mix(WOOD[i - 1][1], WOOD[i][1],
-                    (grey - WOOD[i - 1][0]) / (float) (WOOD[i][0] - WOOD[i - 1][0]));
-            }
-        }
-        return WOOD[WOOD.length - 1][1];
-    }
-
-    private static int mix(int from, int to, float share) {
-        int colour = 0;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            int a = from >> shift & 255;
-            int b = to >> shift & 255;
-            colour |= Math.round(a + (b - a) * share) << shift;
-        }
-        return colour;
-    }
-
-    private static int scale(int argb, float by) {
-        int colour = argb & 0xFF000000;
-        for (int shift = 0; shift <= 16; shift += 8) {
-            colour |= Math.min(255, Math.round((argb >> shift & 255) * by)) << shift;
+    private static int eightfold(int argb) {
+        int colour = 0xFF;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            colour = colour << 8 | Math.min(255, (argb >> shift & 255) * 8);
         }
         return colour;
     }

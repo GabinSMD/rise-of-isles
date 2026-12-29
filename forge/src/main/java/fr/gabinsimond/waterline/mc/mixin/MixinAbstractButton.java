@@ -9,7 +9,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Écrit le nom des boutons à l'encre : le blanc du jeu se lit mal sur du bois clair. */
+/** Écrit le nom des boutons du jeu comme celui des nôtres, sans ombre. */
 @Mixin(AbstractButton.class)
 abstract class MixinAbstractButton {
 

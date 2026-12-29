@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Dessine les images des ports, des contrats, des canons, de la couronne et des écrans de base, reprises des maquettes (bois clair, drap vert, parchemin).
+"""Dessine les images des ports, des canons, de la couronne, de la carte et de l'accueil.
+
+Les écrans eux-mêmes n'ont pas d'image : `Look`, côté client, les dessine.
 
     pip install pillow numpy
     python3 scripts/textures_port.py
@@ -83,79 +85,9 @@ class Sheet:
         Image.fromarray(self.a, "RGBA").save(path)
 
 
-def frame(s, w, h):
-    """Le cadre commun aux écrans du port : drap vert, bois, cordage aux coins."""
-    s.rect(0, 0, w, h, INK)
-    s.cloth(8, 8, w - 16, h - 16, "#1f4030", 3)
-    s.rect(8, 8, w - 16, 1, "#0c1a13")
-    s.rect(8, 8, 1, h - 16, "#0c1a13")
-    plank = "#b98d55"
-    s.wood(1, 1, w - 2, 7, plank, 3)
-    s.wood(1, h - 8, w - 2, 7, plank, 4)
-    s.wood(1, 8, 7, h - 16, plank, 5, True)
-    s.wood(w - 8, 8, 7, h - 16, plank, 6, True)
-    for x in range(56, w - 40, 68):
-        s.nail(x, 3)
-        s.nail(x, h - 6)
-    for x in (0, w - 12):
-        for y in (0, h - 12):
-            s.rect(x, y, 12, 12, INK)
-            s.rope(x + 1, y + 1, 10)
-
-
-def board_screen():
-    """Le tableau des contrats. Les cotes sont celles de BoardScreen."""
+def crown_glyphs():
+    """Les signes de la couronne des mers. Leurs places sont celles de CrownScreen."""
     s = Sheet(512, 256)
-    frame(s, 316, 204)
-    # Les trois feuilles, chacune son grain, puis le bouton : éteint, prêt, survolé.
-    for i in range(2):
-        s.paper(320 + i * 94, 0, 92, 122, "#e6d4a8", 5 + i)
-    s.paper(320, 124, 92, 122, "#e6d4a8", 7)
-    for i, c in enumerate(("#8b7a5e", "#a8794a", "#d2a468")):
-        y = 124 + i * 18
-        s.rect(414, y, 82, 16, INK)
-        s.wood(415, y + 1, 80, 14, c, 20)
-        s.nail(417, y + 6)
-        s.nail(490, y + 6)
-    s.save("gui/contrats.png")
-
-
-def counter_screen():
-    """Le comptoir : une page de registre et une étagère. Les cotes sont celles de CounterScreen."""
-    s = Sheet(512, 256)
-    frame(s, 316, 238)
-    s.rect(16, 45, 184, 162, "#0c1a13")
-    s.paper(14, 43, 184, 162, "#e6d4a8", 9)
-    s.rect(203, 42, 101, 127, INK)
-    for row in range(4):
-        y = 43 + row * 31
-        for col in range(3):
-            s.wood(204 + col * 33, y, 33, 28, "#4d3018", 110 + row * 3 + col)
-            s.rect(204 + col * 33, y, 33, 2, INK)
-            s.rect(204 + col * 33, y, 1, 28, INK)
-        s.wood(204, y + 28, 99, 3, "#b98d55", 130 + row)
-    # Le billet des nouvelles, cloué sous l'étagère.
-    s.rect(205, 172, 99, 39, "#0c1a13")
-    s.paper(203, 170, 100, 39, "#e6d4a8", 134)
-    s.nail(252, 170)
-    s.save("gui/comptoir.png")
-
-
-def crown_screen():
-    """La couronne des mers. Les cotes sont celles de CrownScreen."""
-    s = Sheet(512, 256)
-    frame(s, 316, 204)
-    # La carte : une mer sombre, quelques lames.
-    s.rect(13, 41, 120, 120, INK)
-    r = np.random.default_rng(150)
-    s.grain(14, 42, 118, 118, "#1f5378", 1 + np.repeat(r.normal(0, .04, (118, 24)), 5, 1)[:, :118])
-    for _ in range(26):
-        s.rect(14 + int(r.integers(2, 106)), 42 + int(r.integers(2, 115)), int(r.integers(4, 9)), 1, "#3d7ea6")
-    s.rect(139, 15, 166, 84, "#0c1a13")
-    s.paper(137, 13, 166, 84, "#e6d4a8", 151)
-    s.nail(218, 14)
-    s.rect(137, 100, 166, 72, "#10271d")
-    s.rect(137, 100, 166, 1, "#0a1710")
     # Une île en deux couches : le liseré, blanc, que l'écran teint aux couleurs du tenant.
     yy, xx = np.mgrid[0:17, 0:22]
     ring = np.hypot((xx - 10.5) / 10.8, (yy - 8) / 8.3) + .06 * np.sin(np.arctan2(yy - 8, xx - 10.5) * 3)
@@ -371,62 +303,12 @@ def backdrop():
     (OUT / "gui/large.png.mcmeta").write_text('{ "texture": { "blur": true } }\n')
 
 
-def dressing():
-    """La matière des écrans de base du jeu. Les places sont celles de Sheet.java, côté client."""
-    s = Sheet(256, 256)
-    # Le bouton du jeu : éteint, prêt, survolé. Bords de 20 pixels, le milieu se répète.
-    for i, c in enumerate(("#8b7a5e", "#a8794a", "#d2a468")):
-        y = i * 20
-        s.rect(0, y, 200, 20, INK)
-        s.wood(1, y + 1, 198, 17, c, 200)
-        s.rect(1, y + 17, 198, 2, c, .55)
-        for x in (2, 195):
-            s.nail(x, y + 8)
-    # La barre d'objets, la case tenue, la case de l'autre main.
-    def tray(x, y, w):
-        s.rect(x, y, w, 22, INK)
-        s.wood(x + 1, y + 1, w - 2, 20, "#a8794a", 201)
-        for cell in range(x + 2, x + w - 2, 20):
-            s.rect(cell, y + 2, 18, 18, INK)
-            s.rect(cell + 1, y + 3, 17, 17, "#33200f")
-            s.a[y + 3:y + 20, cell + 1:cell + 18, 3] = 205
-    tray(0, 60, 182)
-    tray(24, 83, 22)
-    s.rect(0, 82, 24, 24, INK)
-    s.rect(1, 83, 22, 22, "#f2c876")
-    s.rect(2, 84, 20, 20, BRASS)
-    s.rect(3, 85, 18, 18, INK)
-    s.a[86:102, 4:20] = 0
-    # Le cadre des panneaux et la feuille de parchemin, à étirer par leurs bords.
-    s.a[110:174, 0:64] = 0
-    big = Sheet(316, 204)
-    frame(big, 316, 204)
-    s.a[110:142, 0:32], s.a[110:142, 32:64] = big.a[:32, :32], big.a[:32, -32:]
-    s.a[142:174, 0:32], s.a[142:174, 32:64] = big.a[-32:, :32], big.a[-32:, -32:]
-    s.paper(0, 174, 64, 64, "#e6d4a8", 202)
-    # Les tuiles : drap, bois du cadre, fond des cases.
-    r = np.random.default_rng(205)
-    s.grain(64, 110, 64, 64, "#1f4030", 1 + r.normal(0, .018, (64, 64)) + np.repeat(r.normal(0, .03, (64, 16)), 4, 1))
-    s.wood(128, 110, 64, 64, "#b98d55", 204)
-    s.a[110, 128:192], s.a[173, 128:192] = s.a[112, 128:192], s.a[112, 128:192]
-    s.grain(192, 110, 64, 64, "#432e1b", 1 + np.repeat(r.normal(0, .05, (64, 8)), 8, 1) + r.normal(0, .02, (64, 64)))
-    s.rope(64, 174, 5)
-    # Un bordage sombre, pour l'arrière des listes et des écrans d'attente.
-    for i in range(4):
-        s.wood(72, 174 + i * 4, 16, 4, "#a8794a", 206 + i)
-        s.rect(72, 177 + i * 4, 16, 1, INK)
-    s.save("gui/habillage.png")
-
-
-board_screen()
-counter_screen()
-crown_screen()
+crown_glyphs()
 chart()
 logbook()
 crate()
 port_board()
 items()
 gunnery()
-dressing()
 title()
 backdrop()
