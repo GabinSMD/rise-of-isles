@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Les équipages, Rise of Isles</title>
+<meta name="description" content="Les équipages de Rise of Isles : leur pavillon, leurs marins et les îles qu’ils tiennent.">
+<meta name="theme-color" content="#b98d55">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Les équipages, Rise of Isles">
+<meta property="og:description" content="Leur pavillon, leurs marins et les îles qu’ils tiennent.">
+<meta property="og:image" content="https://riseofisles.gabin-simond.fr/img/partage.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="equipages">
+<a class="evitement" href="#contenu">Aller au contenu</a>
+
+<header class="tete">
+  <a class="marque" href="./">Rise of Isles</a>
+  <a class="entrer" href="equipage">Tous les équipages</a>
+</header>
+
+<main id="contenu" aria-busy="true">
+  <section class="tissu proue">
+    <div class="cadre" id="proue">
+      <div id="mat"></div>
+      <div>
+        <h1 class="or" id="titre">Les équipages</h1>
+        <p class="chapeau" id="sous" role="status">On hisse les pavillons.</p>
+        <p class="actions"><a class="bouton" id="action" href="equipage" hidden></a><button type="button" id="pause" aria-pressed="false" hidden>Pause</button></p>
+        <noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+      </div>
+    </div>
+  </section>
+
+  <section class="sombre" id="course" hidden>
+    <ol class="cadre rangs" id="rangs"></ol>
+  </section>
+
+  <section class="sombre" id="fiche" hidden>
+    <div class="cadre">
+      <h2>Réputation</h2>
+      <dl class="faits" id="faits"></dl>
+      <div class="bord">
+        <div class="feuille">
+          <h2>À bord</h2>
+          <ul class="lignes" id="marins"></ul>
+        </div>
+        <div class="cale">
+          <h2>Îles tenues</h2>
+          <ul class="lignes" id="iles"></ul>
+        </div>
+      </div>
+      <div id="nouvelles" hidden>
+        <h2>Dernières nouvelles</h2>
+        <ul class="lignes" id="journal"></ul>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="cadre">
+    <p class="marque">Rise of Isles</p>
+    <div>
+      <p>Serveur non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux.</p>
+      <p lang="en">NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
+      <p>Écrire à Gabin Simond&nbsp;: <a href="https://gabin-simond.fr">gabin-simond.fr</a></p>
+      <p>Hébergé par Cloudflare, sans mesure d’audience. Un seul cookie, si tu te connectes. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
+    </div>
+  </div>
+</footer>
+<script src="commun.js"></script>
+<script src="equipage.js"></script>
+</body>
+</html>

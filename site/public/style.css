@@ -160,7 +160,7 @@ footer .marque{color:var(--or);font-size:2.4rem}
   .ouverture .cadre{padding-top:1.4rem}
   h1.or{font-size:6rem}
   .nature,.credit{font-size:1.0625rem}
-  .actions{position:absolute;left:0;right:0;bottom:4.6rem}
+  .ouverture .actions{position:absolute;left:0;right:0;bottom:4.6rem}
   .actions .bouton{flex:1 1 8rem;padding-inline:.7em;font-size:1.125rem;white-space:nowrap}
   .actions .bouton::before,.actions .bouton::after{display:none}
   .credit{left:var(--marge);bottom:.7rem;font-size:1rem;line-height:1.25;justify-content:space-between}
@@ -176,6 +176,45 @@ footer .marque{color:var(--or);font-size:2.4rem}
   .etapes li{grid-template-columns:minmax(0,1fr)}
 }
 @media(max-width:360px){.actions{gap:.6rem}.actions .bouton{flex-basis:100%;padding-block:.7em}.nature{display:none}h1.or{font-size:5.4rem}.accroche{font-size:1.3rem}.ouverture{min-height:640px}}
+
+/* Les équipages */
+.equipages main{min-height:70svh;background:var(--sombre)}
+.proue::before{display:none}
+.proue h1{--case:4;font-size:clamp(5rem,3rem + 4.5vw,7.5rem);max-width:none}
+#proue{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(1.5rem,5vw,4.5rem);align-items:center}
+#mat canvas,.rangs canvas{display:block;width:100%;image-rendering:pixelated}
+#mat:empty{aspect-ratio:65/50}
+.liste #mat{display:none}.liste #proue{grid-template-columns:minmax(0,1fr)}
+#fiche h2{font-size:2rem;line-height:1.2}
+.rangs{display:grid;gap:1rem}
+.rangs a{display:grid;grid-template-columns:3.5rem 7rem minmax(0,1fr);gap:1.5rem;align-items:center;text-decoration:none;background:#1d3f2e;border:var(--u) solid #08130d;padding:1rem 1.4rem;transition:border-color .15s}
+.rangs a:hover{border-color:#c08f3c}
+.rangs b,.rangs b+span{display:block;overflow-wrap:anywhere}
+.rangs b{font-size:1.75rem;line-height:1.2}
+.rang{font-size:1.75rem;font-weight:750;color:var(--or)}
+.faits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.1rem;margin-top:1rem}
+.faits div{display:flex;flex-direction:column-reverse;justify-content:flex-end;background:#1d3f2e;border:var(--u) solid #08130d;padding:1rem 1.4rem}
+.faits dt{font-size:1.25rem;font-weight:500}
+.faits dd{font-size:3rem;line-height:1.1;font-weight:750;color:var(--or)}
+.bord{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.6rem;margin:2.6rem 0;align-items:start}
+.cale{background:var(--creux);border:var(--u) solid #08130d;padding:2rem 1.7rem 1.7rem}
+.lignes{margin-top:.8rem}
+.lignes li{display:flex;justify-content:space-between;gap:1.5rem;padding:.6rem 0;border-top:2px solid #2c5a45}
+.feuille .lignes li{border-color:#b89a62}
+.lignes li>:first-child{overflow-wrap:anywhere}
+.lignes li>:nth-child(2){flex:none;font-weight:700;color:var(--or)}
+.feuille .lignes li>:nth-child(2){color:#2f6d2a}
+.lignes .alerte.alerte{color:#f08f6a}
+@media(max-width:700px){
+  #proue,.faits,.bord{grid-template-columns:minmax(0,1fr)}
+  #mat{max-width:16rem}
+  .proue h1{--case:3}
+  .faits div{flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:1rem}
+  .faits dd{margin:0;min-width:3.5rem}
+  .rangs a{grid-template-columns:2.4rem 4.5rem minmax(0,1fr);gap:.9rem;padding:.9rem}
+  .rangs b,.rang{font-size:1.35rem}
+  #journal li{flex-direction:column;gap:0}
+}
 
 /* Mouvement : tout part de l'état final, page.js ajoute « scene-jouee » puis « joue » à l'arrivée */
 .bouton{transition:filter .15s,translate .08s}

@@ -2,9 +2,11 @@
 
 Page publique qui présente l'univers et l'objectif du serveur. HTML, CSS et JavaScript simples, sans construction.
 
-- **Voir en local** : `python3 -m http.server -d site/public 8099`, puis http://localhost:8099.
+- **Voir en local** : `python3 -m http.server -d site/public 8099`, puis http://localhost:8099 (la page des équipages y est à `/equipage.html`).
 - **Changer le nom** : « Rise of Isles » est provisoire. Il est écrit dans `public/index.html` (`sed -i 's/Rise of Isles/Nouveau nom/g' site/public/index.html`) et, sous forme d'adresse, dans `wrangler.jsonc`.
-- **`public/navire.js`** : le navire en coupe à percer et sa physique simplifiée. **`public/page.js`** : les titres dorés en pixels, l'essai, la carte de la couronne, les pavillons et les petits dessins. La carte illustre les règles proposées (alliance à cinq îles, île de départ imprenable) : la corriger si ces règles changent.
+- **`public/navire.js`** : le navire en coupe à percer et sa physique simplifiée. **`public/page.js`** : l'accueil, l'essai, la carte de la couronne, les pavillons et les petits dessins. La carte illustre les règles proposées (alliance à cinq îles, île de départ imprenable) : la corriger si ces règles changent.
+- **`public/equipage.html`** : les équipages (`/equipage`) et la page de chacun (`/equipage?id=3`), lus dans la capitainerie. Les pavillons ont les couleurs du jeu (`FlagMastBlock.Flag`) : changer les deux ensemble.
+- **`public/commun.js`** : le mouvement et sa pause, les titres dorés en pixels, les pavillons, pour toutes les pages.
 - **`images-3d/scene.py`** : les grandes images, calculées avec Blender (`uv pip install bpy==5.3.1`, Python 3.13), puis converties en WebP. Exemple : `python scene.py flotte flotte.png 2400 1260 56`. Compter 2 minutes par image, une à la fois (mémoire).
 - **`images-3d/film.sh`** : le film d'ouverture qui boucle, monté depuis 84 images de `scene.py` (ordinateur : `flotte` en 1280 par 672, téléphone : `flotte-tel` en 540 par 960). Compter 15 minutes de calcul par film sur 4 cœurs.
 - **`textures/matieres.py`** : bois, corde, tissu, parchemin et cadre, écrits dans `public/matieres/`.
