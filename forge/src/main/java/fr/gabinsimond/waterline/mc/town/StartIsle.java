@@ -38,6 +38,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.AABB;
+import net.minecraftforge.common.Tags;
 import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 /**
@@ -207,7 +208,9 @@ public final class StartIsle {
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(),
                 box.maxX(), box.maxY(), box.maxZ())) {
             BlockState state = level.getBlockState(pos);
-            if (!Town.natural(state) && pos.getY() > level.getSeaLevel() - SHALLOW) {
+            // Les coins de la place peuvent mordre sur le rivage d'une île voisine.
+            if (!Town.natural(state) && pos.getY() > level.getSeaLevel() - SHALLOW
+                    && !state.is(Tags.Blocks.ORES) && !ArchipelWorld.bedded(level, pos, state)) {
                 return state.getBlock().getName().getString() + " en " + pos.toShortString();
             }
             if (state.hasBlockEntity()) {
