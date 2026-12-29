@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
+import fr.gabinsimond.waterline.mc.town.StartIsle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -111,7 +112,7 @@ public final class HavenGuard {
             || built(level, pos);
     }
 
-    /** Vrai dans un bâtiment du port, sur son ponton ou à bord du voilier qui y est à demeure. */
+    /** Vrai sur l'île de départ, dans un bâtiment du port, sur son ponton ou à bord du voilier qui y est à demeure. */
     public static boolean built(ServerLevel level, BlockPos pos) {
         if (level.dimension() != Level.OVERWORLD) {
             return false;
@@ -124,7 +125,7 @@ public final class HavenGuard {
                 }
             }
         }
-        return false;
+        return StartIsle.holds(level, pos);
     }
 
     private static boolean sheltered(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -150,7 +151,8 @@ public final class HavenGuard {
         if (state.is(PortRegistry.CRATE.get()) || !onQuay(level, pos)) {
             return false;
         }
-        tell(player, "Le quai appartient au port : seules les caisses s'y posent.");
+        tell(player, StartIsle.holds(level, pos) ? "L'île de départ est à tout le monde : on n'y touche pas."
+            : "Le quai appartient au port : seules les caisses s'y posent.");
         return true;
     }
 

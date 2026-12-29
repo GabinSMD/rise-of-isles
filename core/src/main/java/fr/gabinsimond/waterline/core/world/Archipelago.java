@@ -87,6 +87,8 @@ public final class Archipelago {
     private final ConcurrentHashMap<Long, Patch> patches = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Isle, Spot> found = new ConcurrentHashMap<>();
     private final ArrayDeque<Spot> raised = new ArrayDeque<>();
+    /** Où l'île de départ est bâtie, ou {@code null}. */
+    private volatile StartSite start;
 
     public Archipelago(long seed) {
         this.seed = seed;
@@ -104,6 +106,14 @@ public final class Archipelago {
 
     public long seed() {
         return seed;
+    }
+
+    /**
+     * L'île de départ vient d'être bâtie : les pilotes la contournent. Le relief, lui, ne la connaît pas, et aucune
+     * autre île ne bouge.
+     */
+    public void settle(StartSite site) {
+        start = site;
     }
 
     /** Les îles que montre la carte, de la plus proche du centre à la plus lointaine. */
@@ -326,6 +336,10 @@ public final class Archipelago {
      * elle ne calcule jamais le relief d'une île, qui prend une fraction de seconde.
      */
     public int sounding(int x, int z) {
+        StartSite built = start;
+        if (built != null && built.covers(x, z)) {
+            return 0;
+        }
         for (Spot spot : patch(x, z).spots) {
             if (length(x - spot.isle.x(), z - spot.isle.z()) <= spot.isle.reach() + SKIRT
                     && coastline(spot.isle, x, z) >= 0) {
