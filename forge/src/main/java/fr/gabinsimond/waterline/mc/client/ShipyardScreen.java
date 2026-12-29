@@ -269,7 +269,7 @@ public final class ShipyardScreen extends Screen {
             return (row.owned() ? "Construire coûte " + row.labour() : "Le plan coûte " + row.price())
                 + " doublons. Il vous en manque " + missing + ".";
         }
-        return row.owned() ? "Construire coûte " + row.labour() + " doublons. Le navire vous attend à quai."
+        return row.owned() ? "Construire coûte " + row.labour() + " doublons. Le navire vous attend à l'ancre."
             : chosen.pitch() + " Puis " + row.labour() + " à chaque construction.";
     }
 

@@ -187,8 +187,8 @@ font la même chose que l'écran, devant le tableau. Prix, cours et nouvelles se
 
 ### Chantier naval
 
-`/chantier`, dans un port, montre quatre navires en 3D : on les tourne à la souris, la molette approche. Le charpentier de
-Port-Braise et le maître du port de chaque ville ouvrent le même écran.
+Un marchand tient un étal près des quais, dans chaque port et sur l'île de départ. Il montre quatre navires en 3D : on les
+tourne à la souris, la molette approche. Le charpentier de Port-Braise, le maître du port et `/chantier` ouvrent le même écran.
 
 | Navire | Canons | Marins | Plan | Construction |
 |---|---|---|---|---|
@@ -198,8 +198,9 @@ Port-Braise et le maître du port de chaque ville ouvrent le même écran.
 | **Trois-mâts** | 20 | 6 à 12 | 800 | 1000 |
 
 - Prix en doublons gagnés en jeu. Le plan s'achète une fois et reste au joueur ; chaque navire construit se paie.
-- Le navire attend à l'ancre devant le port, voiles hissées, et personne d'autre n'y touche. On monte, on lève l'ancre, on
-  prend la barre. Il faut l'emmener avant d'en commander un autre.
+- L'étal se monte tout seul là où il y a de la place, sans rien remplacer. Pour en choisir une autre : `/naval etal poser`.
+- Le navire attend à l'ancre devant le port, ou dans la rade de l'île de départ, voiles hissées, et personne d'autre n'y
+  touche. On monte, on lève l'ancre, on prend la barre. Il faut l'emmener avant d'en commander un autre.
 
 Les prix se règlent, en pour cent, dans `serverconfig/waterline-chantier.toml`, dans le dossier du monde, serveur arrêté.
 
@@ -374,6 +375,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval port rebatir confirmer` | Démonte les deux villes et les rebâtit dans leur dernière version |
 | `/naval depart batir confirmer` | Pose l'île de départ en mer entre les deux ports, si son paquet de données est dans le monde |
 | `/naval passeur poser` ou `retirer` | Place un passeur aux pieds du joueur, sur un ponton de l'île de départ, ou retire le plus proche |
+| `/naval etal poser` ou `retirer` | Monte l'étal du port ou de l'île de départ devant soi, à la place de l'ancien, ou le retire |
 | `/naval testhull mouillage` | Le même navire gréé, à flot là où l'on est, l'étrave devant soi. Ne creuse rien |
 | `/naval testhull arme` | Le même, avec deux canons et une pompe |
 | `/naval marin <métier>` | Engage un marin sans payer : `timonier`, `gabier`, `canonnier`, `charpentier` ou `sabreur` |

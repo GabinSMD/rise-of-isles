@@ -181,7 +181,7 @@ public final class Townsfolk {
         if (role == Dweller.MARCHAND || role == Dweller.TAVERNIER || role == Dweller.VIEUX_MARIN || role == Dweller.PECHEUR) {
             replies.add(Talk.ask("Quoi de neuf ?", who -> page(who, role, harbour, next(who, news(who, role)))));
         }
-        // Fort-Galet n'a pas de charpentier : le maître du port y montre les plans aussi.
+        // On les achète surtout à l'étal du quai ; eux aussi les montrent.
         if (role == Dweller.CHARPENTIER || role == Dweller.MAITRE_DU_PORT) {
             replies.add(new Talk.Reply("Voir les navires", role == Dweller.CHARPENTIER, who -> {
                 Shipyard.open(who);

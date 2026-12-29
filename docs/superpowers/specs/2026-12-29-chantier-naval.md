@@ -27,7 +27,7 @@ Lu sur leurs fiches, rien essayé en jeu. La maquette 3D de l'écran est celle d
 - Le navire mouille à la place libre la plus proche du tableau, étrave au large si possible. La baie de Port-Braise est
   petite : un grand navire mouille à une centaine de blocs. Le port le garde jusqu'à ce qu'on lève l'ancre, même là.
 - Rien n'est écrasé : ni ponton, ni navire, ni nageur.
-- L'île de départ n'a pas de chantier : les navires n'y accostent pas.
+- Sur l'île de départ, le navire mouille au large, dans la rade : on le rejoint avec la barque du passeur.
 - Tout se paie en doublons gagnés en jeu.
 
 | Plan | Taille | Canons | Plan | Construction |
@@ -39,10 +39,22 @@ Lu sur leurs fiches, rien essayé en jeu. La maquette 3D de l'écran est celle d
 
 Le vaisseau pirate n'est pas à vendre : il se prend à l'abordage.
 
+## L'étal (0.41.0)
+
+Un marchand tient un étal près des quais de chaque port, et un autre contre un ponton de l'île de départ. On lui parle,
+ou l'on clique sur son comptoir. `/chantier` marche toujours.
+
+- **Il se monte tout seul**, même dans un monde déjà ouvert, quand quelqu'un passe par là.
+- **Il n'occupe que du vide.** Il ne remplace aucun bloc, sauf une touffe d'herbe. Il cherche la place libre la plus proche
+  du quai, à quarante blocs au plus. Sur une côte trop en pente, il se monte sur pilotis, contre le ponton.
+- Sans place, il n'y en a pas : le journal le dit, et un opérateur choisit avec `/naval etal poser`.
+- Personne ne le casse. Démonté, il rend l'eau et le vide qu'il occupait. Rebâtir les villes le remonte sur le quai neuf.
+
 ## Technique
 
 - `Blueprint` (cœur) porte noms, prix, tirant d'eau et gouvernail ; `Slipway` range les places autour du tableau.
 - `Shipwright.launch`, déjà utilisé pour les pirates et les marchands, met à l'eau.
+- `Stalls` cherche la place, monte et garde les étals ; `Boatwright` est le marchand. Dessin : `scripts/ports/etal.py`.
 - Les blocs du plan ne passent pas par le réseau : le client les lit dans le mod.
 - Plans : `scripts/batir_navires.py` écrit `structures/chantier/`. Essai : `essai_monde.py --joueur --chantier`. Réglages : `waterline-chantier.toml`.
 
