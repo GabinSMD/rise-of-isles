@@ -22,6 +22,7 @@ Lu sur leurs fiches, rien essayé en jeu. Aucun ne lie un marché à une île qu
 ## Choix
 
 - **Un marché par île**, 100 doublons, là où l'équipage le pose. Il se démonte et se remonte sans rien repayer.
+  Il lui faut un sol plat devant le comptoir, et il reste à l'écart du mât et des ports.
 - **Chaque île vend deux marchandises et achète les quatre autres.** Son marchand ne rachète jamais ce qu'il vend :
   aucune boucle à faire sans naviguer.
 - **Ses prix sont à elle** : un niveau de départ, une vague, l'encombrement, et une envie de 90 minutes payée 30 % de plus.

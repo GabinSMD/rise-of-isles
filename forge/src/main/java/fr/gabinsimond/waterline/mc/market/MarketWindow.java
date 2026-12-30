@@ -20,6 +20,7 @@ import fr.gabinsimond.waterline.mc.trade.Supply;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.function.Consumer;
@@ -194,7 +195,7 @@ final class MarketWindow {
                 lines.add(held == 0 ? "Vous n'en avez ni sur vous, ni à bord dans ces eaux"
                     : "Cliquez : " + crates(held, goods) + " pour " + market.total(goods, glut, held));
                 stall.put(bought, Stall.label(picture(goods, held),
-                    "Vendre " + goods.of(), lines), one -> sell(goods));
+                    "Vendre : " + goods.title().toLowerCase(Locale.ROOT), lines), one -> sell(goods));
                 bought += 2;
             }
         }

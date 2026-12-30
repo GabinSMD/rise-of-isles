@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.isle.Isles;
+import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -68,6 +69,9 @@ public final class MarketStands extends SavedData {
 
     /** Le sol peut descendre d'autant sous le marché : des pieds le rattrapent. */
     private static final int UNEVEN = 3;
+
+    /** Du milieu du marché à la première case des clients. */
+    private static final int FRONT = 2;
 
     /** Du mât au marché, au moins : on se bat au pied du mât. */
     private static final double FROM_MAST = 9;
@@ -143,6 +147,9 @@ public final class MarketStands extends SavedData {
         if (refusal.isPresent()) {
             return refusal;
         }
+        if (!reachable(level, box, gaze.getOpposite())) {
+            return Optional.of("Il faut un sol plat devant le comptoir : les clients arrivent par là.");
+        }
         assemble(level, isle.id(), template, turn, corner, box, Isles.dye(crew));
         return Optional.empty();
     }
@@ -164,6 +171,20 @@ public final class MarketStands extends SavedData {
         return high - low > UNEVEN ? null : high;
     }
 
+    /** Les clients arrivent par la façade : le sol y est au niveau du comptoir, à une marche près. */
+    private static boolean reachable(ServerLevel level, BoundingBox box, Direction out) {
+        for (int aside = -2; aside <= 2; aside++) {
+            for (int ahead = 0; ahead < 4; ahead++) {
+                BlockPos step = box.getCenter().relative(out, FRONT + ahead).relative(out.getClockWise(), aside);
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, step.getX(), step.getZ());
+                if (Math.abs(box.minY() - y) > 1) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static Optional<String> refusal(ServerLevel level, Isle isle, BoundingBox box) {
         for (int x : new int[] {box.minX(), box.maxX()}) {
             for (int z : new int[] {box.minZ(), box.maxZ()}) {
@@ -175,6 +196,9 @@ public final class MarketStands extends SavedData {
         BlockPos mast = IsleLedger.of(level.getServer()).mastOf(isle.id()).map(GlobalPos::pos).orElseThrow();
         if (AABB.of(box).distanceToSqr(mast.getCenter()) < FROM_MAST * FROM_MAST) {
             return Optional.of("Trop près du mât : on s'y bat. Éloignez-vous un peu.");
+        }
+        if (HavenGuard.crowds(level, box)) {
+            return Optional.of("Trop près du port : il a déjà ses marchands. Allez plus loin sur l'île.");
         }
         for (BlockPos pos : BlockPos.betweenClosed(box.minX(), box.minY(), box.minZ(), box.maxX(), box.maxY(), box.maxZ())) {
             BlockState state = level.getBlockState(pos);

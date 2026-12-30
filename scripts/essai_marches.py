@@ -7,6 +7,7 @@ Deux équipages, deux îles, deux marchés : on bâtit, on commerce avec le marc
 """
 import http.server, os, re, signal, subprocess, sys, threading, time
 
+sys.argv.append("--bataille")  # un blocus d'une minute, quinze secondes au mât
 import essai_serveur as essai
 from essai_serveur import HOME, check
 
@@ -253,16 +254,57 @@ def truce(rcon):
     check("plus loin, si", health(rcon) < full, health(rcon))
 
 
+def conquest(rcon):
+    """Les Cendreux prennent Le Croc : le marché ferme, puis change de couleur."""
+    rcon("tp Essai 500.5 120 -40.5")
+    rcon("tp Alix 508.5 120 -40.5 180 30")
+    time.sleep(3)
+    ship = re.search(r"navire gréé (\d+)", told(rcon, "Alix", "naval testhull rigged")).group(1)
+    time.sleep(8)
+    rcon("tp Alix 502.5 120 0.5")
+    time.sleep(1)
+    check("le blocus commence", "Blocus commencé" in told(rcon, "Alix", "ile hisser"))
+    check("on ne démonte pas pendant un siège", "Pas pendant un siège" in told(rcon, "Essai", "ile marche demonter"))
+    time.sleep(65)
+    rcon("naval bataille le-croc")
+    time.sleep(5)
+    check("pendant la bataille, le marché ferme", "Le Croc," not in told(rcon, "Essai", "ile marches"))
+    time.sleep(35)
+    check("l'île change de main", "Le Croc prise par Les Cendreux" in (HOME / "console.log").read_text(errors="replace"))
+    time.sleep(6)
+    check("le marché reste, à la couleur du vainqueur", blocks(rcon, 500, "minecraft:blue_wool") > 20
+          and blocks(rcon, 500, "minecraft:red_wool") == 0)
+    check("et il rouvre", "Le Croc," in told(rcon, "Essai", "ile marches"))
+    rcon(f"naval scuttle {ship}")
+
+
+def chart(rcon):
+    turn("Essai")
+    rcon("tp Essai 503.5 120 0.3 0 35")
+    rcon("item replace entity Essai weapon.mainhand with minecraft:air")
+    key("n", 3)
+    essai.picture("marche-11-carte")
+    key("Escape")
+    rcon("tp Alix 900.5 120 0.3 0 35")
+    turn("Alix")
+    rcon("item replace entity Alix weapon.mainhand with minecraft:air")
+    time.sleep(1)
+    sole("click", 3)
+    time.sleep(1.5)
+    essai.picture("marche-12-au-mat")
+    key("Escape")
+
+
 def striking(rcon):
-    rcon("tp Essai 500.5 120 10.5 0 10")
-    rcon("tp Alix 503.5 120 10.5 0 10")
+    rcon("tp Essai 503.5 120 10.5 0 10")
+    rcon("tp Alix 500.5 120 10.5 0 10")
     time.sleep(1)
-    check("un visiteur ne démonte rien", "n'est pas à votre équipage" in told(rcon, "Alix", "ile marche demonter")
-          and blocks(rcon, 500, "minecraft:red_wool") > 20)
-    check("l'équipage le démonte", "démonté" in told(rcon, "Essai", "ile marche demonter"))
+    check("un visiteur ne démonte rien", "n'est pas à votre équipage" in told(rcon, "Essai", "ile marche demonter")
+          and blocks(rcon, 500, "minecraft:blue_wool") > 20)
+    check("l'équipage le démonte", "démonté" in told(rcon, "Alix", "ile marche demonter"))
     time.sleep(1)
-    check("il n'en reste rien", blocks(rcon, 500, "minecraft:red_wool") + blocks(rcon, 500, "minecraft:barrel") == 0)
-    check("il se remonte", held(rcon, "waterline:market_kit") == 1)
+    check("il n'en reste rien", blocks(rcon, 500, "minecraft:blue_wool") + blocks(rcon, 500, "minecraft:barrel") == 0)
+    check("il se remonte", held(rcon, "waterline:market_kit", "Alix") == 1)
     dropped = rcon("execute if entity @e[type=item,x=500,y=120,z=20,distance=..20]")
     check("rien ne traîne par terre", "passed" not in dropped, dropped)
     visit(rcon, "Alix", 900)
@@ -270,6 +312,22 @@ def striking(rcon):
     slot(4)
     check("le lot invendu se retire dans un autre marché", held(rcon, "minecraft:emerald", "Alix") == 7)
     key("Escape")
+
+
+def crews(rcon, clients):
+    """Les deux joueurs entrent en jeu. Alix attend au menu de pause."""
+    NOW[0] = "Essai"
+    for name, x in (("Essai", 500), ("Alix", 900)):
+        clients.append(essai.join(rcon, name))
+        seen = subprocess.run(["xdotool", "search", "--name", "Minecraft"], capture_output=True, text=True).stdout.split()
+        WINDOWS[name] = next(w for w in reversed(seen) if w not in WINDOWS.values())
+        sole("windowmove", WINDOWS[name], 0 if name == "Essai" else 860, 0)
+        rcon(f"gamemode survival {name}")
+        rcon(f"tp {name} {x}.5 120 0.5 0 20")
+    sole("windowfocus", "--sync", WINDOWS["Alix"])
+    key("Escape")
+    sole("windowfocus", "--sync", WINDOWS["Essai"])
+    time.sleep(1)
 
 
 def main():
@@ -287,23 +345,24 @@ def main():
             rcon(f"execute positioned {x} 120 2 run naval ile {ident} {name}")
         rcon("gamerule doImmediateRespawn true")
         rcon("gamerule doDaylightCycle false")
-        for name, x in (("Essai", 500), ("Alix", 900)):
-            clients.append(essai.join(rcon, name))
-            seen = subprocess.run(["xdotool", "search", "--name", "Minecraft"], capture_output=True, text=True).stdout.split()
-            WINDOWS[name] = next(w for w in reversed(seen) if w not in WINDOWS.values())
-            sole("windowmove", WINDOWS[name], 0 if name == "Essai" else 860, 0)
-            rcon(f"gamemode survival {name}")
-            rcon(f"tp {name} {x}.5 120 0.5 0 20")
-        sole("windowfocus", "--sync", WINDOWS["Alix"])
-        key("Escape")
-        sole("windowfocus", "--sync", WINDOWS["Essai"])
-        time.sleep(1)
+        crews(rcon, clients)
         building(rcon)
         _, ident = merchant(rcon)
         cargo(rcon, ident)
         between_sailors(rcon)
         truce(rcon)
-        rcon("save-all flush")
+        chart(rcon)
+        conquest(rcon)
+        for client in clients:
+            os.killpg(client.pid, signal.SIGTERM)
+        clients.clear()
+        WINDOWS.clear()
+        server.communicate("stop\n", timeout=90)
+        server = essai.start()
+        rcon = essai.Rcon()
+        crews(rcon, clients)
+        check("après un redémarrage, le marché est toujours là", blocks(rcon, 500, "minecraft:blue_wool") > 20
+              and "Le Croc," in told(rcon, "Essai", "ile marches"))
         striking(rcon)
         errors = [line for line in (HOME / "console.log").read_text(errors="replace").splitlines()
                   if "/ERROR]" in line and "waterline" in line.lower()]
