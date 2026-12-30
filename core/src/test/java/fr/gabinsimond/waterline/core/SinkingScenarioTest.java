@@ -48,7 +48,7 @@ class SinkingScenarioTest {
         FloodConfig cfg = FloodConfig.defaults();
 
         double[] water = {0.0, 0.0};
-        for (int tick = 0; tick < 200; tick++) {
+        for (int tick = 0; tick < 4000; tick++) {
             water[0] = FloodModel.tick(grid, comps.get(0), sea, water[0], 0.05, cfg);
             water[1] = FloodModel.tick(grid, comps.get(1), sea, water[1], 0.05, cfg);
         }
