@@ -158,8 +158,8 @@ def cruise(rcon, name):
         if "STATIQUE" not in boat.debug:
             break
     check(f"{name} : un clic lève l'ancre", "STATIQUE" not in boat.debug)
-    for _ in range(3):
-        boat.reach(helm, 1.4)
+    for behind in (1.4, 1.4, 1.1, .8, 1.4, 1.1):  # le navire file déjà : on peut retomber un bloc ou deux plus à l'arrière
+        boat.reach(helm, behind)
         if "has the following" in rcon.quiet("data get entity Essai RootVehicle"):
             break
     check(f"{name} : un clic assoit à la barre", "has the following" in rcon.quiet("data get entity Essai RootVehicle"))
@@ -213,6 +213,9 @@ def trial(rcon):
     fort = until(lambda: re.search(r"Fort-Galet fondé en (-?\d+), (-?\d+), (-?\d+)", log()), 5)
     quay(rcon, tuple(map(int, fort.groups())))
     stall("galet")
+    if "trois_mats" not in CHOSEN:  # sinon son plan est déjà acheté
+        rcon.quiet("give Essai waterline:doubloon 800")
+        essai.sailor(rcon, "chantier acheter trois_mats")
     rcon.quiet("give Essai waterline:doubloon 1000")
     check("Fort-Galet : un trois-mâts y trouve sa place",
           "À l'ancre" in essai.sailor(rcon, "chantier construire trois_mats"))

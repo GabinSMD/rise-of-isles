@@ -259,6 +259,10 @@ def flotation(rcon):
 
     mass = number(r"sur ([\d.,]+) kg", sailing)
     hole = re.search(r"brèche ouverte en \((-?\d+),(-?\d+),(-?\d+)\)", rcon(f"naval breach {ship}"))
+    # Les pompes du bord tiennent un trou seul : cinq de plus dans la muraille de la même cale.
+    x, y, z = sump(calm)
+    leak = f"fill {x - 1} {y} {z} {x - 1} {y} {z + 4} minecraft"
+    rcon(f"{leak}:air")
     time.sleep(15)
     heavy = rcon(f"naval debug {ship}")
     check("la cale percée se remplit", water(heavy) > 2, f"{water(heavy)} m³")
@@ -268,6 +272,7 @@ def flotation(rcon):
           f"{water(heavy)} m³ embarqués, gîte {number(r'gîte ([0-9.,]+)', heavy)}°")
     picture("3-percee")
 
+    rcon(f"{leak}:oak_planks")
     at = " ".join(hole.groups())
     rcon(f"setblock {at} minecraft:torch")
     time.sleep(2)
@@ -292,11 +297,14 @@ def steering(rcon):
     check("un clic droit tourne la barre", (number(r"· barre ([\d.,]+)°", turned) or 0) > 0)
     picture("4-gouvernail")
     hoist(rcon, turned)
-    time.sleep(12)
-    turning = rcon(f"naval debug {ship}")
-    heading = number(r"cap (\d+)°", turning)
+    for _ in range(12):  # au-delà, il touche déjà le bord du bassin
+        time.sleep(1)
+        turning = rcon.quiet(f"naval debug {ship}")
+        heading = number(r"cap (\d+)°", turning)
+        if "sur tribord" in turning and 20 < heading < 180:
+            break
     check("le navire vire sur tribord", "sur tribord" in turning and 5 < heading < 180,
-          f"cap {heading:.0f}° après 12 s, {speed(turning)} m/s")
+          f"cap {heading:.0f}°, {speed(turning)} m/s")
     picture("5-en-virage")
     refused = rcon(f"naval disassemble {ship}")
     print(f"MESURE désassemblage en virage : {refused}")
@@ -493,7 +501,7 @@ def ports(rcon):
     time.sleep(3)
     heavy = rcon(f"naval debug {ship}")
     gain = number(r"sur ([\d.,]+) kg", heavy) - number(r"sur ([\d.,]+) kg", light)
-    check("la cargaison pèse neuf tonnes", abs(gain - 9000) < 500, f"{gain:.0f} kg")
+    check("la cargaison pèse 200 kg par caisse", abs(gain - 1200) < 100, f"{gain:.0f} kg")
     sugar = counter(rcon, (x, y, z))
     rcon("tp Essai 300.5 120 -115.5 180 10")
     time.sleep(4)
@@ -739,7 +747,7 @@ def gunnery(rcon):
           water(hit) > 5 or number(r"gîte ([\d.,]+)", hit) > 10
           or number(r"marge ([+-]?\d+) N", hit) < -50_000, hit.splitlines()[0])
     sunk = ""
-    for _ in range(40):
+    for _ in range(90):  # une cale éventrée met au moins cent secondes à se remplir, et ses pompes la retiennent
         time.sleep(4)
         sunk = "\n".join(l for l in (HOME / "console.log").read_text(errors="replace").splitlines()
                          if f"naufrage du navire {target}" in l)
@@ -758,14 +766,14 @@ def gunnery(rcon):
 def pumping(rcon, ship, sump_at):
     """Une brèche, une planche, puis la pompe, bouton gardé enfoncé."""
     x, y, z = sump_at
-    # Deux tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
-    hole = f"{x - 1} {y} {z + 8}"
-    rcon(f"setblock {hole} minecraft:air")
-    for _ in range(20):
+    # Douze tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
+    leak = f"fill {x - 1} {y} {z + 6} {x - 1} {y} {z + 10} minecraft"
+    rcon(f"{leak}:air")
+    for _ in range(90):
         time.sleep(1)
-        if water(rcon.quiet(f"naval debug {ship}")) > 6:
+        if water(rcon.quiet(f"naval debug {ship}")) > 12:
             break
-    rcon(f"setblock {hole} minecraft:oak_planks")
+    rcon(f"{leak}:oak_planks")
     time.sleep(2)
     before = water(rcon(f"naval debug {ship}"))
     pump = (x + 5, y + 3, z + 6)
@@ -778,7 +786,8 @@ def pumping(rcon, ship, sump_at):
     subprocess.run(["xdotool", "mouseup", "3"], check=False)
     time.sleep(1)
     after = water(rcon(f"naval debug {ship}"))
-    check("la pompe vide la cale", after < before - 3, f"{before} puis {after} m³")
+    # Les pompes du bord n'en sortent que quatre dans ce temps-là.
+    check("la pompe vide la cale", after < before - 6, f"{before} puis {after} m³")
 
 
 ISLES = {"le-croc": ("Le Croc", 503, 2), "la-faucille": ("La Faucille", 530, -60),

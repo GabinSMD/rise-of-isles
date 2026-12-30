@@ -158,9 +158,9 @@ def works(rcon, ship, hull):
     def bilge():
         return essai.water(rcon.quiet(f"naval debug {ship}"))
     dry = bilge()
-    leak = f"fill {x} {y + 1} {z + 5} {x} {y + 1} {z + 10} minecraft"
+    leak = f"fill {x} {y + 1} {z + 7} {x} {y + 1} {z + 11} minecraft"
     rcon(f"{leak}:air")
-    wet = until(lambda: bilge() > dry + 12, 60, .5)
+    wet = until(lambda: bilge() > dry + 12, 90, .5)
     rcon(f"{leak}:oak_planks")
     check("l'eau est entrée", wet)
     check("le charpentier pompe", until(lambda: "pompe" in roll(rcon), 10, .5), roll(rcon))
