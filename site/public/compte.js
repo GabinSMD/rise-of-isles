@@ -32,7 +32,6 @@ function montrer({ nom, capitaine }) {
     $('contrats').textContent = n > 1 ? `${n} contrats honorés` : n ? 'Un contrat honoré' : 'Pas encore de contrat honoré';
   }
   $('compte').hidden = false;
-  dispatchEvent(new Event('gravure'));
 }
 function dire(phrase) { $('souci').textContent = phrase; $('souci').hidden = !phrase; }
 

@@ -666,7 +666,7 @@ public final class Archipelago {
         if (kind == IsleKind.MARAIS && here.height() >= WATER_TOP - 2 && here.shore() > 0) {
             return here.isle().flora().at(0);
         }
-        if (crags != null && here.height() < WATER_TOP && here.shore() > 24 && kind != IsleKind.CALDEIRA
+        if (crags != null && kind != null && here.height() < WATER_TOP && here.shore() > 24 && kind != IsleKind.CALDEIRA
                 && kind != IsleKind.ATOLL) {
             return here.isle().flora().zone() == Zone.GLACE ? Clime.CHENAL_GELE : Clime.CHENAL;
         }

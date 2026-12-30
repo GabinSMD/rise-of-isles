@@ -3,6 +3,7 @@ package fr.gabinsimond.waterline.mc.town;
 import fr.gabinsimond.waterline.core.conquest.Conquest;
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.folk.Attire;
+import fr.gabinsimond.waterline.core.nature.Harvest;
 import fr.gabinsimond.waterline.core.port.Dweller;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.port.WreckSite;
@@ -16,6 +17,7 @@ import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.hands.HandsTalk;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
+import fr.gabinsimond.waterline.mc.nature.Gatherings;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.quest.Quests;
@@ -182,6 +184,9 @@ public final class Townsfolk {
         }
         if (role == Dweller.MARCHAND) {
             board.ifPresent(at -> replies.add(Talk.main("Voir le comptoir", who -> Counter.show(who, at, "", true))));
+            if (Gatherings.any(player)) {
+                replies.add(Talk.ask("Vendre ma récolte", who -> harvest(who, harbour)));
+            }
         }
         if (role == Dweller.TAVERNIER) {
             replies.add(HandsTalk.tavern(true, who -> page(who, role, harbour, "Autre chose ?")));
@@ -200,6 +205,19 @@ public final class Townsfolk {
             who -> page(who, role, harbour, next(who, advice(role, harbour)))));
         replies.add(Talk.bye());
         return new Talk.Page(said, replies);
+    }
+
+    /** Ce qu'il donne d'une cueillette, et l'accord du joueur avant de la prendre. */
+    private static Talk.Page harvest(ServerPlayer player, Harbour harbour) {
+        Harvest.Sale sale = Gatherings.offer(player, harbour);
+        List<Talk.Reply> replies = new ArrayList<>();
+        if (sale.doubloons() > 0) {
+            replies.add(new Talk.Reply("Vendre pour " + sale.doubloons() + " doublons", true,
+                who -> page(who, Dweller.MARCHAND, harbour, Gatherings.sell(who, harbour))));
+        }
+        replies.add(Talk.ask(sale.doubloons() > 0 ? "Non, je garde" : "D'accord",
+            who -> page(who, Dweller.MARCHAND, harbour, "Comme vous voudrez.")));
+        return new Talk.Page(Gatherings.haggle(player, harbour, sale), replies);
     }
 
     private static List<String> advice(Dweller role, Harbour harbour) {
@@ -224,7 +242,8 @@ public final class Townsfolk {
         String there = goods(harbour.other());
         return List.of(
             "Chez nous, on charge : " + here + ". " + harbour.other().title() + " en manque toujours.",
-            "Rapportez-moi de " + harbour.other().title() + " : " + there + ". Le comptoir vous le reprendra.");
+            "Rapportez-moi de " + harbour.other().title() + " : " + there + ". Le comptoir vous le reprendra.",
+            "Ananas, piment, tabac, indigo, cochléaire : cueillez, je prends par lots de " + Harvest.LOT + ".");
     }
 
     private static String goods(Harbour harbour) {

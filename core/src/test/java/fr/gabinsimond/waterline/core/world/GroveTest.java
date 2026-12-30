@@ -50,6 +50,23 @@ class GroveTest {
         }
     }
 
+    /** Le chenal d'un port peut noyer un îlot sans nom : pas d'île à qui demander sa flore, et le serveur tombait. */
+    @Test
+    void aDrownedIsletIsPlainSea() {
+        Archipelago world = new Archipelago(821, Archipelago.WILD);
+        int drowned = 0;
+        for (int x = -3104; x <= -3040; x++) {
+            for (int z = -1152; z <= -1088; z++) {
+                Terrain here = world.at(x, z);
+                if (here.isle() == null && here.shore() > 24 && here.height() < Archipelago.WATER_TOP) {
+                    assertEquals(Clime.MER_TEMPEREE, world.clime(here, x, z));
+                    drowned++;
+                }
+            }
+        }
+        assertTrue(drowned > 0, "l'îlot n'est plus noyé ici : l'essai ne montre plus rien");
+    }
+
     @Test
     void nothingGrowsBeyondTheNextChunk() {
         for (int seed = 0; seed < 200; seed++) {

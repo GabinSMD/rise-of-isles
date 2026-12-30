@@ -4,7 +4,7 @@ const { Navire, CX: CENTRE } = window.Bateau;
 const { $, calme, visible, enPause, reprises, animer, pavillon } = window.Commun;
 
 function toile(c) {
-  const w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); // sans le cadre de bois
+  const w = c.clientWidth, h = c.clientHeight, d = Math.min(2, devicePixelRatio || 1); // sans la bordure
   c.width = Math.round(w * d); c.height = Math.round(h * d);
   return { g: c.getContext('2d'), w, h, d };
 }
@@ -31,7 +31,7 @@ function toile(c) {
 /* ---------- Les arrivées à l'écran ---------- Chaque élément « data-arrive » joue son entrée une seule fois. */
 if (!calme.matches) {
   const o = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { e.target.classList.add('joue'); o.unobserve(e.target); } }), { rootMargin: '0px 0px -14% 0px' });
-  document.querySelectorAll('.feuilles, .essai .feuille, dl.feuille, .cases, .etapes').forEach(el => {
+  document.querySelectorAll('.vues, .betes, .cases, .etapes').forEach(el => {
     [...el.children].forEach((c, i) => c.style.setProperty('--i', i)); el.classList.add('scene-jouee'); o.observe(el);
   });
 }
@@ -246,7 +246,7 @@ if (!calme.matches) {
   animer(c, 20, m => { t += Math.min(.1, m - avant); avant = m; dessin(); });
 }
 
-/* ---------- Les pavillons et les petits dessins ---------- */
+/* ---------- Les pavillons ---------- */
 {
   const C = { o: '#f3cf6d', b: '#1f8a97', t: '#fff8e6', r: '#c8331f', n: '#0b1318', g: '#2f6b46' };
   const P = {
@@ -255,26 +255,9 @@ if (!calme.matches) {
     corsaire: 'rrrrrrrrrrrrrrr rrrrrrrrrrrrrrr rrrorrrorrrorrr rrrooroooroorrr rrrooooooooorrr rrrooooooooorrr rrrooooooooorrr rrrrrrrrrrrrrrr rrrrrrrrrrrrrrr rrrrrrrrrrrrrrr'.split(' '),
     pirate: 'nnnnnnnnnnnnnnn nnnntttttttnnnn nnnntnntnntnnnn nnnntnntnntnnnn nnnntttttttnnnn nnnnntttttnnnnn nnnnntntntnnnnn nnttnnnnnnnttnn nnnntttttttnnnn nnttnnnnnnnttnn'.split(' '),
   };
-  const carre = (x, y, w, h, c) => `<path fill="${c}" d="M${x} ${y}h${w}v${h}h-${w}z"/>`;
-  const svg = (w, h, r) => `<svg viewBox="0 0 ${w} ${h}" aria-hidden="true" shape-rendering="crispEdges">${r}</svg>`;
   document.querySelectorAll('[data-p]').forEach((li, rang) => {
     const l = P[li.dataset.p], { cv, flotter } = pavillon((x, y) => C[l[y >> 2][x >> 2]]);
     li.prepend(cv); flotter(rang);
-  });
-
-  // Les petits dessins des feuilles, douze cases de côté.
-  const K = { n: '#1a1008', o: '#f0b04a', l: '#f2d488', b: '#8a6238', c: '#d9b274', p: '#e0b48c', r: '#c2311d', v: '#f6ecd9', g: '#5f8f45', f: '#3f6b35', s: '#dcc88e', e: '#23607a' };
-  const I = {
-    equipage: '............ ..nnnnnnnn.. ..nrrrrrrn.. ..nrrrrrrn.. ..nrvrrvrn.. ..nppppppn.. ..npvnnvpn.. ..nppppppn.. ..npbbbbpn.. ..npbppbpn.. ..nnnnnnnn.. ............',
-    ile: '............ .....nn..... ....nffn.... ...nfggfn... ...nggfgn... ....nbbn.... .nnnnbbnnnn. nssgggggggsn nsssgggsssen neesssssseen .neeeeeeeen. ..nnnnnnnn..',
-    flotte: '.....n...... .....nnnn... .....nrrn... ..nnnnnnnn.. ..nvvvvvvn.. ..nvvvvvvn.. ..nvvvvvvn.. ..nnnnnnnn.. nnnnnnnnnnnn nccccccccccn .nbbbbbbbbn. ..nnnnnnnn..',
-    nom: '.nn......... .noonnnnnnn. .noorrrrrrn. .noorvrvrrn. .noorrvrrrn. .noorvrvrrn. .noorrrrrrn. .noonnnnnnn. .non........ .non........ .non........ .nnn........',
-    couronne: '............ ............ nn...nn...nn non.nlln.non noononnonoon nooloooolon. noooorroooon nooororoooon noooorroooon nllllllllln. nnnnnnnnnnnn ............',
-  };
-  document.querySelectorAll('[data-i]').forEach(li => {
-    let r = '';
-    I[li.dataset.i].split(' ').forEach((l, y) => [...l].forEach((k, x) => { if (K[k]) r += carre(x, y, 1, 1, K[k]); }));
-    li.insertAdjacentHTML('afterbegin', svg(12, 12, r));
   });
 }
 })();

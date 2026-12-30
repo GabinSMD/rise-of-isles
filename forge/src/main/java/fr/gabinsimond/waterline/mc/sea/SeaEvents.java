@@ -19,6 +19,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
@@ -113,8 +114,7 @@ public final class SeaEvents {
                     .executes(context -> order(context.getSource(), one, EntityArgument.getPlayer(context, "joueur")))));
         }
         order.then(Commands.literal("calme").executes(context -> {
-            Storm.calm(context.getSource().getServer().overworld());
-            SeaFight.calm();
+            calm(context.getSource().getServer());
             context.getSource().sendSuccess(() -> Component.literal("beau temps"), true);
             return 1;
         }));
@@ -124,13 +124,24 @@ public final class SeaEvents {
     }
 
     private static int order(CommandSourceStack source, SeaEvent event, ServerPlayer player) {
-        if (player.level().dimension() != Level.OVERWORLD || ArchipelWorld.of(player.server).isEmpty()
-                || !happen(event, player)) {
+        if (!launch(event, player)) {
             source.sendFailure(Component.literal("pas ici : il faut le large du monde Rise of Isles, avec assez d'eau autour"));
             return 0;
         }
         source.sendSuccess(() -> Component.literal("événement lancé : " + event.id()), true);
         return 1;
+    }
+
+    /** Lance un événement près de ce joueur. Faux s'il n'a pas la place : il lui faut le large. */
+    public static boolean launch(SeaEvent event, ServerPlayer player) {
+        return player.level().dimension() == Level.OVERWORLD && !ArchipelWorld.of(player.server).isEmpty()
+            && happen(event, player);
+    }
+
+    /** Ramène le beau temps, et renvoie les monstres. */
+    public static void calm(MinecraftServer server) {
+        Storm.calm(server.overworld());
+        SeaFight.calm();
     }
 
     /** Ce que la carte en jeu montre à ce joueur : les navires à portée de vue, et les croix des cartes qu'il porte. */
@@ -168,12 +179,13 @@ public final class SeaEvents {
                     ? ", " + one.hands + (one.hands > 1 ? " marins." : " marin.") : ", sans équipage."));
             });
         }
+        lines.add(Winds.describe());
         if (Storm.brewing()) {
             lines.add(Storm.describe(level));
         }
         lines.addAll(SeaFight.describe(player));
         Treasure.read(player).ifPresent(lines::add);
-        String all = lines.isEmpty() ? "Rien à l'horizon." : String.join("\n", lines);
+        String all = String.join("\n", lines);
         source.sendSuccess(() -> Component.literal(all), false);
         return 1;
     }

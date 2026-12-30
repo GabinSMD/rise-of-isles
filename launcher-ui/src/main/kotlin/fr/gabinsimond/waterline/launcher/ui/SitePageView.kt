@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.awt.SwingPanel
 import androidx.compose.ui.unit.dp
 import fr.gabinsimond.waterline.launcher.manifest.SitePage
+import fr.gabinsimond.waterline.launcher.state.Tint
 import java.awt.Desktop
 import java.net.URI
 import javafx.application.Platform
@@ -49,7 +50,7 @@ fun SitePageView(page: SitePage) {
             }
         } else {
             val browser = remember(page, attempt) {
-                SiteBrowser(URI(page.url)) { SwingUtilities.invokeLater { failed = true } }
+                SiteBrowser(URI(page.url), Ink.tint) { SwingUtilities.invokeLater { failed = true } }
             }
             DisposableEffect(browser) { onDispose { browser.close() } }
             SwingPanel(Ink.Night, factory = { browser.panel }, modifier = Modifier.fillMaxSize())
@@ -57,7 +58,7 @@ fun SitePageView(page: SitePage) {
     }
 }
 
-private class SiteBrowser(private val home: URI, private val onFailure: () -> Unit) {
+private class SiteBrowser(private val home: URI, private val tint: Tint, private val onFailure: () -> Unit) {
 
     val panel = JFXPanel()
     private var view: WebView? = null
@@ -68,7 +69,7 @@ private class SiteBrowser(private val home: URI, private val onFailure: () -> Un
         Platform.runLater {
             view = WebView().also { web ->
                 web.isContextMenuEnabled = false
-                web.pageFill = FxColor.web("#0b1a14")
+                web.pageFill = FxColor.web("#%06x".format(tint.ground))
                 web.engine.setCreatePopupHandler { null }
                 // Vrai une fois une page du site affichée : seul un clic peut alors mener ailleurs.
                 var shown = false
@@ -78,7 +79,7 @@ private class SiteBrowser(private val home: URI, private val onFailure: () -> Un
                         // Hors de l'écouteur : changer d'adresse pendant qu'elle change bloque WebKit.
                         if (shown) {
                             shown = false
-                            Platform.runLater { web.engine.load(before ?: address(home)) }
+                            Platform.runLater { web.engine.load(before ?: address(home, tint)) }
                             openOutside(after)
                         } else {
                             // Le site lui-même renvoie ailleurs. Y revenir tournerait en rond.
@@ -91,7 +92,7 @@ private class SiteBrowser(private val home: URI, private val onFailure: () -> Un
                     if (state == Worker.State.SUCCEEDED) shown = true
                     if (state == Worker.State.FAILED) onFailure()
                 }
-                web.engine.load(address(home))
+                web.engine.load(address(home, tint))
                 panel.scene = Scene(web)
             }
         }
@@ -107,11 +108,11 @@ private class SiteBrowser(private val home: URI, private val onFailure: () -> Un
     }
 }
 
-/** Dit à la page où elle s'affiche, pour qu'elle retire l'en-tête que la fenêtre a déjà. */
-fun address(home: URI): String {
+/** Dit à la page où elle s'affiche, pour qu'elle retire l'en-tête que la fenêtre a déjà et prenne sa couleur. */
+fun address(home: URI, tint: Tint): String {
     val (page, fragment) = home.toString().split('#', limit = 2).let { it[0] to it.getOrNull(1) }
     val mark = if ('?' in page) '&' else '?'
-    return page + mark + "dans=launcher" + (fragment?.let { "#$it" } ?: "")
+    return page + mark + "dans=launcher&couleur=${tint.name.lowercase()}" + (fragment?.let { "#$it" } ?: "")
 }
 
 fun staysOnSite(home: URI, url: String): Boolean {

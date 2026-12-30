@@ -78,6 +78,9 @@ const GENRES = {
   sauvegarder: () => 'Sauvegarder le monde', 'retirer-annonce': () => "Retirer l'annonce",
   avertir: d => `Avertir ${d.joueur}`, muet: d => `Rendre ${d.joueur} muet (${d.duree})`, parole: d => `Rendre la parole à ${d.joueur}`,
   regler: d => `Régler le signalement de ${d.joueur}`,
+  aller: d => (d.joueur ? `Rejoindre ${d.joueur}` : `Se rendre sur ${d.texte}`), amener: d => `Amener ${d.joueur} à soi`,
+  observer: d => `Observer ${d.joueur}`, evenement: d => `Lancer ${d.texte}${d.joueur ? ` près de ${d.joueur}` : ''}`,
+  meteo: d => `Régler ${d.texte}`, heure: d => `Régler ${d.texte}`, reglage: d => `Régler ${d.texte}`,
   maintenance: d => (d.actif ? 'Fermer pour maintenance' : 'Rouvrir après maintenance'),
 };
 const SORTS = { attente: 'En route', fait: 'Fait', echec: 'Refusé', oublie: 'Jamais reçu' };
@@ -97,6 +100,7 @@ function dessiner(t) {
   const { nom, rang, jeu } = t.moi;
   $('qui').textContent = !nom ? 'Clé de secours' : `${nom}, ${rang === 'admin' ? 'admin' : 'modérateur'}${jeu ? `, ${jeu} en jeu` : ''}`;
   document.body.classList.toggle('moderateur', rang !== 'admin');
+  tourner();
   const e = $('etat');
   if (t.vuLe === null) { e.className = 'etat'; e.textContent = 'Pas encore branché'; }
   else if (!t.vivant) { e.className = 'etat muet'; e.textContent = `Silencieux, vu ${depuis(t.vuLe)}`; }
@@ -114,12 +118,13 @@ function dessiner(t) {
   $('affichee').textContent = t.annonce ? `« ${t.annonce.texte} »` : 'Rien d’affiché.';
   $('retirer-annonce').disabled = !t.annonce;
   const { jeton, serveur, souci } = t.discord;
-  $('discord').textContent = !jeton ? 'Il manque le jeton du bot.' : !serveur ? 'Pas encore branché.'
+  $('branche').textContent = !jeton ? 'Il manque le jeton du bot.' : !serveur ? 'Pas encore branché.'
     : souci ? `${serveur}. Dernier envoi manqué : ${souci}` : `Branché sur ${serveur}.`;
   $('brancher').disabled = !jeton;
   $('brancher').textContent = serveur ? 'Rebrancher' : 'Brancher';
 
-  lister('signalements', t.signalements, d => h('li', {},
+  $('combien').textContent = t.signalements.length || '';
+  lister('a-regler', t.signalements, d => h('li', {},
     h('span', {}, h('b', {}, d.nom), d.raison ? ` : ${d.raison}` : '', trace(d)),
     h('button', { type: 'button', className: 'bouton second petit', onclick: () => ouvrir(d.nom) }, 'Voir le dossier'),
     h('button', { type: 'button', className: 'bouton petit',
@@ -131,11 +136,12 @@ function dessiner(t) {
     x.membres === undefined ? null : h('span', {}, `${x.membres} à bord`)), 'Aucun équipage fondé.');
   lister('iles', t.iles.map(i => [i.nom, nomDe(i.equipage) ?? 'Libre']),
     ([nom, qui]) => h('li', {}, h('b', {}, nom), h('span', {}, qui)), 'Le jeu n’a pas encore d’îles à prendre.');
-  lister('journal', t.journal, x => h('li', {}, h('span', {}, x.texte), h('small', {}, age(x.quand))),
+  lister('nouvelles', t.journal, x => h('li', {}, h('span', {}, x.texte), h('small', {}, age(x.quand))),
     'Rien à raconter pour l’instant.');
   lister('ordres', t.ordres, o => h('li', {},
     h('span', {}, GENRES[o.genre]?.(o.details) ?? o.genre,
-      h('small', {}, age(o.quand), ` · ${o.par ?? 'Clé de secours'}`, o.message ? ` · ${o.message}` : '')),
+      h('small', {}, age(o.quand), ` · ${o.par ?? 'Clé de secours'}${o.jeu ? ', en jeu' : ''}`,
+        o.details.raison ? ` · ${o.details.raison}` : '', o.message ? ` · ${o.message}` : '')),
     h('span', { className: `sort ${o.etat}` }, SORTS[o.etat])), 'Aucun ordre donné.');
   vieillir();
 }
@@ -295,16 +301,30 @@ async function chercher() {
 }
 
 function ouvrir(nom) {
+  location.hash = 'joueurs';
+  tourner();
   $('pseudo').value = nom;
   chercher();
   $('joueur').scrollIntoView({ block: 'center' });
 }
 
+/* ---------- Les onglets, comme dans le panel du jeu ---------- */
+
+function tourner() {
+  const admin = !document.body.classList.contains('moderateur');
+  const onglets = [...$('onglets').children].filter(a => admin || !a.classList.contains('admin'));
+  const choisi = onglets.find(a => a.hash === location.hash) ?? onglets[0];
+  for (const a of onglets) if (a === choisi) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  for (const s of document.querySelectorAll('[data-onglet]')) s.hidden = `#${s.dataset.onglet}` !== choisi.hash;
+}
+addEventListener('hashchange', () => { tourner(); scrollTo(0, 0); });
+tourner();
+
 /* ---------- Entrer, veiller, sortir ---------- */
 
 let tour, mesuresLe = 0;
 function montrer(dedans) {
-  $('porte').hidden = dedans; $('pont').hidden = !dedans; $('moi').hidden = !dedans;
+  $('porte').hidden = dedans; $('pont').hidden = !dedans; $('moi').hidden = $('onglets').hidden = !dedans;
   if (!dedans) { clearTimeout(tour); mesuresLe = 0; vus.clear(); }
 }
 
@@ -313,7 +333,7 @@ async function rafraichir() {
   clearTimeout(tour);
   try {
     dessiner(await appel('GET', 'tout'));
-    if ($('pont').hidden) { montrer(true); window.graverTitres(); }
+    if ($('pont').hidden) { montrer(true); }
     chercher(); // sans attendre : une sanction arrive au dossier avec le rapport suivant
     // La journée entière pèse 1440 lignes : toutes les cinq minutes suffisent.
     if (Date.now() - mesuresLe > 300_000) { mesuresLe = Date.now(); tracer(await appel('GET', 'mesures')); }

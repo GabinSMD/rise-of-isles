@@ -62,6 +62,12 @@ final class AnchorScreen extends PauseScreen {
                 minecraft.getReportingContext().draftReportHandled(minecraft, this, this::leave, true);
             });
         addRenderableWidget(quit[0]);
+        if (Orders.known("panel")) { // le serveur ne l'annonce qu'à l'équipe
+            LookButton panel = new LookButton(left, y + 18 + GAP, WIDTH, 18, LookButton.Kind.LOOSE, "Panel de l'équipe",
+                () -> Orders.give("panel"));
+            panel.setTooltip(Look.hint("Les joueurs, les signalements et le registre. Touche K."));
+            addRenderableWidget(panel);
+        }
     }
 
     private int tints() {
