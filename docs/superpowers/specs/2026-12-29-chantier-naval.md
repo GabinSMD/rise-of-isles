@@ -47,7 +47,7 @@ vaisseau fantôme, repeint, recousu et rallongé d'un mât : aucun plan libre n'
 
 Le vaisseau pirate n'est pas à vendre : il se prend à l'abordage.
 
-## L'étal (0.41.0)
+## L'étal (0.42.0)
 
 Un marchand tient un étal près des quais de chaque port, et un autre contre un ponton de l'île de départ. On lui parle,
 ou l'on clique sur son comptoir. `/chantier` marche toujours.
