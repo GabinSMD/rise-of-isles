@@ -15,6 +15,8 @@ import fr.gabinsimond.waterline.mc.net.RankAction;
 import fr.gabinsimond.waterline.mc.net.RankAction.Verb;
 import fr.gabinsimond.waterline.mc.net.RankView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -29,6 +31,8 @@ import net.minecraft.network.chat.Component;
  */
 public final class RankScreen extends Screen {
 
+    /** Ce que donne une saison ; le reste se gagne ailleurs. */
+    private static final List<Reward> PIECES = Stream.of(Reward.values()).filter(Reward::seasonal).toList();
     private static final int WIDTH = 316;
     private static final int LIST_WIDTH = 214;
     private static final int SHOW_LEFT = LIST_WIDTH + 6;
@@ -37,7 +41,7 @@ public final class RankScreen extends Screen {
     private static final int LIST_TOP = TOP + 46;
     private static final int ROW = 11;
     /** La liste des pièces donne sa hauteur à l'écran. */
-    private static final int TALL = LIST_TOP - TOP + Reward.values().length * ROW + 6;
+    private static final int TALL = LIST_TOP - TOP + PIECES.size() * ROW + 6;
     private static final int FOOT = TOP + TALL + 6;
     private static final int HEIGHT = FOOT + 20;
     private static final int BUTTON_WIDTH = SHOW_WIDTH;
@@ -92,7 +96,7 @@ public final class RankScreen extends Screen {
     /** Ce qu'on vise : la prochaine pièce de la saison en cours, ou la plus belle d'une saison finie. */
     private Reward best() {
         Reward last = Reward.PAVILLON;
-        for (Reward reward : Reward.values()) {
+        for (Reward reward : PIECES) {
             if (owned(reward)) {
                 last = reward;
             } else if (season() == view.season() && reward.rank().isPresent()) {
@@ -113,7 +117,7 @@ public final class RankScreen extends Screen {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
         Tabs.bar(left + WIDTH / 2, top, Tabs.RANK, this::addRenderableWidget);
-        for (Reward reward : Reward.values()) {
+        for (Reward reward : PIECES) {
             addRenderableWidget(new Rung(reward));
         }
         if (view.leaves().size() > 1) {

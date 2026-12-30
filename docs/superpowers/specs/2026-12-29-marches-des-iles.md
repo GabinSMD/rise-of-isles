@@ -1,6 +1,6 @@
 # Un marché sur chaque île
 
-**Date** : 2026-12-29 · **Version** : 0.45.0
+**Date** : 2026-12-29 · **Version** : 0.48.0
 **But** : que les îles des autres vaillent le voyage, pour vendre, acheter et rencontrer du monde.
 
 ## Le manque

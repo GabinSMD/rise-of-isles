@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.market.MarketStands;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
+import fr.gabinsimond.waterline.mc.shipyard.Stalls;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import java.util.Arrays;
 import net.minecraft.core.BlockPos;
@@ -169,7 +170,7 @@ public final class HavenGuard {
                 }
             }
         }
-        return StartIsle.holds(level, pos) || MarketStands.holds(level, pos);
+        return StartIsle.holds(level, pos) || Stalls.holds(level, pos) || MarketStands.holds(level, pos);
     }
 
     /** Vrai si cette place mord sur la ville d'un port, ses rues comprises. */

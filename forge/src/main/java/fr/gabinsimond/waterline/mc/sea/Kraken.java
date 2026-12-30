@@ -109,6 +109,11 @@ final class Kraken extends SeaFight {
     }
 
     @Override
+    Foe foe() {
+        return Foe.KRAKEN;
+    }
+
+    @Override
     String title() {
         return "le kraken";
     }

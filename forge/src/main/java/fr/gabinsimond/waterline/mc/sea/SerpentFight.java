@@ -346,6 +346,11 @@ final class SerpentFight extends SeaFight {
     }
 
     @Override
+    Foe foe() {
+        return Foe.SERPENT;
+    }
+
+    @Override
     String title() {
         return "le serpent de mer";
     }
