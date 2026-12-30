@@ -69,13 +69,29 @@ class LogbookTest {
     @Test
     void unFichierQuiChangeNeCasseRien() {
         Logbook old = Logbook.of(Map.of("chasse", new Step(9, List.of(4)), "disparue", new Step(1, List.of())),
-            Map.of(), "chasse");
+            Map.of(), Map.of(), "chasse");
         assertEquals(ASK, old.stage(HUNT).orElseThrow());
         assertTrue(old.advance(HUNT, 1));
         assertEquals("disparue", old.followed());
-        Logbook grown = Logbook.of(Map.of("chasse", new Step(1, List.of(2))), Map.of(), "");
+        Logbook grown = Logbook.of(Map.of("chasse", new Step(1, List.of(2))), Map.of(), Map.of(), "");
         assertEquals(1, grown.left(HUNT, 1));
         assertTrue(grown.count(HUNT, 1));
+    }
+
+    @Test
+    void unChoixSeRetientEtSeRemplace() {
+        assertFalse(log.recalls("serment"));
+        assertTrue(log.recalls("!serment=tenu"));
+        assertTrue(log.mark("serment=tenu"));
+        assertFalse(log.mark("serment=tenu"), "déjà su");
+        assertTrue(log.recalls("serment"));
+        assertTrue(log.recalls("serment=tenu"));
+        assertTrue(log.mark("serment=rompu"));
+        assertFalse(log.recalls("serment=tenu"));
+        log.accept(HUNT, 5);
+        log.drop("chasse");
+        assertTrue(log.recalls("serment=rompu"), "renoncer n'efface pas ce qu'on a choisi");
+        assertThrows(IllegalArgumentException.class, () -> log.mark("serment"));
     }
 
     @Test

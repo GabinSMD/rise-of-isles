@@ -20,7 +20,9 @@ public enum Reward {
     PERROQUET_OR("perroquet-or", "Perroquet d'or", Kind.FAMILIAR, Rank.LEGENDE),
     LIVREE_FANTOME("livree-fantome", "Livrée fantôme", Kind.LIVERY, Rank.LEGENDE),
     /** À l'équipage du roi, quel que soit le rang de chacun. */
-    PAVILLON_ROI("pavillon-roi", "Pavillon du roi", Kind.FLAG, null);
+    PAVILLON_ROI("pavillon-roi", "Pavillon du roi", Kind.FLAG, null),
+    /** Aucun rang ne le donne : il se gagne au bout d'une histoire, et ne porte pas de saison. */
+    PAVILLON_SANS_NOM("pavillon-sans-nom", "Pavillon sans nom", Kind.FLAG, null);
 
     /** Un pavillon se hisse, une livrée habille un navire. Le reste se porte, une pièce de chaque sorte à la fois. */
     public enum Kind { FLAG, FAMILIAR, OUTFIT, COAT, LIVERY;
@@ -56,14 +58,19 @@ public enum Reward {
         return kind;
     }
 
-    /** Le rang qui la donne, ou vide pour celle du roi. */
+    /** Le rang qui la donne, ou vide pour celle du roi et celle de l'histoire. */
     public Optional<Rank> rank() {
         return Optional.ofNullable(rank);
     }
 
     /** @param king vrai si l'on a fini cette saison dans l'équipage du roi */
     public boolean earned(Rank reached, boolean king) {
-        return rank == null ? king : reached.compareTo(rank) >= 0;
+        return rank == null ? king && this == PAVILLON_ROI : reached.compareTo(rank) >= 0;
+    }
+
+    /** Vrai pour ce que donne une saison ; faux pour ce qui se gagne autrement. */
+    public boolean seasonal() {
+        return this != PAVILLON_SANS_NOM;
     }
 
     public static Optional<Reward> byId(String id) {
