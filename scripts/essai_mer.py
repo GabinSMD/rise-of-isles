@@ -194,8 +194,14 @@ def trial(rcon):
     pirate(rcon, hull)
     rcon(f"naval scuttle {hull}")
     aboard(rcon)
-    founder(rcon, convoy(rcon)[0])
+    ships = convoy(rcon)
+    founder(rcon, ships[0])
+    # Le second a pu s'éloigner : trop loin de tout joueur, le jeu fige ses marins, même à l'agonie.
+    x, z = place(rcon, ships[-1])[:2]
+    rcon(f"tp Essai {x:.0f} 90 {z:.0f}")
+    time.sleep(3)
     rcon("execute as @e[type=waterline:sailor] run damage @s 100 minecraft:player_attack by Essai")
     check("piller un marchand salit le nom", until(lambda: "réputation : Essai -12 (Marchand pillé)" in log(), 10))
+    rcon("tp Essai 700 66 1100 90 0")
     storm(rcon)
     treasure(rcon)
