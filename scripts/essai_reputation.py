@@ -5,7 +5,7 @@
 
 Les actes en mer (pirate vaincu, marchand pillé) sont vérifiés par essai_monde.py --mer.
 """
-import gzip, http.server, os, re, signal, subprocess, sys, threading, time
+import gzip, http.server, os, re, shutil, signal, subprocess, sys, threading, time
 
 import essai_serveur as essai
 from essai_serveur import HOME, check
@@ -132,6 +132,7 @@ def ports(rcon):
 
 def main():
     essai.install()
+    shutil.rmtree(HOME / "world", ignore_errors=True)  # les noms d'un essai passé fausseraient celui-ci
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
                      daemon=True).start()
     clients, server = [], None

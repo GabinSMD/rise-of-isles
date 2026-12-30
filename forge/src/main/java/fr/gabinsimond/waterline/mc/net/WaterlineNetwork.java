@@ -16,6 +16,7 @@ import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
+import fr.gabinsimond.waterline.mc.client.season.Breeze;
 import fr.gabinsimond.waterline.mc.client.season.Finery;
 import fr.gabinsimond.waterline.mc.client.season.Livery;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
@@ -267,6 +268,12 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(28, WindView.class, WindView::write, WindView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> Breeze.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(29, ReputeView.class, ReputeView::write, ReputeView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
@@ -299,6 +306,10 @@ public final class WaterlineNetwork {
 
     public static void ask(StaffAction action) {
         CHANNEL.sendToServer(action);
+    }
+
+    public static void show(ServerPlayer player, WindView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
     public static void show(ServerPlayer player, ShipyardView view) {
