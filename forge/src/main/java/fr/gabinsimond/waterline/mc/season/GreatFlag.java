@@ -18,11 +18,13 @@ public final class GreatFlag extends BlockEntity {
 
     private static final String NAME = "name";
     private static final String PIRATE = "pirate";
+    private static final String MARINE = "marine";
 
     private Worn piece = SeasonFlags.read((CompoundTag) null);
     private Component name;
-    /** Hissé par un navire pirate : personne ne l'a gagné, il ne se vole donc pas. */
+    /** Hissé par un navire sans joueur : personne ne l'a gagné, il ne se vole donc pas. */
     private boolean pirate;
+    private boolean marine;
 
     /** Où l'étoffe pointait à l'image d'avant, pour qu'elle tourne sans à-coup. Au dessin seulement. */
     public float heading = Float.NaN;
@@ -38,6 +40,10 @@ public final class GreatFlag extends BlockEntity {
 
     public boolean pirate() {
         return pirate;
+    }
+
+    public boolean marine() {
+        return marine;
     }
 
     void name(Component name) {
@@ -64,6 +70,9 @@ public final class GreatFlag extends BlockEntity {
         if (pirate) {
             tag.putBoolean(PIRATE, true);
         }
+        if (marine) {
+            tag.putBoolean(MARINE, true);
+        }
         if (name != null) {
             tag.putString(NAME, Component.Serializer.toJson(name));
         }
@@ -74,6 +83,7 @@ public final class GreatFlag extends BlockEntity {
         super.load(tag);
         piece = SeasonFlags.read(tag);
         pirate = tag.getBoolean(PIRATE);
+        marine = tag.getBoolean(MARINE);
         if (tag.contains(NAME)) {
             name = Component.Serializer.fromJson(tag.getString(NAME));
         }

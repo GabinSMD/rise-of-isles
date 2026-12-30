@@ -113,12 +113,12 @@ def rig(cells, black, working, axis=AXIS, gaff=False):
                 cells[side, y, z] = "waterline:yard", {"axis": "x" if len(sides) > 1 else "z"}
 
 
-def flag(cells, x, y, z):
+def flag(cells, x, y, z, corps="pirate"):
     """Le grand pavillon au bout du grand mât. Marqué : il n'est à personne, il ne tombe donc pas quand on le casse."""
     for at in [at for at in cells if at[0] == x and at[1] >= y and at[2] == z]:
         del cells[at]
     cells[x, y, z] = "waterline:great_flag", {}
-    return {(x, y, z): {"id": "waterline:great_flag", "season": 1, "piece": "pavillon", "pirate": 1}}
+    return {(x, y, z): {"id": "waterline:great_flag", "season": 1, "piece": "pavillon", corps: 1}}
 
 
 def furnish(cells, wood, armed):
@@ -190,6 +190,24 @@ def merchant(archive, layers=1, ballast=tuple((7, 1, z) for z in range(20, 30)),
         if kind == "black_wool":
             cells[at] = "blue_wool", {}  # ses flammes étaient noires : on l'aurait pris pour l'autre
     return cells, marks, {}
+
+
+def royal(archive):
+    """La frégate de la Marine royale : deux mâts, dix pièces, voiles blanches et bande ocre à hauteur des sabords."""
+    cells = plan(archive, "midnight-barracuda")
+    marks = posts(cells, 3, 4)
+    furnish(cells, "dark_oak_planks", True)
+    cells = deepen(cells, 3, 4)
+    careen(cells, "dark_oak_planks", 8, [(x, 1, z) for x in (7, 9) for z in range(21, 35)], (13, 22, 31, 39), range(2, 8))
+    rig(cells, False, 60, 8)
+    guns = [y for (_, y, _), (kind, _) in cells.items() if kind == "waterline:cannon"]
+    band = max(set(guns), key=guns.count)
+    for (x, y, z), (kind, props) in list(cells.items()):
+        if band - 1 <= y <= band + 1 and kind == "dark_oak_planks" and not {(x - 1, y, z), (x + 1, y, z)} <= cells.keys():
+            cells[x, y, z] = "bamboo_planks" if y < band + 1 else "birch_planks", props
+        elif kind == "black_wool":
+            cells[x, y, z] = "blue_wool", {}
+    return cells, marks, flag(cells, 8, 46, 32, "marine")
 
 
 # ---------------------------------------------------------------------- à vendre
@@ -275,7 +293,7 @@ def posts(cells, at, layers):
 
 if __name__ == "__main__":
     with zipfile.ZipFile(sys.argv[1]) as source:
-        for name, build in (("pirate", pirate), ("marchand", merchant)):
+        for name, build in (("pirate", pirate), ("marchand", merchant), ("marine", royal)):
             hull, marks, data = build(source)
             launch(hull, name, marks, data)
             print(name, len(hull), "blocs")

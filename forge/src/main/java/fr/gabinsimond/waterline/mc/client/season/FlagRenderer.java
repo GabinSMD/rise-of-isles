@@ -75,7 +75,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotation(heading(flag, time)));
         pose.scale(GREAT, GREAT, GREAT);
-        draw(pole, flag.pirate() ? JOLLY : cloth(flag.piece()), pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
+        draw(pole, flag.pirate() ? JOLLY : flag.marine() ? ROYAL : cloth(flag.piece()), pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
         pose.popPose();
     }
 
@@ -106,6 +106,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
 
     /** Le pavillon des pirates. Ceux qu'on gagne ont leur saison et leur façon. */
     private static final String JOLLY = "pavillon_crane";
+    private static final String ROYAL = "pavillon_marine";
 
     /** Des étoffes sont dessinées pour douze saisons : ensuite, on recommence, et le nom seul porte le numéro. */
     private static final int SEASONS = 12;
