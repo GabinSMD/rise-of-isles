@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.core.Bow;
 import fr.gabinsimond.waterline.core.Propulsion;
 import fr.gabinsimond.waterline.core.Rig;
 import fr.gabinsimond.waterline.core.SailingReading;
+import fr.gabinsimond.waterline.core.sea.Wind;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipPhysicsListener;
@@ -35,8 +36,12 @@ public final class RigAttachment implements ShipPhysicsListener {
     /** Le navire se hale sur ses amarres pour éviter, en rad/s vers tribord : sans erre, la barre ne peut rien. */
     @JsonIgnore private volatile double warp;
 
-    /** Ce que le temps fait à tous les navires : la force du vent, 1 par beau temps, et le bras de la houle, en mètres. */
-    private static volatile double wind = 1.0;
+    /** Tout d'un bloc : le thread physique le lit pendant qu'on le change. */
+    private record Weather(Wind wind, double bonus, double storm) {}
+
+    private static volatile Weather weather = new Weather(Wind.STEADY, 0, 1);
+
+    /** Le bras de la houle, en mètres. */
     private static volatile double swell;
 
     /** Ce qui tire le navire vers l'eau d'un côté : le bras de levier, en mètres, vers l'est et vers le sud du monde. */
@@ -89,9 +94,16 @@ public final class RigAttachment implements ShipPhysicsListener {
         dragSouth = south;
     }
 
-    public static void weather(double wind, double swell) {
-        RigAttachment.wind = wind;
-        RigAttachment.swell = swell;
+    /**
+     * @param bonus voir {@link Wind#drive}
+     * @param storm ce que la tempête fait à toutes les voiles, d'où qu'il vente : 1 par beau temps
+     */
+    public static void wind(Wind wind, double bonus, double storm) {
+        weather = new Weather(wind, bonus, storm);
+    }
+
+    public static void swell(double lever) {
+        swell = lever;
     }
 
     @JsonIgnore
@@ -122,7 +134,10 @@ public final class RigAttachment implements ShipPhysicsListener {
         Vector3d forward = worldForward(physShip, bow);
         double speed = physShip.getVelocity().dot(forward);
         double trim = Math.max(0.0, Math.min(1.0, speedLimit - speed));
-        double thrust = Propulsion.thrust(area, Propulsion.DEFAULT_THRUST_PER_M2) * wind * trim;
+        Weather sky = weather;
+        double heading = Math.atan2(forward.x, -forward.z);
+        double drive = sky.storm * sky.wind.drive(heading, sky.bonus);
+        double thrust = Propulsion.thrust(area, Propulsion.DEFAULT_THRUST_PER_M2) * drive * trim;
 
         if (thrust > 0.0) {
             physShip.applyModelForce(new Vector3d(bow.x() * thrust, 0.0, bow.z() * thrust), physShip.getCenterOfMass());
@@ -157,10 +172,11 @@ public final class RigAttachment implements ShipPhysicsListener {
         // distingue pas une panne d'une accélération lente.
         forceTrace = String.format(
             "%.1f m² déployés, poussée %.0f N sur %.0f kg (a=%.3f m/s²), erre %.2f m/s, "
-                + "barre %.0f°, couple %.0f N·m%s",
+                + "barre %.0f°, couple %.0f N·m, %s, toile à %.0f %%%s",
             area, thrust, physShip.getMass(),
             physShip.getMass() > 0 ? thrust / physShip.getMass() : 0.0,
             speed, Math.toDegrees(rudderAngle), torque,
+            sky.wind.side(heading).toLowerCase(), 100 * drive,
             physShip.isSleeping() ? " — CORPS ENDORMI" : "");
     }
 

@@ -289,7 +289,7 @@ public final class Sails {
                     VSClientGameUtils.transformRenderWithShip(ship.getRenderTransform(), pose, sail.origin,
                         eye.x, eye.y, eye.z);
                 }
-                sail.trim(pose.last(), level, time, (float) wind.x / 5, (float) wind.z / 5,
+                sail.trim(pose.last(), level, time, (float) wind.x / 5, (float) wind.z / 5, Breeze.storm(),
                     Canvas.cloth(Livery.at(sail.origin)), new Vector3f());
                 seen.add(sail);
                 if (building && !sail.hoisted() && sail.middle.distToCenterSqr(hand) < WORKSHOP * WORKSHOP) {
