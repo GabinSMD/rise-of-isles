@@ -1,6 +1,8 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.mc.Waterline;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
@@ -49,6 +51,15 @@ public final class SeaRegistry {
         ENTITIES.register("siren", () -> EntityType.Builder.of(Siren::new, MobCategory.MISC)
             .sized(0.7f, 1.8f).clientTrackingRange(8).build("siren"));
 
+    private static final DeferredRegister<ParticleType<?>> PARTICLES =
+        DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, Waterline.MOD_ID);
+
+    /** Le vent qu'on voit : une traînée, un embrun. */
+    public static final RegistryObject<SimpleParticleType> GUST =
+        PARTICLES.register("gust", () -> new SimpleParticleType(false));
+    public static final RegistryObject<SimpleParticleType> SPRAY =
+        PARTICLES.register("spray", () -> new SimpleParticleType(false));
+
     private SeaRegistry() {}
 
     private static <T extends Beast> EntityType.Builder<T> beast(EntityType.EntityFactory<T> factory) {
@@ -58,6 +69,7 @@ public final class SeaRegistry {
 
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
+        PARTICLES.register(bus);
         bus.addListener((EntityAttributeCreationEvent event) -> {
             event.put(SAILOR.get(), Sailor.attributes().build());
             event.put(KRAKEN.get(), Beast.attributes().build());
