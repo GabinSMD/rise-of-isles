@@ -15,7 +15,7 @@ public enum Blueprint {
     PINASSE("La pinasse", "Petite et vive, pour partir seul.",
         30, 20, 4, 0, 1, 3, 0.7),
     SLOOP("Le sloop", "Deux canons par bord, à deux ou trois.",
-        100, 200, 6, 4, 2, 4, 12),
+        100, 200, 6, 4, 2, 4, 7),
     COTRE("Le cotre", "Trois canons par bord, pour la chasse.",
         150, 300, 7, 6, 3, 6, 14),
     BRICK("Le brick", "Une cale profonde, pour le commerce.",
