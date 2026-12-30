@@ -23,9 +23,11 @@ import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.UUID;
+import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -68,6 +70,9 @@ final class Treasure {
     private static final double NEAR = 90;
     /** À cette distance d'un coffre déjà ouvert, son gardien sort de nouveau. */
     private static final double WATCH = 16;
+    /** Sans île libre à portée, on attend avant de chercher de nouveau. En tours de jeu. */
+    private static final int PATIENCE = 60 * 20;
+    private static final Map<ServerPlayer, Long> BARREN = new WeakHashMap<>();
     /** Terre au-dessus du coffre. */
     private static final int DEPTH = 2;
 
@@ -166,8 +171,10 @@ final class Treasure {
             ledger.found(hoard);
             hoard = null;
         }
-        if (hoard == null) {
-            map(player.serverLevel(), player.getX(), player.getZ(), player.getUUID());
+        long now = player.level().getGameTime();
+        if (hoard == null && now >= BARREN.getOrDefault(player, 0L)
+                && map(player.serverLevel(), player.getX(), player.getZ(), player.getUUID()).isEmpty()) {
+            BARREN.put(player, now + PATIENCE);
         }
         return ledger.soughtBy(player.getUUID());
     }

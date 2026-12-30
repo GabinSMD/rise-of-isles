@@ -56,6 +56,10 @@ public final class Legends {
     /** Quand un monstre tournait encore autour de lui. */
     private static final Map<ServerPlayer, Long> FOUGHT = new WeakHashMap<>();
 
+    /** Une mer sans place pour elle ne se fouille pas à chaque seconde : quand chercher de nouveau. */
+    private static final Map<MinecraftServer, Long> SEARCH = new WeakHashMap<>();
+    private static final int PATIENCE = 10 * 60 * 20;
+
     private Legends() {}
 
     // ------------------------------------------------------------------ où aller
@@ -75,6 +79,10 @@ public final class Legends {
                 return Optional.empty();
             }
             ServerLevel level = server.overworld();
+            if (level.getGameTime() < SEARCH.getOrDefault(server, 0L)) {
+                return Optional.empty();
+            }
+            SEARCH.put(server, level.getGameTime() + PATIENCE);
             LostShip.of(world, heart.getX(), heart.getZ(), NEAREST, FARTHEST, (x, z) ->
                     !Voyages.awayFromPorts(level, x, z) || Roads.neutral(level, x, z))
                 .ifPresent(site -> {
