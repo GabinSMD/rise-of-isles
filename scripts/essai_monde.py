@@ -5,13 +5,14 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.45.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--appels] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.45.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--appels] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
 Avec --traversee à la place, il joue une cargaison entière, d'un port à l'autre, à la souris et au clavier.
 Avec --carte à la place, il ouvre la carte des mers, la déplace, la zoome, et y suit ses îles et son navire.
 Avec --mer à la place, un pirate l'attaque, un convoi passe, la tempête se lève et une carte mène à un trésor.
+Avec --vent à la place, il tient la barre par tous les vents, puis dans la tempête.
 Avec --appels à la place, il cherche l'épave au trésor et la cargaison abandonnée, annoncées à tous.
 Avec --marins à la place, il engage des marins, qui mènent son navire, le défendent et le réparent.
 Avec --kraken à la place, le kraken attaque son navire, et il en vient à bout.
@@ -35,12 +36,14 @@ import essai_monstres
 import essai_panel
 import essai_pieces
 import essai_serveur as essai
+import essai_vent
 from essai_serveur import HOME, PLAYER, WELCOME, check
 
 CONQUEST = "--conquete" in sys.argv
 CROSSING = "--traversee" in sys.argv
 CHART = "--carte" in sys.argv
 EVENTS = "--mer" in sys.argv
+WIND = "--vent" in sys.argv
 CALLS = "--appels" in sys.argv
 YARD = "--chantier" in sys.argv
 PANEL = "--panel" in sys.argv
@@ -684,6 +687,9 @@ def main():
         elif EVENTS:
             client = essai.join(rcon)
             essai_mer.trial(rcon)
+        elif WIND:
+            client = essai.join(rcon)
+            essai_vent.trial(rcon)
         elif CALLS:
             client = essai.join(rcon)
             essai_appels.trial(rcon)
@@ -702,7 +708,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or CALLS or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
+        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or WIND or CALLS or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

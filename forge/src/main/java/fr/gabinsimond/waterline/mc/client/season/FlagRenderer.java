@@ -30,7 +30,7 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 /**
  * Le grand pavillon : une hampe sculptée, et une étoffe qui ondule. Au mât d'un navire, elle file à l'opposé de
- * la route ; à l'arrêt, elle suit une brise qui tourne lentement, la même pour tous.
+ * la route ; à l'arrêt, elle suit le vent.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
@@ -151,7 +151,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
     private static void point(VertexConsumer out, PoseStack pose, int x, int y, float time, int light, boolean back) {
         float z = wave(x, y, time);
         float slope = (wave(x + 1, y, time) - wave(Math.max(0, x - 1), y, time)) / 2;
-        float droop = 5f * x * x / (LONG * LONG) + 0.8f * (float) Math.sin(x * 0.12 - time * 0.2);
+        float droop = 5f * Breeze.slack() * x * x / (LONG * LONG) + 0.8f * (float) Math.sin(x * 0.12 - time * 0.2);
         // Le creux d'un pli est à l'ombre : la lumière du jeu seule l'écrase.
         float shade = Mth.clamp(0.9f + 0.32f * (back ? -slope : slope), 0.62f, 1);
         float side = back ? -1 : 1;

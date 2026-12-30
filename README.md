@@ -309,6 +309,14 @@ Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur l
 `serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
 à ses valeurs d'origine. `actifs = false` éteint tout.
 
+### Le vent
+
+Le vent a un sens et une force, et il n'y a **rien à régler** : on hisse, on barre. Dans le dos, il pousse un peu plus ;
+de côté ou de face, il ne freine jamais. À bord, un cadran le montre dans le coin de l'écran. Il se voit aussi dans les
+pavillons, les voiles, la pluie, et en traînées sur l'eau. Pendant une tempête, il souffle fort et saute d'un bord à
+l'autre. Le bonus se règle dans `serverconfig/waterline-mer.toml` ; chacun peut cacher le cadran ou les traînées dans
+`config/waterline-client.toml`. Un opérateur le tient avec `/naval vent <d'où il vient, en degrés> [force]`.
+
 ### Bêtes et plantes des îles
 
 Des perroquets et des mouettes tournent autour des ports, des singes vivent dans les jungles, et des tortues géantes sur

@@ -8,6 +8,8 @@ public final class ClientSettings {
 
     static final ForgeConfigSpec.BooleanValue FULL;
     public static final ForgeConfigSpec.EnumValue<Tint> TINT;
+    public static final ForgeConfigSpec.BooleanValue WIND;
+    public static final ForgeConfigSpec.IntValue GUSTS;
     public static final ForgeConfigSpec SPEC;
 
     static {
@@ -17,6 +19,9 @@ public final class ClientSettings {
             .define("pleine_definition", false);
         TINT = builder.comment("La couleur des écrans. Se choisit aussi dans le menu pause.")
             .defineEnum("couleur", Tint.GOUDRON);
+        WIND = builder.comment("À bord, le cadran du vent dans le coin de l'écran.").define("cadran_du_vent", true);
+        GUSTS = builder.comment("Traînées de vent et embruns, en pour cent. À 0, il n'y en a pas.")
+            .defineInRange("trainees_de_vent", 100, 0, 200);
         SPEC = builder.pop().build();
     }
 

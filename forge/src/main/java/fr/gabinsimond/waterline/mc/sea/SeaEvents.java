@@ -181,13 +181,14 @@ public final class SeaEvents {
                     ? ", " + one.hands + (one.hands > 1 ? " marins." : " marin.") : ", sans équipage."));
             });
         }
+        lines.add(Winds.describe());
         if (Storm.brewing()) {
             lines.add(Storm.describe(level));
         }
         lines.addAll(SeaFight.describe(player));
         Calls.describe(player).ifPresent(lines::add);
         Treasure.read(player).ifPresent(lines::add);
-        String all = lines.isEmpty() ? "Rien à l'horizon." : String.join("\n", lines);
+        String all = String.join("\n", lines);
         source.sendSuccess(() -> Component.literal(all), false);
         return 1;
     }
