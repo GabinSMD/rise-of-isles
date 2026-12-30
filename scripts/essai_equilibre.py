@@ -230,7 +230,9 @@ def duel(rcon, plan="cotre", guns=3):
     x, z = mine.at
     rcon.quiet(f"tp Essai {x} 69 {z} 90 0")
     time.sleep(5)
-    if not check("un pirate vient au combat", order(rcon, "pirate")):
+    came = order(rcon, "pirate")
+    check("un pirate vient au combat", came)
+    if not came:
         return
     foe = Ship.__new__(Ship)
     foe.rcon, foe.plan, foe.id, foe.track, foe.at, foe.length = rcon, "pirate", str(voyagers(rcon)[-1]), [], None, 0

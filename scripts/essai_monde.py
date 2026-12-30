@@ -707,7 +707,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
+        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

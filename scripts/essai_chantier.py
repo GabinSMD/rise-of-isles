@@ -149,6 +149,7 @@ def ship():
 def cruise(rcon, name):
     """Lève l'ancre, prend la barre, file droit puis vire."""
     _, _, helm, anchor, middle = FLEET[name]
+    until(lambda: "marche : erre" in rcon.quiet(f"naval debug {ship()}"), 30, 1)  # le galion s'assemble en plusieurs secondes
     boat = Helm(rcon, ship(), middle)
     check(f"{name} : attend à l'ancre, bien droit", "STATIQUE" in boat.debug and re.search("gîte 0,0°", boat.debug))
     for _ in range(3):  # un grand navire met quelques secondes à s'afficher : le clic part alors dans le vide
