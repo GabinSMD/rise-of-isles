@@ -71,6 +71,7 @@ class Ship:
         self.heel = number(r"gîte ([\d.,]+)", text)
         self.mass = number(r"sur ([\d.,]+) kg", text)
         self.water = essai.water(text)
+        self.holds = "/".join(share for size, share in re.findall(r"— (\d+) m³, eau [\d.]+ m³ \((\d+) %", text) if int(size) >= 8)
         self.under = number(r"coque monde y (-?[\d.,]+)", text)
         self.capacity = sum(int(v) for v in re.findall(r"— (\d+) m³", text) if int(v) >= 8)
         at = re.search(r"· à (-?[\d.]+), (-?[\d.]+)", text)
@@ -177,8 +178,8 @@ def perish(rcon, title, fleet, patience, act):
                     act(one)
         fleet[-1].read()
         time.sleep(.5)
-    rows(title, [("essai", "navire", "m³ de cale", "s à cale au tiers", "s pour couler", "eau", "gîte", "bordées")] + [
-        (one.trial[0], one.plan, one.capacity, one.wet, one.end, round(one.water), one.heel, one.shots) for one in fleet])
+    rows(title, [("essai", "navire", "m³ de cale", "s à cale au tiers", "s pour couler", "eau", "gîte", "bordées", "% par cale")] + [
+        (one.trial[0], one.plan, one.capacity, one.wet, one.end, round(one.water), one.heel, one.shots, one.holds) for one in fleet])
     for one in fleet:
         one.gone()
 
@@ -251,8 +252,8 @@ def duel(rcon, plan="cotre", guns=3):
             if one.sunk():
                 one.end = round(one.t - one.began)
         time.sleep(1)
-    rows("duel, sans réparer", [("navire", "s pour couler", "eau au plus", "bordées reçues de nous")] + [
-        (one.plan, one.end, one.most, one.shots) for one in fleet])
+    rows("duel, sans réparer", [("navire", "s pour couler", "eau au plus", "bordées reçues de nous", "% par cale")] + [
+        (one.plan, one.end, one.most, one.shots, one.holds) for one in fleet])
     rcon.quiet("gamemode spectator Essai")
     for one in fleet:
         one.gone()

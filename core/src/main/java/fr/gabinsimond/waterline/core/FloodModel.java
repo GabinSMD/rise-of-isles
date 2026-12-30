@@ -32,6 +32,12 @@ public final class FloodModel {
     private static final double HAND_SHARE = 0.25;
     private static final double HAND = 1.25;
 
+    /**
+     * Passé cette part de la cale, l'eau noie les pompes du bord tant qu'elle entre encore. Sans ce seuil, un combat à
+     * forces égales traînait plus de dix minutes sans vainqueur, l'eau montant à peine plus vite qu'elles ne la sortaient.
+     */
+    private static final double PUMPS_DROWN = 1 / 3.0;
+
     private FloodModel() {}
 
     /** Toutes les brèches grandes ouvertes : le cas du navire qu'on ne répare pas. */
@@ -82,6 +88,9 @@ public final class FloodModel {
         }
 
         double most = compartment.volume() / cfg.fillSeconds();
+        if (net > 0 && waterVolume > PUMPS_DROWN * compartment.volume()) {
+            drained = 0;
+        }
         return clamp(waterVolume + (Math.max(-most, Math.min(most, net)) - drained) * dtSeconds, compartment.volume());
     }
 
