@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.44.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.48.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -1148,7 +1148,8 @@ def join(rcon, name="Essai"):
     run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
     client = open_client(name)
     for _ in range(420):
-        if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
+        # Son rang et son équipage s'écrivent autour de son nom.
+        if re.search(rf"\b{name}\b.* joined the game", (HOME / "console.log").read_text(errors="replace")):
             break
         if client.poll() is not None:
             break

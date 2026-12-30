@@ -1,6 +1,6 @@
 # La longue-vue
 
-**Date** : 2026-12-29 · **Version** : 0.44.0
+**Date** : 2026-12-29 · **Version** : 0.48.0
 **But** : savoir à qui l'on a affaire avant de s'approcher. Choisir une proie, reconnaître un ami, fuir à temps.
 
 ## Ce qui existait déjà

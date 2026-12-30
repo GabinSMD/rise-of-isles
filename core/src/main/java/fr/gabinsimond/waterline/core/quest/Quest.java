@@ -11,7 +11,7 @@ import java.util.List;
  */
 public record Quest(String id, String title, List<String> after, List<Stage> stages, boolean story, boolean daily) {
 
-    public enum Kind { PARLER, APPORTER, CHASSER, ALLER, FAIT }
+    public enum Kind { PARLER, APPORTER, CHASSER, ALLER, FAIT, AFFRONTER }
 
     /**
      * @param who   l'habitant qu'on va voir, vide quand l'étape se passe sans personne
