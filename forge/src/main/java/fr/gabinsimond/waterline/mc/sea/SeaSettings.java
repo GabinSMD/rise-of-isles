@@ -70,6 +70,9 @@ public final class SeaSettings {
     static final IntValue STORM_TEAR;
     static final IntValue STORM_CRATES;
 
+    static final IntValue WIND_BONUS;
+    static final IntValue WIND_CHANGE;
+
     static final IntValue TREASURE_DOUBLOONS;
     static final IntValue TREASURE_CRATES;
     static final IntValue TREASURE_NEAREST;
@@ -157,11 +160,18 @@ public final class SeaSettings {
         B.pop().push("tempete");
         STORM_NOTICE = value("secondesDePreavis", 45, 0, 600, "Le temps d'affaler les voiles.");
         STORM_MINUTES = value("minutes", 4, 1, 60, "Sa durée.");
-        STORM_WIND = value("vent", 140, 100, 300, "Poussée des voiles pendant la tempête, en pour cent.");
+        STORM_WIND = value("vent", 140, 100, 300, "Poussée des voiles pendant la tempête, en pour cent. Le vent qu'on voit force d'autant.");
         STORM_SWELL = value("houle", 10, 0, 40, "Force de la houle. À 40, un navire trop haut chavire.");
         STORM_TEAR = value("secondesParDechirure", 6, 0, 600,
             "Un pan de voile hissée se déchire d'un cran toutes les tant de secondes. À 0, jamais.");
         STORM_CRATES = value("caissesALaDerive", 3, 0, 16, "Caisses perdues par d'autres, à repêcher après la tempête.");
+
+        B.pop().push("vent");
+        WIND_BONUS = value("pousseeDansLeDos", 30, 0, 200,
+            "Poussée des voiles en plus quand il est dans le dos, en pour cent. De côté ou de face, il ne freine jamais. "
+                + "À 0, il ne fait que se voir.");
+        WIND_CHANGE = value("changement", 100, 0, 1000,
+            "La vitesse à laquelle il tourne et force, en pour cent. À 0, il ne change jamais, hors tempête.");
 
         B.pop().push("tresor");
         TREASURE_DOUBLOONS = value("doublons", 60, 0, 10_000, "Doublons dans le coffre enterré.");
