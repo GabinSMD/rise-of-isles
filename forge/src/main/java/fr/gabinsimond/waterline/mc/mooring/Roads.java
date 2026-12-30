@@ -101,6 +101,24 @@ public final class Roads {
         return ship.isStatic() && within(level, ship);
     }
 
+    /** Vrai si une coque posée là tient tout entière dans la rade, au-delà des hauts-fonds. */
+    public static boolean berth(ServerLevel level, double minX, double minZ, double maxX, double maxZ) {
+        Roadstead road = of(level).orElse(null);
+        if (road == null) {
+            return false;
+        }
+        for (int i = 0; i <= 2; i++) {
+            for (int k = 0; k <= 2; k++) {
+                double x = minX + (maxX - minX) * i / 2;
+                double z = minZ + (maxZ - minZ) * k / 2;
+                if (road.shallow(x, z) || !road.holds(x, z)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     // ------------------------------------------------------------------ les hauts-fonds
 
     @SubscribeEvent
