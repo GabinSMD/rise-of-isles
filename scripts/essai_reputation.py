@@ -131,8 +131,8 @@ def ports(rcon):
 
 
 def main():
-    essai.install()
     shutil.rmtree(HOME / "world", ignore_errors=True)  # les noms d'un essai passé fausseraient celui-ci
+    essai.install()
     threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
                      daemon=True).start()
     clients, server = [], None
