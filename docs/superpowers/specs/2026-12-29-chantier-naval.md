@@ -42,7 +42,7 @@ Lu sur leurs fiches, rien essayé en jeu. La maquette 3D de l'écran est celle d
 | Trois-mâts | 47 blocs | 20 | 800 | 1000 |
 | Galion | 72 blocs | 24 | 1500 | 1800 |
 
-La yole, le sloop, la corvette, la frégate et le galion sont venus en 0.42.0. La yole est dessinée ici. Le galion est leur
+La yole, le sloop, la corvette, la frégate et le galion sont venus en 0.43.0. La yole est dessinée ici. Le galion est leur
 vaisseau fantôme, repeint, recousu et rallongé d'un mât : aucun plan libre n'était aussi grand.
 
 Le vaisseau pirate n'est pas à vendre : il se prend à l'abordage.
