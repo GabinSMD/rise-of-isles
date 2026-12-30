@@ -263,7 +263,7 @@ def race(rcon, Pilot, bearing):
 
 
 def peaceful(rcon, Pilot, bearing):
-    """Le naufragé, la foire et la course : rien à y combattre."""
+    """Le naufragé, la foire, le vaisseau fantôme et la course."""
     rcon("time set 1000")
     rcon("gamerule doDaylightCycle false")
     rcon("gamemode spectator Essai")
@@ -272,4 +272,53 @@ def peaceful(rcon, Pilot, bearing):
     rcon("gamemode creative Essai")
     castaway(rcon)
     fair(rcon)
+    ghost(rcon)
     race(rcon, Pilot, bearing)
+
+
+def ghost(rcon):
+    """La nuit seulement, et le navire n'est à prendre qu'après son capitaine."""
+    rcon("time set 6000")
+    check("en plein jour, aucun fantôme", "événement lancé" not in rcon("naval evenement fantome Essai"))
+    rcon("time set 13500")
+    rcon("gamemode creative Essai")
+    rcon("clear Essai")
+    check("à la nuit, il est annoncé", order(rcon, "fantome"))
+    x, z, *_ = called("fantome")
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x + 55} 74 {z + 38} facing {x} 70 {z}")
+    adrift = until(lambda: re.search(r"vaisseau fantôme \(navire (\d+)\)", log()), 60)
+    check("il sort de la brume", adrift)
+    ship = int(adrift[1])
+    time.sleep(10)
+    look(rcon, x + 34, 71, z + 24, (x, 70, z), "fantome-1-nuit")
+    dead = "@e[type=waterline:drowned_sailor]"
+    check("personne de vivant, personne ne se lève", "count" not in rcon.quiet(f"execute if entity {dead}"))
+    rcon("gamemode creative Essai")
+    at = essai_mer.place(rcon, ship)
+    rcon(f"tp Essai {at[0]} 78 {at[1]}")
+    risen = until(lambda: essai.number(r"count: (\d+)", rcon.quiet(f"execute if entity {dead}")), 20)
+    check("son équipage se lève", risen == 4, risen)
+    check("l'endroit exact est donné à tous", "a réveillé l'équipage" in log())
+    time.sleep(3)
+    rcon(f"execute at @e[type=waterline:drowned_sailor,limit=1] run tp Essai ~3 ~3 ~3 facing entity {dead[:-1]},limit=1]")
+    time.sleep(2)
+    essai.picture("fantome-2-equipage")
+    rcon(f"execute as {dead} run damage @s 100 minecraft:player_attack by Essai")
+    captain = "@e[type=waterline:drowned_captain,limit=1]"
+    check("puis son capitaine", until(lambda: "passed" in rcon.quiet(f"execute if entity {captain}"), 20))
+    rcon(f"execute at {captain} run tp Essai ~4 ~2 ~3 facing entity {captain}")
+    time.sleep(2)
+    essai.picture("fantome-3-capitaine")
+    rcon(f"execute as {captain} run damage @s 1000 minecraft:player_attack by Essai")
+    time.sleep(2)
+    paid = essai.held(rcon, "waterline:doubloon")
+    check("le capitaine vaincu, la prime est payée", 60 <= paid < 75 and "vaincu le capitaine" in log(), paid)
+    check("l'appel est fini, le navire reste", "Vaisseau fantôme" not in rcon("execute as Essai run mer")
+          and str(ship) in rcon.quiet(f"naval debug {ship}"))
+    rcon(f"tp Essai {essai_mer.SEA[0]} 90 {essai_mer.SEA[1]}")
+    time.sleep(6)
+    check("un second fantôme", order(rcon, "fantome"))
+    rcon("time set 23500")
+    check("au jour, il est reparti", until(lambda: "retourné à la brume" in log(), 15))
+    rcon("time set 1000")

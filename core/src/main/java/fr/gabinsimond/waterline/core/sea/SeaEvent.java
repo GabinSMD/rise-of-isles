@@ -19,7 +19,8 @@ public enum SeaEvent {
     CARGAISON("cargaison"),
     RESCAPE("rescape"),
     FOIRE("foire"),
-    COURSE("course");
+    COURSE("course"),
+    FANTOME("fantome");
 
     private final String id;
 

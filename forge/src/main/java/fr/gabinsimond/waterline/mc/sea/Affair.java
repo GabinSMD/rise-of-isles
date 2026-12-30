@@ -18,6 +18,7 @@ interface Affair {
             case RESCAPE -> Castaway.CALL;
             case FOIRE -> GreatFair.CALL;
             case COURSE -> Regatta.CALL;
+            case FANTOME -> GhostShip.CALL;
             default -> throw new IllegalArgumentException("pas un appel : " + kind);
         };
     }
@@ -44,6 +45,16 @@ interface Affair {
 
     /** Retire ce qui ne s'efface pas tout seul, quelle que soit la fin. */
     default void tidy(ServerLevel level, Call call) {}
+
+    /** Faux si ce n'est pas l'heure : on en tire alors un autre. */
+    default boolean ready(ServerLevel level) {
+        return true;
+    }
+
+    /** Tours de jeu avant la fin. Zéro ou moins : c'est fini, sauf s'il y a encore quelqu'un. */
+    default long left(ServerLevel level, Call call) {
+        return call.born + minutes() * 1200L - level.getGameTime();
+    }
 
     default int minutes() {
         return SeaSettings.CALL_MINUTES.get();

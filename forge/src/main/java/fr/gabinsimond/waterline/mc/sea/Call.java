@@ -47,7 +47,11 @@ final class Call {
     boolean goalBuilt;
     long best;
     final Map<UUID, String> racers = new LinkedHashMap<>();
-    /** Ceux qui ont déjà touché ce que vaut l'arrivée. */
+    /** Pour le vaisseau fantôme : 1 quand son équipage est levé, 2 quand son capitaine l'est. */
+    int wave;
+    /** Le capitaine est vaincu. Vrai juste avant la fin : inutile de le sauvegarder. */
+    boolean beaten;
+    /** Ceux qui ont touché le prix de l'arrivée, ou qui se sont battus. */
     final Set<UUID> finishers = new HashSet<>();
 
     Call(SeaEvent kind, String name, long born, Spot spot, Zone zone) {
@@ -90,10 +94,11 @@ final class Call {
             CompoundTag names = new CompoundTag();
             racers.forEach((id, name) -> names.putString(id.toString(), name));
             tag.put("racers", names);
-            ListTag done = new ListTag();
-            finishers.forEach(id -> done.add(NbtUtils.createUUID(id)));
-            tag.put("finishers", done);
         }
+        ListTag done = new ListTag();
+        finishers.forEach(id -> done.add(NbtUtils.createUUID(id)));
+        tag.put("finishers", done);
+        tag.putInt("wave", wave);
         return tag;
     }
 
@@ -118,8 +123,10 @@ final class Call {
         return null;
     }
 
-    /** Ce qui n'existe que pour une foire ou une course. Faux s'il en manque : l'appel n'aurait plus de sens. */
+    /** Ce qui dépend de la sorte d'appel. Faux s'il en manque : l'appel n'aurait plus de sens. */
     private boolean more(CompoundTag tag) {
+        wave = tag.getInt("wave");
+        tag.getList("finishers", Tag.TAG_INT_ARRAY).forEach(id -> finishers.add(NbtUtils.loadUUID(id)));
         if (kind == SeaEvent.FOIRE) {
             port = Arrays.stream(Harbour.values()).filter(one -> one.name().equals(tag.getString("port")))
                 .findFirst().orElse(null);
@@ -137,7 +144,6 @@ final class Call {
             CompoundTag names = tag.getCompound("racers");
             names.getAllKeys().forEach(id -> racers.put(UUID.fromString(id), names.getString(id)));
             best = racers.isEmpty() ? 0 : tag.getLong("best");
-            tag.getList("finishers", Tag.TAG_INT_ARRAY).forEach(id -> finishers.add(NbtUtils.loadUUID(id)));
         }
         return true;
     }

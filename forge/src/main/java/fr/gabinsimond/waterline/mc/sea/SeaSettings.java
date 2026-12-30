@@ -130,6 +130,9 @@ public final class SeaSettings {
     static final IntValue RACE_LENGTH;
     static final IntValue RACE_PRIZE;
     static final IntValue RACE_FINISH;
+    static final IntValue GHOST_CREW;
+    static final IntValue GHOST_BOUNTY;
+    static final IntValue GHOST_CRATES;
     static final IntValue SIREN_PRICE;
     static final IntValue SIREN_ODDS;
 
@@ -234,6 +237,8 @@ public final class SeaSettings {
         CALL_ODDS.put(SeaEvent.RESCAPE, value("chancesRescape", 40, 0, 1000, "Le naufragé sur son radeau."));
         CALL_ODDS.put(SeaEvent.FOIRE, value("chancesFoire", 35, 0, 1000, "La grande foire d'un port."));
         CALL_ODDS.put(SeaEvent.COURSE, value("chancesCourse", 35, 0, 1000, "La course entre deux bouées."));
+        CALL_ODDS.put(SeaEvent.FANTOME, value("chancesFantome", 120, 0, 1000,
+            "Le vaisseau fantôme. Il ne sort qu'à la tombée de la nuit : le reste du temps, il ne compte pas."));
         CALL_NEAREST = value("distanceMin", 350, 0, 20_000, "Personne n'en est plus près que cela, en blocs.");
         CALL_FARTHEST = value("distanceMax", 1100, 300, 20_000, "Pour un joueur seul, pas plus loin que cela.");
         CALL_RADIUS = value("rayon", 260, 40, 2000, "Le premier cercle de recherche, en blocs.");
@@ -245,6 +250,9 @@ public final class SeaSettings {
             "Après un coffre, un équipage attend cela avant d'en ouvrir un autre. Les autres équipages, non.");
         CALL_GUARDS = value("noyes", 2, 0, 10, "Noyés qui surgissent à chaque coffre ouvert.");
         CALL_CRATES = value("caisses", 8, 0, 8, "Caisses à bord du navire abandonné.");
+        GHOST_CREW = value("equipageDuFantome", 3, 0, 8, "Noyés à bord du vaisseau fantôme, avant d'en compter un par joueur. Huit au plus.");
+        GHOST_BOUNTY = value("primeDuFantome", 60, 0, 10_000, "Doublons à chacun de ceux qui se sont battus à bord.");
+        GHOST_CRATES = value("caissesDuFantome", 4, 0, 16, "Caisses qui remontent quand son capitaine tombe.");
         CASTAWAY_PURSE = value("bourseDuRescape", 50, 0, 10_000,
             "Doublons du naufragé, pour qui ne préfère pas sa carte au trésor.");
         FAIR_MINUTES = value("minutesDeFoire", 25, 2, 1440, "Durée d'une foire.");

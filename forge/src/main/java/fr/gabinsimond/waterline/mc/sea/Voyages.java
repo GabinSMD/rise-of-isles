@@ -339,7 +339,7 @@ public final class Voyages {
         return null;
     }
 
-    private static void erase(ServerLevel level, Voyager one) {
+    static void erase(ServerLevel level, Voyager one) {
         SeaLedger.of(level.getServer()).forget(one.ship);
         WATCHES.remove(one.ship);
         ServerShip ship = known(level, one.ship);
@@ -572,6 +572,9 @@ public final class Voyages {
 
     /** Pourquoi la barre se refuse, ou vide si elle est libre. */
     public static Optional<String> refusesHelm(ServerLevel level, long ship) {
+        if (GhostShip.holds(level, ship)) {
+            return Optional.of("La barre est glacée et ne tourne pas. Les morts la tiennent.");
+        }
         return SeaLedger.of(level.getServer()).voyager(ship).flatMap(one ->
             one.sails() ? Optional.of("L'équipage tient encore la barre : " + one.hands
                 + (one.hands > 1 ? " marins à vaincre." : " marin à vaincre."))

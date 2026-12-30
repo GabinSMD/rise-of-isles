@@ -14,6 +14,7 @@ import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
@@ -80,17 +81,24 @@ public final class Calls {
             wait = least + level.getRandom().nextInt(Math.max(1, SeaSettings.CALL_LATEST.get() * 60 - least + 1));
         }
         if (--wait <= 0) {
-            boolean done = SeaEvent.draw(SeaSettings.callOdds(), new Random(level.getRandom().nextLong()))
+            boolean done = SeaEvent.draw(odds(level), new Random(level.getRandom().nextLong()))
                 .filter(drawn -> raise(level, drawn)).isPresent();
             wait = done ? -1 : 60;
         }
+    }
+
+    /** Les chances de chacun, sans ceux dont ce n'est pas l'heure. */
+    private static Map<SeaEvent, Integer> odds(ServerLevel level) {
+        Map<SeaEvent, Integer> odds = SeaSettings.callOdds();
+        odds.keySet().removeIf(kind -> !Affair.of(kind).ready(level));
+        return odds;
     }
 
     /** Lance un appel à tous. Faux s'il y en a déjà un, ou si aucun endroit ne convient. */
     static boolean raise(ServerLevel level, SeaEvent kind) {
         SeaLedger ledger = SeaLedger.of(level.getServer());
         Archipelago world = ArchipelWorld.of(level.getServer()).orElse(null);
-        if (world == null || ledger.call() != null) {
+        if (world == null || ledger.call() != null || !Affair.of(kind).ready(level)) {
             return false;
         }
         Random dice = new Random(level.getRandom().nextLong());
@@ -150,7 +158,7 @@ public final class Calls {
         Affair affair = Affair.of(call.kind);
         long most = affair.minutes() * 1200L;
         Spot spot = call.spot;
-        if (age > 2 * most || age > most && !affair.busy(level, call)) {
+        if (age > 2 * most || affair.left(level, call) <= 0 && !affair.busy(level, call)) {
             String news = affair.settle(level, ledger, call);
             close(level, call);
             tell(level, news, ChatFormatting.GRAY);
@@ -254,7 +262,7 @@ public final class Calls {
             return List.of();
         }
         Affair affair = Affair.of(call.kind);
-        long left = call.born + affair.minutes() * 1200L - player.level().getGameTime();
+        long left = affair.left(player.serverLevel(), call);
         return affair.zones(call, (int) Math.max(1, left / 1200));
     }
 
