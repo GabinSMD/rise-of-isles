@@ -247,7 +247,7 @@ public final class SeaSettings {
             "Le vaisseau fantôme. Il ne sort qu'à la tombée de la nuit : le reste du temps, il ne compte pas."));
         CALL_ODDS.put(SeaEvent.GALION, value("chancesGalion", 35, 0, 1000, "Le galion chargé d'or et sa frégate."));
         CALL_NEAREST = value("distanceMin", 350, 0, 20_000, "Personne n'en est plus près que cela, en blocs.");
-        CALL_FARTHEST = value("distanceMax", 1100, 300, 20_000, "Pour un joueur seul, pas plus loin que cela.");
+        CALL_FARTHEST = value("distanceMax", 1100, 300, 20_000, "Pour un joueur seul, pas plus loin que cela, sauf s'il n'y a rien à portée.");
         CALL_RADIUS = value("rayon", 260, 40, 2000, "Le premier cercle de recherche, en blocs.");
         CALL_NARROW = value("minutesParCercle", 6, 1, 240, "Le cercle se resserre deux fois, à cet intervalle.");
         CALL_MINUTES = value("minutes", 25, 2, 1440, "Après ce temps, il n'y a plus rien à trouver.");
