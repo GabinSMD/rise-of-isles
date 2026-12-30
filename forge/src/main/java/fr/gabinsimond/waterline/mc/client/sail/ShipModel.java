@@ -261,7 +261,7 @@ public final class ShipModel implements AutoCloseable {
         for (Canvas sail : sails) {
             pose.pushPose();
             pose.translate(sail.origin.getX(), sail.origin.getY(), sail.origin.getZ());
-            sail.trim(pose.last(), shelf, time, 0.45f, 0.45f, Canvas.cloth(livery), eye);
+            sail.trim(pose.last(), shelf, time, 0.45f, 0.45f, 0, Canvas.cloth(livery), eye);
             pose.popPose();
         }
         for (int layer = 0; layer < Canvas.LAYERS.size() && !sails.isEmpty(); layer++) {
