@@ -226,7 +226,8 @@ def duel(rcon, plan="cotre", guns=3):
     mine = Ship(rcon, plan, 2, 0)
     mine.furl()
     rcon.quiet("gamemode creative Essai")
-    x, z = mine.read().at
+    until(lambda: mine.read().at, 30, 1)
+    x, z = mine.at
     rcon.quiet(f"tp Essai {x} 69 {z} 90 0")
     time.sleep(5)
     if not check("un pirate vient au combat", order(rcon, "pirate")):

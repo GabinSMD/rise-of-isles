@@ -34,6 +34,36 @@ Mesuré en jeu, à la version 0.40.0 :
 | Un bloc arraché par un coup est une voie d'eau, jamais une porte. Le mod les note déjà pour le charpentier | `VoxelClassifier`, `Scars` |
 | Naufrage : les cales sous l'eau d'un mètre si elles sont à moitié noyées, de cinq sinon | `Shipwrecks.sunk` |
 
+## Mesuré en jeu
+
+Brise de côté, sans personne pour réparer. « Pirate » : trois pièces toutes les 15 secondes. « Grosse bordée » : dix pièces,
+deux gargousses, une seule fois. Entre parenthèses, la version 0.40.0.
+
+| Navire | Tonnes | Vitesse à vide, blocs/s | Cale pleine | Virage, °/s | Sous le feu du pirate | Une grosse bordée |
+|---|---|---|---|---|---|---|
+| Yole | 73 | 6,5 | 5,7 | 19 | 3 min 05 | à flot |
+| Pinasse | 122 | 5,7 (5,8) | 4,8 (coule) | 14 (12) | 5 min 10 (1 min 35) | à flot (21 s) |
+| Sloop | 485 | 4,5 | 3,7 | 11 | 5 min 40 | à flot |
+| Cotre | 552 | 4,3 (4,0) | 3,5 (coule) | 7 (7) | 5 min (10 s) | à flot (11 s) |
+| Pirate | 664 | 4,1 (3,8) | 3,6 (coule) | 6 (7) | plus de 7 min (5 min 20) | à flot (à flot) |
+| Corvette | 713 | 4,0 | 3,3 | 7 | 4 min 20 | à flot |
+| Brick | 760 | 3,9 (3,3) | 3,3 (coule) | 5,5 (8) | 6 min 10 (30 s) | à flot (10 s) |
+| Trois-mâts | 1019 | 3,9 (5,0) | 3,3 (coule) | 6 (13) | 4 min 35 (plus de 7 min) | à flot (1 min) |
+| Frégate | 1257 | 3,7 | 3,0 | 7 | 6 min 35 | à flot |
+| Galion | 2659 | 3,2 | 2,8 | 6,5 | plus de 7 min | à flot |
+
+Sous dix pièces toutes les 15 secondes : de 2 min 35 à 5 min 25, sauf le vaisseau pirate et la frégate, encore à flot au
+bout de 7 minutes. Un essai par case : le hasard des coups y compte pour une bonne minute.
+
+## Le pirate
+
+Il ouvrait le feu à 33 blocs puis tournait à 56, d'où un boulet à une gargousse ne perce plus : il ne touchait qu'au
+début. La même mesure donne la même chose sans le vent (0.39.0) et avec (0.41.0). `Pilot.chase` vise désormais un peu plus
+près et ralentit autour d'une proie arrêtée : il tient 41 blocs. Ses canonniers, comme ceux des joueurs, visent toute la
+longueur de la coque et non plus toujours son milieu.
+
+Avec une vue de 16 tronçons, il apparaissait à 181 blocs, où Valkyrien Skies le figeait. Il apparaît à 92 au plus.
+
 ## Réglages
 
 `serverconfig/waterline-navires.toml`, dans le dossier du monde, serveur arrêté : `vitesse`, `virage`,
