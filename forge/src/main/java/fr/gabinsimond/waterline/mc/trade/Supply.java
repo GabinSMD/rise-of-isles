@@ -26,7 +26,8 @@ public enum Supply {
     CANON(() -> GunneryRegistry.CANNON.get(), 1, 40),
     GARGOUSSES(() -> GunneryRegistry.POWDER.get(), 8, 6),
     BOULETS(() -> GunneryRegistry.SHOT.get(), 8, 6),
-    POMPE(() -> GunneryRegistry.PUMP.get(), 1, 10);
+    POMPE(() -> GunneryRegistry.PUMP.get(), 1, 10),
+    LONGUE_VUE(() -> Items.SPYGLASS, 1, 8);
 
     private final Supplier<ItemLike> item;
     private final int count;

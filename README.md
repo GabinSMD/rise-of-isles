@@ -298,6 +298,18 @@ Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur l
 `serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
 à ses valeurs d'origine. `actifs = false` éteint tout.
 
+### La longue-vue
+
+Celle de Minecraft, vendue 8 doublons au comptoir. Visez un navire : sa fiche s'affiche à côté de la lunette.
+
+| Distance | Ce qu'on lit |
+|---|---|
+| Jusqu'à 320 blocs | Pavillon ou nom, qui le mène, prime, cap et allure |
+| Moins de 130 | Marins à bord, canons, état de la coque et eau dans les cales, cale vide ou pleine |
+| Moins de 64 | Chaque marchandise, et le nombre de coffres. Jamais ce qu'ils contiennent |
+
+Une île entre les deux cache le navire. Pirates et marchands se lisent comme les navires des joueurs.
+
 ### Rang de saison
 
 Contrats, commerce, trésors, pirates, batailles : tout ce qu'on réussit en mer donne de l'expérience, de

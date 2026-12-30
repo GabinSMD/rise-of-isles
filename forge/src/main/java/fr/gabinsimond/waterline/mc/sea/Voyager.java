@@ -50,6 +50,20 @@ public final class Voyager {
         return (kind == Kind.PIRATE ? "le pirate « " : "le marchand « ") + name + " »";
     }
 
+    public String name() {
+        return name;
+    }
+
+    /** Ce qu'il fait en mer, en un mot : « Pirate », « Marchand ». */
+    public String trade() {
+        return Character.toUpperCase(kind.file.charAt(0)) + kind.file.substring(1);
+    }
+
+    /** Combien de marins lui restent. */
+    public int hands() {
+        return hands;
+    }
+
     /** Ce que vaut sa perte, en doublons. Couler un marchand ne rapporte que ce qu'on repêche. */
     public int bounty() {
         return kind == Kind.PIRATE ? SeaSettings.PIRATE_BOUNTY.get() : 0;

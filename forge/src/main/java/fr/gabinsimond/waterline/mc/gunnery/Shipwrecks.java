@@ -34,7 +34,7 @@ import org.valkyrienskies.core.api.ships.LoadedServerShip;
 public final class Shipwrecks {
 
     /** En dessous, c'est un recoin sous le gréement, pas une cale. */
-    private static final double SMALLEST_HOLD = 8.0;
+    public static final double SMALLEST_HOLD = 8.0;
 
     /** Le pont est sous l'eau quand le plafond de toutes les cales est à cette profondeur. */
     private static final double DEEP = 1.0;
@@ -116,6 +116,11 @@ public final class Shipwrecks {
         server.getPlayerList().broadcastSystemMessage(Component.literal(news), false);
         UUID told = credited ? hit.gunner() : owner;
         HarbourLink.tell("naufrage", news, told, told == null ? null : CrewReport.of(server, told));
+    }
+
+    /** Vrai quand la mer passe par-dessus toutes ses cales : il plonge, et ne remontera sans doute pas. */
+    public static boolean awash(NavalDamageAttachment hull) {
+        return sunk(hull.model(), hull.seaPlane());
     }
 
     static boolean sunk(HullModel model, Plane sea) {

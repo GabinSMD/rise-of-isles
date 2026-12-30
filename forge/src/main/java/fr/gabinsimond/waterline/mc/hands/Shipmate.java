@@ -137,6 +137,11 @@ public final class Shipmate extends PathfinderMob implements Speaker {
         path = List.of();
     }
 
+    /** Vrai s'il est à bord de ce navire. */
+    public boolean serves(long ship) {
+        return deck != null && deck.ship.getId() == ship;
+    }
+
     Hand hand() {
         return hand;
     }
