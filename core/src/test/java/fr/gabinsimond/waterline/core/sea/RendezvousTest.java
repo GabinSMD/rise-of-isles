@@ -29,6 +29,20 @@ class RendezvousTest {
     }
 
     @Test
+    void uneRoutePasseParLeMilieuSansRevenirSurSesPas() {
+        Spot middle = new Spot(200, -90);
+        for (int seed = 0; seed < 50; seed++) {
+            List<Spot> ends = Rendezvous.through(middle, 1800, (x, z) -> true, new Random(seed)).orElseThrow();
+            Spot from = ends.get(0);
+            Spot to = ends.get(1);
+            assertTrue(from.away(to.x(), to.z()) > 1440, "à " + from.away(to.x(), to.z()));
+            assertTrue(from.away(200, -90) < 991 && to.away(200, -90) < 991);
+        }
+        assertTrue(Rendezvous.through(middle, 1800, (x, z) -> x > 900, new Random(1)).isEmpty(), "d'un seul côté");
+        assertEquals(new Zone(15, 5, 160), Rendezvous.shift(new Zone(10, 10, 160), new Spot(0, 0), new Spot(5, -5)));
+    }
+
+    @Test
     void unMarinSeulAUneTraverseeRaisonnable() {
         for (int seed = 0; seed < 50; seed++) {
             Spot spot = Rendezvous.between(List.of(new double[] {900, -400}), NEAREST, FARTHEST,

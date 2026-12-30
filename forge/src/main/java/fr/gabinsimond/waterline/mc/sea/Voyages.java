@@ -298,11 +298,17 @@ public final class Voyages {
         return Optional.of(one);
     }
 
+    /** Un navire d'un appel, déjà à l'eau : son équipage monte. */
+    static void man(ServerLevel level, Voyager one, Shipwright.Launched launched, double x, double z, int hands) {
+        crew(level, one, launched, x, z, hands);
+    }
+
     private static int complement(Voyager.Kind kind) {
         return switch (kind) {
             case PIRATE -> SeaSettings.PIRATE_CREW.get();
             case MARCHAND -> SeaSettings.CONVOY_CREW.get();
             case MARINE -> TrafficSettings.PATROL_CREW.get();
+            case GALION -> SeaSettings.GALLEON_CREW.get();
         };
     }
 
@@ -312,6 +318,7 @@ public final class Voyages {
             case PIRATE -> PIRATES;
             case MARCHAND -> MERCHANTS;
             case MARINE -> FRIGATES;
+            case GALION -> Galleon.NAMES;
         });
         SeaLedger.of(level.getServer()).voyagers().forEach(other -> names.remove(other.name));
         TrafficLedger.of(level.getServer()).passages().forEach(other -> names.remove(other.name));
@@ -383,7 +390,7 @@ public final class Voyages {
         Vector3dc at = known.getTransform().getPositionInWorld();
         // Au bord de la vue, la physique s'arrête : un navire du trafic s'y figerait. Il rentre donc dans la brume juste
         // avant, et continue sur la carte.
-        double far = one.passage == 0 ? UNSEEN : Math.min(UNSEEN, Shipwright.sight(level) + 68);
+        double far = one.passage == 0 && !Galleon.sails(level, one) ? UNSEEN : Math.min(UNSEEN, Shipwright.sight(level) + 68);
         boolean seen = level.players().stream()
             .anyMatch(player -> Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) < far);
         long now = level.getGameTime();
@@ -439,6 +446,10 @@ public final class Voyages {
         } else if (one.kind == Voyager.Kind.MARINE && pursue(level, one, watch, ship, heading).isPresent()) {
             speed = TrafficSettings.PATROL_CHASE.get() / 10.0;
             wanted = watch.course;
+        } else if (Galleon.steer(level, one, at).isPresent()) {
+            double[] way = Galleon.steer(level, one, at).orElseThrow();
+            wanted = way[0];
+            speed = way[1];
         } else if (one.passage != 0) {
             greet(level, one, watch, at);
             double[] way = Traffic.steer(level, one, at).orElse(null);
@@ -735,6 +746,7 @@ public final class Voyages {
             tell(player, player.getGameProfile().getName() + " a vaincu l'équipage " + of(one) + "."
                 + (bounty > 0 ? " Prime : " + bounty + " doublons." : ""));
         }
+        Galleon.fallen(level, one, credited instanceof ServerPlayer player ? player : null);
     }
 
     private static String of(Voyager one) {
@@ -742,6 +754,7 @@ public final class Voyages {
             case PIRATE -> "du pirate « ";
             case MARCHAND -> "du marchand « ";
             case MARINE -> "de la frégate royale « ";
+            case GALION -> "du galion « ";
         } + one.name + " »";
     }
 
@@ -774,6 +787,7 @@ public final class Voyages {
         one.ended = level.getGameTime();
         one.sunk = true;
         ledger.setDirty();
+        Galleon.fallen(level, one, null);
         return Optional.of(one);
     }
 

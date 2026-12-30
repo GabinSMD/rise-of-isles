@@ -102,6 +102,27 @@ public final class Rendezvous {
         return Optional.empty();
     }
 
+    /**
+     * Les deux bouts d'une route qui passe par cet endroit, à peu près en ligne droite.
+     *
+     * @return le départ puis l'arrivée
+     */
+    public static Optional<List<Spot>> through(Spot middle, double length, Ground ground, RandomGenerator dice) {
+        for (int i = 0; i < 24; i++) {
+            Spot from = across(middle, length / 2, ground, dice).orElse(null);
+            if (from == null) {
+                return Optional.empty();
+            }
+            // Assez loin l'un de l'autre pour qu'il ne revienne pas sur ses pas.
+            Spot to = across(middle, length / 2, (x, z) -> from.away(x, z) > 0.8 * length && ground.suits(x, z), dice)
+                .orElse(null);
+            if (to != null) {
+                return Optional.of(List.of(from, to));
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Les marins autour de celui qui a le plus de monde près de lui. */
     private static List<double[]> fleet(List<double[]> sailors) {
         return sailors.stream()
@@ -114,6 +135,11 @@ public final class Rendezvous {
         double angle = 2 * Math.PI * dice.nextDouble();
         double off = INNER * radius * Math.sqrt(dice.nextDouble());
         return new Zone((int) (spot.x + off * Math.cos(angle)), (int) (spot.z + off * Math.sin(angle)), radius);
+    }
+
+    /** Le même cercle, porté d'autant : ce qu'on y cherche fait route. */
+    public static Zone shift(Zone zone, Spot before, Spot now) {
+        return new Zone(zone.x + now.x - before.x, zone.z + now.z - before.z, zone.radius);
     }
 
     /** Un cercle plus petit, tout entier dans le précédent : qui y cherchait déjà n'a pas perdu son temps. */

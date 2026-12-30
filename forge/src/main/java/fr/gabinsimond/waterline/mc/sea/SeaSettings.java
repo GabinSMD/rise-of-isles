@@ -133,6 +133,12 @@ public final class SeaSettings {
     static final IntValue GHOST_CREW;
     static final IntValue GHOST_BOUNTY;
     static final IntValue GHOST_CRATES;
+    static final IntValue GALLEON_ROUTE;
+    static final IntValue GALLEON_SPEED;
+    static final IntValue GALLEON_CREW;
+    static final IntValue GALLEON_CREW_PER_HAND;
+    static final IntValue GALLEON_CRATES;
+    static final IntValue GALLEON_SHARE;
     static final IntValue SIREN_PRICE;
     static final IntValue SIREN_ODDS;
 
@@ -239,6 +245,7 @@ public final class SeaSettings {
         CALL_ODDS.put(SeaEvent.COURSE, value("chancesCourse", 35, 0, 1000, "La course entre deux bouées."));
         CALL_ODDS.put(SeaEvent.FANTOME, value("chancesFantome", 120, 0, 1000,
             "Le vaisseau fantôme. Il ne sort qu'à la tombée de la nuit : le reste du temps, il ne compte pas."));
+        CALL_ODDS.put(SeaEvent.GALION, value("chancesGalion", 35, 0, 1000, "Le galion chargé d'or et sa frégate."));
         CALL_NEAREST = value("distanceMin", 350, 0, 20_000, "Personne n'en est plus près que cela, en blocs.");
         CALL_FARTHEST = value("distanceMax", 1100, 300, 20_000, "Pour un joueur seul, pas plus loin que cela.");
         CALL_RADIUS = value("rayon", 260, 40, 2000, "Le premier cercle de recherche, en blocs.");
@@ -262,6 +269,14 @@ public final class SeaSettings {
         RACE_LENGTH = value("longueurDeCourse", 700, 100, 10_000, "D'une bouée à l'autre, en blocs, à un dixième près.");
         RACE_PRIZE = value("prixDeCourse", 80, 0, 10_000, "Doublons au meilleur navire, à partager entre ceux qui étaient à bord.");
         RACE_FINISH = value("doublonsALArrivee", 15, 0, 10_000, "Doublons à chaque joueur qui franchit l'arrivée, une fois.");
+        GALLEON_ROUTE = value("routeDuGalion", 1800, 400, 20_000,
+            "Longueur de sa route, en blocs. Au bout, il est au port et son or avec lui.");
+        GALLEON_SPEED = value("vitesseDuGalion", 20, 5, 100, "En dixièmes de bloc par seconde.");
+        GALLEON_CREW = value("equipageDuGalion", 4, 1, 14, "Gardes à bord, avant d'en compter pour les joueurs proches.");
+        GALLEON_CREW_PER_HAND = value("gardesParJoueur", 2, 0, 14, "Gardes de plus par joueur proche. Quatorze au plus en tout.");
+        GALLEON_CRATES = value("caissesDuGalion", 6, 0, 11, "Caisses à son bord.");
+        GALLEON_SHARE = value("partDuGalion", 70, 0, 10_000,
+            "Doublons à chacun de ceux qui l'ont attaqué, quel que soit leur nombre.");
     }
 
     public static final ForgeConfigSpec SPEC = B.pop().build();

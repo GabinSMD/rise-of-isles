@@ -13,7 +13,7 @@ def settings():
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "waterline-mer.toml").write_text(
         "[evenements]\nminutesDesEpaves = 1\n[appels]\nsecondesEntreCoffres = 12\nminutesParCercle = 1\n"
-        "longueurDeCourse = 170\nminutesDeCourse = 4\n")
+        "longueurDeCourse = 170\nminutesDeCourse = 4\nrouteDuGalion = 900\nvitesseDuGalion = 30\n")
 
 
 def key(name, pause=2):
@@ -330,3 +330,100 @@ def ghost(rcon):
     rcon("time set 23500")
     check("au jour, il est reparti", until(lambda: "retourné à la brume" in log(), 15))
     rcon("time set 1000")
+
+
+def gold(rcon):
+    """Le galion et sa frégate font route, s'effacent et reviennent avec leurs pertes, puis l'or se partage."""
+    def crew(ship):
+        return essai.number(r"count: (\d+)", rcon.quiet(
+            "execute if entity @e[type=waterline:sailor,nbt={Navire:%dL}]" % ship)) or 0
+
+    def met(what):
+        return [int(n) for n in re.findall(rf"appel : {what} \(navire (\d+)\)", log())]
+
+    def kill(ship, many):
+        rcon("execute as @e[type=waterline:sailor,nbt={Navire:%dL},limit=%d] run damage @s 100 "
+             "minecraft:player_attack by Essai" % (ship, many))
+        time.sleep(2)
+
+    rcon("gamemode spectator Essai")
+    rcon("time set 1000")
+    rcon("gamerule doDaylightCycle false")
+    rcon("gamerule doWeatherCycle false")
+    rcon("clear Essai")
+    rcon(f"tp Essai {essai_mer.SEA[0]} 75 {essai_mer.SEA[1]} 90 0")
+    time.sleep(8)
+    rcon("gamemode creative Essai")  # un spectateur ne compte pas parmi les marins
+    check("un galion est annoncé", order(rcon, "galion"))
+    rcon("gamemode spectator Essai")
+    x, z, radius, cx, cz, spent = called("galion")
+    check("sa route se choisit sans figer le jeu", spent < 400, f"{spent} ms")
+    check("la carte a un cercle, et sa destination", radius == 160 and "Destination du galion" in rcon("execute as Essai run mer"))
+    chart("galion-1-carte")
+    rcon("gamemode creative Essai")
+    rcon(f"tp Essai {x} 80 {z}")
+    check("il se bâtit à l'approche", until(lambda: met("galion"), 90, 1))
+    ship = met("galion")[-1]
+    start = essai_mer.place(rcon, ship)
+    rcon(f"tp Essai {start[0] + 55} 80 {start[1]}")
+    check("il avait fait route sans que personne le voie", math.hypot(start[0] - x, start[1] - z) > 20,
+          f"{math.hypot(start[0] - x, start[1] - z):.0f} blocs")
+    check("sa frégate est là", until(lambda: met("la frégate du galion"), 60, 1))
+    frigate = met("la frégate du galion")[-1]
+    check("quatre gardes, et deux pour un joueur", crew(ship) == 6, crew(ship))
+    at = essai_mer.place(rcon, ship)
+    rcon(f"tp Essai {at[0] + 50} 80 {at[1]}")
+    check("on l'a vu, tous le savent", until(lambda: "en vue. L'endroit exact" in log(), 10, 1))
+    rcon("gamemode spectator Essai")
+    first = essai_mer.place(rcon, ship)
+    for i in range(4):
+        at = essai_mer.place(rcon, ship)
+        rcon(f"tp Essai {at[0] + 48} 82 {at[1] + 30} facing {at[0]} 68 {at[1]}")
+        time.sleep(5)
+    there, guard = essai_mer.place(rcon, ship), essai_mer.place(rcon, frigate)
+    check("il fait route", math.hypot(there[0] - first[0], there[1] - first[1]) > 25,
+          f"{math.hypot(there[0] - first[0], there[1] - first[1]):.0f} blocs")
+    apart = math.hypot(there[0] - guard[0], there[1] - guard[1])
+    check("sa frégate reste à son côté", 25 < apart < 85, f"{apart:.0f} blocs")
+    for one in ship, frigate:
+        check("il se tient droit", abs(essai.number(r"gîte (-?[\d.,]+)", rcon.quiet(f"naval debug {one}"))) < 8)
+    look(rcon, there[0] + 40, 80, there[1] + 34, (there[0], 70, there[1]), "galion-2-route", 2)
+    there = essai_mer.place(rcon, ship)
+    look(rcon, there[0] - 40, 84, there[1] + 30, (there[0], 70, there[1]), "galion-3-escorte", 2)
+    chart("galion-4-carte-vue")
+
+    check("ses gardes tiennent leur poste", crew(ship) == 6, crew(ship))
+    kill(ship, 2)
+    check("s'y attaquer, c'est être recherché", "Essai est recherché" in log())
+    check("deux gardes de moins", until(lambda: crew(ship) == 4, 8, 1), crew(ship))
+    at = essai_mer.place(rcon, ship)
+    rcon(f"tp Essai {at[0] + 1500} 90 {at[1]}")
+    check("hors de vue, il s'efface", until(lambda: log().count("disparaît à l'horizon") >= 2, 40))
+    for i in range(20):  # il a pu avancer d'un peu plus que la vue
+        rcon(f"tp Essai {at[0] + 60 * math.sin(i)} 80 {at[1] + 60 * math.cos(i)}")
+        if until(lambda: len(met("galion")) == 2, 6, 1):
+            break
+    check("il revient, là où il en est", len(met("galion")) == 2)
+    ship = met("galion")[-1]
+    time.sleep(3)
+    check("avec les gardes qui lui restaient", until(lambda: crew(ship) == 4, 8, 1), crew(ship))
+    rcon("gamemode creative Essai")
+    rcon("clear Essai")
+    at = essai_mer.place(rcon, ship)
+    rcon(f"tp Essai {at[0] + 20} 90 {at[1]}")
+    kill(ship, 9)
+    until(lambda: "a pris l'or de" in log(), 15, 1)
+    paid = essai.held(rcon, "waterline:doubloon")
+    check("vaincu, il paie sa part à qui l'a attaqué", paid == 70 and "a pris l'or de" in log(), paid)
+    check("l'appel est fini, le navire reste", "Galion" not in rcon("execute as Essai run mer")
+          and str(ship) in rcon.quiet(f"naval debug {ship}"))
+
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {essai_mer.SEA[0]} 90 {essai_mer.SEA[1]}")
+    time.sleep(6)
+    rcon("gamemode creative Essai")
+    check("un second galion", order(rcon, "galion"))
+    rcon("gamemode spectator Essai")
+    # Il passe au large de tous, sans personne pour l'arrêter.
+    rcon(f"tp Essai {essai_mer.SEA[0] + 6000} 90 {essai_mer.SEA[1]}")
+    check("au bout de sa route, il est au port", until(lambda: "est au port, et son or à l'abri" in log(), 400, 5))

@@ -90,7 +90,7 @@ public final class SeaEvents {
             case KRAKEN -> Kraken.rouse(player);
             case SERPENT -> SerpentFight.rouse(player);
             case NOYES -> Haunting.rouse(player);
-            case EPAVE, CARGAISON, RESCAPE, FOIRE, COURSE, FANTOME -> Calls.raise(player.serverLevel(), event);
+            case EPAVE, CARGAISON, RESCAPE, FOIRE, COURSE, FANTOME, GALION -> Calls.raise(player.serverLevel(), event);
         };
         Waterline.LOGGER.info("mer : événement « {} » près de {} : {}", event.id(),
             player.getGameProfile().getName(), done ? "lancé" : "pas la place");

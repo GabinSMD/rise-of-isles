@@ -12,6 +12,7 @@ import fr.gabinsimond.waterline.mc.port.Goods;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.function.UnaryOperator;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -119,7 +120,7 @@ final class GhostShip implements Affair {
         Spot spot = call.spot;
         Shipwright.Launched launched = Shipwright.launch(level, "mer/" + Voyager.Kind.PIRATE.file,
             Voyager.Kind.PIRATE.waterline, spot.x(), spot.z(), Shipwright.toward(heading), (places, dice) -> {
-                haunt(level, spot);
+                repaint(level, spot, GhostShip::pale);
                 places.forEach(place -> level.setBlock(place, Blocks.SOUL_LANTERN.defaultBlockState(), Ruin.QUIET));
             }).orElse(null);
         if (launched == null) {
@@ -134,13 +135,13 @@ final class GhostShip implements Affair {
         return true;
     }
 
-    /** Son bois a pris la couleur du fond. Avant l'assemblage, il n'y a que lui sur cette mer. */
-    private static void haunt(ServerLevel level, Spot spot) {
+    /** Change son bois avant l'assemblage : il n'y a alors que lui sur cette mer. */
+    static void repaint(ServerLevel level, Spot spot, UnaryOperator<BlockState> brush) {
         for (BlockPos pos : BlockPos.betweenClosed(spot.x() - 26, Archipelago.SEA_LEVEL - 10, spot.z() - 26,
                 spot.x() + 26, Archipelago.SEA_LEVEL + 40, spot.z() + 26)) {
             BlockState state = level.getBlockState(pos);
             if (!state.isAir() && state.getFluidState().isEmpty()) {
-                BlockState pale = pale(state);
+                BlockState pale = brush.apply(state);
                 if (pale != state) {
                     level.setBlock(pos, pale, Ruin.QUIET);
                 }
@@ -148,6 +149,7 @@ final class GhostShip implements Affair {
         }
     }
 
+    /** Son bois a pris la couleur du fond. */
     private static BlockState pale(BlockState state) {
         if (state.is(Blocks.LANTERN)) {
             return same(state, Blocks.SOUL_LANTERN);
@@ -165,7 +167,7 @@ final class GhostShip implements Affair {
     }
 
     /** Un autre bloc, tourné comme celui-ci. */
-    private static BlockState same(BlockState from, Block block) {
+    static BlockState same(BlockState from, Block block) {
         BlockState to = block.defaultBlockState();
         for (Property<?> property : from.getProperties()) {
             to = copy(from, to, property);

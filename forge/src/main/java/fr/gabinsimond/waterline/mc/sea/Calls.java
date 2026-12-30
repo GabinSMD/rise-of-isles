@@ -157,6 +157,7 @@ public final class Calls {
         long age = level.getGameTime() - call.born;
         Affair affair = Affair.of(call.kind);
         long most = affair.minutes() * 1200L;
+        affair.advance(level, ledger, call);
         Spot spot = call.spot;
         if (age > 2 * most || affair.left(level, call) <= 0 && !affair.busy(level, call)) {
             String news = affair.settle(level, ledger, call);

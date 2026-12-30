@@ -124,7 +124,7 @@ public final class SeaLedger extends SavedData {
         Integer doubloons = dues.remove(player.getUUID());
         if (doubloons != null) {
             setDirty();
-            pay(player, doubloons, "Votre course en mer");
+            pay(player, doubloons, "Gagné en mer, en votre absence");
         }
     }
 

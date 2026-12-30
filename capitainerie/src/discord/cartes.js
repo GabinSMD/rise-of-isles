@@ -27,6 +27,7 @@ const GENRES = {
   epave: ['Épave au trésor', OR, 'flotte', 'Un navire toutes voiles dehors'], cargaison: ['Cargaison abandonnée', OR],
   rescape: ['Naufragé en vue', VERT], foire: ['Grande foire', OR, 'port', 'Un port au bord de l’eau'],
   fantome: ['Vaisseau fantôme', ROUGE, 'flotte', 'Un navire toutes voiles dehors'],
+  galion: ['Galion chargé d’or', OR, 'flotte', 'Un navire toutes voiles dehors'],
   course: ['Course en mer', OR, 'flotte', 'Un navire toutes voiles dehors'],
   saison: ['La saison', OR], legende: ['Une Légende', OR], loi: ['La loi de la semaine', OR], 'equipage-fonde': ['Nouvel équipage', VERT],
 };

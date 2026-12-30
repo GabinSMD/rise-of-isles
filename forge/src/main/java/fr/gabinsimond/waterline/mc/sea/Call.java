@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.core.port.Harbour;
+import fr.gabinsimond.waterline.core.sea.Lane;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Spot;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Zone;
 import fr.gabinsimond.waterline.core.sea.SeaEvent;
@@ -13,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.LongStream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -42,7 +44,7 @@ final class Call {
     /** Pour une foire : le port, et ce qu'il paie si cher. */
     Harbour port;
     Commodity goods;
-    /** Pour une course : l'arrivée, sa bouée, le meilleur temps en ticks et ceux qui l'ont fait. */
+    /** Pour une course ou un galion : l'arrivée, sa bouée, le meilleur temps en ticks et ceux qui l'ont fait. */
     Spot goal;
     boolean goalBuilt;
     long best;
@@ -51,6 +53,14 @@ final class Call {
     int wave;
     /** Le capitaine est vaincu. Vrai juste avant la fin : inutile de le sauvegarder. */
     boolean beaten;
+    /** Pour le galion : sa route, où il en est, sa frégate, et ce qui reste à bord des deux. −1 : au complet. */
+    Lane lane;
+    double along;
+    long escort = -1;
+    String escortName = "";
+    int hands = -1;
+    int guards = -1;
+    int crates = -1;
     /** Ceux qui ont touché le prix de l'arrivée, ou qui se sont battus. */
     final Set<UUID> finishers = new HashSet<>();
 
@@ -94,6 +104,14 @@ final class Call {
             CompoundTag names = new CompoundTag();
             racers.forEach((id, name) -> names.putString(id.toString(), name));
             tag.put("racers", names);
+        }
+        if (lane != null) {
+            tag.putLongArray("lane", lane.points().stream().flatMapToLong(at ->
+                LongStream.of(Double.doubleToLongBits(at[0]), Double.doubleToLongBits(at[1]))).toArray());
+            tag.putDouble("along", along);
+            tag.putLong("escort", escort);
+            tag.putString("escortName", escortName);
+            tag.putIntArray("left", new int[] {hands, guards, crates});
         }
         ListTag done = new ListTag();
         finishers.forEach(id -> done.add(NbtUtils.createUUID(id)));
@@ -144,6 +162,27 @@ final class Call {
             CompoundTag names = tag.getCompound("racers");
             names.getAllKeys().forEach(id -> racers.put(UUID.fromString(id), names.getString(id)));
             best = racers.isEmpty() ? 0 : tag.getLong("best");
+        }
+        if (kind == SeaEvent.GALION) {
+            long[] raw = tag.getLongArray("lane");
+            int[] left = tag.getIntArray("left");
+            int[] end = tag.getIntArray("goal");
+            if (raw.length < 4 || left.length != 3 || end.length != 2) {
+                return false;
+            }
+            List<double[]> points = new ArrayList<>();
+            for (int i = 0; i + 1 < raw.length; i += 2) {
+                points.add(new double[] {Double.longBitsToDouble(raw[i]), Double.longBitsToDouble(raw[i + 1])});
+            }
+            lane = new Lane(points);
+            goal = new Spot(end[0], end[1]);
+            goalBuilt = true;
+            along = tag.getDouble("along");
+            escort = tag.getLong("escort");
+            escortName = tag.getString("escortName");
+            hands = left[0];
+            guards = left[1];
+            crates = left[2];
         }
         return true;
     }

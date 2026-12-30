@@ -289,6 +289,7 @@ Et toutes les 20 à 35 minutes, un **appel** est lancé **à tout le serveur** :
 | **Grande foire** | Un port, montré sur la carte, paie une marchandise deux fois son prix pendant 25 minutes | Le prix baisse à chaque caisse vendue, par qui que ce soit : les premiers font la meilleure affaire |
 | **Course en mer** | D'une bouée verte à une bouée rouge, 700 blocs. Le chronomètre de chaque navire part quand il quitte la première | 80 doublons au plus rapide, à partager à bord, et 15 à chaque joueur qui finit. On recommence tant qu'on veut |
 | **Vaisseau fantôme** | À la tombée de la nuit seulement. Un navire bleu dans la brume, un équipage de noyés, puis leur capitaine. Au jour, il disparaît | 60 doublons à chacun de ceux qui se sont battus, des caisses, une carte au trésor, et le navire à prendre |
+| **Galion chargé d'or** | Il traverse l'archipel, escorté par une frégate de la Marine. La carte montre où il va et, dès qu'on l'a vu, où il est. Au bout de sa route, il est au port | 70 doublons à chacun de ceux qui l'ont attaqué, six caisses, le navire à prendre, et la Marine aux trousses |
 
 La carte des mers montre un **cercle d'or** où chercher. Il se resserre deux fois, et l'endroit exact est donné à tous
 dès que quelqu'un a trouvé. Après un coffre, un équipage attend une minute avant d'en ouvrir un autre ; les autres
@@ -424,7 +425,7 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
 | `/naval evenement pirate\|convoi\|tempete\|tresor\|kraken\|serpent\|noyes [joueur]` | Lance un événement de mer autour d'un joueur |
-| `/naval evenement epave\|cargaison\|rescape\|foire\|course\|fantome` | Lance un appel à tout le serveur |
+| `/naval evenement epave\|cargaison\|rescape\|foire\|course\|fantome\|galion` | Lance un appel à tout le serveur |
 | `/naval evenement calme` | Arrête la tempête, renvoie les monstres et oublie l'appel en cours |
 | `/naval escorte dauphins\|baleine [joueur]` | Appelle des dauphins ou une baleine autour du navire en route d'un joueur |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
@@ -542,6 +543,7 @@ Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une
 Avec `--joueur --appels`, il cherche l'épave au trésor, ouvre ses coffres, puis monte sur le navire abandonné.
 Avec `--joueur --course`, il secourt le naufragé, lit les prix de la foire et court d'une bouée à l'autre.
 Avec `--joueur --fantome`, il réveille le vaisseau fantôme et abat son capitaine.
+Avec `--joueur --galion`, il rejoint le galion et sa frégate, s'en prend à eux et touche sa part.
 Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
 
 Avec `--joueur --monstres`, il affronte le serpent, l'équipage noyé et le grand crabe, puis parle à la sirène.

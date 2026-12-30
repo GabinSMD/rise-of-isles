@@ -19,6 +19,7 @@ interface Affair {
             case FOIRE -> GreatFair.CALL;
             case COURSE -> Regatta.CALL;
             case FANTOME -> GhostShip.CALL;
+            case GALION -> Galleon.CALL;
             default -> throw new IllegalArgumentException("pas un appel : " + kind);
         };
     }
@@ -36,6 +37,9 @@ interface Affair {
 
     /** Le fait exister, quand quelqu'un approche. Faux s'il faut réessayer : la mer n'est pas encore chargée. */
     boolean build(ServerLevel level, SeaLedger ledger, Call call);
+
+    /** Une fois par seconde, même quand il n'existe que sur la carte. */
+    default void advance(ServerLevel level, SeaLedger ledger, Call call) {}
 
     /** Une fois par seconde. Vrai quand il n'y a plus rien à y faire. */
     boolean over(ServerLevel level, SeaLedger ledger, Call call);
