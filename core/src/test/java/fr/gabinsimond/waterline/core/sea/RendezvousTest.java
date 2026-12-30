@@ -17,6 +17,18 @@ class RendezvousTest {
     private static final double FARTHEST = 1100;
 
     @Test
+    void uneCourseALaLongueurPromise() {
+        Spot from = new Spot(200, -90);
+        for (int seed = 0; seed < 50; seed++) {
+            // La mer n'est libre que d'un côté : l'arrivée s'y trouve.
+            Spot goal = Rendezvous.across(from, 700, (x, z) -> x > 300, new Random(seed)).orElseThrow();
+            double away = goal.away(200, -90);
+            assertTrue(goal.x() > 300 && away > 628 && away < 772, "à " + away);
+        }
+        assertTrue(Rendezvous.across(from, 700, (x, z) -> false, new Random(1)).isEmpty());
+    }
+
+    @Test
     void unMarinSeulAUneTraverseeRaisonnable() {
         for (int seed = 0; seed < 50; seed++) {
             Spot spot = Rendezvous.between(List.of(new double[] {900, -400}), NEAREST, FARTHEST,

@@ -2,9 +2,11 @@ package fr.gabinsimond.waterline.mc.trade;
 
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.trade.Commodity;
+import fr.gabinsimond.waterline.core.trade.Fair;
 import fr.gabinsimond.waterline.core.trade.Market;
 import fr.gabinsimond.waterline.core.trade.MarketNews;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.sea.Calls;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -25,6 +27,7 @@ public final class Exchange {
 
     private final Market market;
     private final MarketLedger ledger;
+    private final Fair fair;
     private final long now;
 
     /** Fin de la dernière nouvelle connue. Au démarrage, celle en cours n'est pas annoncée de nouveau. */
@@ -32,7 +35,8 @@ public final class Exchange {
 
     private Exchange(MinecraftServer server) {
         now = server.overworld().getGameTime();
-        market = new Market(TradeSettings.rules(), server.overworld().getSeed(), now);
+        fair = Calls.fair(server).orElse(null);
+        market = new Market(TradeSettings.rules(), server.overworld().getSeed(), now, fair);
         ledger = MarketLedger.of(server);
     }
 
@@ -76,7 +80,7 @@ public final class Exchange {
 
     /** Le billet cloué au comptoir : trois ou quatre lignes étroites, pas plus. */
     String note() {
-        return news().map(one -> one.title() + " (" + one.minutesLeft(now) + " min)").orElse("");
+        return fair != null ? fair.title() : news().map(one -> one.title() + " (" + one.minutesLeft(now) + " min)").orElse("");
     }
 
     /** Les six marchandises d'un coup d'œil, où qu'on soit. */
@@ -94,6 +98,9 @@ public final class Exchange {
                 }
             }
             lines.add(line);
+        }
+        if (fair != null) {
+            lines.add(Component.literal(fair.title() + ", payée bien plus cher.").withStyle(ChatFormatting.YELLOW));
         }
         if (!newsLine().isEmpty()) {
             lines.add(Component.literal(newsLine()).withStyle(ChatFormatting.GRAY));

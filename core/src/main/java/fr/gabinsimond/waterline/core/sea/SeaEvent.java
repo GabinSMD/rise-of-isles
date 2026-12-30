@@ -16,7 +16,10 @@ public enum SeaEvent {
     NOYES("noyes"),
     /** Les suivants sont pour tout le serveur : annoncés à tous, avec un lieu où se retrouver. */
     EPAVE("epave"),
-    CARGAISON("cargaison");
+    CARGAISON("cargaison"),
+    RESCAPE("rescape"),
+    FOIRE("foire"),
+    COURSE("course");
 
     private final String id;
 

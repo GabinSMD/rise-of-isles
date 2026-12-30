@@ -25,6 +25,8 @@ const GENRES = {
   'ile-prise': ['Île prise', OR, 'port', 'Un port au bord de l’eau'], 'ile-perdue': ['Île perdue', ROUGE],
   couronne: ['La couronne des mers', OR, 'flotte', 'Un navire toutes voiles dehors'],
   epave: ['Épave au trésor', OR, 'flotte', 'Un navire toutes voiles dehors'], cargaison: ['Cargaison abandonnée', OR],
+  rescape: ['Naufragé en vue', VERT], foire: ['Grande foire', OR, 'port', 'Un port au bord de l’eau'],
+  course: ['Course en mer', OR, 'flotte', 'Un navire toutes voiles dehors'],
   saison: ['La saison', OR], legende: ['Une Légende', OR], loi: ['La loi de la semaine', OR], 'equipage-fonde': ['Nouvel équipage', VERT],
 };
 

@@ -1,13 +1,24 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Spot;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Zone;
 import fr.gabinsimond.waterline.core.sea.SeaEvent;
+import fr.gabinsimond.waterline.core.trade.Commodity;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 
 /** Un appel lancé à tous les marins du serveur, tel qu'il est sauvegardé. {@link Calls} le mène. */
 final class Call {
@@ -28,6 +39,16 @@ final class Call {
     long ship = -1;
     /** Les coffres encore fermés. Leur butin n'y est mis que quand on les ouvre. */
     final List<BlockPos> chests = new ArrayList<>();
+    /** Pour une foire : le port, et ce qu'il paie si cher. */
+    Harbour port;
+    Commodity goods;
+    /** Pour une course : l'arrivée, sa bouée, le meilleur temps en ticks et ceux qui l'ont fait. */
+    Spot goal;
+    boolean goalBuilt;
+    long best;
+    final Map<UUID, String> racers = new LinkedHashMap<>();
+    /** Ceux qui ont déjà touché ce que vaut l'arrivée. */
+    final Set<UUID> finishers = new HashSet<>();
 
     Call(SeaEvent kind, String name, long born, Spot spot, Zone zone) {
         this.kind = kind;
@@ -38,11 +59,12 @@ final class Call {
     }
 
     String title() {
-        return switch (kind) {
-            case EPAVE -> "Épave au trésor";
-            case CARGAISON -> "Cargaison abandonnée";
-            default -> throw new IllegalStateException("pas un appel : " + kind);
-        };
+        return Affair.of(kind).title();
+    }
+
+    /** Les noms de ceux qui mènent la course. */
+    String winners() {
+        return String.join(", ", racers.values());
     }
 
     CompoundTag save() {
@@ -57,6 +79,21 @@ final class Call {
         tag.putBoolean("built", built);
         tag.putLong("ship", ship);
         tag.put("chests", new LongArrayTag(chests.stream().mapToLong(BlockPos::asLong).toArray()));
+        if (port != null) {
+            tag.putString("port", port.name());
+            tag.putString("goods", goods.id());
+        }
+        if (goal != null) {
+            tag.putIntArray("goal", new int[] {goal.x(), goal.z()});
+            tag.putBoolean("goalBuilt", goalBuilt);
+            tag.putLong("best", best);
+            CompoundTag names = new CompoundTag();
+            racers.forEach((id, name) -> names.putString(id.toString(), name));
+            tag.put("racers", names);
+            ListTag done = new ListTag();
+            finishers.forEach(id -> done.add(NbtUtils.createUUID(id)));
+            tag.put("finishers", done);
+        }
         return tag;
     }
 
@@ -75,9 +112,33 @@ final class Call {
                 for (long pos : tag.getLongArray("chests")) {
                     call.chests.add(BlockPos.of(pos));
                 }
-                return call;
+                return call.more(tag) ? call : null;
             }
         }
         return null;
+    }
+
+    /** Ce qui n'existe que pour une foire ou une course. Faux s'il en manque : l'appel n'aurait plus de sens. */
+    private boolean more(CompoundTag tag) {
+        if (kind == SeaEvent.FOIRE) {
+            port = Arrays.stream(Harbour.values()).filter(one -> one.name().equals(tag.getString("port")))
+                .findFirst().orElse(null);
+            goods = Arrays.stream(Commodity.values()).filter(one -> one.id().equals(tag.getString("goods")))
+                .findFirst().orElse(null);
+            return port != null && goods != null && goods.source() != port;
+        }
+        if (kind == SeaEvent.COURSE) {
+            int[] at = tag.getIntArray("goal");
+            if (at.length != 2) {
+                return false;
+            }
+            goal = new Spot(at[0], at[1]);
+            goalBuilt = tag.getBoolean("goalBuilt");
+            CompoundTag names = tag.getCompound("racers");
+            names.getAllKeys().forEach(id -> racers.put(UUID.fromString(id), names.getString(id)));
+            best = racers.isEmpty() ? 0 : tag.getLong("best");
+            tag.getList("finishers", Tag.TAG_INT_ARRAY).forEach(id -> finishers.add(NbtUtils.loadUUID(id)));
+        }
+        return true;
     }
 }

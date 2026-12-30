@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.45.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--appels] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.46.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--appels] [--course] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -42,6 +42,7 @@ CROSSING = "--traversee" in sys.argv
 CHART = "--carte" in sys.argv
 EVENTS = "--mer" in sys.argv
 CALLS = "--appels" in sys.argv
+RACE = "--course" in sys.argv
 YARD = "--chantier" in sys.argv
 PANEL = "--panel" in sys.argv
 HANDS = "--marins" in sys.argv
@@ -620,7 +621,7 @@ def crown_in_towns(rcon, towns):
 
 def main():
     essai.install()
-    if CALLS:
+    if CALLS or RACE:
         essai_appels.settings()
     properties = HOME / "server.properties"
     properties.write_text(properties.read_text()
@@ -687,6 +688,9 @@ def main():
         elif CALLS:
             client = essai.join(rcon)
             essai_appels.trial(rcon)
+        elif RACE:
+            client = essai.join(rcon)
+            essai_appels.peaceful(rcon, Pilot, bearing)
         elif YARD:
             client = essai.join(rcon)
             essai_chantier.trial(rcon)
@@ -702,7 +706,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or CALLS or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
+        if PLAYER and not (CONQUEST or CROSSING or CHART or EVENTS or CALLS or RACE or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

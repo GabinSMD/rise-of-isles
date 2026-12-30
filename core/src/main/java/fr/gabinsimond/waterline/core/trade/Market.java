@@ -29,11 +29,18 @@ public final class Market {
     private final MarketRules rules;
     private final long seed;
     private final long now;
+    private final Fair fair;
 
     public Market(MarketRules rules, long seed, long now) {
+        this(rules, seed, now, null);
+    }
+
+    /** @param fair la foire en cours, ou null */
+    public Market(MarketRules rules, long seed, long now, Fair fair) {
         this.rules = rules;
         this.seed = seed;
         this.now = now;
+        this.fair = fair;
     }
 
     public static boolean sells(Harbour port, Commodity commodity) {
@@ -47,6 +54,7 @@ public final class Market {
         double crowd = Math.max(LOWEST, Math.min(HIGHEST, Math.exp(-commodity.slope() * glut)));
         double base = rules.prices().get(commodity) * (sells(port, commodity) ? 1.0 : rules.crossing());
         return Math.max(1, (int) Math.round(base * crowd * course(port, commodity, now)
+            * (fair != null && fair.lifts(port, commodity) ? fair.factor() : 1.0)
             * news().filter(news -> news.port() == port && news.goods() == commodity)
                 .map(news -> news.shortage() ? rules.shortage() : rules.arrival()).orElse(1.0)));
     }

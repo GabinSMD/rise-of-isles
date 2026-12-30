@@ -90,7 +90,7 @@ public final class SeaEvents {
             case KRAKEN -> Kraken.rouse(player);
             case SERPENT -> SerpentFight.rouse(player);
             case NOYES -> Haunting.rouse(player);
-            case EPAVE, CARGAISON -> Calls.raise(player.serverLevel(), event);
+            case EPAVE, CARGAISON, RESCAPE, FOIRE, COURSE -> Calls.raise(player.serverLevel(), event);
         };
         Waterline.LOGGER.info("mer : événement « {} » près de {} : {}", event.id(),
             player.getGameProfile().getName(), done ? "lancé" : "pas la place");
@@ -185,7 +185,7 @@ public final class SeaEvents {
             lines.add(Storm.describe(level));
         }
         lines.addAll(SeaFight.describe(player));
-        Calls.describe(player).ifPresent(lines::add);
+        lines.addAll(Calls.describe(player));
         Treasure.read(player).ifPresent(lines::add);
         String all = lines.isEmpty() ? "Rien à l'horizon." : String.join("\n", lines);
         source.sendSuccess(() -> Component.literal(all), false);

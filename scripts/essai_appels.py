@@ -1,5 +1,5 @@
 """Les appels lancés à tout le serveur, joués par un vrai client. Lancé par essai_monde.py --appels."""
-import re, subprocess, time
+import math, re, subprocess, time
 
 import essai_mer
 import essai_serveur as essai
@@ -12,7 +12,8 @@ def settings():
     folder = HOME / "world/serverconfig"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "waterline-mer.toml").write_text(
-        "[evenements]\nminutesDesEpaves = 1\n[appels]\nsecondesEntreCoffres = 12\nminutesParCercle = 1\n")
+        "[evenements]\nminutesDesEpaves = 1\n[appels]\nsecondesEntreCoffres = 12\nminutesParCercle = 1\n"
+        "longueurDeCourse = 170\nminutesDeCourse = 4\n")
 
 
 def key(name, pause=2):
@@ -115,7 +116,7 @@ def cleared(rcon, chest):
     x, y, z = chest
     rcon(f"forceload add {x - 40} {z - 40} {x + 40} {z + 40}")
     check("l'épave s'efface une fois seule", until(
-        lambda: re.search(r"appel : l'épave en .* a disparu", log()), 100, 5))
+        lambda: re.search(r"appel : la mer a repris sa place", log()), 100, 5))
     check("il n'en reste rien", all("passed" in rcon.quiet(f"execute unless block {x + dx} {y + dy} {z + dz} {what}")
         for dx in (-3, 0, 3) for dy in (0, 3) for dz in (-6, 0, 6)
         for what in ("#minecraft:planks", "minecraft:chest", "#minecraft:logs")))
@@ -155,3 +156,120 @@ def trial(rcon):
     rcon(f"tp Essai {essai_mer.SEA[0]} 90 {essai_mer.SEA[1]}")
     cleared(rcon, chest)
     derelict(rcon)
+
+
+# Le bord droit de la fenêtre de dialogue, où ses réponses s'alignent.
+RIGHT = 399
+
+
+def castaway(rcon):
+    check("un naufragé est annoncé", order(rcon, "rescape"))
+    x, z, radius, *_ = called("rescape")
+    check("lui aussi se cherche", radius > 100)
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x + 40} 72 {z + 30} facing {x} 66 {z}")
+    check("il attend sur son radeau", until(lambda: "attend sur son radeau" in log(), 60))
+    time.sleep(12)
+    look(rcon, x + 22, 69, z + 17, (x, 67, z), "course-1-radeau")
+    rcon("gamemode creative Essai")
+    rcon("clear Essai")
+    rcon(f"tp Essai {x + .5} 63.1 {z - .4} 0 5")
+    time.sleep(2)
+    essai.click()
+    time.sleep(1)
+    essai.picture("course-2-naufrage")
+    essai.screen_click(RIGHT - 105, 223)
+    time.sleep(2)
+    essai.picture("course-3-choix")
+    essai.screen_click(RIGHT - 170, 223)
+    time.sleep(2)
+    check("il donne sa bourse", essai.held(rcon, "waterline:doubloon") == 50, essai.held(rcon, "waterline:doubloon"))
+    check("tout le monde l'apprend, et l'appel finit", "a secouru" in log()
+          and "Naufragé" not in rcon("execute as Essai run mer"))
+    check("il a quitté son radeau", "passed" not in rcon.quiet("execute if entity @e[tag=waterline_rescape]"))
+
+
+def fair(rcon):
+    def prices():
+        return {name: (int(a), int(b)) for name, a, b in re.findall(
+            r"([A-ZÉ][\w' œé]+?) (\d+) → (\d+)", rcon("execute as Essai run comptoir cours"))}
+    before = prices()
+    check("une foire est annoncée", order(rcon, "foire"))
+    port, goods = re.search(r"Foire à ([\w-]+) : ([\w' œé]+?), payée", rcon("execute as Essai run comptoir cours")).groups()
+    after = prices()
+    name = next(n for n in after if n.lower() == goods)
+    lift = after[name][1] / before[name][1]
+    check("une seule marchandise se paie le double", 1.85 < lift < 2.15 and all(
+        abs(after[n][1] - before[n][1]) <= 2 for n in after if n != name), f"{name} à {port} : {before[name]} puis {after[name]}")
+    check("/mer dit où", "Grande foire" in rcon("execute as Essai run mer"))
+    chart("course-4-foire", 5)
+    x, z, *_ = called("foire")
+    rcon("gamemode spectator Essai")
+    rcon("time set 13500")
+    rcon(f"tp Essai {x + 45} 80 {z + 45} facing {x} 85 {z}")
+    time.sleep(14)
+    key("F1", 1)
+    for n in range(3):
+        essai.picture(f"course-5-feux-{n}")
+        time.sleep(3)
+    key("F1", 1)
+    rcon("time set 1000")
+    rcon("naval evenement calme")
+    check("la foire finie, les prix reviennent", abs(prices()[name][1] - before[name][1]) <= 2)
+
+
+def race(rcon, Pilot, bearing):
+    rcon(f"tp Essai {essai_mer.SEA[0]} 75 {essai_mer.SEA[1]}")
+    time.sleep(5)
+    rcon("gamemode creative Essai")
+    rcon("clear Essai")
+    check("une course est annoncée", order(rcon, "course"))
+    x, z, *_ = called("course")
+    chart("course-6-carte", 0)
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x + 25} 72 {z + 18} facing {x} 66 {z}")
+    found = until(lambda: re.search(r"départ de la course en .*?, arrivée en (-?\d+), (-?\d+)", log()), 60)
+    check("la bouée de départ est à l'eau", found)
+    goal = tuple(map(int, found.groups()))
+    time.sleep(6)
+    look(rcon, x + 14, 68, z + 12, (x + 1, 66, z), "course-7-bouee")
+    way = bearing(goal[0] - x, goal[1] - z)
+    quarter = round(way / 90) % 4  # il part dans l'axe le plus proche, à côté de la bouée
+    dx, dz = ((0, -1), (1, 0), (0, 1), (-1, 0))[quarter]
+    sx, sz = x + 9 * -dz + 4 * dx, z + 9 * dx + 4 * dz
+    launched = rcon(f"execute as Essai positioned {sx} 63 {sz} rotated {quarter * 90 - 180} 0 run naval testhull mouillage")
+    ship = re.search(r"navire gréé (\d+)", launched).group(1)
+    time.sleep(8)
+    pilot = Pilot(rcon, ship)
+    rcon("gamemode creative Essai")
+    pilot.touch(Pilot.YARD, 1.9, 0)
+    pilot.touch(Pilot.HELM, 0, 1.6)
+    started, shot = time.time(), False
+    while time.time() - started < 200 and "la tête de la course" not in log():
+        pilot.read()
+        pilot.steer(bearing(goal[0] - pilot.x, goal[1] - pilot.z))
+        if not shot and math.dist((pilot.x, pilot.z), goal) < 75:
+            essai.picture("course-8-en-course")
+            shot = True
+        time.sleep(.6)
+    done = re.search(r"Essai prend la tête de la course en ([^.]*)", log())
+    check("un vrai navire finit la course", done, done and done[1])
+    essai.picture("course-9-arrivee")
+    check("l'arrivée paie, une fois", essai.held(rcon, "waterline:doubloon") == 15, essai.held(rcon, "waterline:doubloon"))
+    check("le temps à battre est affiché", "À battre" in rcon("execute as Essai run mer"))
+    rcon("ride Essai dismount")
+    check("au bout du temps, le prix est remis", until(lambda: "gagne la course en" in log(), 200, 4)
+          and essai.held(rcon, "waterline:doubloon") == 95, essai.held(rcon, "waterline:doubloon"))
+
+
+def peaceful(rcon, Pilot, bearing):
+    """Le naufragé, la foire et la course : rien à y combattre."""
+    rcon("time set 1000")
+    rcon("gamerule doDaylightCycle false")
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {essai_mer.SEA[0]} 75 {essai_mer.SEA[1]} 90 0")
+    time.sleep(8)
+    rcon("gamemode creative Essai")
+    castaway(rcon)
+    fair(rcon)
+    race(rcon, Pilot, bearing)

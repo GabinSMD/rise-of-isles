@@ -1,15 +1,21 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.mc.port.Goods;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /** Les navires sans joueur et les coffres enterrés, dans la sauvegarde du monde. */
@@ -35,7 +41,9 @@ public final class SeaLedger extends SavedData {
 
     private final Map<Long, Voyager> voyagers = new LinkedHashMap<>();
     private final List<Hoard> hoards = new ArrayList<>();
-    private final List<SunkenWreck.Ruin> ruins = new ArrayList<>();
+    private final List<Ruin> ruins = new ArrayList<>();
+    /** Des doublons gagnés par quelqu'un qui n'était plus là pour les recevoir. */
+    private final Map<UUID, Integer> dues = new LinkedHashMap<>();
     private Call call;
 
     public static SeaLedger of(MinecraftServer server) {
@@ -87,18 +95,42 @@ public final class SeaLedger extends SavedData {
         setDirty();
     }
 
-    List<SunkenWreck.Ruin> ruins() {
+    List<Ruin> ruins() {
         return ruins.isEmpty() ? List.of() : List.copyOf(ruins);
     }
 
-    void ruin(SunkenWreck.Ruin ruin) {
+    void ruin(Ruin ruin) {
         ruins.add(ruin);
         setDirty();
     }
 
-    void cleared(SunkenWreck.Ruin ruin) {
+    void cleared(Ruin ruin) {
         ruins.remove(ruin);
         setDirty();
+    }
+
+    /** Paie ce joueur, tout de suite s'il est là, à son retour sinon. */
+    void owe(ServerLevel level, UUID who, int doubloons, String why) {
+        ServerPlayer player = level.getServer().getPlayerList().getPlayer(who);
+        if (player == null) {
+            dues.merge(who, doubloons, Integer::sum);
+            setDirty();
+        } else {
+            pay(player, doubloons, why);
+        }
+    }
+
+    void settle(ServerPlayer player) {
+        Integer doubloons = dues.remove(player.getUUID());
+        if (doubloons != null) {
+            setDirty();
+            pay(player, doubloons, "Votre course en mer");
+        }
+    }
+
+    private static void pay(ServerPlayer player, int doubloons, String why) {
+        Goods.pay(player, doubloons);
+        player.sendSystemMessage(Component.literal(why + " : " + doubloons + " doublons.").withStyle(ChatFormatting.GOLD));
     }
 
     @Override
@@ -118,6 +150,9 @@ public final class SeaLedger extends SavedData {
         ListTag wrecks = new ListTag();
         ruins.forEach(ruin -> wrecks.add(ruin.save()));
         tag.put("ruins", wrecks);
+        CompoundTag owed = new CompoundTag();
+        dues.forEach((who, doubloons) -> owed.putInt(who.toString(), doubloons));
+        tag.put("dues", owed);
         if (call != null) {
             tag.put("call", call.save());
         }
@@ -136,8 +171,10 @@ public final class SeaLedger extends SavedData {
                 one.getBoolean("buried")));
         }
         for (Tag raw : tag.getList("ruins", Tag.TAG_COMPOUND)) {
-            ledger.ruins.add(SunkenWreck.Ruin.load((CompoundTag) raw));
+            ledger.ruins.add(Ruin.load((CompoundTag) raw));
         }
+        CompoundTag owed = tag.getCompound("dues");
+        owed.getAllKeys().forEach(who -> ledger.dues.put(UUID.fromString(who), owed.getInt(who)));
         if (tag.contains("call")) {
             ledger.call = Call.load(tag.getCompound("call"));
         }

@@ -120,6 +120,13 @@ public final class SeaSettings {
     static final IntValue CALL_REST;
     static final IntValue CALL_GUARDS;
     static final IntValue CALL_CRATES;
+    static final IntValue CASTAWAY_PURSE;
+    static final IntValue FAIR_MINUTES;
+    static final IntValue FAIR_PRICE;
+    static final IntValue RACE_MINUTES;
+    static final IntValue RACE_LENGTH;
+    static final IntValue RACE_PRIZE;
+    static final IntValue RACE_FINISH;
     static final IntValue SIREN_PRICE;
     static final IntValue SIREN_ODDS;
 
@@ -214,6 +221,9 @@ public final class SeaSettings {
         CALL_ODDS.put(SeaEvent.EPAVE, value("chancesEpave", 50, 0, 1000,
             "Les chances de chaque appel, l'une par rapport à l'autre. À 0, il n'arrive jamais."));
         CALL_ODDS.put(SeaEvent.CARGAISON, value("chancesCargaison", 50, 0, 1000, "Le navire abandonné, cale pleine."));
+        CALL_ODDS.put(SeaEvent.RESCAPE, value("chancesRescape", 40, 0, 1000, "Le naufragé sur son radeau."));
+        CALL_ODDS.put(SeaEvent.FOIRE, value("chancesFoire", 35, 0, 1000, "La grande foire d'un port."));
+        CALL_ODDS.put(SeaEvent.COURSE, value("chancesCourse", 35, 0, 1000, "La course entre deux bouées."));
         CALL_NEAREST = value("distanceMin", 350, 0, 20_000, "Personne n'en est plus près que cela, en blocs.");
         CALL_FARTHEST = value("distanceMax", 1100, 300, 20_000, "Pour un joueur seul, pas plus loin que cela.");
         CALL_RADIUS = value("rayon", 260, 40, 2000, "Le premier cercle de recherche, en blocs.");
@@ -225,6 +235,15 @@ public final class SeaSettings {
             "Après un coffre, un équipage attend cela avant d'en ouvrir un autre. Les autres équipages, non.");
         CALL_GUARDS = value("noyes", 2, 0, 10, "Noyés qui surgissent à chaque coffre ouvert.");
         CALL_CRATES = value("caisses", 8, 0, 8, "Caisses à bord du navire abandonné.");
+        CASTAWAY_PURSE = value("bourseDuRescape", 50, 0, 10_000,
+            "Doublons du naufragé, pour qui ne préfère pas sa carte au trésor.");
+        FAIR_MINUTES = value("minutesDeFoire", 25, 2, 1440, "Durée d'une foire.");
+        FAIR_PRICE = value("prixDeFoire", 200, 100, 1000,
+            "Ce que la foire paie, en pour cent du prix. Chaque caisse vendue le fait baisser pour tous.");
+        RACE_MINUTES = value("minutesDeCourse", 18, 2, 1440, "Temps pendant lequel on peut courir, autant de fois qu'on veut.");
+        RACE_LENGTH = value("longueurDeCourse", 700, 100, 10_000, "D'une bouée à l'autre, en blocs, à un dixième près.");
+        RACE_PRIZE = value("prixDeCourse", 80, 0, 10_000, "Doublons au meilleur navire, à partager entre ceux qui étaient à bord.");
+        RACE_FINISH = value("doublonsALArrivee", 15, 0, 10_000, "Doublons à chaque joueur qui franchit l'arrivée, une fois.");
     }
 
     public static final ForgeConfigSpec SPEC = B.pop().build();

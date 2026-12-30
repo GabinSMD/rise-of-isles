@@ -4,7 +4,7 @@ import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.sea.Rendezvous;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Spot;
 import fr.gabinsimond.waterline.core.sea.SeaEvent;
-import fr.gabinsimond.waterline.core.sea.Shoal;
+import fr.gabinsimond.waterline.core.trade.Fair;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
@@ -19,6 +19,7 @@ import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -42,7 +43,7 @@ public final class Calls {
     /** Ce qui attend là n'apparaît que quand quelqu'un vient, avant qu'il puisse le voir. */
     private static final double NEAR = 140;
     /** Tant que quelqu'un est là, on ne lui retire pas ce qu'il vient de trouver. */
-    private static final double BUSY = 90;
+    static final double BUSY = 90;
     /** Le cercle après chaque resserrement, en parts du premier. */
     private static final double[] NARROW = {0.55, 0.25};
 
@@ -63,7 +64,7 @@ public final class Calls {
             return;
         }
         SeaLedger ledger = SeaLedger.of(level.getServer());
-        SunkenWreck.clear(level, ledger);
+        Ruin.clear(level, ledger);
         Call call = ledger.call();
         if (call != null) {
             play(level, ledger, call);
@@ -94,28 +95,35 @@ public final class Calls {
         }
         Random dice = new Random(level.getRandom().nextLong());
         long started = System.nanoTime();
-        Spot spot = Rendezvous.between(
-            sailors(level).stream().map(player -> at(player)).map(at -> new double[] {at.x, at.z}).toList(),
-            SeaSettings.CALL_NEAREST.get(), Math.max(SeaSettings.CALL_NEAREST.get() + 200, SeaSettings.CALL_FARTHEST.get()),
-            (x, z) -> (kind == SeaEvent.EPAVE ? Shoal.wrecks(world::sounding, x, z)
-                : Shoal.drifts(world::sounding, x, z)) && free(level, world, x, z), dice).orElse(null);
+        Call call = Affair.of(kind).plan(level, world, dice).orElse(null);
         long spent = (System.nanoTime() - started) / 1_000_000;
-        if (spot == null) {
+        if (call == null) {
             Waterline.LOGGER.info("appel : pas d'endroit pour « {} » ({} ms)", kind.id(), spent);
             return false;
         }
-        Call call = new Call(kind, LOST.get(dice.nextInt(LOST.size())), level.getGameTime(), spot,
-            Rendezvous.around(spot, SeaSettings.CALL_RADIUS.get(), dice));
+        Spot spot = call.spot;
         ledger.call(call);
         Waterline.LOGGER.info("appel : « {} » en {}, {}, cercle de {} blocs en {}, {} ({} ms)", kind.id(), spot.x(),
             spot.z(), call.zone.radius(), call.zone.x(), call.zone.z(), spent);
         level.players().forEach(player -> announce(player, call));
-        HarbourLink.tell(kind.id(), told(call) + near(level, spot), null, null);
+        HarbourLink.tell(kind.id(), Affair.of(kind).told(call) + near(level, spot), null, null);
         return true;
     }
 
+    /** Un endroit de ce genre, à peu près aussi loin de tous. */
+    static Optional<Spot> seek(ServerLevel level, Archipelago world, Rendezvous.Ground ground, Random dice) {
+        return Rendezvous.between(
+            sailors(level).stream().map(player -> at(player)).map(at -> new double[] {at.x, at.z}).toList(),
+            SeaSettings.CALL_NEAREST.get(), Math.max(SeaSettings.CALL_NEAREST.get() + 200, SeaSettings.CALL_FARTHEST.get()),
+            (x, z) -> ground.suits(x, z) && free(level, world, x, z), dice);
+    }
+
+    static String name(Random dice) {
+        return LOST.get(dice.nextInt(LOST.size()));
+    }
+
     /** Ni devant un port, ni dans les eaux d'un équipage : il y serait chez lui. */
-    private static boolean free(ServerLevel level, Archipelago world, int x, int z) {
+    static boolean free(ServerLevel level, Archipelago world, int x, int z) {
         var conquest = IsleLedger.of(level.getServer()).conquest();
         return Voyages.awayFromPorts(level, x, z)
             && world.watersAt(x, z).filter(isle -> conquest.holdOf(isle.id()).isPresent()
@@ -139,11 +147,13 @@ public final class Calls {
 
     private static void play(ServerLevel level, SeaLedger ledger, Call call) {
         long age = level.getGameTime() - call.born;
-        long most = SeaSettings.CALL_MINUTES.get() * 1200L;
+        Affair affair = Affair.of(call.kind);
+        long most = affair.minutes() * 1200L;
         Spot spot = call.spot;
-        if (age > 2 * most || age > most && !anyone(level, spot.x(), spot.z(), BUSY)) {
-            end(level, call, call.kind == SeaEvent.EPAVE ? "La mer a refermé l'épave de « " + call.name + " »."
-                : "« " + call.name + " » s'est perdu dans la brume, sa cargaison avec lui.");
+        if (age > 2 * most || age > most && !affair.busy(level, call)) {
+            String news = affair.settle(level, ledger, call);
+            close(level, call);
+            tell(level, news, ChatFormatting.GRAY);
             return;
         }
         if (!call.found && call.narrowed < NARROW.length
@@ -159,25 +169,33 @@ public final class Calls {
         }
         if (!call.built) {
             if (anyone(level, spot.x(), spot.z(), NEAR)) {
-                call.built = call.kind == SeaEvent.EPAVE ? SunkenWreck.build(level, ledger, call)
-                    : Derelict.launch(level, ledger, call);
+                call.built = affair.build(level, ledger, call);
                 ledger.setDirty();
             }
             return;
         }
-        if (call.kind == SeaEvent.EPAVE ? SunkenWreck.emptied(level, ledger, call) : Derelict.gone(level, call)) {
-            ledger.call(null);
+        if (affair.over(level, ledger, call)) {
+            close(level, call);
         }
     }
 
-    private static void end(ServerLevel level, Call call, String news) {
+    /** L'appel est fini : le suivant peut venir. */
+    static void close(ServerLevel level, Call call) {
         SeaLedger.of(level.getServer()).call(null);
-        tell(level, news, ChatFormatting.GRAY);
+        Affair.of(call.kind).tidy(level, call);
     }
 
-    /** Rappelle l'appel en cours, sans rien en dire. */
+    /** Oublie l'appel en cours, sans rien en dire. */
     static void calm(ServerLevel level) {
-        SeaLedger.of(level.getServer()).call(null);
+        Call call = SeaLedger.of(level.getServer()).call();
+        if (call != null) {
+            close(level, call);
+        }
+    }
+
+    /** La foire en cours, qui change les prix d'un comptoir. */
+    public static Optional<Fair> fair(MinecraftServer server) {
+        return GreatFair.fair(SeaLedger.of(server).call());
     }
 
     /** Quelqu'un y est : tout le monde sait maintenant où. */
@@ -189,13 +207,6 @@ public final class Calls {
     }
 
     // ------------------------------------------------------------------ dire
-
-    private static String told(Call call) {
-        return switch (call.kind) {
-            case EPAVE -> "« " + call.name + " » s'est éventré sur un haut-fond, ses coffres à bord.";
-            default -> "« " + call.name + " » dérive sans équipage, la cale pleine.";
-        };
-    }
 
     /** « Au large de Rochenoire. », si quelqu'un a déjà découvert une île par là. */
     private static String near(ServerLevel level, Spot spot) {
@@ -210,7 +221,7 @@ public final class Calls {
         String where = WreckSite.direction((int) (call.zone.x() - at.x), (int) (call.zone.z() - at.z));
         player.sendSystemMessage(Component.literal("⚑ " + call.title() + " ! ")
             .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)
-            .append(Component.literal(told(call) + " À " + where + ". ")
+            .append(Component.literal(Affair.of(call.kind).told(call) + " À " + where + ". ")
                 .withStyle(style -> style.withBold(false).withColor(ChatFormatting.YELLOW)))
             .append(Component.literal("[Voir la carte]").withStyle(style -> style.withBold(false).withUnderlined(true)
                 .withColor(ChatFormatting.AQUA)
@@ -225,6 +236,9 @@ public final class Calls {
     /** Qui arrive en cours de route n'a rien manqué. */
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            SeaLedger.of(player.server).settle(player);
+        }
         if (event.getEntity() instanceof ServerPlayer player && player.level().dimension() == Level.OVERWORLD) {
             Call call = SeaLedger.of(player.server).call();
             if (call != null) {
@@ -239,27 +253,24 @@ public final class Calls {
         if (call == null || player.level().dimension() != Level.OVERWORLD) {
             return List.of();
         }
-        long left = call.born + SeaSettings.CALL_MINUTES.get() * 1200L - player.level().getGameTime();
-        String clue = call.found ? "Trouvé ! On s'y presse déjà"
-            : call.kind == SeaEvent.EPAVE ? "Cherchez un mât qui dépasse de l'eau"
-            : "Cherchez un navire sans personne à la barre";
-        return List.of(new ChartView.Zone(call.title(), clue, call.found ? call.spot.x() : call.zone.x(),
-            call.found ? call.spot.z() : call.zone.z(), call.found ? 0 : call.zone.radius(),
-            (int) Math.max(1, left / 1200)));
+        Affair affair = Affair.of(call.kind);
+        long left = call.born + affair.minutes() * 1200L - player.level().getGameTime();
+        return affair.zones(call, (int) Math.max(1, left / 1200));
     }
 
-    /** Une ligne pour {@code /mer}. */
-    static Optional<String> describe(ServerPlayer player) {
-        return zones(player).stream().findFirst().map(zone -> {
+    /** Ce qu'en dit {@code /mer}. */
+    static List<String> describe(ServerPlayer player) {
+        return zones(player).stream().map(zone -> {
             Vec3 at = at(player);
             return zone.name() + ", à " + WreckSite.direction((int) (zone.x() - at.x), (int) (zone.z() - at.z)) + ". "
                 + zone.clue() + ".";
-        });
+        }).toList();
     }
 
     @SubscribeEvent
     public static void onStopped(ServerStoppedEvent event) {
         wait = -1;
         SunkenWreck.forget();
+        Regatta.forget();
     }
 }

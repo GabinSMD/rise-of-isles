@@ -1,8 +1,14 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.core.sea.Rendezvous;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Spot;
+import fr.gabinsimond.waterline.core.sea.SeaEvent;
+import fr.gabinsimond.waterline.core.sea.Shoal;
 import fr.gabinsimond.waterline.core.trade.Commodity;
+import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.mc.Waterline;
+import java.util.Optional;
+import java.util.Random;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -10,12 +16,42 @@ import net.minecraft.server.level.ServerPlayer;
  * La cargaison abandonnée : un navire marchand entier, sans personne à bord. On prend ses caisses, ou la barre et
  * tout le reste avec.
  */
-final class Derelict {
+final class Derelict implements Affair {
+
+    static final Derelict CALL = new Derelict();
 
     private Derelict() {}
 
+    @Override
+    public String title() {
+        return "Cargaison abandonnée";
+    }
+
+    @Override
+    public String told(Call call) {
+        return "« " + call.name + " » dérive sans équipage, la cale pleine.";
+    }
+
+    @Override
+    public String clue(Call call) {
+        return call.found ? "Trouvé ! On s'y presse déjà" : "Cherchez un navire sans personne à la barre";
+    }
+
+    @Override
+    public String settle(ServerLevel level, SeaLedger ledger, Call call) {
+        return "« " + call.name + " » s'est perdu dans la brume, sa cargaison avec lui.";
+    }
+
+    @Override
+    public Optional<Call> plan(ServerLevel level, Archipelago world, Random dice) {
+        return Calls.seek(level, world, (x, z) -> Shoal.drifts(world::sounding, x, z), dice)
+            .map(spot -> new Call(SeaEvent.CARGAISON, Calls.name(dice), level.getGameTime(), spot,
+                Rendezvous.around(spot, SeaSettings.CALL_RADIUS.get(), dice)));
+    }
+
     /** Le met à l'eau, au plus près de l'endroit promis. Faux s'il faut réessayer : la mer n'est pas encore chargée. */
-    static boolean launch(ServerLevel level, SeaLedger ledger, Call call) {
+    @Override
+    public boolean build(ServerLevel level, SeaLedger ledger, Call call) {
         double heading = level.getRandom().nextInt(4) * Math.PI / 2;
         Commodity[] all = Commodity.values();
         int first = level.getRandom().nextInt(all.length);
@@ -42,8 +78,9 @@ final class Derelict {
     }
 
     /** Vrai quand il est pris, coulé ou effacé. */
-    static boolean gone(ServerLevel level, Call call) {
-        Voyager one = SeaLedger.of(level.getServer()).voyager(call.ship).orElse(null);
+    @Override
+    public boolean over(ServerLevel level, SeaLedger ledger, Call call) {
+        Voyager one = ledger.voyager(call.ship).orElse(null);
         if (one == null || one.sunk) {
             return true;
         }

@@ -1,6 +1,9 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.core.sea.Rendezvous;
 import fr.gabinsimond.waterline.core.sea.Rendezvous.Spot;
+import fr.gabinsimond.waterline.core.sea.SeaEvent;
+import fr.gabinsimond.waterline.core.sea.Shoal;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.world.Archipelago;
@@ -14,20 +17,18 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
-import net.minecraft.world.Clearable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.monster.Drowned;
@@ -59,33 +60,15 @@ import net.minecraftforge.fml.common.Mod;
  * redevient ce qu'il était.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
-final class SunkenWreck {
+final class SunkenWreck implements Affair {
 
-    private static final int QUIET = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+    static final SunkenWreck CALL = new SunkenWreck();
+
     /** Autour de la coque, on fauche les algues. */
     private static final int GLADE = 6;
     /** La tête du mât, bien au-dessus de l'eau, et la moitié de sa vergue. */
     private static final int MASTHEAD = Archipelago.SEA_LEVEL + 8;
     private static final int YARD = 4;
-    /** Personne ne voit une épave s'effacer. */
-    private static final double UNSEEN = 200;
-
-    /** Ce qu'était le fond avant l'épave. @param due l'instant où le lui rendre, zéro tant que l'appel dure */
-    record Ruin(BlockPos corner, CompoundTag before, long due) {
-
-        CompoundTag save() {
-            CompoundTag tag = new CompoundTag();
-            tag.putLong("corner", corner.asLong());
-            tag.put("before", before);
-            tag.putLong("due", due);
-            return tag;
-        }
-
-        static Ruin load(CompoundTag tag) {
-            return new Ruin(BlockPos.of(tag.getLong("corner")), tag.getCompound("before"), tag.getLong("due"));
-        }
-    }
-
     /** L'instant où chaque équipage, ou chaque marin seul, peut ouvrir un autre coffre. */
     private static final Map<String, Long> BUSY = new HashMap<>();
 
@@ -95,10 +78,37 @@ final class SunkenWreck {
         BUSY.clear();
     }
 
-    // ------------------------------------------------------------------ la poser, l'ôter
+    @Override
+    public String title() {
+        return "Épave au trésor";
+    }
 
-    /** Faux s'il faut réessayer : le fond n'est pas encore chargé. */
-    static boolean build(ServerLevel level, SeaLedger ledger, Call call) {
+    @Override
+    public String told(Call call) {
+        return "« " + call.name + " » s'est éventré sur un haut-fond, ses coffres à bord.";
+    }
+
+    @Override
+    public String clue(Call call) {
+        return call.found ? "Trouvé ! On s'y presse déjà" : "Cherchez un mât qui dépasse de l'eau";
+    }
+
+    @Override
+    public String settle(ServerLevel level, SeaLedger ledger, Call call) {
+        return "La mer a refermé l'épave de « " + call.name + " ».";
+    }
+
+    @Override
+    public Optional<Call> plan(ServerLevel level, Archipelago world, Random dice) {
+        return Calls.seek(level, world, (x, z) -> Shoal.wrecks(world::sounding, x, z), dice)
+            .map(spot -> new Call(SeaEvent.EPAVE, Calls.name(dice), level.getGameTime(), spot,
+                Rendezvous.around(spot, SeaSettings.CALL_RADIUS.get(), dice)));
+    }
+
+    // ------------------------------------------------------------------ la poser
+
+    @Override
+    public boolean build(ServerLevel level, SeaLedger ledger, Call call) {
         boolean worn = level.getRandom().nextBoolean();
         StructureTemplate template = level.getStructureManager()
             .get(new ResourceLocation("shipwreck/with_mast" + (worn ? "_degraded" : ""))).orElse(null);
@@ -121,9 +131,7 @@ final class SunkenWreck {
         }
         BlockPos keel = corner.atY(floor);
         Vec3i tall = size.offset(2 * GLADE, Math.max(0, MASTHEAD + 2 - floor - size.getY()), 2 * GLADE);
-        StructureTemplate before = new StructureTemplate();
-        before.fillFromWorld(level, keel.offset(-GLADE, 0, -GLADE), tall, false, null);
-        ledger.ruin(new Ruin(keel.offset(-GLADE, 0, -GLADE), before.save(new CompoundTag()), 0));
+        Ruin.keep(level, ledger, keel.offset(-GLADE, 0, -GLADE), tall);
 
         Rotation turn = level.getRandom().nextBoolean() ? Rotation.NONE : Rotation.CLOCKWISE_180;
         StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(turn)
@@ -160,7 +168,7 @@ final class SunkenWreck {
             BlockState state = level.getBlockState(pos);
             return state.is(Blocks.KELP) || state.is(Blocks.KELP_PLANT) || state.is(Blocks.SEAGRASS)
                 || state.is(Blocks.TALL_SEAGRASS);
-        }).forEach(pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), QUIET));
+        }).forEach(pos -> level.setBlock(pos, Blocks.WATER.defaultBlockState(), Ruin.QUIET));
     }
 
     /** Le grand mât, rallongé s'il est brisé, sa vergue, des lambeaux de voile et un fanal : ce qu'on voit de loin. */
@@ -191,41 +199,11 @@ final class SunkenWreck {
         }
     }
 
-    /** Rend au fond ce qu'il était, une fois tout le monde parti. */
-    static void clear(ServerLevel level, SeaLedger ledger) {
-        for (Ruin ruin : ledger.ruins()) {
-            if (ruin.due == 0 && ledger.call() == null) {
-                ledger.cleared(ruin);
-                ledger.ruin(new Ruin(ruin.corner, ruin.before, level.getGameTime() + SeaSettings.LINGER.get() * 1200L));
-            }
-            if (ruin.due == 0 || level.getGameTime() < ruin.due) {
-                continue;
-            }
-            StructureTemplate before = new StructureTemplate();
-            before.load(level.holderLookup(Registries.BLOCK), ruin.before);
-            BoundingBox box = before.getBoundingBox(new StructurePlaceSettings(), ruin.corner);
-            BlockPos middle = box.getCenter();
-            boolean loaded = level.isLoaded(new BlockPos(box.minX(), box.minY(), box.minZ()))
-                && level.isLoaded(new BlockPos(box.maxX(), box.minY(), box.maxZ()))
-                && level.isLoaded(new BlockPos(box.minX(), box.minY(), box.maxZ()))
-                && level.isLoaded(new BlockPos(box.maxX(), box.minY(), box.minZ()));
-            if (!loaded || Calls.anyone(level, middle.getX(), middle.getZ(), UNSEEN)) {
-                continue;
-            }
-            IsleJournal.unrecorded(() -> {
-                BlockPos.betweenClosedStream(box).forEach(pos -> Clearable.tryClear(level.getBlockEntity(pos)));
-                return before.placeInWorld(level, ruin.corner, ruin.corner,
-                    new StructurePlaceSettings().setKeepLiquids(false), level.getRandom(), QUIET);
-            });
-            ledger.cleared(ruin);
-            Waterline.LOGGER.info("appel : l'épave en {} a disparu", ruin.corner.toShortString());
-        }
-    }
-
     // ------------------------------------------------------------------ les coffres
 
     /** Vrai quand il ne reste rien à prendre. */
-    static boolean emptied(ServerLevel level, SeaLedger ledger, Call call) {
+    @Override
+    public boolean over(ServerLevel level, SeaLedger ledger, Call call) {
         // Un boulet ou une explosion en a détruit un : il est perdu pour tout le monde.
         if (call.chests.removeIf(chest -> level.isLoaded(chest) && !level.getBlockState(chest).is(Blocks.CHEST))) {
             ledger.setDirty();

@@ -88,6 +88,20 @@ public final class Rendezvous {
         return most + (most - least);
     }
 
+    /** L'autre bout d'une course : à {@code length} de l'endroit, à un dixième près, dans la première direction qui convient. */
+    public static Optional<Spot> across(Spot from, double length, Ground ground, RandomGenerator dice) {
+        for (int i = 0; i < 120; i++) {
+            double angle = 2 * Math.PI * dice.nextDouble();
+            double away = length * (0.9 + 0.2 * dice.nextDouble());
+            Spot spot = new Spot((int) Math.round(from.x + away * Math.cos(angle)),
+                (int) Math.round(from.z + away * Math.sin(angle)));
+            if (ground.suits(spot.x, spot.z)) {
+                return Optional.of(spot);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Les marins autour de celui qui a le plus de monde près de lui. */
     private static List<double[]> fleet(List<double[]> sailors) {
         return sailors.stream()
