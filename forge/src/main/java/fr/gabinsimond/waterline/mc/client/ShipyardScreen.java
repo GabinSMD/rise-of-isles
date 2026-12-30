@@ -34,11 +34,13 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ShipyardScreen extends Screen {
 
     private static final int WIDTH = 316;
-    private static final int HEIGHT = 222;
+    private static final int HEIGHT = 226;
     private static final int LIST_WIDTH = 116;
     private static final int TOP = 30;
-    private static final int ROW = 38;
-    private static final int TALL = Blueprint.values().length * ROW + 8;
+    private static final int ROW = 26;
+    /** Les plans visibles à la fois ; la molette fait défiler les autres. */
+    private static final int SHOWN = 6;
+    private static final int TALL = SHOWN * ROW + 8;
     private static final int SHOW_LEFT = LIST_WIDTH + 5;
     private static final int SHOW_WIDTH = WIDTH - SHOW_LEFT;
     private static final int FOOT = TOP + TALL + 5;
@@ -55,6 +57,7 @@ public final class ShipyardScreen extends Screen {
     private Blueprint chosen;
     private LookButton act;
     private int rest;
+    private int first;
     private int left;
     private int top;
     private ShipModel model;
@@ -68,6 +71,9 @@ public final class ShipyardScreen extends Screen {
         super(Component.literal("Chantier naval"));
         this.view = view;
         this.chosen = view.rows().stream().filter(row -> !row.owned()).findFirst().orElse(view.rows().get(0)).plan();
+        while (view.rows().get(Math.min(first + SHOWN, view.rows().size()) - 1).plan().compareTo(chosen) < 0) {
+            first++;
+        }
     }
 
     public static void receive(ShipyardView view) {
@@ -91,8 +97,8 @@ public final class ShipyardScreen extends Screen {
     protected void init() {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
-        for (int i = 0; i < view.rows().size(); i++) {
-            addRenderableWidget(new Plan(view.rows().get(i), top + TOP + 4 + i * ROW));
+        for (int i = 0; i < SHOWN && first + i < view.rows().size(); i++) {
+            addRenderableWidget(new Plan(view.rows().get(first + i), top + TOP + 4 + i * ROW));
         }
         ShipyardView.Row row = row();
         act = new LookButton(left + WIDTH - BUTTON_WIDTH, top + FOOT, BUTTON_WIDTH, 28, Kind.MAIN,
@@ -149,8 +155,8 @@ public final class ShipyardScreen extends Screen {
                 graphics.fill(getX(), getY(), getX() + width, getY() + height, Palette.glass(0x1C, Palette.SAIL));
             }
             int x = getX() + 8;
-            Look.draw(graphics, Look.strong(row.plan().title()), x, getY() + 9, Look.SAIL);
-            Look.draw(graphics, Look.text(row.owned() ? "Plan acquis" : row.price() + " doublons"), x, getY() + 21,
+            Look.draw(graphics, Look.strong(row.plan().title()), x, getY() + 4, Look.SAIL);
+            Look.draw(graphics, Look.text(row.owned() ? "Plan acquis" : row.price() + " doublons"), x, getY() + 15,
                 row.owned() ? Look.GREEN : view.purse() >= row.price() ? Look.GOLD : Palette.mist());
         }
 
@@ -190,6 +196,14 @@ public final class ShipyardScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double notches) {
+        if (x >= left && x < left + LIST_WIDTH && y >= top + TOP && y < top + TOP + TALL) {
+            int before = first;
+            first = Mth.clamp(first - (int) Math.signum(notches), 0, Math.max(0, view.rows().size() - SHOWN));
+            if (first != before) {
+                rebuildWidgets();
+            }
+            return true;
+        }
         if (!overShip(x, y)) {
             return super.mouseScrolled(x, y, notches);
         }
@@ -220,6 +234,11 @@ public final class ShipyardScreen extends Screen {
         Look.wrap(graphics, Look.text(view.footer().isEmpty() ? advice() : view.footer()), left + 10, top + FOOT + 4,
             FOOT_WIDTH - 14, 2, view.footer().isEmpty() ? Palette.mist() : Look.SAIL);
         super.render(graphics, mouseX, mouseY, partial);
+        if (view.rows().size() > SHOWN) {
+            int bar = TALL * SHOWN / view.rows().size();
+            int down = (TALL - bar) * first / (view.rows().size() - SHOWN);
+            graphics.fill(left + LIST_WIDTH - 2, top + TOP + down, left + LIST_WIDTH, top + TOP + down + bar, Look.GOLD);
+        }
 
         if (model == null) {
             build();
@@ -269,7 +288,7 @@ public final class ShipyardScreen extends Screen {
             return (row.owned() ? "Construire coûte " + row.labour() : "Le plan coûte " + row.price())
                 + " doublons. Il vous en manque " + missing + ".";
         }
-        return row.owned() ? "Construire coûte " + row.labour() + " doublons. Le navire vous attend à quai."
+        return row.owned() ? "Construire coûte " + row.labour() + " doublons. Le navire vous attend à l'ancre."
             : chosen.pitch() + " Puis " + row.labour() + " à chaque construction.";
     }
 

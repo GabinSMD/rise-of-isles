@@ -22,6 +22,7 @@ import java.util.function.Function;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -86,6 +87,17 @@ public final class Ferryman extends SavedData {
         ledger.posts.removeIf(post -> post.at.closerThan(at, 3));
         ledger.posts.add(new Post(at.immutable(), yaw));
         ledger.setDirty();
+    }
+
+    /** Les pontons de l'île de départ, là où se tient le passeur. */
+    public static List<BlockPos> piers(MinecraftServer server) {
+        return of(server).posts.stream().map(Post::at).toList();
+    }
+
+    /** À quelques pas dans son dos : il regarde la mer, c'est donc vers la terre. */
+    public static BlockPos behind(MinecraftServer server, BlockPos pier, int steps) {
+        return of(server).posts.stream().filter(post -> post.at.equals(pier)).findFirst()
+            .map(post -> pier.relative(Direction.fromYRot(post.yaw).getOpposite(), steps)).orElse(pier);
     }
 
     /** Sa place à Port-Braise : sur le ponton, à côté de l'endroit où l'on débarque. */
