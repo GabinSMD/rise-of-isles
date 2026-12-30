@@ -263,7 +263,7 @@ def race(rcon, Pilot, bearing):
 
 
 def peaceful(rcon, Pilot, bearing):
-    """Le naufragé, la foire, le vaisseau fantôme et la course."""
+    """Le naufragé, la foire et la course."""
     rcon("time set 1000")
     rcon("gamerule doDaylightCycle false")
     rcon("gamemode spectator Essai")
@@ -272,8 +272,16 @@ def peaceful(rcon, Pilot, bearing):
     rcon("gamemode creative Essai")
     castaway(rcon)
     fair(rcon)
-    ghost(rcon)
     race(rcon, Pilot, bearing)
+
+
+def night(rcon):
+    """Le vaisseau fantôme."""
+    rcon("gamerule doDaylightCycle false")
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {essai_mer.SEA[0]} 75 {essai_mer.SEA[1]} 90 0")
+    time.sleep(8)
+    ghost(rcon)
 
 
 def ghost(rcon):

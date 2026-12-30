@@ -537,6 +537,7 @@ porte la couronne après un redémarrage.
 Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
 Avec `--joueur --appels`, il cherche l'épave au trésor, ouvre ses coffres, puis monte sur le navire abandonné.
 Avec `--joueur --course`, il secourt le naufragé, lit les prix de la foire et court d'une bouée à l'autre.
+Avec `--joueur --fantome`, il réveille le vaisseau fantôme et abat son capitaine.
 Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
 
 Avec `--joueur --monstres`, il affronte le serpent, l'équipage noyé et le grand crabe, puis parle à la sirène.
