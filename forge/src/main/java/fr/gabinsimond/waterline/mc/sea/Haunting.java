@@ -56,7 +56,7 @@ final class Haunting extends SeaFight {
         return true;
     }
 
-    private static boolean dark(net.minecraft.server.level.ServerLevel level) {
+    static boolean dark(net.minecraft.server.level.ServerLevel level) {
         return level.isNight() || Storm.brewing();
     }
 
@@ -235,6 +235,11 @@ final class Haunting extends SeaFight {
     @Override
     void clear() {
         men.forEach(Revenant::discard);
+    }
+
+    @Override
+    Foe foe() {
+        return Foe.NOYES;
     }
 
     @Override

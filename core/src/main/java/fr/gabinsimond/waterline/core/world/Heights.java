@@ -20,7 +20,7 @@ final class Heights {
 
     /** La taille des massifs d'une île. Les petites montent presque autant que les grandes : elles sont plus raides. */
     static double scale(Isle isle) {
-        return 90 + 0.72 * isle.radius();
+        return 90 + 0.72 * Math.min(560, isle.radius());
     }
 
     /** La hauteur d'un volcan au bord de son cratère, au-dessus de la mer. */
@@ -145,9 +145,9 @@ final class Heights {
         double radius = isle.radius();
         return switch (isle.kind()) {
             case MONTAGNE -> new Massif(lift, Math.min(240, 90 + 0.66 * radius), 1.7);
-            case JUNGLE -> new Massif(lift, 24 + 0.42 * radius, 2);
-            case LANDES -> new Massif(lift, 24 + 0.42 * radius, 1.6);
-            default -> new Massif(lift, 16 + 0.32 * radius, 1.1);
+            case JUNGLE -> new Massif(lift, Math.min(150, 24 + 0.42 * radius), 2);
+            case LANDES -> new Massif(lift, Math.min(200, 24 + 0.42 * radius), 1.6);
+            default -> new Massif(lift, Math.min(196, 16 + 0.32 * radius), 1.1);
         };
     }
 

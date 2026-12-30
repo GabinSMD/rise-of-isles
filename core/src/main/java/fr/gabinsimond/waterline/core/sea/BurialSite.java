@@ -21,7 +21,8 @@ public final class BurialSite {
     public static Optional<Spot> on(Archipelago world, Isle isle, RandomGenerator dice) {
         for (int i = 0; i < TRIES; i++) {
             double angle = 2 * Math.PI * dice.nextDouble();
-            double away = isle.radius() * (0.4 + 1.1 * dice.nextDouble());
+            // Pas plus loin que ne va la plus grande des feuilles.
+            double away = Math.min(950, isle.radius() * (0.4 + 1.1 * dice.nextDouble()));
             int x = isle.x() + (int) Math.round(away * Math.cos(angle));
             int z = isle.z() + (int) Math.round(away * Math.sin(angle));
             if (suits(world, isle, x, z)) {

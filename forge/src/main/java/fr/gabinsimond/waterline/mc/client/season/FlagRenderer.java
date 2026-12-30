@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
+import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.season.GreatFlag;
 import fr.gabinsimond.waterline.mc.season.SeasonFlags;
@@ -112,6 +113,9 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
     private static final int SEASONS = 12;
 
     static String cloth(Worn piece) {
+        if (piece.reward() == Reward.PAVILLON_SANS_NOM) {
+            return "pavillon_sans_nom";
+        }
         String make = switch (piece.reward()) {
             case PAVILLON_GALONNE -> "galonne";
             case PAVILLON_LEGENDE -> "legende";

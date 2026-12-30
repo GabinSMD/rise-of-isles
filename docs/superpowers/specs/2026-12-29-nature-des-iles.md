@@ -20,6 +20,8 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - **La forêt monte à mi-pente**, puis viennent la neige, la roche mêlée et les éboulis. Les plaines, les atolls et les marais restent bas.
 - **Des rivières au niveau de la mer** au fond des vallées des îles de 200 blocs de rayon et plus : on les remonte
   en barque.
+- **Quelques très grandes îles**, de 780 à 1 050 blocs de rayon : 2,5 à 3 km² de terre, des sommets à 200 blocs
+  et de larges fleuves. Il y en a une par carré de 8 400 blocs, la plus proche entre 3 000 et 6 500 blocs du premier port.
 - **Des côtes découpées** : des criques où cacher un navire léger (six blocs d'eau au plus), des pitons
   dressés dans la mer, des corniches sur les pentes.
 - **Des rochers** : blocs moussus, arches, cheminées de fée dans les terres rouges, orgues de basalte au
@@ -32,7 +34,9 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 
 - **Un monde déjà créé ne change pas d'un bloc.** La `nature` du monde est écrite dans sa sauvegarde à sa
   création. Absente, elle vaut 0 : relief et arbres d'avant.
-- Les îles restent à la même place, avec le même nom et le même port, quelle que soit la nature.
+- Les îles qui restent sont à la même place, avec le même nom et le même port, quelle que soit la nature.
+- Une très grande île prend la place de ses voisines trop proches (une île sur six disparaît). Celles qui restent ne
+  bougent pas, et les deux premiers ports ne sont jamais touchés. Autour d'elle, la prochaine côte est à sept minutes au plus.
 - Ni crique ni piton près d'un port ou dans son chenal. Pas de piton autour des deux premiers ports : la place
   est à l'île de départ.
 - Autour d'un mât, 26 blocs sans arbre, puis de plus en plus : c'est là qu'on bâtit. Le nombre de parcelles
@@ -49,7 +53,14 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - **Rien que des blocs de Minecraft** : le bois de ces arbres se coupe, se scie et sert aux navires.
 - **Regions Unexplored** (MIT) a donné les proportions du palmier, du fromager, du baobab et du dragonnier.
   Le mod entier ne convenait pas : ses biomes se glissent dans le monde normal, pas dans notre archipel.
-  Biomes O' Plenty et Terralith ne permettent pas la reprise.
+  Terralith ne permet pas la reprise.
+- **Biomes O' Plenty est un invité facultatif**, choisi par Gabin « sur certaines îles ». S'il est installé quand le
+  monde est créé, sa `nature` vaut 2 et environ une île sur trois reçoit ses biomes : érables, lavande, jacarandas,
+  séquoias, tropiques. Les autres îles, les deux premiers ports, les côtes et les grottes ne changent pas. Sans lui, la
+  `nature` vaut 1. Le choix est écrit dans la sauvegarde : ajouter le mod plus tard ne change pas un monde, et on ne
+  peut plus le retirer d'un monde créé avec lui.
+- **Son code est « tous droits réservés »** : aucun de ses fichiers n'est dans ce dépôt ni hébergé par nous. Le pack
+  pointe vers Modrinth. Essayé avec Biomes O' Plenty 19.0.0.96, GlitchCore 0.0.1.1 et TerraBlender 3.0.1.11.
 - **Realistic Terrain Generation** est le niveau visé, demandé par Gabin. Son code est en GPL-3.0, le nôtre en
   LGPL : aucune ligne n'est reprise, seulement des principes (bosquets d'une même famille, sous-bois fourni, sol
   par taches, vallées creusées). Il n'existe pas pour Minecraft 1.20.1.
@@ -57,5 +68,6 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 ## Essayer
 
 ```bash
-python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.38.0.jar
+python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar
+MODS=dossier-des-trois-mods python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.43.0.jar
 ```

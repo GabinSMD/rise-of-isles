@@ -60,7 +60,7 @@ class CareerTest {
         assertFalse(career.owns(1, Reward.SINGE));
         career.add(1, Rank.LEGENDE.needs());
         for (Reward reward : Reward.values()) {
-            assertEquals(reward != Reward.PAVILLON_ROI, career.owns(1, reward), reward.id());
+            assertEquals(reward != Reward.PAVILLON_ROI && reward.seasonal(), career.owns(1, reward), reward.id());
         }
         assertEquals(Rank.LEGENDE, Rank.LEGENDE.next());
     }
