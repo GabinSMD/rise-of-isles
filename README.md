@@ -312,7 +312,8 @@ Rien à régler à bord : **un petit navire est vif, un grand est lent et solide
 qu'il n'en faut n'y change rien. Une cale pleine de caisses coûte de 10 à 20 % de l'allure ; l'eau embarquée ralentit
 bien davantage.
 
-Une cale touchée se remplit peu à peu, si éventrée soit-elle. On a donc le temps d'enfoncer un tampon, de pomper, ou de
+Une cale touchée se remplit peu à peu, si éventrée soit-elle, et les pompes du bord tiennent seules deux ou trois trous
+dans une grande cale : une bordée isolée ne coule personne. On a donc le temps d'enfoncer un tampon, de pomper, ou de
 fuir. Le navire sombre quand assez de cales sont noyées : des cloisons étanches le sauvent plus sûrement qu'une coque
 épaisse.
 

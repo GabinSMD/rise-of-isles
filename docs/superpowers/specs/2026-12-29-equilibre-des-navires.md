@@ -1,6 +1,6 @@
 # L'équilibre des navires
 
-**Date** : 2026-12-29 · **Version** : 0.42.0
+**Date** : 2026-12-29 · **Version** : 0.43.0
 
 ## Ce qu'on obtient
 
@@ -29,13 +29,16 @@ Mesuré en jeu, à la version 0.40.0 :
 | Giration barre à la butée : 16 °/s à 124 t, 2,5 fois moins pour dix fois plus lourd. Rien à l'arrêt | `HullSpeed.turn` |
 | Une caisse pèse 200 kg. La cargaison ne coûte jamais plus de 20 % de l'allure ; l'eau, elle, coûte tout son poids | `HullSpeed.laden` |
 | Une cale ne se remplit jamais en moins de 100 secondes | `FloodConfig.fillSeconds` |
+| Les pompes du bord marchent seules et vident une cale en 300 secondes : elles tiennent deux ou trois trous dans une grande cale, pas une cale criblée | `FloodConfig.drainSeconds` |
+| La houle entre par un trou de boulet ouvert jusqu'à 1,5 bloc au-dessus de l'eau. Pas par une écoutille | `FloodModel`, `Breach.torn` |
 | Un bloc arraché par un coup est une voie d'eau, jamais une porte. Le mod les note déjà pour le charpentier | `VoxelClassifier`, `Scars` |
 | Naufrage : les cales sous l'eau d'un mètre si elles sont à moitié noyées, de cinq sinon | `Shipwrecks.sunk` |
 
 ## Réglages
 
 `serverconfig/waterline-navires.toml`, dans le dossier du monde, serveur arrêté : `vitesse`, `virage`,
-`ralentissementDesCaisses`, `voiesDEau`, `secondesPourRemplirUneCale`.
+`ralentissementDesCaisses`, `voiesDEau`, `secondesPourRemplirUneCale`,
+`secondesPourViderUneCale`.
 
 ## Dessiner un nouveau navire
 

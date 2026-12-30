@@ -25,7 +25,7 @@ import org.valkyrienskies.core.api.world.PhysLevel;
  * chargement ; le sauvegarder reviendrait à figer une voilure qui a peut-être brûlé pendant que
  * le monde était fermé.
  */
-@JsonIgnoreProperties("rudderSize") // des mondes d'avant la 0.41 l'ont écrit
+@JsonIgnoreProperties("rudderSize") // des mondes d'avant la 0.43 l'ont écrit
 public final class RigAttachment implements ShipPhysicsListener {
 
     private static final double GRAVITY = 9.81;

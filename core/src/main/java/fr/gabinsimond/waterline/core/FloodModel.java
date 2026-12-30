@@ -13,6 +13,12 @@ package fr.gabinsimond.waterline.core;
  */
 public final class FloodModel {
 
+    /**
+     * La houle, en blocs : un trou de boulet ouvert un peu au-dessus de l'eau embarque quand même. Sans elle, les
+     * coups à la flottaison ne pesaient presque rien, et la pinasse criblée de 290 boulets restait au sec.
+     */
+    private static final double SWELL = 1.5;
+
     private FloodModel() {}
 
     /** Toutes les brèches grandes ouvertes : le cas du navire qu'on ne répare pas. */
@@ -43,6 +49,9 @@ public final class FloodModel {
 
             // profondeur sous la mer, nulle si la brèche est émergée
             double outsideHead = Math.max(0.0, -breachHeight);
+            if (breach.torn()) {
+                outsideHead = Math.max(outsideHead, (SWELL - breachHeight) / 2);
+            }
 
             // profondeur sous la nappe intérieure, nulle si la brèche est au-dessus
             double insideHead = surface.surfaceHeight() == Double.NEGATIVE_INFINITY

@@ -159,6 +159,18 @@ class FloodModelTest {
     }
 
     @Test
+    void theSwellEntersAShotHoleButNotAHatch() {
+        HullGrid grid = holedHold();
+        Compartment hatch = CompartmentDetector.detect(grid, 1).get(0);
+        Compartment shot = CompartmentDetector.detect(grid, 1, new int[] {grid.index(0, 1, 2)}).get(0);
+        Plane justBelow = Plane.horizontal(hatch.breaches().get(0).centroidY() - 0.5);
+        assertEquals(0, FloodModel.tick(grid, hatch, justBelow, 0, 1, OPEN), 1e-9);
+        assertTrue(FloodModel.tick(grid, shot, justBelow, 0, 1, OPEN) > 0);
+        Plane farBelow = Plane.horizontal(hatch.breaches().get(0).centroidY() - 2);
+        assertEquals(0, FloodModel.tick(grid, shot, farBelow, 0, 1, OPEN), 1e-9);
+    }
+
+    @Test
     void aGapingHoldStillTakesItsTimeToFill() {
         HullGrid grid = holedHold();
         for (int z = 1; z <= 3; z++) {
