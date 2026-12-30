@@ -79,6 +79,10 @@ final class Crags {
             case MARAIS -> 0.6;
             default -> 0;
         };
+        if (isle.radius() >= Seas.GREAT_LEAST) {
+            // Une crique reste près de la mer : sur une très grande île, elle deviendrait un fleuve qui tourne en rond.
+            far *= 420.0 / isle.radius();
+        }
         if (inland >= far) {
             return 0;
         }
