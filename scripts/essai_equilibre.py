@@ -51,6 +51,7 @@ class Ship:
         self.yard = tuple(map(int, found.groups()[1:]))
         west, _, north, east, _, south = self.yard
         rcon.quiet(f"forceload add {west} {north} {east} {south}")
+        self.length = max(east - west, south - north) + 1
         self.track = []
 
     def bench(self, order, value):
@@ -145,12 +146,12 @@ def sail(rcon, title, plans, load=None, holes=0, turn=True):
     return out
 
 
-def harbour(rcon, plans, trials):
+def harbour(rcon, plans, trials, apart=65):
     """Tous les navires, pour tous les essais, au même moment : une rangée par essai, toile ferlée."""
     fleet = []
     for row in range(len(trials)):
         for i, plan in enumerate(plans):
-            one = Ship(rcon, plan, i, 65 - 65 * row)
+            one = Ship(rcon, plan, i, apart * ((len(trials) - 1) / 2 - row))
             one.trial, one.shots, one.wet, one.end = trials[row], 0, None, None
             one.furl()
             fleet.append(one)
@@ -188,8 +189,9 @@ def broadside(ship, guns, error, charges):
     for gun in range(guns):
         off, turn = math.radians(error) * math.sqrt(random.random()), random.uniform(0, 2 * math.pi)
         y, along, reach = 62.7 + 1.5 * random.random(), 2. * (gun - (guns - 1) / 2), 24
+        aim = z + random.uniform(-.3, .3) * ship.length
         ship.rcon.quiet(f"naval fire {x - reach:.2f} 66 {z + along:.2f} {x:.2f} "
-                        f"{y + reach * off * math.sin(turn):.2f} {z + along / 2 + reach * off * math.cos(turn):.2f} {charges}")
+                        f"{y + reach * off * math.sin(turn):.2f} {aim + reach * off * math.cos(turn):.2f} {charges}")
 
 
 def holed(rcon, fleet):
@@ -209,9 +211,14 @@ def shelled(rcon, fleet):
             one.shots += 1
             broadside(one, guns, error, charges)
 
-    perish(rcon, "sous les boulets", harbour(rcon, fleet, [
-        ("une bordée de dix", 10, 3, 2, 15, 1), ("pirate, trois pièces", 3, 3.5, 1, 15.5, 99),
-        ("trois-mâts, dix pièces", 10, 3, 2, 15, 99)]), 420, act)
+    trials = [("une bordée de dix", 10, 3, 2, 15, 1), ("pirate, trois pièces", 3, 3.5, 1, 15.5, 99),
+              ("trois-mâts, dix pièces", 10, 3, 2, 15, 99)]
+    if "galion" not in fleet:
+        perish(rcon, "sous les boulets", harbour(rcon, fleet, trials), 420, act)
+        return
+    # Trop longs pour trois rangées à portée du joueur.
+    perish(rcon, "sous les boulets", harbour(rcon, fleet, trials[1:], 90), 420, act)
+    perish(rcon, "une bordée", harbour(rcon, fleet, trials[:1], 0), 300, act)
 
 
 def duel(rcon, plan="cotre", guns=3):
@@ -225,7 +232,7 @@ def duel(rcon, plan="cotre", guns=3):
     if not check("un pirate vient au combat", order(rcon, "pirate")):
         return
     foe = Ship.__new__(Ship)
-    foe.rcon, foe.plan, foe.id, foe.track, foe.at = rcon, "pirate", str(voyagers(rcon)[-1]), [], None
+    foe.rcon, foe.plan, foe.id, foe.track, foe.at, foe.length = rcon, "pirate", str(voyagers(rcon)[-1]), [], None, 0
     until(lambda: f"(navire {foe.id}) ouvre le feu" in log(), 120, 1)
     fleet = [mine, foe]
     for one in fleet:

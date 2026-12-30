@@ -440,7 +440,6 @@ public final class Voyages {
         int served = one.crew == 0 ? 0 : (int) Math.ceil(6.0 * one.hands / one.crew);
         double speed = CannonFiring.PIECE.muzzleVelocity(SeaSettings.PIRATE_CHARGES.get());
         Vec3 drift = Vectors.core(ship.getVelocity());
-        Vec3 target = Vectors.core(aim(level, prey));
         Vec3 up = Vectors.direction(ship.getTransform().getShipToWorld(), Vec3.UP);
         int rank = 0;
         for (Map.Entry<BlockPos, Long> gun : new ArrayList<>(watch.guns.entrySet())) {
@@ -454,6 +453,7 @@ public final class Voyages {
             BlockPos pos = gun.getKey();
             Vec3 muzzle = Vectors.point(toWorld, new Vec3(pos.getX() + 0.5, pos.getY() + 0.75, pos.getZ() + 0.5))
                 .plus(axis.scale(CannonFiring.MUZZLE));
+            Vec3 target = CannonFiring.waterline(level, prey, 2);
             Gunlayer.lay(muzzle, axis, up, speed, target, Vectors.core(prey.getVelocity()).minus(drift))
                 .ifPresent(shot -> {
                     if (!watch.fired) {
@@ -466,13 +466,6 @@ public final class Voyages {
                     watch.guns.put(pos, now + SeaSettings.PIRATE_RELOAD.get() * 20L + level.getRandom().nextInt(60));
                 });
         }
-    }
-
-    /** À la flottaison, au milieu de la coque : de quoi faire peur, trouer, parfois démâter. */
-    private static Vector3d aim(ServerLevel level, LoadedServerShip prey) {
-        var box = prey.getWorldAABB();
-        return new Vector3d((box.minX() + box.maxX()) / 2, level.getSeaLevel() - 0.3 + 2 * level.getRandom().nextDouble(),
-            (box.minZ() + box.maxZ()) / 2);
     }
 
     /** Les blocs à contenu d'un navire. Par tronçon : lire chaque bloc coûterait cent fois plus. */
