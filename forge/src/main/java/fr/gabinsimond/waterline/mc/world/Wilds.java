@@ -82,7 +82,8 @@ final class Wilds {
             int z = corner.getZ() + random.nextInt(16);
             Terrain here = isles.at(x, z);
             Grove grove = Grove.at(isles, here, x, z);
-            if (random.nextDouble() * TRIES >= grove.trees() * grove.thickness(isles.stand(here, x, z)) * Grove.wildness(here, x, z)) {
+            if (random.nextDouble() * TRIES >= grove.trees() * grove.thickness(isles.stand(here, x, z)) * Grove.wildness(here, x, z)
+                    * room(here, x, z)) {
                 continue;
             }
             Essence essence = grove.draw(here.isle(), isles.family(x, z), random);
@@ -97,6 +98,12 @@ final class Wilds {
         for (int i = 0; i < UNDERGROWTH; i++) {
             undergrowth(corner.getX() + random.nextInt(16), corner.getZ() + random.nextInt(16));
         }
+    }
+
+    /** La part de nos arbres : là où un mod invité plante les siens, quelques-uns seulement s'y mêlent. */
+    private double room(Terrain here, int x, int z) {
+        return here.isle() != null && isles.guest(here.isle())
+            && Guests.planted(level.getBiome(new BlockPos(x, here.height() + 1, z))) ? 0.3 : 1;
     }
 
     private static boolean apart(Spot spot, int x, int z, int girth) {

@@ -32,6 +32,9 @@ public final class Archipelago {
     /** Criques, pitons, corniches et sous-bois : ce que reçoit tout monde neuf. */
     public static final int WILD = 1;
 
+    /** Le même monde, où une île sur trois environ est plantée par un mod invité : voir {@link #guest}. */
+    public static final int GUESTS = 2;
+
     /** Profondeur creusée devant les quais. Le navire d'essai cale trois blocs. */
     static final int PORT_DEPTH = 11;
 
@@ -104,7 +107,7 @@ public final class Archipelago {
         this(seed, WILD);
     }
 
-    /** @param nature {@link #BEFORE} ou {@link #WILD} : gardée avec la sauvegarde, elle ne change jamais */
+    /** @param nature {@link #BEFORE}, {@link #WILD} ou {@link #GUESTS} : gardée avec la sauvegarde, elle ne change jamais */
     public Archipelago(long seed, int nature) {
         this.seed = seed;
         this.nature = nature;
@@ -115,7 +118,7 @@ public final class Archipelago {
         plants = new Noise(seed, 5);
         caveA = new Noise(seed, 6);
         caveB = new Noise(seed, 7);
-        seas = new Seas(seed, this);
+        seas = new Seas(seed, this, nature >= WILD);
         isles = seas.isles(0, 0, 0, 0, WORLD_RADIUS).stream()
             .filter(isle -> Math.max(Math.abs(isle.x()), Math.abs(isle.z())) + isle.reach() < WORLD_RADIUS)
             .sorted(Comparator.comparingDouble(isle -> length(isle.x(), isle.z()))).toList();
@@ -143,6 +146,18 @@ public final class Archipelago {
         return isles;
     }
 
+    /**
+     * Vrai si les plantes de cette île viennent d'un mod invité, quand le monde en accueille un. Jamais les deux
+     * premiers ports, ni les terres dont le mod n'a pas l'équivalent : mangroves, mesas et champignons.
+     */
+    public boolean guest(Isle isle) {
+        return nature >= GUESTS && switch (isle.flora()) {
+            case MANGROVES, MESAS, MYCELIUM -> false;
+            default -> Math.floorMod(Noise.mix(seed + isle.salt()), 5) < 2
+                && !isle.equals(seas.home(Harbour.BRAISE)) && !isle.equals(seas.home(Harbour.GALET));
+        };
+    }
+
     /** L'île où est fondé un des deux premiers ports. */
     public Isle isle(Harbour harbour) {
         return seas.home(harbour);
@@ -155,7 +170,7 @@ public final class Archipelago {
 
     /** L'île dont ce point occupe les eaux ou les terres. */
     public Optional<Isle> watersAt(double x, double z) {
-        return isles(x, z, Seas.CELL).stream().filter(isle -> isle.holds(x, z)).findFirst();
+        return isles(x, z, seas.farthest()).stream().filter(isle -> isle.holds(x, z)).findFirst();
     }
 
     private Patch patch(int x, int z) {
@@ -179,7 +194,7 @@ public final class Archipelago {
         double z = north + PATCH / 2.0;
         double corner = PATCH * 0.71;
         List<Spot> spots = new ArrayList<>();
-        for (Isle isle : seas.isles(x, z, x, z, Seas.CELL)) {
+        for (Isle isle : seas.isles(x, z, x, z, seas.farthest())) {
             if (touches(isle, x, z, corner)) {
                 spots.add(found.computeIfAbsent(isle, Spot::new));
             }

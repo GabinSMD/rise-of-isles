@@ -165,7 +165,7 @@ public final class Charts {
     private static ChartSheet sheet(Archipelago world, Tile tile) {
         double x = (tile.column + 0.5) * ChartTile.BLOCKS;
         double z = (tile.row + 0.5) * ChartTile.BLOCKS;
-        List<ChartSheet.Stranger> strangers = world.isles(x, z, 2 * ChartTile.BLOCKS).stream()
+        List<ChartSheet.Stranger> strangers = world.isles(x, z, 5 * ChartTile.BLOCKS).stream()
             .filter(isle -> !tile.known.contains(isle.id())
                 && Math.hypot(isle.x() - x, isle.z() - z) < isle.reach() + ChartTile.BLOCKS)
             .map(isle -> new ChartSheet.Stranger(isle.x(), isle.z(), isle.radius())).toList();
