@@ -230,7 +230,8 @@ travers, et vous donne de quoi tirer.
 - Un boulet casse les **navires**, et les bâtiments d'une île **pendant sa bataille**. Le sol, les quais
   et les navires à quai ne craignent rien, et on ne tire pas depuis un port.
 - L'eau arrête les boulets : on coule un navire en le touchant **à la flottaison**.
-- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt.
+- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt. Tant que la mer entre dans une petite
+  cale, elle ne fait que gagner du temps : il faut boucher.
 - Quand toutes ses cales sont sous l'eau, le navire est perdu. Le naufrage est annoncé à tous, avec le
   nom de qui l'a coulé, et l'épave n'a plus de maître : sa cargaison est à qui plonge la chercher.
 

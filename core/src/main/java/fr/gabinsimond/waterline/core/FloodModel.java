@@ -25,6 +25,13 @@ public final class FloodModel {
     /** La part du plus gros débit d'une cale que ses pompes peuvent rendre : criblée, elle se remplit toujours. */
     private static final double PUMPS_SHARE = 0.6;
 
+    /**
+     * La part de ce débit qu'un matelot retient à la pompe tant que la mer entre, et ce qu'il sort en une seconde, en m³.
+     * Sans cette retenue, un seul charpentier tenait à flot une petite cale éventrée : elle ne coulait plus jamais.
+     */
+    private static final double HAND_SHARE = 0.25;
+    private static final double HAND = 1.25;
+
     private FloodModel() {}
 
     /** Toutes les brèches grandes ouvertes : le cas du navire qu'on ne répare pas. */
@@ -87,6 +94,13 @@ public final class FloodModel {
     /** Retire de l'eau à la main. Une pompe ne peut jamais créer de volume négatif. */
     public static double pump(double waterVolume, double rateCubicMetresPerSecond, double dtSeconds) {
         return Math.max(0.0, waterVolume - rateCubicMetresPerSecond * dtSeconds);
+    }
+
+    /** Ce que sort vraiment un coup de pompe : tout dans une cale rebouchée, moins dans une petite cale encore ouverte. */
+    public static double stroke(double volume, Compartment compartment, Plane sea, FloodConfig cfg) {
+        boolean open = compartment.breaches().stream().anyMatch(breach -> breach.torn()
+            || sea.signedDistance(breach.centroidX(), breach.centroidY(), breach.centroidZ()) < 0);
+        return open ? volume * Math.min(1, HAND_SHARE * compartment.volume() / cfg.fillSeconds() / HAND) : volume;
     }
 
     private static double clamp(double value, double capacity) {

@@ -184,6 +184,11 @@ def water(debug):
     return sum(float(v.replace(",", ".")) for v in re.findall(r"eau ([\d.,]+) m³", debug))
 
 
+def hold_water(debug):
+    """L'eau des deux vraies cales : le logement du gouvernail, ouvert, monte et descend avec la houle."""
+    return sum(float(v) for v in re.findall(r"— 7\d m³, eau ([\d.]+) m³", debug))
+
+
 def launch(rcon, x, z):
     rcon(f"setblock {x} 119 {z} minecraft:stone")
     if PLAYER:
@@ -766,16 +771,16 @@ def gunnery(rcon):
 def pumping(rcon, ship, sump_at):
     """Une brèche, une planche, puis la pompe, bouton gardé enfoncé."""
     x, y, z = sump_at
-    # Douze tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
+    # Huit tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
     leak = f"fill {x - 1} {y} {z + 6} {x - 1} {y} {z + 10} minecraft"
     rcon(f"{leak}:air")
     for _ in range(90):
         time.sleep(1)
-        if water(rcon.quiet(f"naval debug {ship}")) > 12:
+        if hold_water(rcon.quiet(f"naval debug {ship}")) > 8:
             break
     rcon(f"{leak}:oak_planks")
     time.sleep(2)
-    before = water(rcon(f"naval debug {ship}"))
+    before = hold_water(rcon(f"naval debug {ship}"))
     pump = (x + 5, y + 3, z + 6)
     check("une pompe sur le pont", "passed" in rcon("execute if block %d %d %d waterline:pump" % pump))
     rcon("tp Essai 402.5 122 -7.9 180 30")
@@ -785,9 +790,9 @@ def pumping(rcon, ship, sump_at):
     picture("16-pompe")
     subprocess.run(["xdotool", "mouseup", "3"], check=False)
     time.sleep(1)
-    after = water(rcon(f"naval debug {ship}"))
+    after = hold_water(rcon(f"naval debug {ship}"))
     # Les pompes du bord n'en sortent que quatre dans ce temps-là.
-    check("la pompe vide la cale", after < before - 6, f"{before} puis {after} m³")
+    check("la pompe vide la cale", after < before - 5, f"{before} puis {after} m³")
 
 
 ISLES = {"le-croc": ("Le Croc", 503, 2), "la-faucille": ("La Faucille", 530, -60),

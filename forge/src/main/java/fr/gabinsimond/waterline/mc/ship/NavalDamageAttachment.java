@@ -312,7 +312,8 @@ public final class NavalDamageAttachment implements ShipPhysicsListener {
         }
         for (Stroke s = strokes.poll(); s != null; s = strokes.poll()) {
             if (s.model() == current) { // la coque a changé entre-temps : ce coup est perdu
-                water[s.hold()] = Math.max(0.0, water[s.hold()] - s.volume());
+                water[s.hold()] = Math.max(0.0,
+                    water[s.hold()] - FloodModel.stroke(s.volume(), comps.get(s.hold()), sea, cfg));
             }
         }
         waterSnapshot = water.clone();

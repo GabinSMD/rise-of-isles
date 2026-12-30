@@ -154,13 +154,12 @@ def works(rcon, ship, hull):
     check("le charpentier bouche les trous", until(lambda: holes(rcon, hull) == 0, 60), (holes(rcon, hull), roll(rcon)))
     # Une longue voie d'eau sous la pompe, puis rebouchée : il reste à vider la cale. Les pompes du bord tiendraient un
     # trou seul, et videraient sans lui le peu qu'il laisse.
-    # Le logement du gouvernail garde toujours son mètre cube : on compte ce qui entre en plus.
     def bilge():
-        return essai.water(rcon.quiet(f"naval debug {ship}"))
+        return essai.hold_water(rcon.quiet(f"naval debug {ship}"))
     dry = bilge()
     leak = f"fill {x} {y + 1} {z + 7} {x} {y + 1} {z + 11} minecraft"
     rcon(f"{leak}:air")
-    wet = until(lambda: bilge() > dry + 12, 90, .5)
+    wet = until(lambda: bilge() > dry + 8, 90, .5)
     rcon(f"{leak}:oak_planks")
     check("l'eau est entrée", wet)
     check("le charpentier pompe", until(lambda: "pompe" in roll(rcon), 10, .5), roll(rcon))

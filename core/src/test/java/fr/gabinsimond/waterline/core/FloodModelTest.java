@@ -128,6 +128,15 @@ class FloodModelTest {
     }
 
     @Test
+    void unMatelotALaPompeNeTientPasUneCaleEventree() {
+        Compartment c = CompartmentDetector.detect(holedHold(), 1).get(0);
+        FloodConfig cfg = FloodConfig.defaults();
+        double second = FloodModel.stroke(1.25, c, Plane.horizontal(10.0), cfg);
+        assertEquals(0.25 * c.volume() / cfg.fillSeconds(), second, 1e-9);
+        assertEquals(1.25, FloodModel.stroke(1.25, c, Plane.horizontal(-10.0), cfg), 1e-9, "au sec, il vide à plein");
+    }
+
+    @Test
     void pluggingABreachHalvesItsFlow() {
         HullGrid grid = holedHold();
         Compartment c = CompartmentDetector.detect(grid, 1).get(0);
