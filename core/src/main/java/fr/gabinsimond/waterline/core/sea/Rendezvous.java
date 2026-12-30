@@ -13,6 +13,8 @@ public final class Rendezvous {
 
     /** Tirages, au plus : la plupart tombent à terre ou sur un fond qui ne convient pas. */
     private static final int TRIES = 1500;
+    /** De combien on élargit quand il n'y a rien à portée. */
+    private static final double FURTHER = 1.7;
     /** On garde le plus juste de ceux-là. */
     private static final int CHOICE = 16;
     /** Un marin plus loin que cela du gros des autres ne compte pas : sinon le milieu ne serait près de personne. */
@@ -48,9 +50,16 @@ public final class Rendezvous {
      *
      * @param sailors  la place de chaque joueur, {x, z}
      * @param nearest  personne n'est plus près que cela
-     * @param farthest pour un joueur seul, pas plus loin que cela
+     * @param farthest pour un joueur seul, pas plus loin que cela, sauf s'il n'y a rien à portée : au milieu d'une très
+     *                 grande île ou de la haute mer, il faut aller un peu plus loin
      */
     public static Optional<Spot> between(List<double[]> sailors, double nearest, double farthest, Ground ground,
+                                         RandomGenerator dice) {
+        return within(sailors, nearest, farthest, ground, dice)
+            .or(() -> within(sailors, nearest, FURTHER * farthest, ground, dice));
+    }
+
+    private static Optional<Spot> within(List<double[]> sailors, double nearest, double farthest, Ground ground,
                                          RandomGenerator dice) {
         List<double[]> fleet = fleet(sailors);
         if (fleet.isEmpty()) {
