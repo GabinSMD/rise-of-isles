@@ -27,6 +27,8 @@ public final class Logbook {
 
     private final Map<String, Step> open = new LinkedHashMap<>();
     private final Map<String, Long> done = new LinkedHashMap<>();
+    /** Ce qu'il a choisi ou réussi, et dont on se souvient quelle que soit la quête : « serment » vaut « tenu ». */
+    private final Map<String, String> marks = new LinkedHashMap<>();
     private String followed = "";
 
     // ------------------------------------------------------------------ lire
@@ -38,6 +40,19 @@ public final class Logbook {
     /** Les quêtes finies, et quel jour. */
     public Map<String, Long> done() {
         return Collections.unmodifiableMap(done);
+    }
+
+    public Map<String, String> marks() {
+        return Collections.unmodifiableMap(marks);
+    }
+
+    /** « serment=tenu » : vrai s'il l'a choisi. « serment » seul : vrai quel que soit son choix. « ! » dit le contraire. */
+    public boolean recalls(String mark) {
+        if (mark.startsWith("!")) {
+            return !recalls(mark.substring(1));
+        }
+        int at = mark.indexOf('=');
+        return at < 0 ? marks.containsKey(mark) : mark.substring(at + 1).equals(marks.get(mark.substring(0, at)));
     }
 
     public String followed() {
@@ -114,6 +129,16 @@ public final class Logbook {
         return IntStream.range(0, goals.size()).allMatch(i -> left(quest, i) == 0);
     }
 
+    /** Retient « serment=tenu ». Un nouveau choix remplace l'ancien. @return faux s'il le savait déjà */
+    public boolean mark(String mark) {
+        int at = mark.indexOf('=');
+        if (at < 1) {
+            throw new IllegalArgumentException("« " + mark + " » devrait s'écrire « nom=valeur »");
+        }
+        String value = mark.substring(at + 1);
+        return !value.equals(marks.put(mark.substring(0, at), value));
+    }
+
     /** @return faux si la quête n'est pas en route */
     public boolean follow(String quest) {
         if (!quest.isEmpty() && !open.containsKey(quest)) {
@@ -136,10 +161,12 @@ public final class Logbook {
 
     // ------------------------------------------------------------------ relire la sauvegarde
 
-    public static Logbook of(Map<String, Step> open, Map<String, Long> done, String followed) {
+    public static Logbook of(Map<String, Step> open, Map<String, Long> done, Map<String, String> marks,
+                             String followed) {
         Logbook log = new Logbook();
         log.open.putAll(open);
         log.done.putAll(done);
+        log.marks.putAll(marks);
         log.follow(followed);
         return log;
     }

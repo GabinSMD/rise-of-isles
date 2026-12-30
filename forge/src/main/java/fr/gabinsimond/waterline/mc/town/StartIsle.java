@@ -192,6 +192,12 @@ public final class StartIsle {
         return box == null ? Optional.empty() : Optional.of(new BlockPos(box.minX(), 0, box.minZ()));
     }
 
+    /** Son milieu, si elle est bâtie. */
+    public static Optional<BlockPos> middle(MinecraftServer server) {
+        StartSite site = Ledger.of(server).site;
+        return site == null ? Optional.empty() : Optional.of(new BlockPos(site.x(), 0, site.z()));
+    }
+
     /** Où se tient chacun de ses habitants, par son nom. Deux homonymes : le premier. */
     public static Map<String, BlockPos> folk(MinecraftServer server) {
         Map<String, BlockPos> all = new HashMap<>();

@@ -1136,7 +1136,8 @@ def join(rcon, name="Essai"):
          f"-Pmarin={name}"], cwd=ROOT,
         stdout=open(HOME / f"client-{name}.log", "w"), stderr=subprocess.STDOUT, start_new_session=True)
     for _ in range(420):
-        if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
+        # Son rang et son équipage s'écrivent autour de son nom.
+        if re.search(rf"\b{name}\b.* joined the game", (HOME / "console.log").read_text(errors="replace")):
             break
         if client.poll() is not None:
             break

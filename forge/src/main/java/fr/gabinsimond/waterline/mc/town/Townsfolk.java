@@ -18,6 +18,7 @@ import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
 import fr.gabinsimond.waterline.mc.trade.Counter;
 import fr.gabinsimond.waterline.mc.trade.Exchange;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -156,7 +158,13 @@ public final class Townsfolk {
             return;
         }
         String said = Welcome.counsel(player, role, harbour).orElseGet(() -> next(player, advice(role, harbour)));
-        Talk.show(player, one, page(player, role, harbour, said));
+        Function<ServerPlayer, Talk.Page> usual = who -> {
+            Talk.Page page = page(who, role, harbour, said);
+            List<Talk.Reply> replies = new ArrayList<>(Quests.offers(who, one, back -> page(back, role, harbour, said)));
+            replies.addAll(page.replies());
+            return new Talk.Page(page.text(), replies);
+        };
+        Talk.show(player, one, Quests.opening(player, one, usual).orElseGet(() -> usual.apply(player)));
     }
 
     private static String next(ServerPlayer player, List<String> lines) {

@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.sea.BurialSite;
 import fr.gabinsimond.waterline.core.season.Deed;
@@ -8,6 +9,7 @@ import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.core.world.Terrain;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal;
@@ -23,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
+import java.util.UUID;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -44,6 +47,7 @@ import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.saveddata.maps.MapDecoration;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.phys.AABB;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -62,6 +66,8 @@ final class Treasure {
 
     /** Le coffre est mis en terre quand on arrive là, avant qu'on puisse le voir. */
     private static final double NEAR = 90;
+    /** À cette distance d'un coffre déjà ouvert, son gardien sort de nouveau. */
+    private static final double WATCH = 16;
     /** Terre au-dessus du coffre. */
     private static final int DEPTH = 2;
 
@@ -71,6 +77,10 @@ final class Treasure {
 
     /** Une carte vers une île que personne ne tient, ou vide s'il n'y en a pas à portée. */
     static Optional<ItemStack> map(ServerLevel level, double x, double z) {
+        return map(level, x, z, null);
+    }
+
+    private static Optional<ItemStack> map(ServerLevel level, double x, double z, UUID seeker) {
         Archipelago world = ArchipelWorld.of(level.getServer()).orElse(null);
         if (world == null) {
             return Optional.empty();
@@ -85,7 +95,7 @@ final class Treasure {
             BurialSite.Spot spot = BurialSite.on(world, isle, dice).orElse(null);
             if (spot != null) {
                 BlockPos chest = new BlockPos(spot.x(), spot.y() - DEPTH, spot.z());
-                SeaLedger.of(level.getServer()).promise(chest, isle.title());
+                SeaLedger.of(level.getServer()).promise(chest, isle.title(), seeker);
                 Waterline.LOGGER.info("trésor : promis sur {} en {}", isle.title(), chest.toShortString());
                 return Optional.of(draw(level, world, isle, chest));
             }
@@ -146,6 +156,45 @@ final class Treasure {
         int slope = here.height() - world.at(x - 4, z - 4).height();
         return MapColor.WOOD.getPackedId(slope > 1 ? MapColor.Brightness.HIGH
             : slope < -1 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL);
+    }
+
+    /** Le coffre que l'histoire de ce joueur lui fait chercher, promis s'il ne l'était pas encore. */
+    static Optional<SeaLedger.Hoard> sought(ServerPlayer player) {
+        SeaLedger ledger = SeaLedger.of(player.server);
+        SeaLedger.Hoard hoard = ledger.soughtBy(player.getUUID()).orElse(null);
+        if (hoard != null && !hoard.opened && lost(player, hoard)) {
+            ledger.found(hoard);
+            hoard = null;
+        }
+        if (hoard == null) {
+            map(player.serverLevel(), player.getX(), player.getZ(), player.getUUID());
+        }
+        return ledger.soughtBy(player.getUUID());
+    }
+
+    /** L'île a été prise par d'autres avant qu'on y creuse : ils n'ouvriraient pas leur sol. */
+    private static boolean lost(ServerPlayer player, SeaLedger.Hoard hoard) {
+        var conquest = IsleLedger.of(player.server).conquest();
+        int crew = CrewLedger.of(player.server).roster().of(player.getUUID()).map(Crew::id).orElse(0);
+        return conquest.watersAt(hoard.pos.getX(), hoard.pos.getZ()).flatMap(isle -> conquest.holdOf(isle.id()))
+            .filter(hold -> hold.crew() != crew).isPresent();
+    }
+
+    /** La carte de ce coffre-là, pour l'avoir en main. */
+    static Optional<ItemStack> chart(ServerPlayer player) {
+        Archipelago world = ArchipelWorld.of(player.server).orElse(null);
+        return world == null ? Optional.empty() : sought(player).flatMap(hoard ->
+            world.watersAt(hoard.pos.getX(), hoard.pos.getZ()).map(isle ->
+                draw(player.serverLevel(), world, isle, hoard.pos)));
+    }
+
+    /** Une fois par seconde, près du coffre déjà ouvert : son gardien revient s'il n'est plus là. */
+    static void guard(ServerPlayer player, SeaLedger.Hoard hoard) {
+        if (hoard.opened && player.distanceToSqr(hoard.pos.getCenter()) < WATCH * WATCH
+                && player.serverLevel().getEntitiesOfClass(GiantCrab.class, new AABB(hoard.pos).inflate(3 * WATCH),
+                    GiantCrab::isAlive).isEmpty()) {
+            crab(player, hoard.pos.above(DEPTH + 1));
+        }
     }
 
     /** Une bouteille à la mer, à quelques brasses devant l'étrave. */
@@ -257,21 +306,26 @@ final class Treasure {
             return;
         }
         SeaLedger ledger = SeaLedger.of(player.server);
-        ledger.hoards().stream().filter(one -> one.buried && one.pos.equals(event.getPos())).findFirst().ifPresent(one -> {
-            ledger.found(one);
+        ledger.hoards().stream().filter(one -> one.buried && !one.opened && one.pos.equals(event.getPos())).findFirst().ifPresent(one -> {
+            if (one.seeker == null) {
+                ledger.found(one);
+            } else {
+                one.opened = true;
+                ledger.setDirty();
+            }
             String news = player.getGameProfile().getName() + " a trouvé le trésor de " + one.isle + ".";
             player.server.getPlayerList().broadcastSystemMessage(Component.literal(news).withStyle(ChatFormatting.GOLD),
                 false);
             HarbourLink.tell("tresor", news, player.getUUID(), CrewReport.of(player.server, player.getUUID()));
             Seasons.share(player, Deed.TRESOR);
-            ambush(player, one.pos.above(DEPTH + 1));
+            ambush(player, one.pos.above(DEPTH + 1), one.seeker != null);
         });
     }
 
-    /** Un trésor ne dort jamais seul. */
-    private static void ambush(ServerPlayer player, BlockPos around) {
+    /** Un trésor ne dort jamais seul. @param story c'est le grand crabe qu'on attend là, et personne d'autre */
+    private static void ambush(ServerPlayer player, BlockPos around, boolean story) {
         ServerLevel level = player.serverLevel();
-        if (level.getRandom().nextInt(100) < SeaSettings.CRAB_ODDS.get() && crab(player, around)) {
+        if ((story || level.getRandom().nextInt(100) < SeaSettings.CRAB_ODDS.get()) && crab(player, around) || story) {
             return;
         }
         int risen = 0;
