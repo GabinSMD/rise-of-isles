@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "#waterline:pousse_tabac",
+  "features": "waterline:tabac",
+  "step": "vegetal_decoration"
+}

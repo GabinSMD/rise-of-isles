@@ -122,9 +122,8 @@ def pirate(rcon):
     essai.picture("vue-6-pirate")
 
 
-def helm(rcon):
+def helm(rcon, Pilot):
     """Assis à la barre, le regard suit le pont : le navire droit devant doit se lire sans bouger la souris."""
-    import essai_monde  # ici seulement : c'est lui qui nous importe
     x, z = X + 400, Z
     rcon("gamemode spectator Essai")
     rcon(f"tp Essai {x} 80 {z} 90 0")
@@ -136,8 +135,8 @@ def helm(rcon):
     rcon("gamemode survival Essai")
     rcon("gamemode creative Essai")
     rcon("item replace entity Essai weapon.mainhand with minecraft:air")
-    pilot = essai_monde.Pilot(rcon, ships[0])
-    pilot.touch(essai_monde.Pilot.HELM, 0, 1.6)
+    pilot = Pilot(rcon, ships[0])
+    pilot.touch(Pilot.HELM, 0, 1.6)
     time.sleep(1)
     check("un clic assoit à la barre", "has the following" in rcon("data get entity Essai RootVehicle"))
     rcon("item replace entity Essai weapon.mainhand with minecraft:spyglass")
@@ -149,7 +148,7 @@ def helm(rcon):
     rcon("ride Essai dismount")
 
 
-def trial(rcon):
+def trial(rcon, Pilot):
     """PARTIES=lecture, naufrage, barre ou pirate n'en joue qu'une partie."""
     parts = os.environ.get("PARTIES", "lecture,naufrage,barre,pirate").split(",")
     rcon("time set 1000")
@@ -167,7 +166,7 @@ def trial(rcon):
                 foundering(rcon, ship, hull)
             eye(False)
         if "barre" in parts:
-            helm(rcon)
+            helm(rcon, Pilot)
         if "pirate" in parts:
             pirate(rcon)
     finally:
