@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.core.season.Deed;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -61,6 +62,8 @@ public final class GiantCrab extends PathfinderMob {
     private static final double PINCH = 3.7;
     private static final double SLAM = 5;
     private static final double BURST = 3.4;
+    /** Ceux qui l'ont vu tomber. */
+    private static final double WITNESS = 24;
 
     private final ServerBossEvent bar = new ServerBossEvent(Component.translatable("entity.waterline.giant_crab"),
         BossEvent.BossBarColor.YELLOW, BossEvent.BossBarOverlay.NOTCHED_10);
@@ -312,6 +315,11 @@ public final class GiantCrab extends PathfinderMob {
     public void die(DamageSource source) {
         boolean first = !dead;
         super.die(source);
+        if (first && level() instanceof ServerLevel level) {
+            // Achevé par un marin engagé, il est vaincu quand même.
+            level.players().stream().filter(player -> !player.isSpectator() && (hunters.contains(player.getUUID())
+                || player.distanceTo(this) < WITNESS)).toList().forEach(player -> Quests.defeated(player, Foe.CRABE));
+        }
         if (first && level() instanceof ServerLevel level && source.getEntity() instanceof Player player) {
             var winners = SeaFight.reward(level, hunters, SeaSettings.CRAB_BOUNTY.get(), Deed.MONSTRE.worth());
             SeaFight.boast(level, winners, player, "le grand crabe");

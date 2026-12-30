@@ -46,6 +46,9 @@ final class QuestLedger extends SavedData {
             CompoundTag one = new CompoundTag();
             one.put("en_cours", open);
             one.put("finies", done);
+            CompoundTag marks = new CompoundTag();
+            log.marks().forEach(marks::putString);
+            one.put("souvenirs", marks);
             one.putString("suivie", log.followed());
             all.put(player.toString(), one);
         });
@@ -74,7 +77,12 @@ final class QuestLedger extends SavedData {
                     done.put(quest, days.getLong(quest));
                 }
             }
-            ledger.logs.put(UUID.fromString(player), Logbook.of(open, done, one.getString("suivie")));
+            Map<String, String> marks = new LinkedHashMap<>();
+            CompoundTag memories = one.getCompound("souvenirs");
+            for (String mark : memories.getAllKeys()) {
+                marks.put(mark, memories.getString(mark));
+            }
+            ledger.logs.put(UUID.fromString(player), Logbook.of(open, done, marks, one.getString("suivie")));
         }
         return ledger;
     }
