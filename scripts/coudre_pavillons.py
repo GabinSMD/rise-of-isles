@@ -4,7 +4,7 @@
     python3 scripts/coudre_pavillons.py [apercu.png]
 
 Donne `textures/entity/recompense/pavillon_<saison>_<façon>.png`, un point pour un seizième de bloc, le mât à gauche.
-Avec un nom de fichier, pose aussi une planche de tous les pavillons.
+Donne aussi `pavillon_sans_nom.png`, qui ne vient d'aucune saison. Avec un nom de fichier, pose aussi une planche de tous les pavillons.
 """
 import math, random, sys
 
@@ -128,6 +128,14 @@ def lauriers(p):
                         (x + 3 * dx + 1.6 * dy, y + 3 * dy - 1.6 * dx)])
 
 
+def rayee(p):
+    """Une couronne rayée de trois coups."""
+    couronne(p)
+    p.line([(9, 44), (31, 44)], 3)
+    for x in (9, 18, 27):
+        p.line([(x - 4, 47), (x + 11, 9)], 1.7, hole=True)
+
+
 ROMAN = [(10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
 SIGNS = {"I": ("#",) * 5, "V": ("#...#", "#...#", ".#.#.", ".#.#.", "..#.."),
          "X": ("#...#", ".#.#.", "..#..", ".#.#.", "#...#")}
@@ -186,7 +194,8 @@ def cut(make, dice):
 
 
 def flag(season, make):
-    motif, field = SEASONS[(season - 1) % len(SEASONS)]
+    """Le pavillon d'une saison, ou sans saison, celui qui n'a pas de nom."""
+    motif, field = SEASONS[(season - 1) % len(SEASONS)] if season else (rayee, 0x1D2B36)
     cloth = Image.new("RGB", (LONG, TALL), rgb(field))
     trim = GOLD if make != "simple" else BRASS
     if make == "legende":
@@ -206,9 +215,10 @@ def flag(season, make):
         cloth = jolly()
     else:
         lay(cloth, motif, middle, .7, BONE, lit_hex(field, -.55))
-    number(cloth, season, trim)
+    if season:
+        number(cloth, season, trim)
 
-    ends = cut(make, random.Random(f"{season}{make}"))
+    ends = cut(make, random.Random(f"{season or 'sans nom'}{make}"))
     out = Image.new("RGBA", (LONG, TALL))
     hem = {"simple": 0, "galonne": 2, "legende": 1, "roi": 2}[make]
     inside = lambda x, y: 0 <= y < TALL and 3 <= x < ends[y]
@@ -248,5 +258,6 @@ if __name__ == "__main__":
             one = flag(season, make)
             one.save(OUT / f"pavillon_{season}_{make}.png", optimize=True)
             board.paste(one, (4 + (season - 1) * (LONG + 4), 4 + row * (TALL + 4)), one)
+    flag(None, "simple").save(OUT / "pavillon_sans_nom.png", optimize=True)
     if len(sys.argv) > 1:
         board.resize((board.width * 3, board.height * 3), Image.NEAREST).save(sys.argv[1])

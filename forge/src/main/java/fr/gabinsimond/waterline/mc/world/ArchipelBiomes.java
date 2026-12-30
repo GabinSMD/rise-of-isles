@@ -24,7 +24,7 @@ public final class ArchipelBiomes extends BiomeSource {
 
     public static final Codec<ArchipelBiomes> CODEC = RecordCodecBuilder.create(instance ->
         instance.group(RegistryOps.retrieveGetter(Registries.BIOME))
-            .apply(instance, instance.stable(ArchipelBiomes::new)));
+            .apply(instance, instance.stable(lookup -> new ArchipelBiomes(lookup, false))));
 
     /**
      * Au-delà, en quarts de bloc, personne ne navigue : c'est là que Valkyrien Skies range les blocs des navires.
@@ -35,6 +35,8 @@ public final class ArchipelBiomes extends BiomeSource {
     static final int FAR = EDGE << 2;
 
     private final Map<Clime, Holder<Biome>> biomes = new EnumMap<>(Clime.class);
+    /** Les biomes du mod invité, sur les îles qui les reçoivent ; vide s'il n'est pas là. */
+    private final Map<Clime, Holder<Biome>> guests = new EnumMap<>(Clime.class);
     private volatile Archipelago world;
 
     /**
@@ -50,9 +52,12 @@ public final class ArchipelBiomes extends BiomeSource {
         Archipelago world;
     }
 
-    ArchipelBiomes(HolderGetter<Biome> lookup) {
+    ArchipelBiomes(HolderGetter<Biome> lookup, boolean invited) {
         for (Clime clime : Clime.values()) {
             biomes.put(clime, lookup.getOrThrow(biome(clime)));
+            if (invited) {
+                Guests.biome(clime).ifPresent(key -> guests.put(clime, lookup.getOrThrow(key)));
+            }
         }
     }
 
@@ -126,7 +131,7 @@ public final class ArchipelBiomes extends BiomeSource {
 
     @Override
     protected Stream<Holder<Biome>> collectPossibleBiomes() {
-        return biomes.values().stream();
+        return Stream.concat(biomes.values().stream(), guests.values().stream()).distinct();
     }
 
     @Override
@@ -150,6 +155,12 @@ public final class ArchipelBiomes extends BiomeSource {
             cache.climes[slot] = current.clime(cache.terrain[slot], x, z);
         }
         Clime under = current.under(cache.terrain[slot], (quartX << 2) + 2, quartY << 2, (quartZ << 2) + 2);
-        return biomes.get(under != null ? under : cache.climes[slot]);
+        if (under != null) {
+            return biomes.get(under);
+        }
+        Clime clime = cache.climes[slot];
+        Holder<Biome> guest = guests.get(clime);
+        return guest != null && cache.terrain[slot].isle() != null && current.guest(cache.terrain[slot].isle())
+            ? guest : biomes.get(clime);
     }
 }

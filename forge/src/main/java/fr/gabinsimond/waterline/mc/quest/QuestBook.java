@@ -4,10 +4,16 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import fr.gabinsimond.waterline.core.port.Dweller;
+import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.quest.Quest;
 import fr.gabinsimond.waterline.core.quest.Quest.Kind;
 import fr.gabinsimond.waterline.core.quest.Quest.Stage;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
+import fr.gabinsimond.waterline.mc.folk.Townsman;
+import fr.gabinsimond.waterline.mc.port.PortLedger;
+import fr.gabinsimond.waterline.mc.sea.Foe;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import java.io.IOException;
 import java.io.Reader;
@@ -17,18 +23,20 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * Les quêtes de l'île de départ, telles que son paquet les écrit : le jar n'en contient aucune.
+ * Les quêtes des habitants, telles que le paquet de l'île de départ les écrit : le jar n'en contient aucune.
  *
  * <p>Relues à chaque {@code /reload}. Une quête mal écrite est laissée de côté, et le journal dit pourquoi.
  */
@@ -37,10 +45,14 @@ final class QuestBook {
     private static final ResourceLocation FILE =
         new ResourceLocation(Waterline.MOD_ID, "structures/depart/quetes.json");
 
-    /** @param wrong ce qu'on répond à un mauvais choix ; vide si c'est le bon */
-    record Choice(String words, String wrong) {}
+    /**
+     * @param wrong ce qu'on répond à un mauvais choix ; vide si c'est le bon
+     * @param mark  ce qu'on retiendra de ce choix, « serment=tenu », ou rien
+     */
+    record Choice(String words, String wrong, String mark) {}
 
-    record Page(String text, List<Choice> choices) {}
+    /** @param only à qui on la dit, selon ce qu'il a choisi avant ; vide pour tout le monde */
+    record Page(String text, List<Choice> choices, String only) {}
 
     /** Des bêtes ou des bandits, autour d'un point. {@code crowd} : combien à la fois. */
     record Prey(String name, EntityType<?> type, int size, boolean caught, int crowd, Place place) {}
@@ -54,18 +66,28 @@ final class QuestBook {
      * @param pages   ce que dit l'habitant, ou ce qu'on lit en arrivant
      * @param lacking ce qu'il dit tant qu'il manque quelque chose
      * @param price   ce que cette conversation coûte
+     * @param port    où livrer, si l'étape le précise
+     * @param foe     le monstre à vaincre, ou {@code null}
+     * @param chart   vrai si l'étape finie donne la carte du coffre que l'histoire fait chercher
      */
     record Scene(String hint, List<Page> pages, String lacking, int price, List<ItemStack> wanted,
-                 List<ItemStack> gifts, List<Prey> preys, List<Place> places, boolean rowed, Deed deed) {}
+                 List<ItemStack> gifts, List<Prey> preys, List<Place> places, boolean rowed, Deed deed,
+                 Harbour port, Foe foe, boolean chart) {}
 
     /** Ce que le jeu sait déjà constater. */
-    enum Deed { LIVRAISON, EQUIPAGE, BARRE, CANON }
+    enum Deed { LIVRAISON, CARGAISON, EQUIPAGE, BARRE, CANON, ILE }
+
+    /** Ce qu'il faut être pour qu'on nous propose une quête. */
+    enum Need { COURONNE }
 
     /**
      * @param offer la réplique du joueur qui ouvre la conversation
      * @param end   ce qu'on lit quand tout est fini
+     * @param news  ce que tout le serveur en apprend, ou rien
+     * @param need  ce qu'il faut être pour qu'on la propose, ou {@code null}
      */
-    record Tale(Quest quest, List<Scene> scenes, String offer, int pay, List<ItemStack> gifts, String end) {}
+    record Tale(Quest quest, List<Scene> scenes, String offer, int pay, List<ItemStack> gifts, String end, String news,
+                Need need) {}
 
     private static ResourceManager read;
     private static Map<String, Tale> tales = Map.of();
@@ -83,9 +105,20 @@ final class QuestBook {
         return read == now ? tales : Map.of();
     }
 
-    /** Où se tient un habitant. */
-    static Optional<BlockPos> home(String who) {
-        return Optional.ofNullable(folk.get(who));
+    /** Où se tient un habitant : sa place sur l'île de départ. Ceux des ports se promènent : de loin, on vise leur quai. */
+    static Optional<BlockPos> home(MinecraftServer server, String who) {
+        return Optional.ofNullable(folk.get(who)).or(() -> port(who).flatMap(harbour ->
+            PortLedger.of(server).where(harbour)).map(quay -> {
+                ServerLevel level = server.getLevel(quay.dimension());
+                return level == null ? quay.pos() : level.getEntities(FolkRegistry.TOWNSMAN.get(), one ->
+                    one.getName().getString().equals(who)).stream().findFirst().map(Townsman::blockPosition).orElse(quay.pos());
+            }));
+    }
+
+    /** Le port de cet habitant, s'il vit dans un port. */
+    private static Optional<Harbour> port(String who) {
+        return Stream.of(Harbour.values()).filter(harbour -> Stream.of(Dweller.values())
+            .anyMatch(role -> role.title(harbour).equals(who))).findFirst();
     }
 
     private static void load(MinecraftServer server, BlockPos corner) {
@@ -122,15 +155,15 @@ final class QuestBook {
             JsonObject stage = one.getAsJsonObject();
             Kind kind = Kind.valueOf(GsonHelper.getAsString(stage, "faire").toUpperCase(Locale.ROOT));
             String who = kind == Kind.PARLER || kind == Kind.APPORTER ? GsonHelper.getAsString(stage, "qui") : "";
-            if (!who.isEmpty() && !folk.containsKey(who)) {
-                throw new IllegalArgumentException("« " + who + " » n'habite pas l'île");
+            if (!who.isEmpty() && !folk.containsKey(who) && port(who).isEmpty()) {
+                throw new IllegalArgumentException("« " + who + " » n'habite ni l'île ni un port");
             }
             Scene scene = scene(stage, kind, corner);
             stages.add(new Stage(kind, who, switch (kind) {
                 case PARLER, APPORTER -> List.of();
                 case CHASSER -> goals(stage);
                 case ALLER -> scene.places().stream().map(place -> 1).toList();
-                case FAIT -> List.of(1);
+                case FAIT, AFFRONTER -> List.of(1);
             }));
             if (!who.isEmpty() && scene.pages().isEmpty()) {
                 throw new IllegalArgumentException("« " + who + " » n'a rien à dire");
@@ -140,25 +173,35 @@ final class QuestBook {
         String title = GsonHelper.getAsString(json, "titre");
         return new Tale(new Quest(id, title, strings(json, "apres"), stages, GsonHelper.getAsBoolean(json, "fil", false),
             GsonHelper.getAsBoolean(json, "chaqueJour", false)), scenes, GsonHelper.getAsString(json, "offre", title),
-            GsonHelper.getAsInt(json, "paie", 0), items(json, "don"), GsonHelper.getAsString(json, "fin", ""));
+            GsonHelper.getAsInt(json, "paie", 0), items(json, "don"), GsonHelper.getAsString(json, "fin", ""),
+            GsonHelper.getAsString(json, "annonce", ""), json.has("besoin")
+            ? Need.valueOf(GsonHelper.getAsString(json, "besoin").toUpperCase(Locale.ROOT)) : null);
     }
 
     private static Scene scene(JsonObject json, Kind kind, BlockPos corner) throws CommandSyntaxException {
         List<Page> pages = new ArrayList<>();
         for (JsonElement one : GsonHelper.getAsJsonArray(json, "dit", new JsonArray())) {
             if (one.isJsonPrimitive()) {
-                pages.add(new Page(one.getAsString(), List.of()));
+                pages.add(new Page(one.getAsString(), List.of(), ""));
                 continue;
             }
             List<Choice> choices = new ArrayList<>();
             for (JsonElement choice : GsonHelper.getAsJsonArray(one.getAsJsonObject(), "choix", new JsonArray())) {
+                String mark = GsonHelper.getAsString(choice.getAsJsonObject(), "retient", "");
+                if (!mark.isEmpty() && mark.indexOf('=') < 1) {
+                    throw new IllegalArgumentException("« " + mark + " » devrait s'écrire « nom=valeur »");
+                }
                 choices.add(new Choice(GsonHelper.getAsString(choice.getAsJsonObject(), "mots"),
-                    GsonHelper.getAsString(choice.getAsJsonObject(), "faux", "")));
+                    GsonHelper.getAsString(choice.getAsJsonObject(), "faux", ""), mark));
             }
             if (!choices.isEmpty() && choices.stream().noneMatch(choice -> choice.wrong().isEmpty())) {
                 throw new IllegalArgumentException("aucun bon choix : la conversation ne finirait jamais");
             }
-            pages.add(new Page(GsonHelper.getAsString(one.getAsJsonObject(), "texte"), choices));
+            pages.add(new Page(GsonHelper.getAsString(one.getAsJsonObject(), "texte"), choices,
+                GsonHelper.getAsString(one.getAsJsonObject(), "si", "")));
+        }
+        if (!pages.isEmpty() && pages.stream().allMatch(page -> !page.only().isEmpty())) {
+            throw new IllegalArgumentException("aucune page n'est pour tout le monde");
         }
         List<Prey> preys = new ArrayList<>();
         for (JsonElement one : GsonHelper.getAsJsonArray(json, "cibles", new JsonArray())) {
@@ -185,7 +228,10 @@ final class QuestBook {
         return new Scene(GsonHelper.getAsString(json, "indice", ""), pages, GsonHelper.getAsString(json, "manque", ""),
             GsonHelper.getAsInt(json, "prix", 0), wanted, items(json, "don"), preys, places,
             GsonHelper.getAsBoolean(json, "barque", false), kind == Kind.FAIT
-            ? Deed.valueOf(GsonHelper.getAsString(json, "quoi").toUpperCase(Locale.ROOT)) : null);
+            ? Deed.valueOf(GsonHelper.getAsString(json, "quoi").toUpperCase(Locale.ROOT)) : null,
+            json.has("port") ? Harbour.byId(GsonHelper.getAsString(json, "port")).orElseThrow() : null,
+            kind == Kind.AFFRONTER ? Foe.valueOf(GsonHelper.getAsString(json, "monstre").toUpperCase(Locale.ROOT)) : null,
+            GsonHelper.getAsBoolean(json, "carte", false));
     }
 
     private static List<Integer> goals(JsonObject stage) {

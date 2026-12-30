@@ -73,11 +73,19 @@ public final class ArchipelGenerator extends ChunkGenerator {
         BuiltinStructureSets.SHIPWRECKS, BuiltinStructureSets.OCEAN_RUINS,
         BuiltinStructureSets.BURIED_TREASURES);
 
+    /** Dans la recette d'un monde à créer : le plus fourni que permettent les mods présents. */
+    private static final int NEWEST = -1;
+
+    /** Celle du monde, telle que la sauvegarde la retient : ajouter ou retirer un mod n'y change plus rien. */
     private final int nature;
     private volatile Archipelago world;
 
     ArchipelGenerator(HolderGetter<Biome> biomes, int nature) {
-        super(new ArchipelBiomes(biomes), biome -> kept(biome, nature));
+        this(nature == NEWEST ? Guests.present() ? Archipelago.GUESTS : Archipelago.WILD : nature, biomes);
+    }
+
+    private ArchipelGenerator(int nature, HolderGetter<Biome> biomes) {
+        super(new ArchipelBiomes(biomes, nature >= Archipelago.GUESTS && Guests.present()), biome -> kept(biome, nature));
         this.nature = nature;
     }
 

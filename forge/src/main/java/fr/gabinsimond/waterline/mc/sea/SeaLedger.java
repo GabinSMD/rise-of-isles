@@ -30,12 +30,17 @@ public final class SeaLedger extends SavedData {
     static final class Hoard {
         final BlockPos pos;
         final String isle;
+        /** Celui dont l'histoire passe par ce coffre, ou {@code null} : le coffre l'attend, même déjà vidé. */
+        final UUID seeker;
         boolean buried;
+        boolean opened;
 
-        Hoard(BlockPos pos, String isle, boolean buried) {
+        Hoard(BlockPos pos, String isle, UUID seeker, boolean buried, boolean opened) {
             this.pos = pos;
             this.isle = isle;
+            this.seeker = seeker;
             this.buried = buried;
+            this.opened = opened;
         }
     }
 
@@ -45,6 +50,9 @@ public final class SeaLedger extends SavedData {
     /** Des doublons gagnés par quelqu'un qui n'était plus là pour les recevoir. */
     private final Map<UUID, Integer> dues = new LinkedHashMap<>();
     private Call call;
+    /** Où dort l'épave de l'histoire, ou {@code null} tant que personne ne l'a cherchée. */
+    private BlockPos wreck;
+    private boolean sunk;
 
     public static SeaLedger of(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(SeaLedger::load, SeaLedger::new, FILE);
@@ -72,11 +80,31 @@ public final class SeaLedger extends SavedData {
         return List.copyOf(hoards);
     }
 
-    void promise(BlockPos pos, String isle) {
-        hoards.add(new Hoard(pos, isle, false));
-        if (hoards.size() > TREASURES) {
-            hoards.remove(0);
+    /** @param seeker celui dont l'histoire passe par là, ou {@code null} pour un trésor ordinaire */
+    void promise(BlockPos pos, String isle, UUID seeker) {
+        hoards.add(new Hoard(pos, isle, seeker, false, false));
+        if (hoards.stream().filter(one -> one.seeker == null).count() > TREASURES) {
+            hoards.remove(hoards.stream().filter(one -> one.seeker == null).findFirst().orElseThrow());
         }
+        setDirty();
+    }
+
+    Optional<Hoard> soughtBy(UUID player) {
+        return hoards.stream().filter(one -> player.equals(one.seeker)).findFirst();
+    }
+
+    Optional<BlockPos> wreck() {
+        return Optional.ofNullable(wreck);
+    }
+
+    boolean sunk() {
+        return sunk;
+    }
+
+    /** @param built vrai une fois l'épave posée au fond */
+    void wreck(BlockPos where, boolean built) {
+        wreck = where;
+        sunk = built;
         setDirty();
     }
 
@@ -144,6 +172,10 @@ public final class SeaLedger extends SavedData {
             one.putLong("pos", hoard.pos.asLong());
             one.putString("isle", hoard.isle);
             one.putBoolean("buried", hoard.buried);
+            if (hoard.seeker != null) {
+                one.putUUID("seeker", hoard.seeker);
+                one.putBoolean("opened", hoard.opened);
+            }
             chests.add(one);
         }
         tag.put("hoards", chests);
@@ -155,6 +187,10 @@ public final class SeaLedger extends SavedData {
         tag.put("dues", owed);
         if (call != null) {
             tag.put("call", call.save());
+        }
+        if (wreck != null) {
+            tag.putLong("wreck", wreck.asLong());
+            tag.putBoolean("sunk", sunk);
         }
         return tag;
     }
@@ -168,7 +204,11 @@ public final class SeaLedger extends SavedData {
         for (Tag raw : tag.getList("hoards", Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag) raw;
             ledger.hoards.add(new Hoard(BlockPos.of(one.getLong("pos")), one.getString("isle"),
-                one.getBoolean("buried")));
+                one.hasUUID("seeker") ? one.getUUID("seeker") : null, one.getBoolean("buried"), one.getBoolean("opened")));
+        }
+        if (tag.contains("wreck")) {
+            ledger.wreck = BlockPos.of(tag.getLong("wreck"));
+            ledger.sunk = tag.getBoolean("sunk");
         }
         for (Tag raw : tag.getList("ruins", Tag.TAG_COMPOUND)) {
             ledger.ruins.add(Ruin.load((CompoundTag) raw));
