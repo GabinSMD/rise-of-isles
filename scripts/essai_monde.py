@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.47.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.47.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -49,7 +49,7 @@ WIND = "--vent" in sys.argv
 CALLS = "--appels" in sys.argv
 RACE = "--course" in sys.argv
 GHOST = "--fantome" in sys.argv
-GALLEON = "--galion" in sys.argv
+GALLEON = "--galion" in sys.argv or "--galion-canon" in sys.argv
 YARD = "--chantier" in sys.argv
 PANEL = "--panel" in sys.argv
 TRAFFIC = "--trafic" in sys.argv
@@ -630,7 +630,7 @@ def crown_in_towns(rcon, towns):
 def main():
     essai.install()
     if CALLS or RACE or GHOST or GALLEON:
-        essai_appels.settings()
+        essai_appels.settings(slow="--galion-canon" in sys.argv)
     properties = HOME / "server.properties"
     properties.write_text(properties.read_text()
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
@@ -704,7 +704,7 @@ def main():
             essai_appels.trial(rcon)
         elif GALLEON:
             client = essai.join(rcon)
-            essai_appels.gold(rcon)
+            (essai_appels.sink if "--galion-canon" in sys.argv else essai_appels.gold)(rcon)
         elif GHOST:
             client = essai.join(rcon)
             essai_appels.night(rcon)

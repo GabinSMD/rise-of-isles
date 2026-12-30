@@ -7,13 +7,13 @@ from essai_mer import log, order, until
 from essai_serveur import HOME, check
 
 
-def settings():
+def settings(slow=False):
     """À écrire avant le démarrage : les délais du jeu, en plus court."""
     folder = HOME / "world/serverconfig"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "waterline-mer.toml").write_text(
         "[evenements]\nminutesDesEpaves = 1\n[appels]\nsecondesEntreCoffres = 12\nminutesParCercle = 1\n"
-        "longueurDeCourse = 170\nminutesDeCourse = 4\nrouteDuGalion = 900\nvitesseDuGalion = 30\n")
+        "longueurDeCourse = 170\nminutesDeCourse = 4\nrouteDuGalion = 900\n" f"vitesseDuGalion = {12 if slow else 30}\n")
 
 
 def key(name, pause=2):
@@ -427,3 +427,67 @@ def gold(rcon):
     # Il passe au large de tous, sans personne pour l'arrêter.
     rcon(f"tp Essai {essai_mer.SEA[0] + 6000} 90 {essai_mer.SEA[1]}")
     check("au bout de sa route, il est au port", until(lambda: "est au port, et son or à l'abri" in log(), 400, 5))
+
+
+def sink(rcon):
+    """Au canon : la frégate riposte, puis le galion coule et paie."""
+    def fire(ship, high, far):
+        """Un boulet dans la coque, tiré de tout près par le joueur."""
+        x, z = essai_mer.place(rcon, ship)
+        rcon(f"execute as Essai run naval fire {x + far} {high} {z} {x - far / 4} 61 {z} 3")
+
+    rcon("gamemode creative Essai")
+    rcon("time set 1000")
+    rcon("gamerule doDaylightCycle false")
+    rcon("gamerule doWeatherCycle false")
+    rcon("clear Essai")
+    rcon(f"tp Essai {essai_mer.SEA[0]} 75 {essai_mer.SEA[1]} 90 0")
+    time.sleep(6)
+    check("un galion est annoncé", order(rcon, "galion"))
+    # Le joueur l'attend sur son propre navire, là d'où il part.
+    x, z, *_ = called("galion")
+    rcon("gamemode spectator Essai")
+    rcon(f"tp Essai {x} 75 {z} 90 0")
+    time.sleep(8)
+    launched = rcon(f"execute as Essai positioned {x} 63 {z} rotated 90 0 run naval testhull mouillage")
+    ours = int(re.search(r"navire gréé (\d+)", launched)[1])
+    time.sleep(2)
+    rcon("gamemode creative Essai")
+    rcon(f"tp Essai {x} 66 {z} 90 0")
+    met = until(lambda: re.search(r"appel : galion \(navire (\d+)\)", log()), 90, 1)
+    check("il se bâtit à l'approche", met)
+    guard = until(lambda: re.search(r"appel : la frégate du galion \(navire (\d+)\)", log()), 30, 1)
+    check("sa frégate est là", guard)
+    ship, frigate = int(met[1]), int(guard[1])
+    time.sleep(10)
+    check("la frégate laisse passer un honnête marin", f"(navire {frigate}) chasse" not in log())
+    whole = essai.mass(rcon, ours)
+    fire(ship, 66, 14)
+    check("un boulet au but, et l'on est recherché", until(lambda: "Essai est recherché" in log(), 15, 1))
+    check("sa frégate vient sur nous", until(lambda: f"(navire {frigate}) chasse le navire {ours}" in log(), 30, 1))
+    rcon("clear Essai")
+    rcon("gamemode spectator Essai")
+    at = essai_mer.place(rcon, ship)
+    rcon(f"tp Essai {at[0] + 38} 78 {at[1] + 20} facing {at[0]} 66 {at[1]}")
+    for shot in range(24):
+        if "a coulé le galion" in log():
+            break
+        fire(ship, 76, 3 + shot % 4 * 2)
+        time.sleep(2)
+        if shot == 8:
+            essai.picture("galion-6-coule")
+    check("il coule, et c'est crédité au joueur", until(lambda: "a coulé le galion" in log(), 120))
+    time.sleep(2)
+    paid = essai.held(rcon, "waterline:doubloon")
+    check("coulé, il paie la même part", paid == 70 and "a pris l'or de" in log(), paid)
+    afloat = rcon.quiet("execute if entity @e[type=item,nbt={Item:{id:\"waterline:crate\"}}]")
+    check("ses caisses remontent", (essai.number(r"count: (\d+)", afloat) or 0) >= 4, afloat)
+    check("l'appel est fini", "Galion" not in rcon("execute as Essai run mer"))
+
+    # L'or est pris, mais la frégate n'en a pas fini avec le pillard.
+    rcon("gamemode creative Essai")
+    rcon(f"tp Essai {x} 66 {z} 90 0")
+    # En virant, elle peut sortir de la vue : elle revient alors sous un autre numéro, l'étrave sur nous.
+    check("elle tire après la sommation", until(lambda: re.search(r"frégate royale « [^»]+ » \(navire \d+\) ouvre le feu", log()), 170))
+    essai.picture("galion-5-combat")
+    check("ses boulets portent", until(lambda: essai.mass(rcon, ours) != whole, 150, 3))

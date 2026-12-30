@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -257,6 +258,17 @@ final class Galleon implements Affair {
         return state;
     }
 
+    /**
+     * Le cap où elle apparaît : sur le pillard s'il y en a un, sinon celui de la route. Il lui faut deux cents blocs pour
+     * faire demi-tour : partie dans l'autre sens, elle sortirait de la vue avant de pouvoir tirer.
+     */
+    private static double toward(ServerLevel level, Lane.Mark at) {
+        return level.players().stream().filter(player -> !player.isSpectator() && Watchlist.wanted(player))
+            .map(Calls::at).filter(there -> Math.hypot(there.x - at.x(), there.z - at.z()) < TrafficSettings.PATROL_SIGHT.get())
+            .min(Comparator.comparingDouble(there -> Math.hypot(there.x - at.x(), there.z - at.z())))
+            .map(there -> Pilot.bearing(there.x - at.x(), there.z - at.z())).orElse(at.heading());
+    }
+
     /** La frégate le rejoint, ou revient de la brume, avec ce qui lui reste de soldats. */
     private static void escort(ServerLevel level, SeaLedger ledger, Call call) {
         Voyager frigate = ledger.voyager(call.escort).orElse(null);
@@ -270,7 +282,7 @@ final class Galleon implements Affair {
         for (double[] place : PLACES) {
             Lane.Mark at = call.lane.at(call.along + place[0], place[1]);
             Shipwright.Launched launched = !fits(level, at.x(), at.z(), 60) ? null
-                : Shipwright.launch(level, Voyager.Kind.MARINE, at.x(), at.z(), at.heading()).orElse(null);
+                : Shipwright.launch(level, Voyager.Kind.MARINE, at.x(), at.z(), toward(level, at)).orElse(null);
             if (launched != null) {
                 Voyager one = new Voyager(launched.ship().getId(), Voyager.Kind.MARINE, call.escortName,
                     level.getGameTime(), call.goal.x(), call.goal.z());
