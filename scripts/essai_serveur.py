@@ -1148,7 +1148,8 @@ def join(rcon, name="Essai"):
     run = ROOT / ("forge/run" if name == "Essai" else f"forge/run-{name.lower()}")
     client = open_client(name)
     for _ in range(420):
-        if f"{name} joined the game" in (HOME / "console.log").read_text(errors="replace"):
+        # Son rang et son équipage s'écrivent autour de son nom.
+        if re.search(rf"\b{name}\b.* joined the game", (HOME / "console.log").read_text(errors="replace")):
             break
         if client.poll() is not None:
             break

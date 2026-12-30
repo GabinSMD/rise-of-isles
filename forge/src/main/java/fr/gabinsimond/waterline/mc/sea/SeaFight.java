@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
+import fr.gabinsimond.waterline.mc.quest.Quests;
 import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -120,6 +121,8 @@ abstract class SeaFight {
     /** Retire ce qui reste de lui. */
     abstract void clear();
 
+    abstract Foe foe();
+
     /** « le kraken » : le sujet de ce qu'on raconte de lui. */
     abstract String title();
 
@@ -184,6 +187,11 @@ abstract class SeaFight {
     /** Les renvoie tous, sur ordre. */
     static void calm() {
         List.copyOf(FIGHTS).forEach(one -> one.retreat(one.farewell(Farewell.BORED)));
+    }
+
+    /** Vrai si un monstre en a après le navire de ce joueur, ou finit de disparaître. */
+    static boolean around(ServerPlayer player) {
+        return FIGHTS.stream().anyMatch(one -> one.heart().distanceTo(player.position()) < Voyages.SIGHT);
     }
 
     static List<String> describe(ServerPlayer player) {
@@ -269,6 +277,9 @@ abstract class SeaFight {
         end(true);
         bar.setProgress(0);
         List<ServerPlayer> winners = reward(level, hunters, bounty(), worth());
+        Set<ServerPlayer> present = new LinkedHashSet<>(winners);
+        present.addAll(aboard());
+        present.forEach(player -> Quests.defeated(player, foe()));
         Voyages.loaded(level, ship).ifPresent(this::spoils);
         boast(level, winners, last, title());
         Waterline.LOGGER.info("mer : {} vaincu en {} secondes", title(), (level.getGameTime() - born) / 20);
