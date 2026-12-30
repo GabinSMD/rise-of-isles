@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
+import fr.gabinsimond.waterline.mc.market.MarketStands;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
@@ -163,7 +164,7 @@ public final class HavenGuard {
                 }
             }
         }
-        return StartIsle.holds(level, pos);
+        return StartIsle.holds(level, pos) || MarketStands.holds(level, pos);
     }
 
     private static boolean sheltered(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -190,6 +191,7 @@ public final class HavenGuard {
             return false;
         }
         tell(player, StartIsle.holds(level, pos) ? "L'île de départ est à tout le monde : on n'y touche pas."
+            : MarketStands.holds(level, pos) ? "Le marché ne se casse pas. Son équipage le démonte : /ile marche demonter"
             : "Le quai appartient au port : seules les caisses s'y posent.");
         return true;
     }
