@@ -180,6 +180,16 @@ def cruise(rcon, name):
     return boat
 
 
+def draw_near(rcon, told):
+    """À plus de cent vingt blocs, Valkyrien Skies ne charge pas le navire : on fait la moitié du chemin annoncé."""
+    away, way = re.search(r"(\d+) blocs? (.+?)\.", told).groups()
+    if int(away) > 90:
+        rose = ["au nord", "au nord-est", "à l'est", "au sud-est", "au sud", "au sud-ouest", "à l'ouest", "au nord-ouest"]
+        a = math.radians(45 * rose.index(way))
+        rcon.quiet("execute as Essai at Essai run tp Essai ~{:.0f} 80 ~{:.0f}".format(
+            int(away) / 2 * math.sin(a), -int(away) / 2 * math.cos(a)))
+
+
 def trial(rcon):
     port = until(lambda: re.search(r"Port-Braise fondé en (-?\d+), (-?\d+), (-?\d+)", log()), 60)
     port = tuple(map(int, port.groups()))
@@ -203,8 +213,10 @@ def trial(rcon):
             rcon.quiet(f"give Essai waterline:doubloon {plan}")
             essai.sailor(rcon, f"chantier acheter {name}")
             rcon.quiet(f"give Essai waterline:doubloon {labour}")  # en deux fois : tout ne tiendrait pas dans les poches
-            check(f"{name} : construit", "À l'ancre" in essai.sailor(rcon, f"chantier construire {name}"))
+            told = essai.sailor(rcon, f"chantier construire {name}")
+            check(f"{name} : construit", "À l'ancre" in told)
             check(f"{name} : payé au juste prix", purse(rcon) == 0, purse(rcon))
+            draw_near(rcon, told)
             time.sleep(4)
         boat = cruise(rcon, name)
         # Il quitte la baie : sinon le suivant viendrait s'y frotter.
