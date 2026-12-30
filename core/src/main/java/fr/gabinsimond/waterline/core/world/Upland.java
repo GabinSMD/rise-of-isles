@@ -43,7 +43,7 @@ final class Upland {
         middleX = isle.x();
         middleZ = isle.z();
         river = wild && Heights.river(isle);
-        valleys = wild ? new Reliefs((int) (seed >>> 32)).valleys() : null;
+        valleys = wild ? valleys(isle, new Reliefs((int) (seed >>> 32)).valleys()) : null;
         Reliefs reliefs = new Reliefs((int) seed);
         Recipe recipe = wild ? Heights.recipe(isle, reliefs, valleys) : recipe(isle, reliefs);
         IntStream.range(0, size).parallel().forEach(row -> {
@@ -60,6 +60,12 @@ final class Upland {
             raise(massif, coast, seed);
         }
         Rain.fall(heights, size, LOW, seed);
+    }
+
+    /** Une très grande île a moins de rivières, et de plus larges : au même pas, elles y feraient un labyrinthe. */
+    private static Noise valleys(Isle isle, Noise tight) {
+        double wide = isle.radius() < Seas.GREAT_LEAST ? 1 : isle.radius() / 480.0;
+        return wide == 1 ? tight : (x, z) -> tight.compute((float) (x / wide), (float) (z / wide));
     }
 
     /** Pose le massif sur la plaine : creusé sur une grille deux fois plus large, puis lissé d'une case à l'autre. */
