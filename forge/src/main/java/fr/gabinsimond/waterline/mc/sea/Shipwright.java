@@ -248,6 +248,12 @@ public final class Shipwright {
     }
 
     /**
+     * Si loin qu'on voie, Valkyrien Skies fige les navires à une centaine de blocs du joueur le plus proche. Avec une vue
+     * de 16 tronçons, le pirate apparaissait à 181 blocs et n'en bougeait plus.
+     */
+    private static final int AWAKE = 92;
+
+    /**
      * Un coin de mer où apparaître, le plus loin possible des yeux : devant le navire du joueur, sur les côtés sinon.
      *
      * @return {x, z}, ou vide si la mer est trop encombrée ici
@@ -255,8 +261,8 @@ public final class Shipwright {
     static Optional<double[]> offing(ServerLevel level, Archipelago world, double x, double z, double ahead) {
         Random dice = new Random(level.getRandom().nextLong());
         // Plus loin, le navire existerait mais ne bougerait pas : la physique veut aussi les tronçons d'à côté.
-        int sight = 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
-            level.getServer().getPlayerList().getSimulationDistance()) - 76;
+        int sight = Math.min(AWAKE, 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
+            level.getServer().getPlayerList().getSimulationDistance()) - 76);
         for (int far = Math.max(60, sight); far >= 60; far -= 8) {
             for (int tries = 0; tries < 8; tries++) {
                 double toward = ahead + Math.toRadians(140) * (dice.nextDouble() - 0.5);

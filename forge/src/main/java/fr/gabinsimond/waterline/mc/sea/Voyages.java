@@ -106,6 +106,8 @@ public final class Voyages {
 
     /** Ce qui se recalcule après un redémarrage. */
     private static final class Watch {
+        /** Allure du moment, en m/s. */
+        double pace;
         final Map<BlockPos, Long> guns = new HashMap<>();
         long surveyed = -1000; // pas Long.MIN_VALUE : la soustraction déborderait
         /** Quand la proie a été vue pour la dernière fois. Zéro : jamais. */
@@ -363,8 +365,9 @@ public final class Voyages {
         double wanted;
         double speed = SeaSettings.CONVOY_SPEED.get() / 10.0;
         if (one.kind == Voyager.Kind.PIRATE) {
-            speed = SeaSettings.PIRATE_SPEED.get() / 10.0;
+            watch.pace = SeaSettings.PIRATE_SPEED.get() / 10.0;
             wanted = hunt(level, one, watch, ship, heading);
+            speed = watch.pace;
         } else {
             wanted = Math.hypot(one.toX - at.x(), one.toZ - at.z()) < 60 ? heading
                 : Pilot.bearing(one.toX - at.x(), one.toZ - at.z());
@@ -397,6 +400,8 @@ public final class Voyages {
         Vector3dc there = prey.getTransform().getPositionInWorld();
         double away = Math.hypot(there.x() - at.x(), there.z() - at.z());
         broadside(level, one, watch, ship, prey);
+        watch.pace = Pilot.pace(away, SeaSettings.PIRATE_RANGE.get(), watch.pace,
+            Math.hypot(prey.getVelocity().x(), prey.getVelocity().z()));
         return Pilot.chase(heading, Pilot.bearing(there.x() - at.x(), there.z() - at.z()), away,
             SeaSettings.PIRATE_RANGE.get());
     }
