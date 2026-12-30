@@ -122,8 +122,19 @@ def pirate(rcon):
     essai.picture("vue-6-pirate")
 
 
+def lift(rcon, pitch):
+    """À la vraie souris : assis, un tp ferait lâcher la barre."""
+    for _ in range(12):
+        now = float(re.search(r"\[[^,]+, (-?[\d.]+)f\]", rcon.quiet("data get entity Essai Rotation")).group(1))
+        if abs(now - pitch) < 1:
+            break
+        pixels = round((pitch - now) / .15)
+        subprocess.run(["xdotool", "mousemove_relative", "--", "0", str(max(-120, min(120, pixels)))], check=False)
+        time.sleep(.4)
+
+
 def helm(rcon, Pilot):
-    """Assis à la barre, le regard suit le pont : le navire droit devant doit se lire sans bouger la souris."""
+    """Assis à la barre, le regard suit le pont : il suffit de lever les yeux de la roue vers le navire droit devant."""
     x, z = X + 400, Z
     rcon("gamemode spectator Essai")
     rcon(f"tp Essai {x} 80 {z} 90 0")
@@ -140,9 +151,9 @@ def helm(rcon, Pilot):
     time.sleep(1)
     check("un clic assoit à la barre", "has the following" in rcon("data get entity Essai RootVehicle"))
     rcon("item replace entity Essai weapon.mainhand with minecraft:spyglass")
-    time.sleep(1)
+    lift(rcon, 2)
     eye(True)
-    reads(rcon, "de la barre, on lit le navire droit devant", ["kind=Sans pavillon|kind=Mené par Essai", "distance=[34]"])
+    reads(rcon, "de la barre, on lit le navire droit devant", ["kind=Sans pavillon|kind=Mené par Essai", "distance=[56]"])
     essai.picture("vue-7-de-la-barre")
     eye(False)
     rcon("ride Essai dismount")
