@@ -7,6 +7,7 @@ import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
+import fr.gabinsimond.waterline.mc.shipyard.Stalls;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -163,7 +164,7 @@ public final class HavenGuard {
                 }
             }
         }
-        return StartIsle.holds(level, pos);
+        return StartIsle.holds(level, pos) || Stalls.holds(level, pos);
     }
 
     private static boolean sheltered(ServerLevel level, BlockPos pos, ServerPlayer player) {

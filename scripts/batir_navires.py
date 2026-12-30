@@ -212,11 +212,11 @@ def royal(archive):
 
 # ---------------------------------------------------------------------- à vendre
 
-def anchor(cells, floor, axis, near):
-    """L'ancre sur le pont, au plus près de l'étrave, là où un joueur peut l'atteindre."""
+def anchor(cells, floor, axis, near, room=0):
+    """L'ancre sur le pont, au plus près de l'étrave, là où un joueur peut l'atteindre. « room » cases libres derrière elle."""
     for z in range(near, near + 30):
-        for x in (axis - 1, axis + 1, axis):
-            free = all((x, floor + up, z) not in cells for up in (1, 2))
+        for x in (axis - 1, axis + 1, axis, axis - 2, axis + 2)[:5 if room else 3]:
+            free = all((x, floor + up, z + back) not in cells for up in (1, 2) for back in range(room + 1))
             if free and cells.get((x, floor, z), ("",))[0].endswith(("planks", "slab")):
                 cells[x, floor + 1, z] = "waterline:anchor", {}
                 return cells
@@ -283,6 +283,177 @@ def threemaster(archive):
     return anchor(cells, 7, 9, 10)
 
 
+def sloop(archive):
+    """Le sloop : deux petits mâts, deux pièces par bord. Le premier navire d'un petit équipage."""
+    cells = plan(archive, "anetum-contatum")
+    repaint(cells, {"oxidized_cut_copper": "oak", "acacia": "oak", "mangrove": "oak", "brown_terracotta": "oak_planks",
+                    "brown_concrete": "oak_planks", **CLUTTER})
+    furnish(cells, "spruce_planks", True)
+    cells = deepen(cells, 2, 2)
+    careen(cells, "spruce_planks", 7, [(6, 1, z) for z in range(9, 18)], (10, 17), range(3, 7))
+    # Leurs voiles étaient brassées de travers, donc sans prise pour nos vergues : on regrée, deux voiles carrées.
+    masts = (7, 13)
+    for at in [at for at in cells if at[1] > (13 if at[2] < 18 else 16) or cells[at][0].endswith("wool")]:
+        del cells[at]
+    square(cells, 6, masts[0], 8, 22, 3, 11)
+    square(cells, 6, masts[1], 8, 27, 4, 12)
+    cells = trim(cells)
+    return anchor(cells, 7, 6, 2, 2)
+
+
+def corvette(archive):
+    """La corvette : cinq pièces par bord sous une grande voile aurique, faite pour rattraper."""
+    cells = about(plan(archive, "revenge"))
+    repaint(cells, CLUTTER)
+    furnish(cells, "spruce_planks", True)
+    cells = deepen(cells, 2, 6)
+    careen(cells, "spruce_planks", 10, [(x, 1, z) for x in (6, 7, 8) for z in range(20, 28)], (20, 29), range(1, 10))
+    rig(cells, False, 40, 7, gaff=True)
+    cells[7, 11, 30] = cells.pop((7, 11, 31))  # un pas en avant : le timonier était coincé contre la cabine
+    return anchor(cells, 10, 7, 14, 2)
+
+
+def frigate(archive):
+    """La frégate : trois mâts, huit pièces par bord, la coque rouge et haute."""
+    cells = about(plan(archive, "whydah"))
+    repaint(cells, CLUTTER)
+    furnish(cells, "spruce_planks", True)
+    cells = deepen(cells, 3, 3)
+    careen(cells, "spruce_planks", 9, [(9, 1, z) for z in range(24, 46)], (22, 30, 38, 46), range(2, 9))
+    rig(cells, False, 70, 9)
+    return anchor(cells, 10, 9, 14, 2)
+
+
+def galleon(archive):
+    """Le galion : quatre mâts, soixante-douze blocs. Leur vaisseau fantôme, rendu aux vivants et rallongé."""
+    cells = about(plan(archive, "the-phantom-leviathan"))
+    repaint(cells, {"warped_hyphae": "dark_oak_planks", "stripped_warped_hyphae": "dark_oak_planks",
+                    "warped_hanging_sign": None, "warped": "dark_oak", "bone_block": "birch_planks",
+                    "smooth_quartz_": "birch_", "smooth_quartz": "birch_planks", "quartz_pillar": "birch_planks",
+                    "prismarine_slab": "spruce_slab", "dark_prismarine_slab": "spruce_slab",
+                    "prismarine_wall": "dark_oak_fence", "prismarine_brick_stairs": "spruce_stairs",
+                    "prismarine_stairs": "spruce_stairs", "dark_prismarine": "spruce_planks",
+                    "prismarine": "spruce_planks", "soul_lantern": "lantern", "black_wool": "white_wool",
+                    "gray_wool": "white_wool", "gray_carpet": "red_carpet", "black_carpet": "red_carpet",
+                    "light_gray_carpet": "red_carpet", "cyan_carpet": "red_carpet", "blue_carpet": "red_carpet",
+                    "gray_stained_glass": "glass", "crimson_hyphae": "dark_oak_planks", "netherite_block": "dark_oak_planks",
+                    "coal_block": "dark_oak_planks", "raw_iron_block": "dark_oak_planks",
+                    "dried_kelp_block": "dark_oak_planks", **dict.fromkeys(
+                        ("dead_", "sculk", "twisting", "tripwire", "cobweb", "wither", "skeleton", "potted", "lightning",
+                         "sea_lantern"))})
+    furnish(cells, "dark_oak_planks", True)
+    cells = deepen(lengthen(cells, 21, 36), 3, 1)
+    careen(cells, "dark_oak_planks", 9, [(x, 2, z) for x in (10, 11, 12) for z in range(16, 34)], (24, 34, 44, 54),
+           range(2, 9))
+    mend(cells, 11)
+    rig(cells, False, 116, 11)
+    return anchor(cells, 12, 11, 15, 2)
+
+
+def square(cells, axis, mast, foot, head, half, low):
+    """Un mât et sa voile carrée, de la vergue à la bordure. Les bouts de vergue sont de simples espars."""
+    for y in range(foot, head + 1):
+        cells[axis, y, mast] = "waterline:mast", {"axis": "y"}
+    for x in range(axis - half, axis + half + 1):
+        cells[x, head - 2, mast - 1] = ("waterline:yard" if abs(x - axis) < 2 else "waterline:mast"), {"axis": "x"}
+        for y in range(low + (abs(x - axis) == half), head - 2):
+            cells[x, y, mast - 1] = cloth(False)
+    for z in range(3):
+        cells[axis, head + 1, mast + z] = "blue_wool", {}
+
+
+def about(cells):
+    """Demi-tour : certains de leurs plans ont l'étrave au sud."""
+    wide, deep = max(x for x, _, _ in cells), max(z for _, _, z in cells)
+    return {(wide - x, y, deep - z): (kind, turn(turn(props))) for (x, y, z), (kind, props) in cells.items()}
+
+
+# Ce que d'autres navires avaient à bord, et que le mod ne connaît pas ou n'a pas à offrir.
+CLUTTER = dict.fromkeys(("polished_deepslate", "emerald_block", "gold_block", "melon", "anchor"))
+
+
+def repaint(cells, colours):
+    """Change les matières. {début du nom: nouveau début}, ou None pour les retirer."""
+    for at, (kind, props) in list(cells.items()):
+        for old, new in colours.items():
+            if kind.startswith(old):
+                if new is None:
+                    del cells[at]
+                else:
+                    cells[at] = new + kind[len(old):], props
+                break
+
+
+def mend(cells, axis):
+    """Recoud des voiles en lambeaux : pareilles des deux bords, sans trou."""
+    wool = "white_wool", {}
+    for (x, y, z), (kind, _) in list(cells.items()):
+        if kind == "white_wool":
+            cells.setdefault((2 * axis - x, y, z), wool)
+    for step in ((1, 0, 0), (0, 1, 0)):
+        for at, (kind, _) in list(cells.items()):
+            if kind != "white_wool":
+                continue
+            gap = []
+            for n in range(1, 24):
+                spot = tuple(c + n * d for c, d in zip(at, step))
+                if spot in cells:
+                    if cells[spot][0] == "white_wool":
+                        cells.update(dict.fromkeys(gap, wool))
+                    break
+                gap.append(spot)
+
+
+def lengthen(cells, start, stop):
+    """
+    Répète la tranche de coque de « start » à « stop », mât et voiles compris : un mât de plus, la même ligne.
+    Les haubans qui n'aboutissent plus nulle part s'en vont.
+    """
+    more = stop - start
+    longer = {(x, y, z + more * (z >= stop)): cell for (x, y, z), cell in cells.items()}
+    longer.update({(x, y, z + more): cell for (x, y, z), cell in cells.items() if start <= z < stop})
+    return trim(longer)
+
+
+def trim(cells):
+    """Ne garde que ce qui tient à la coque, même par un coin."""
+    kept = {min(cells, key=lambda at: (at[1], abs(at[2] - max(z for _, _, z in cells) // 2)))}
+    front = list(kept)
+    while front:
+        x, y, z = front.pop()
+        for a in (-1, 0, 1):
+            for b in (-1, 0, 1):
+                for c in (-1, 0, 1):
+                    at = x + a, y + b, z + c
+                    if at in cells and at not in kept:
+                        kept.add(at)
+                        front.append(at)
+    return {at: cell for at, cell in cells.items() if at in kept}
+
+
+def yawl(_):
+    """La yole : une coque ouverte de onze blocs, un mât, une voile. Dessinée ici, trop petite pour leurs plans."""
+    halves = {0: 0, 1: 1, 2: 1, 3: 2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 1}
+    cells = {}
+    for y in range(4):
+        for z, half in halves.items():
+            half = min(half, 1 + y) if z else 0
+            for x in range(2 - half, 3 + half):
+                side = abs(x - 2) == half or z in (0, 10) or abs(x - 2) > halves[z + 1] or abs(x - 2) > halves[z - 1]
+                if y == 0 or side:
+                    cells[x, y, z] = "spruce_planks" if y < 3 else "dark_oak_planks", {}
+                elif y == 3:
+                    cells[x, y, z] = "spruce_slab", {"type": "top"}
+    square(cells, 2, 4, 1, 12, 2, 6)
+    cells[2, 4, 8] = "waterline:helm", {"facing": "south"}
+    cells[2, 1, 6] = "iron_block", {}
+    for z in range(3, 10):
+        for x, facing in ((2 - halves[z], "east"), (2 + halves[z], "west")):
+            cells[x, 4, z] = "spruce_trapdoor", {"facing": facing, "half": "bottom", "open": "true", "powered": "false"}
+    cells[2, 4, 1] = "waterline:anchor", {}
+    return cells
+
+
 def posts(cells, at, layers):
     """Où se tenaient leurs marins et leurs coffres, une fois la carène rehaussée par « deepen »."""
     def places(*kinds):
@@ -297,7 +468,9 @@ if __name__ == "__main__":
             hull, marks, data = build(source)
             launch(hull, name, marks, data)
             print(name, len(hull), "blocs")
-        for name, build in (("pinasse", pinnace), ("cotre", cutter), ("brick", trader), ("trois_mats", threemaster)):
+        for name, build in (("pinasse", pinnace), ("cotre", cutter), ("brick", trader), ("trois_mats", threemaster),
+                            ("yole", yawl), ("sloop", sloop), ("corvette", corvette), ("fregate", frigate),
+                            ("galion", galleon)):
             hull = build(source)
             launch(hull, name, {}, {}, "chantier")
             print(name, len(hull), "blocs")
