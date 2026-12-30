@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 class FloodModelTest {
 
     /** Sans plafond : ici on vérifie l'écoulement lui-même. */
-    private static final FloodConfig OPEN = new FloodConfig(0.6, 9.81, 0.15, 1e-3);
+    private static final FloodConfig OPEN = new FloodConfig(0.6, 9.81, 0.15, 1e-3, 0);
 
     /** Cale creuse de 5x3x3 = 27 m³ avec un trou de 1 m² dans le flanc bas. */
     private static HullGrid holedHold() {
@@ -149,6 +149,16 @@ class FloodModelTest {
     }
 
     @Test
+    void theShipsPumpsEmptyAHoldOnceItIsTight() {
+        HullGrid grid = holedHold();
+        grid.setSolid(0, 1, 2, true);
+        Compartment c = CompartmentDetector.detect(grid, 1).get(0);
+        FloodConfig cfg = new FloodConfig(0.6, 9.81, 0.15, 100, 400);
+        assertEquals(c.volume() * 0.75, FloodModel.tick(grid, c, Plane.horizontal(10), c.volume(), 100, cfg), 1e-9);
+        assertEquals(0, FloodModel.tick(grid, c, Plane.horizontal(10), 0.01, 100, cfg), 1e-9);
+    }
+
+    @Test
     void aGapingHoldStillTakesItsTimeToFill() {
         HullGrid grid = holedHold();
         for (int z = 1; z <= 3; z++) {
@@ -156,7 +166,7 @@ class FloodModelTest {
             grid.setSolid(4, 1, z, false);
         }
         Compartment c = CompartmentDetector.detect(grid, 1).get(0);
-        FloodConfig cfg = new FloodConfig(0.6, 9.81, 5, 100);
+        FloodConfig cfg = new FloodConfig(0.6, 9.81, 5, 100, 0);
         double water = 0;
         for (int tick = 0; tick < 90 * 20; tick++) {
             water = FloodModel.tick(grid, c, Plane.horizontal(50), water, 0.05, cfg);

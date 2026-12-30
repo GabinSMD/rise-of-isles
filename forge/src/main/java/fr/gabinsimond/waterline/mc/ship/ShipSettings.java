@@ -20,6 +20,8 @@ public final class ShipSettings {
         "Le débit des trous, en pour cent. À 0, plus rien ne coule.");
     private static final IntValue FILL = value("secondesPourRemplirUneCale", 100, 5, 3600,
         "Même éventrée, une cale ne se remplit jamais plus vite. C'est le temps laissé pour réparer ou fuir.");
+    private static final IntValue DRAIN = value("secondesPourViderUneCale", 400, 0, 36_000,
+        "Les pompes du bord, qui marchent seules : un trou isolé ne coule pas un grand navire. À 0, il n'y en a pas.");
 
     public static final ForgeConfigSpec SPEC = B.pop().build();
 
@@ -43,6 +45,6 @@ public final class ShipSettings {
         FloodConfig plan = FloodConfig.defaults();
         tuning = new Tuning(SPEED.get() / 100.0, TURN.get() / 100.0, LADEN.get() / 100.0,
             new FloodConfig(plan.dischargeCoefficient(), plan.gravity(), plan.rateMultiplier() * LEAK.get() / 100.0,
-                FILL.get()));
+                FILL.get(), DRAIN.get()));
     }
 }

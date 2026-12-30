@@ -29,8 +29,9 @@ public final class FloodModel {
     public static double tick(HullGrid grid, Compartment compartment, Plane sea,
                               double waterVolume, double dtSeconds, FloodConfig cfg,
                               java.util.function.ToDoubleFunction<Breach> effectiveArea) {
+        double drained = cfg.drainSeconds() <= 0 ? 0 : compartment.volume() / cfg.drainSeconds();
         if (compartment.breaches().isEmpty()) {
-            return clamp(waterVolume, compartment.volume());
+            return clamp(pump(waterVolume, drained, dtSeconds), compartment.volume());
         }
 
         WaterSurface.Result surface = WaterSurface.solve(grid, compartment, sea, waterVolume);
@@ -59,7 +60,7 @@ public final class FloodModel {
         }
 
         double most = compartment.volume() / cfg.fillSeconds();
-        return clamp(waterVolume + Math.max(-most, Math.min(most, net)) * dtSeconds, compartment.volume());
+        return clamp(waterVolume + (Math.max(-most, Math.min(most, net)) - drained) * dtSeconds, compartment.volume());
     }
 
     /** Retire de l'eau à la main. Une pompe ne peut jamais créer de volume négatif. */
