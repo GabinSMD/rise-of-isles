@@ -26,6 +26,7 @@ import fr.gabinsimond.waterline.mc.fluid.WaterlineFluids;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.ship.SeaLevelSampler;
+import fr.gabinsimond.waterline.mc.shipyard.Stalls;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import fr.gabinsimond.waterline.mc.town.Town;
 import java.util.ArrayList;
@@ -142,6 +143,12 @@ public final class NavalCommands {
                     .executes(ctx -> testPorts(ctx.getSource()))))
             .then(port)
             .then(start)
+            .then(Commands.literal("etal")
+                .then(Commands.literal("poser").executes(ctx -> IsleCommands.report(ctx.getSource(),
+                    Stalls.move(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()),
+                        Direction.fromYRot(ctx.getSource().getRotation().y)))))
+                .then(Commands.literal("retirer").executes(ctx -> IsleCommands.report(ctx.getSource(),
+                    Stalls.remove(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()))))))
             .then(HandsCommands.trial())
             .then(HandsCommands.roll())
             .then(TrialCommands.bench())

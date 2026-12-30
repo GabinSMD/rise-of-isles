@@ -17,6 +17,6 @@ public record FloodConfig(double dischargeCoefficient, double gravity, double ra
                           double drainSeconds) {
 
     public static FloodConfig defaults() {
-        return new FloodConfig(0.6, 9.81, 0.08, 100, 300);
+        return new FloodConfig(0.6, 9.81, 0.08, 100, 400);
     }
 }

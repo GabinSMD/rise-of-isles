@@ -19,6 +19,12 @@ public final class FloodModel {
      */
     private static final double SWELL = 1.5;
 
+    /** En m³/s. Sans ce plancher, une bordée du trois-mâts suffisait à couler la pinasse, qui n'a qu'une cale. */
+    private static final double SMALLEST_PUMP = 0.7;
+
+    /** La part du plus gros débit d'une cale que ses pompes peuvent rendre : criblée, elle se remplit toujours. */
+    private static final double PUMPS_SHARE = 0.6;
+
     private FloodModel() {}
 
     /** Toutes les brèches grandes ouvertes : le cas du navire qu'on ne répare pas. */
@@ -35,7 +41,7 @@ public final class FloodModel {
     public static double tick(HullGrid grid, Compartment compartment, Plane sea,
                               double waterVolume, double dtSeconds, FloodConfig cfg,
                               java.util.function.ToDoubleFunction<Breach> effectiveArea) {
-        double drained = cfg.drainSeconds() <= 0 ? 0 : compartment.volume() / cfg.drainSeconds();
+        double drained = pumps(compartment.volume(), cfg);
         if (compartment.breaches().isEmpty()) {
             return clamp(pump(waterVolume, drained, dtSeconds), compartment.volume());
         }
@@ -70,6 +76,12 @@ public final class FloodModel {
 
         double most = compartment.volume() / cfg.fillSeconds();
         return clamp(waterVolume + (Math.max(-most, Math.min(most, net)) - drained) * dtSeconds, compartment.volume());
+    }
+
+    /** Ce que sortent les pompes du bord, en m³/s. Celles d'une petite cale sont fortes pour elle, jamais assez. */
+    private static double pumps(double volume, FloodConfig cfg) {
+        return cfg.drainSeconds() <= 0 ? 0
+            : Math.min(Math.max(volume / cfg.drainSeconds(), SMALLEST_PUMP), PUMPS_SHARE * volume / cfg.fillSeconds());
     }
 
     /** Retire de l'eau à la main. Une pompe ne peut jamais créer de volume négatif. */

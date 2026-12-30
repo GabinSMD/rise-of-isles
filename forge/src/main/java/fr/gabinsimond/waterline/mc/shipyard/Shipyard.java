@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.core.shipyard.Blueprint;
 import fr.gabinsimond.waterline.core.shipyard.Slipway;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.net.ShipyardView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.Goods;
@@ -49,10 +50,13 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 public final class Shipyard {
 
     /** Le charpentier travaille à l'écart du quai : on traite partout dans la ville. En blocs, jusqu'au tableau. */
-    private static final double TOWN = 160;
+    static final double TOWN = 160;
 
     /** Un grand navire ne tient pas toujours au ponton : au pire, il mouille au bout de la baie. */
     private static final double BERTH = 110;
+
+    /** Autour de l'île de départ, les navires restent au large : on va plus loin en barque. */
+    private static final double ROADS = 200;
 
     /** On regarde si les navires neufs sont partis tous les tant de ticks. */
     private static final int WATCH = 20;
@@ -62,14 +66,34 @@ public final class Shipyard {
 
     private Shipyard() {}
 
-    /** Le port où se tient ce joueur. L'île de départ n'a pas de chantier : les navires n'y accostent pas. */
-    private static Optional<Desk> port(ServerPlayer player) {
-        return Ports.nearest(player).filter(desk -> !desk.relay()
-            && desk.board().closerToCenterThan(player.position(), TOWN));
+    /**
+     * Le chantier où traite ce joueur.
+     *
+     * @param centre d'où l'on cherche une place à flot
+     * @param sea    de quel côté est le large
+     * @param roads  vrai sur l'île de départ : aucun navire n'y accoste, le chantier livre dans la rade
+     */
+    private record Yard(String title, BlockPos centre, Direction sea, boolean roads) {}
+
+    private static Optional<Yard> yard(ServerPlayer player) {
+        ServerLevel level = player.serverLevel();
+        Desk desk = Ports.nearest(player).orElse(null);
+        if (desk == null) {
+            return Optional.empty();
+        }
+        if (desk.relay()) {
+            return Stalls.of(player.server).stand(Stalls.Place.DEPART)
+                .filter(stall -> stall.keeper().closerToCenterThan(player.position(), TOWN))
+                .map(stall -> new Yard(desk.title(), stall.keeper(), stall.front(), true));
+        }
+        BlockState sign = level.getBlockState(desk.board());
+        return !desk.board().closerToCenterThan(player.position(), TOWN) ? Optional.empty()
+            : Optional.of(new Yard(desk.title(), desk.board(), sign.hasProperty(PortBoardBlock.FACING)
+                ? sign.getValue(PortBoardBlock.FACING) : Direction.NORTH, false));
     }
 
     private static Outcome away() {
-        return Ports.no("Les chantiers navals sont dans les ports.");
+        return Ports.no("Les chantiers navals sont dans les ports. Cherchez l'étal du charpentier, près du quai.");
     }
 
     private static int price(Blueprint plan) {
@@ -88,7 +112,7 @@ public final class Shipyard {
 
     /** Ouvre l'écran, où qu'on soit dans le port. */
     public static Outcome open(ServerPlayer player) {
-        if (port(player).isEmpty()) {
+        if (yard(player).isEmpty()) {
             return away();
         }
         show(player, "", true);
@@ -98,7 +122,7 @@ public final class Shipyard {
     /** @param open faux pour rafraîchir un écran déjà là, sans le rouvrir à qui l'a fermé */
     public static void show(ServerPlayer player, String footer, boolean open) {
         ShipyardLedger ledger = ShipyardLedger.of(player.server);
-        WaterlineNetwork.show(player, new ShipyardView(port(player).map(Desk::title).orElse(""), Goods.purse(player),
+        WaterlineNetwork.show(player, new ShipyardView(yard(player).map(Yard::title).orElse(""), Goods.purse(player),
             Arrays.stream(Blueprint.values()).map(plan -> new ShipyardView.Row(plan, price(plan), labour(plan),
                 ledger.owns(player.getUUID(), plan))).toList(), footer, open));
     }
@@ -107,7 +131,7 @@ public final class Shipyard {
 
     public static Outcome buy(ServerPlayer player, Blueprint plan) {
         ShipyardLedger ledger = ShipyardLedger.of(player.server);
-        if (port(player).isEmpty()) {
+        if (yard(player).isEmpty()) {
             return away();
         }
         if (ledger.owns(player.getUUID(), plan)) {
@@ -126,8 +150,8 @@ public final class Shipyard {
 
     public static Outcome build(ServerPlayer player, Blueprint plan) {
         ShipyardLedger ledger = ShipyardLedger.of(player.server);
-        Desk desk = port(player).orElse(null);
-        if (desk == null) {
+        Yard yard = yard(player).orElse(null);
+        if (yard == null) {
             return away();
         }
         if (!ledger.owns(player.getUUID(), plan)) {
@@ -139,18 +163,19 @@ public final class Shipyard {
         }
         ServerLevel level = player.serverLevel();
         if (waiting(level, ledger.latest(player.getUUID()))) {
-            return Ports.no("Votre dernier navire est encore à quai. Emmenez-le d'abord.");
+            return Ports.no("Votre dernier navire est encore au port. Emmenez-le d'abord.");
         }
-        ServerShip ship = launch(level, desk.board(), plan).orElse(null);
+        ServerShip ship = launch(level, yard, plan).orElse(null);
         if (ship == null) {
-            return Ports.no("Plus une place devant le port. Revenez plus tard.");
+            return Ports.no("Plus une place à flot par ici. Revenez plus tard.");
         }
         Goods.charge(player, cost);
         CrewLedger.of(player.server).take(ship.getId(), player.getUUID());
         ledger.built(player.getUUID(), ship.getId());
         Waterline.LOGGER.info("chantier : {} fait construire « {} » (navire {}) pour {} doublons",
             player.getScoreboardName(), plan.id(), ship.getId(), cost);
-        return Ports.yes("À l'ancre, " + where(player, ship) + ". Main vide, cliquez la coque.");
+        return Ports.yes("À l'ancre, " + where(player, ship) + (yard.roads ? ". Le passeur prête une barque."
+            : ". Main vide, cliquez la coque."));
     }
 
     /** Vrai si ce navire encombre encore un port. */
@@ -179,7 +204,7 @@ public final class Shipyard {
     }
 
     /** Met le navire à l'eau à la première place libre, à l'ancre : sans elle, ses voiles l'emmèneraient seul. */
-    private static Optional<ServerShip> launch(ServerLevel level, BlockPos board, Blueprint plan) {
+    private static Optional<ServerShip> launch(ServerLevel level, Yard yard, Blueprint plan) {
         StructureTemplate template = level.getStructureManager()
             .get(new ResourceLocation(Waterline.MOD_ID, plan.structure())).orElse(null);
         if (template == null) {
@@ -187,11 +212,17 @@ public final class Shipyard {
             return Optional.empty();
         }
         Vec3i size = template.getSize();
-        BlockState sign = level.getBlockState(board);
-        Direction sea = sign.hasProperty(PortBoardBlock.FACING) ? sign.getValue(PortBoardBlock.FACING) : Direction.NORTH;
-        for (Slipway.Berth berth : Slipway.berths(size.getX(), size.getZ(), sea.getStepX(), sea.getStepZ(), BERTH)) {
+        for (Slipway.Berth berth : Slipway.berths(size.getX(), size.getZ(), yard.sea.getStepX(), yard.sea.getStepZ(),
+                yard.roads ? ROADS : BERTH)) {
+            double x = yard.centre.getX() + 0.5 + berth.x();
+            double z = yard.centre.getZ() + 0.5 + berth.z();
+            double halfX = (berth.quarters() % 2 == 0 ? size.getX() : size.getZ()) / 2.0;
+            double halfZ = (berth.quarters() % 2 == 0 ? size.getZ() : size.getX()) / 2.0;
+            if (yard.roads && !Roads.berth(level, x - halfX, z - halfZ, x + halfX, z + halfZ)) {
+                continue;
+            }
             Shipwright.Launched done = Shipwright.launch(level, plan.structure(), plan.waterline(),
-                board.getX() + 0.5 + berth.x(), board.getZ() + 0.5 + berth.z(), Rotation.values()[berth.quarters()],
+                x, z, Rotation.values()[berth.quarters()],
                 (places, dice) -> { }).orElse(null);
             if (done != null) {
                 ServerShip ship = done.ship();

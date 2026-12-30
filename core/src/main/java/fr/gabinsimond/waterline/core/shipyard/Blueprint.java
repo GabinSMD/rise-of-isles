@@ -10,14 +10,24 @@ import java.util.Optional;
  * vendre des pièces moins cher que le comptoir.
  */
 public enum Blueprint {
+    YOLE("La yole", "Une voile, une barre. De quoi pêcher.",
+        10, 5, 3, 0, 1, 2),
     PINASSE("La pinasse", "Petite et vive, pour partir seul.",
         30, 20, 4, 0, 1, 3),
+    SLOOP("Le sloop", "Deux canons par bord, à deux ou trois.",
+        100, 200, 6, 4, 2, 4),
     COTRE("Le cotre", "Trois canons par bord, pour la chasse.",
         150, 300, 7, 6, 3, 6),
     BRICK("Le brick", "Une cale profonde, pour le commerce.",
         250, 150, 9, 0, 2, 5),
+    CORVETTE("La corvette", "Cinq canons par bord, pour rattraper.",
+        400, 500, 9, 10, 4, 8),
+    FREGATE("La frégate", "Huit canons par bord, coque haute.",
+        600, 750, 8, 16, 5, 10),
     TROIS_MATS("Le trois-mâts", "Dix canons par bord, et un équipage.",
-        800, 1000, 7, 20, 6, 12);
+        800, 1000, 7, 20, 6, 12),
+    GALION("Le galion", "Quatre mâts, le plus grand de tous.",
+        1500, 1800, 9, 24, 8, 16);
 
     private final String title;
     private final String pitch;

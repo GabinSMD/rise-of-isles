@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.isle.IsleJournal;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.shipyard.Stalls;
 import fr.gabinsimond.waterline.mc.world.ArchipelGenerator;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayDeque;
@@ -129,6 +130,7 @@ public final class Town {
             return Ports.no(harbour.title() + " : il reste des objets dans le coffre ou le baril en "
                 + full.toShortString() + ". Videz-le, puis relancez. Rien n'a été touché.");
         }
+        Stalls.strike(level, harbour);
         IsleJournal.unrecorded(() -> {
             Demolition.raze(level, sea, old);
             return 0;

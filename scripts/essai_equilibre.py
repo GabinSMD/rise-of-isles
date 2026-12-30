@@ -2,14 +2,14 @@
 
 Tous les navires d'une partie naviguent en même temps, chacun dans son couloir de mer. Le joueur ne fait que les suivre
 en spectateur : loin de lui, Valkyrien Skies fige les navires. VUE=16 au moins, sinon les derniers couloirs s'arrêtent."""
-import json, math, random, re, time
+import json, math, os, random, re, time
 
 import essai_serveur as essai
 from essai_mer import log, order, until, voyagers
 from essai_serveur import HOME, check, number
 
 PARTS = ("marche", "charge", "trous", "salves", "duel")
-FLEET = ("pinasse", "cotre", "brick", "trois_mats", "pirate")
+FLEETS = (("pinasse", "cotre", "brick", "trois_mats", "pirate"), ("yole", "sloop", "corvette", "fregate", "galion"))
 OPEN = [0, 0]  # le milieu de la mer d'essai, trouvé sur la carte
 LANE = 40
 
@@ -192,24 +192,24 @@ def broadside(ship, guns, error, charges):
                         f"{y + reach * off * math.sin(turn):.2f} {z + along / 2 + reach * off * math.cos(turn):.2f} {charges}")
 
 
-def holed(rcon):
+def holed(rcon, fleet):
     def act(one):
         if not one.shots:
             one.shots = 1
             one.bench("trous", one.trial[1])
 
     perish(rcon, "trous d'un bloc sous la flottaison",
-           harbour(rcon, FLEET, [("1 trou", 1), ("3 trous", 3), ("8 trous", 8)]), 300, act)
+           harbour(rcon, fleet, [("1 trou", 1), ("3 trous", 3), ("8 trous", 8)]), 300, act)
 
 
-def shelled(rcon):
+def shelled(rcon, fleet):
     def act(one):
         _, guns, error, charges, every, most = one.trial
         if one.shots < most and one.t - one.began >= one.shots * every:
             one.shots += 1
             broadside(one, guns, error, charges)
 
-    perish(rcon, "sous les boulets", harbour(rcon, FLEET, [
+    perish(rcon, "sous les boulets", harbour(rcon, fleet, [
         ("une bordée de dix", 10, 3, 2, 15, 1), ("pirate, trois pièces", 3, 3.5, 1, 15.5, 99),
         ("trois-mâts, dix pièces", 10, 3, 2, 15, 99)]), 420, act)
 
@@ -258,15 +258,15 @@ def trial(rcon, parts):
     rcon.quiet("gamemode spectator Essai")
     rcon.quiet(f"tp Essai {OPEN[0]} 110 {OPEN[1] + 60} 0 90")
     sea(rcon, 512 if "marche" in parts else 256)
-    if "marche" in parts:
-        sail(rcon, "à vide", FLEET)
-    if "charge" in parts:
-        some = {"pinasse": 20, "cotre": 60, "brick": 100, "trois_mats": 100, "pirate": 60}
-        sail(rcon, "quelques caisses", FLEET, some, turn=False)
-        sail(rcon, "cales pleines", FLEET, dict.fromkeys(FLEET, 2000), turn=False)
-    if "trous" in parts:
-        holed(rcon)
-    if "salves" in parts:
-        shelled(rcon)
+    # Cinq navires à la fois : plus loin du joueur, Valkyrien Skies les fige. ESCADRE=0 ou 1 n'en mesure que cinq.
+    for fleet in [FLEETS[int(os.environ["ESCADRE"])]] if "ESCADRE" in os.environ else FLEETS:
+        if "marche" in parts:
+            sail(rcon, "à vide", fleet)
+        if "charge" in parts:
+            sail(rcon, "cales pleines", fleet, dict.fromkeys(fleet, 2000), turn=False)
+        if "trous" in parts:
+            holed(rcon, fleet)
+        if "salves" in parts:
+            shelled(rcon, fleet)
     if "duel" in parts:
         duel(rcon)

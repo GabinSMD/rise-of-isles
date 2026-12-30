@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.gabinsimond.waterline.launcher.state.Settings
+import fr.gabinsimond.waterline.launcher.state.Tint
 
 /** Les réglages du launcher. Ceux du jeu restent dans le jeu. */
 @Composable
@@ -50,6 +51,13 @@ fun SettingsScreen(options: Options, game: Game, actions: Actions) {
                     }
                 }
             }
+        }
+        Line("Couleur") {
+            // Le jeu lit la sienne à son ouverture, et l'écrit pendant la partie : elle se change alors là-bas.
+            for (tint in Tint.values()) Swatch(tint, tint == Ink.tint, game != Game.Playing) { actions.dye(tint) }
+            BasicText(
+                if (game == Game.Playing) "Pendant la partie, elle se change dans le menu pause." else "${Ink.tint.label}, ici et en jeu",
+                style = text(16, Ink.Mist))
         }
         Line("Tes fichiers") {
             for (folder in Folder.values()) SmallButton(folder.label) { actions.openFolder(folder) }
