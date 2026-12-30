@@ -96,7 +96,7 @@ final class Treasure {
     private static ItemStack draw(ServerLevel level, Archipelago world, Isle isle, BlockPos chest) {
         // Minecraft range ses cartes sur une grille : l'île y serait coupée. La nôtre est centrée sur elle, et
         // verrouillée, sinon la feuille se redessinerait sous les yeux du joueur.
-        int scale = isle.reach() > SIDE * 2 ? 3 : 2;
+        int scale = isle.reach() > SIDE * 8 ? 4 : isle.reach() > SIDE * 2 ? 3 : 2;
         CompoundTag paper = new CompoundTag();
         paper.putString("dimension", level.dimension().location().toString());
         paper.putInt("xCenter", isle.x());

@@ -76,7 +76,8 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 ### Le monde Rise of Isles
 
 À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
-Une mer sans fin, une île toutes les deux à cinq minutes de voile, de 270 à 1 000 blocs de large. Chacune
+Une mer sans fin, une île toutes les deux à cinq minutes de voile, de 270 à 1 000 blocs de large. De loin en loin, une très grande île de deux kilomètres, avec sa
+chaîne de montagnes et ses fleuves. Chacune
 a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
 désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
 1.20.1 y sont. Les arbres sont d'ici : cocotiers penchés, fromagers à contreforts, baobabs, saules pleureurs,
@@ -496,7 +497,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.40.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.43.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
