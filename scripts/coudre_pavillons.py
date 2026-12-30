@@ -236,6 +236,28 @@ def flag(season, make):
     return out
 
 
+def royal():
+    """Le pavillon de la Marine royale : bleu de France, une ancre d'or sous sa couronne, un galon tout autour."""
+    cloth = Image.new("RGB", (LONG, TALL), rgb(0x1F3A78))
+    lay(cloth, ancre, (30, 22), .46, GOLD, INK)
+    for y, row in enumerate(("#....#....#", "##..###..##", "###########", ".#########.")):
+        for x, dot in enumerate(row):
+            if dot == "#":
+                cloth.putpixel((25 + x, 5 + y), rgb(PALE if y < 3 else GOLD))
+    out = Image.new("RGBA", (LONG, TALL))
+    for y in range(TALL):
+        for x in range(LONG):
+            weave = noise("trame", x, y) * .04 + .03 * ((x + y) % 2)
+            if x < 3:
+                colour = lit(rgb(0xB59A6C), weave - .35 * (x == 1 and y % 6 == 3))
+            elif y in (0, 1, TALL - 2, TALL - 1) or x >= LONG - 2:
+                colour = lit(rgb(GOLD), weave + (.16 if (x + y) % 4 == 0 else 0))
+            else:
+                colour = lit(cloth.getpixel((x, y)), weave - .1 * y / TALL - .08 * x / LONG)
+            out.putpixel((x, y), colour + (255,))
+    return out
+
+
 def lit_hex(value, k):
     r, g, b = lit(rgb(value), k)
     return r << 16 | g << 8 | b
@@ -248,5 +270,6 @@ if __name__ == "__main__":
             one = flag(season, make)
             one.save(OUT / f"pavillon_{season}_{make}.png", optimize=True)
             board.paste(one, (4 + (season - 1) * (LONG + 4), 4 + row * (TALL + 4)), one)
+    royal().save(OUT / "pavillon_marine.png", optimize=True)
     if len(sys.argv) > 1:
         board.resize((board.width * 3, board.height * 3), Image.NEAREST).save(sys.argv[1])

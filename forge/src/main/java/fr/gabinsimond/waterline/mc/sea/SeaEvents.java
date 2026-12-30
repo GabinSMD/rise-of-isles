@@ -78,7 +78,7 @@ public final class SeaEvents {
 
     private static boolean crowded(SeaLedger ledger, SeaEvent event) {
         return (event == SeaEvent.PIRATE || event == SeaEvent.CONVOI)
-            && ledger.voyagers().size() >= SeaSettings.SHIPS.get();
+            && ledger.voyagers().stream().filter(one -> one.passage == 0).count() >= SeaSettings.SHIPS.get();
     }
 
     private static boolean happen(SeaEvent event, ServerPlayer player) {
@@ -159,10 +159,12 @@ public final class SeaEvents {
                 if (Math.hypot(at.x() - player.getX(), at.z() - player.getZ()) < Voyages.SIGHT) {
                     sights.add(new ChartView.Sight(one.name, (int) at.x(), (int) at.z(),
                         Math.floorMod((int) Math.toDegrees(Voyages.heading(ship)), 360),
-                        one.kind == Voyager.Kind.PIRATE));
+                        one.kind == Voyager.Kind.PIRATE
+                            || one.kind == Voyager.Kind.MARINE && Watchlist.wanted(player)));
                 }
             });
         }
+        sights.addAll(Traffic.sails(player));
         sights.addAll(Treasure.crosses(player));
         return sights;
     }

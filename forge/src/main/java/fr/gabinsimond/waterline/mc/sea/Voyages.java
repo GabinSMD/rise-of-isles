@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.core.gunnery.Vec3;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.sea.Gunlayer;
+import fr.gabinsimond.waterline.core.sea.Lane;
 import fr.gabinsimond.waterline.core.sea.Pilot;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.Isle;
@@ -14,6 +15,7 @@ import fr.gabinsimond.waterline.mc.crew.CrewReport;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlockEntity;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
+import fr.gabinsimond.waterline.mc.gunnery.Shipwrecks;
 import fr.gabinsimond.waterline.mc.gunnery.Vectors;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
@@ -29,10 +31,13 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 import net.minecraft.ChatFormatting;
@@ -98,10 +103,22 @@ public final class Voyages {
     /** Quatre fois plus lourds que le navire d'essai, il leur faut un gouvernail à leur mesure. */
     private static final double RUDDER = 17;
 
+    /** La frégate est deux fois plus lourde que le pirate, et doit pouvoir faire demi-tour sur lui. */
+    private static final double GREAT_RUDDER = 34;
+
     private static final List<String> PIRATES = List.of("La Murène", "Le Sans-Quartier", "La Veuve Noire",
         "Le Requin borgne", "La Male-Mort", "Le Pendu", "La Gorgone", "Le Dernier Soupir");
     private static final List<String> MERCHANTS = List.of("La Bonne Espérance", "Le Saint-Elme", "La Marie-Galante",
-        "L'Étoile du Nord", "La Belle Aurore", "Le Prudent", "La Fortune", "Le Bon Marcheur");
+        "L'Étoile du Nord", "La Belle Aurore", "Le Prudent", "La Fortune", "Le Bon Marcheur", "La Providence",
+        "Le Petit Caboteur", "La Constance", "Le Grand Négoce", "La Jeune Adèle", "Le Vent d'Ouest");
+    private static final List<String> FRIGATES = List.of("Le Vigilant", "L'Inflexible", "La Loyale", "Le Sceptre",
+        "La Vaillante", "Le Régent", "L'Incorruptible", "La Fidèle");
+
+    /** À cette distance, on se salue. */
+    private static final double GREETING = 75;
+
+    /** Un autre navire plus près que ça, droit devant : chacun vient sur tribord. */
+    private static final double COLLISION = 70;
 
     /** Ce qui se recalcule après un redémarrage. */
     private static final class Watch {
@@ -109,8 +126,12 @@ public final class Voyages {
         long surveyed = -1000; // pas Long.MIN_VALUE : la soustraction déborderait
         /** Quand la proie a été vue pour la dernière fois. Zéro : jamais. */
         long seen;
+        double course;
         boolean fired;
-        ServerPlayer prey;
+        /** Depuis quand la Marine poursuit ce navire : la sommation court à partir de là. */
+        long hunted;
+        long quarry;
+        final Set<UUID> greeted = new HashSet<>();
     }
 
     private static final Map<Long, Watch> WATCHES = new HashMap<>();
@@ -251,23 +272,61 @@ public final class Voyages {
 
     private static Optional<Voyager> sail(ServerLevel level, Voyager.Kind kind, double x, double z, double heading,
                                           double toX, double toZ) {
-        SeaLedger ledger = SeaLedger.of(level.getServer());
         Shipwright.Launched launched = Shipwright.launch(level, kind, x, z, heading).orElse(null);
         if (launched == null) {
             return Optional.empty();
         }
-        List<String> names = new ArrayList<>(kind == Voyager.Kind.PIRATE ? PIRATES : MERCHANTS);
-        ledger.voyagers().forEach(other -> names.remove(other.name));
-        String name = names.isEmpty() ? "Le Sans-Nom" : names.get(level.getRandom().nextInt(names.size()));
-        Voyager one = new Voyager(launched.ship().getId(), kind, name, level.getGameTime(), toX, toZ);
+        Voyager one = new Voyager(launched.ship().getId(), kind, name(level, kind), level.getGameTime(), toX, toZ);
+        crew(level, one, launched, x, z, complement(kind));
+        return Optional.of(one);
+    }
+
+    /** Un navire du trafic, là où il en est de sa route, avec ce qui lui reste d'équipage et de caisses. */
+    static Optional<Voyager> sail(ServerLevel level, TrafficLedger.Passage passage, Lane.Mark at) {
+        Voyager.Kind kind = passage.kind;
+        Shipwright.Launched launched = (kind == Voyager.Kind.MARCHAND
+            ? Shipwright.launch(level, "mer/" + kind.file, kind.waterline, at.x(), at.z(), Shipwright.toward(at.heading()),
+                (places, dice) -> Shipwright.crates(level, places,
+                    passage.crates < 0 ? TrafficSettings.MERCHANT_CRATES.get() : passage.crates, dice))
+            : Shipwright.launch(level, kind, at.x(), at.z(), at.heading())).orElse(null);
+        if (launched == null) {
+            return Optional.empty();
+        }
+        Voyager one = new Voyager(launched.ship().getId(), kind, passage.name, level.getGameTime(), 0, 0);
+        one.passage = passage.id;
+        crew(level, one, launched, at.x(), at.z(), passage.hands < 0 ? complement(kind) : passage.hands);
+        return Optional.of(one);
+    }
+
+    private static int complement(Voyager.Kind kind) {
+        return switch (kind) {
+            case PIRATE -> SeaSettings.PIRATE_CREW.get();
+            case MARCHAND -> SeaSettings.CONVOY_CREW.get();
+            case MARINE -> TrafficSettings.PATROL_CREW.get();
+        };
+    }
+
+    /** Un nom que ne porte encore aucun navire en mer. */
+    static String name(ServerLevel level, Voyager.Kind kind) {
+        List<String> names = new ArrayList<>(switch (kind) {
+            case PIRATE -> PIRATES;
+            case MARCHAND -> MERCHANTS;
+            case MARINE -> FRIGATES;
+        });
+        SeaLedger.of(level.getServer()).voyagers().forEach(other -> names.remove(other.name));
+        TrafficLedger.of(level.getServer()).passages().forEach(other -> names.remove(other.name));
+        return names.isEmpty() ? "Le Sans-Nom" : names.get(level.getRandom().nextInt(names.size()));
+    }
+
+    private static void crew(ServerLevel level, Voyager one, Shipwright.Launched launched, double x, double z, int wanted) {
+        SeaLedger ledger = SeaLedger.of(level.getServer());
         ledger.launch(one); // avant l'équipage : un marin sans navire s'en va
-        one.crew = Shipwright.man(level, launched, kind, x, z,
-            kind == Voyager.Kind.PIRATE ? SeaSettings.PIRATE_CREW.get() : SeaSettings.CONVOY_CREW.get());
-        one.hands = one.crew;
+        one.hands = Shipwright.man(level, launched, one.kind, x, z, wanted);
+        // Un équipage déjà réduit sert moins de pièces.
+        one.crew = Math.max(one.hands, Math.min(complement(one.kind), launched.posts().size()));
         ledger.setDirty();
         Waterline.LOGGER.info("mer : {} (navire {}) prend la mer en {}, {}, {} marins",
-            one.title(), one.ship, (int) x, (int) z, one.crew);
-        return Optional.of(one);
+            one.title(), one.ship, (int) x, (int) z, one.hands);
     }
 
     /** Le cap de son navire, ou de son regard. */
@@ -298,11 +357,16 @@ public final class Voyages {
             LoadedServerShip ship = loaded(level, one.ship).orElse(null);
             if (ship != null) {
                 ship.getOrPutAttachment(KeelAttachment.class, KeelAttachment::new);
-                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new).setRudderSize(RUDDER);
+                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new)
+                    .setRudderSize(one.kind == Voyager.Kind.MARINE ? GREAT_RUDDER : RUDDER);
+            }
+            if (ship == null || !one.sails()) {
+                one.foe = 0;
             }
             if (finished(level, one, ship)) {
                 erase(level, one);
             } else if (ship != null && one.sails()) {
+                complain(level, one, ship);
                 helm(level, one, ship);
             } else if (ship != null) {
                 ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new).limitSpeed(0); // sans maître, il dérive
@@ -317,8 +381,11 @@ public final class Voyages {
             return true;
         }
         Vector3dc at = known.getTransform().getPositionInWorld();
+        // Au bord de la vue, la physique s'arrête : un navire du trafic s'y figerait. Il rentre donc dans la brume juste
+        // avant, et continue sur la carte.
+        double far = one.passage == 0 ? UNSEEN : Math.min(UNSEEN, Shipwright.sight(level) + 68);
         boolean seen = level.players().stream()
-            .anyMatch(player -> Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) < UNSEEN);
+            .anyMatch(player -> Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) < far);
         long now = level.getGameTime();
         if (one.ended != 0) {
             return now - one.ended > SeaSettings.LINGER.get() * 1200L
@@ -340,6 +407,9 @@ public final class Voyages {
     }
 
     static void erase(ServerLevel level, Voyager one) {
+        Watch watch = WATCHES.get(one.ship);
+        Traffic.withdraw(level, one, watch == null || watch.quarry == 0 ? Optional.empty()
+            : loaded(level, watch.quarry).map(quarry -> quarry.getTransform().getPositionInWorld()));
         SeaLedger.of(level.getServer()).forget(one.ship);
         WATCHES.remove(one.ship);
         ServerShip ship = known(level, one.ship);
@@ -362,29 +432,160 @@ public final class Voyages {
         double heading = heading(ship);
         double wanted;
         double speed = SeaSettings.CONVOY_SPEED.get() / 10.0;
+        RigAttachment rigging = ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new);
         if (one.kind == Voyager.Kind.PIRATE) {
             speed = SeaSettings.PIRATE_SPEED.get() / 10.0;
             wanted = hunt(level, one, watch, ship, heading);
+        } else if (one.kind == Voyager.Kind.MARINE && pursue(level, one, watch, ship, heading).isPresent()) {
+            speed = TrafficSettings.PATROL_CHASE.get() / 10.0;
+            wanted = watch.course;
+        } else if (one.passage != 0) {
+            greet(level, one, watch, at);
+            double[] way = Traffic.steer(level, one, at).orElse(null);
+            if (way == null) { // au mouillage
+                rigging.setRudderAngle(0);
+                rigging.limitSpeed(0);
+                return;
+            }
+            wanted = giveWay(level, ship, at, heading, way[0]);
+            speed = way[1];
         } else {
             wanted = Math.hypot(one.toX - at.x(), one.toZ - at.z()) < 60 ? heading
                 : Pilot.bearing(one.toX - at.x(), one.toZ - at.z());
         }
         double course = Pilot.course(world::sounding, at.x(), at.z(), wanted, heading);
-        RigAttachment rigging = ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new);
         // Autour de la verticale, Valkyrien Skies compte positif vers bâbord.
         rigging.setRudderAngle(Propulsion.MAX_RUDDER_ANGLE
             * Pilot.rudder(heading, course, -ship.getAngularVelocity().y()));
         rigging.limitSpeed(speed);
     }
 
+    // ------------------------------------------------------------------ croiser
+
+    /** Chacun vient sur tribord : à la mer, c'est la règle. Rend le cap voulu si la route est libre. */
+    private static double giveWay(ServerLevel level, LoadedServerShip ship, Vector3dc at, double heading, double wanted) {
+        String dimension = VSGameUtilsKt.getDimensionId(level);
+        for (LoadedServerShip other : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
+            Vector3dc there = other.getTransform().getPositionInWorld();
+            double dx = there.x() - at.x();
+            double dz = there.z() - at.z();
+            if (other.getId() != ship.getId() && dimension.equals(other.getChunkClaimDimension())
+                    && Math.hypot(dx, dz) < COLLISION
+                    && Math.abs(Pilot.wrap(Pilot.bearing(dx, dz) - heading)) < Math.toRadians(35)) {
+                return Pilot.wrap(Pilot.bearing(dx, dz) + Math.toRadians(60));
+            }
+        }
+        return wanted;
+    }
+
+    /** Un mot à qui passe à portée de voix, une fois par rencontre. */
+    private static void greet(ServerLevel level, Voyager one, Watch watch, Vector3dc at) {
+        for (ServerPlayer player : level.players()) {
+            if (player.isSpectator() || Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GREETING
+                    || under(player).isEmpty() || Watchlist.wanted(player) || !watch.greeted.add(player.getUUID())) {
+                continue;
+            }
+            String bound = Traffic.bound(level, one);
+            player.sendSystemMessage(Component.literal(one.kind == Voyager.Kind.MARINE
+                ? one.name + ", de la Marine royale, vous salue. Bon vent !"
+                : one.name + " vous salue" + (bound.isEmpty() ? ", au mouillage." : ", en route pour " + bound + "."))
+                .withStyle(ChatFormatting.GRAY));
+            level.playSound(null, at.x(), at.y() + 4, at.z(), SoundEvents.BELL_BLOCK, SoundSource.NEUTRAL, 4, 1);
+        }
+    }
+
+    /** Un boulet au but sur un marchand ou sur la Marine : le tireur est recherché, et une patrouille se déroute. */
+    private static void complain(ServerLevel level, Voyager one, LoadedServerShip ship) {
+        if (one.kind == Voyager.Kind.PIRATE) {
+            return;
+        }
+        Shipwrecks.assailant(one.ship, level.getGameTime(), 2 * WATCH)
+            .map(gunner -> level.getServer().getPlayerList().getPlayer(gunner))
+            .ifPresent(gunner -> offend(level, gunner, ship.getTransform().getPositionInWorld()));
+    }
+
+    private static void offend(ServerLevel level, ServerPlayer player, Vector3dc at) {
+        if (Watchlist.offend(player)) {
+            Traffic.alarm(level, at.x(), at.z());
+        }
+    }
+
+    /** Les caisses qui restent à bord. */
+    static int crates(ServerLevel level, LoadedServerShip ship) {
+        return holders(level, ship, any -> any instanceof CrateBlockEntity).size();
+    }
+
     // ------------------------------------------------------------------ chasser
+
+    /** La Marine en chasse : les pirates, et les joueurs recherchés. Vide si la mer est tranquille. */
+    private static Optional<LoadedServerShip> pursue(ServerLevel level, Voyager one, Watch watch, LoadedServerShip ship,
+                                                     double heading) {
+        Vector3dc at = ship.getTransform().getPositionInWorld();
+        LoadedServerShip quarry = quarry(level, one, at).orElse(null);
+        long now = level.getGameTime();
+        one.foe = quarry == null ? 0 : quarry.getId();
+        if (quarry == null) {
+            if (watch.quarry != 0 && now - watch.seen > PATIENCE) {
+                watch.quarry = 0;
+                hail(level, at.x(), at.z(), one.name + " reprend sa patrouille.", ChatFormatting.GRAY);
+            }
+            return Optional.empty();
+        }
+        Vector3dc there = quarry.getTransform().getPositionInWorld();
+        Voyager pirate = SeaLedger.of(level.getServer()).voyager(quarry.getId()).orElse(null);
+        if (watch.quarry != quarry.getId()) {
+            watch.quarry = quarry.getId();
+            watch.hunted = now;
+            hail(level, at.x(), at.z(), pirate != null
+                ? one.name + ", de la Marine royale, se porte contre " + pirate.name + " !"
+                : one.name + ", de la Marine royale : « Au nom du roi, amenez vos voiles ! »",
+                pirate != null ? ChatFormatting.GOLD : ChatFormatting.RED);
+            level.playSound(null, at.x(), at.y() + 4, at.z(), SoundEvents.BELL_BLOCK, SoundSource.HOSTILE, 6, 0.8f);
+            Waterline.LOGGER.info("marine : {} (navire {}) chasse le navire {}", one.name, one.ship, quarry.getId());
+        }
+        watch.seen = now;
+        if (pirate != null || now - watch.hunted >= TrafficSettings.SUMMONS.get() * 20L) {
+            broadside(level, one, watch, ship, quarry);
+        }
+        watch.course = Pilot.chase(heading, Pilot.bearing(there.x() - at.x(), there.z() - at.z()),
+            Math.hypot(there.x() - at.x(), there.z() - at.z()), SeaSettings.PIRATE_RANGE.get());
+        return Optional.of(quarry);
+    }
+
+    /** Le plus proche à combattre. Une seule frégate par navire : à deux, elles ne laisseraient aucune chance. */
+    private static Optional<LoadedServerShip> quarry(ServerLevel level, Voyager one, Vector3dc at) {
+        double sight = TrafficSettings.PATROL_SIGHT.get();
+        List<LoadedServerShip> found = new ArrayList<>();
+        for (Voyager other : SeaLedger.of(level.getServer()).voyagers()) {
+            if (other.kind == Voyager.Kind.PIRATE && other.sails()) {
+                loaded(level, other.ship).ifPresent(found::add);
+            }
+        }
+        level.players().stream().filter(player -> !player.isSpectator() && Watchlist.wanted(player))
+            .forEach(player -> under(player).filter(deck -> fair(level, deck)).ifPresent(found::add));
+        ToDoubleFunction<LoadedServerShip> away = deck -> Math.hypot(deck.getTransform().getPositionInWorld().x() - at.x(),
+            deck.getTransform().getPositionInWorld().z() - at.z());
+        List<Voyager> consorts = SeaLedger.of(level.getServer()).voyagers().stream()
+            .filter(other -> other != one && other.kind == Voyager.Kind.MARINE && other.sails()).toList();
+        return found.stream().filter(deck -> away.applyAsDouble(deck) < sight
+                && consorts.stream().noneMatch(other -> other.fights(deck.getId()))
+                && awayFromPorts(level, deck.getTransform().getPositionInWorld().x(), deck.getTransform().getPositionInWorld().z()))
+            .min(Comparator.comparingDouble(away));
+    }
+
+    /** Un navire qu'on peut attaquer : pas une épave, pas à quai, et pas un des nôtres. */
+    private static boolean fair(ServerLevel level, LoadedServerShip ship) {
+        return SeaLedger.of(level.getServer()).voyager(ship.getId()).isEmpty()
+            && !CrewLedger.of(level.getServer()).isWreck(ship.getId()) && !HavenGuard.docked(level, ship);
+    }
 
     private static double hunt(ServerLevel level, Voyager one, Watch watch, LoadedServerShip ship, double heading) {
         Vector3dc at = ship.getTransform().getPositionInWorld();
         if (!one.leaving && level.getGameTime() - one.born > SeaSettings.PIRATE_CHASE.get() * 1200L) {
             leave(level, one, at, one.name + " abandonne la chasse.");
         }
-        LoadedServerShip prey = one.leaving ? null : prey(level, one, watch, at).orElse(null);
+        LoadedServerShip prey = one.leaving ? null : prey(level, one, at).orElse(null);
+        one.foe = prey == null ? 0 : prey.getId();
         if (prey == null) {
             if (!one.leaving && watch.seen != 0 && level.getGameTime() - watch.seen > PATIENCE) {
                 leave(level, one, at, one.name + " vous a perdus de vue.");
@@ -407,17 +608,22 @@ public final class Voyages {
         hail(level, at.x(), at.z(), news, ChatFormatting.GRAY);
     }
 
-    /** Le navire du joueur le plus proche, ni à quai, ni sous la garde d'un port, ni à un autre pirate. */
-    private static Optional<LoadedServerShip> prey(ServerLevel level, Voyager one, Watch watch, Vector3dc at) {
-        SeaLedger ledger = SeaLedger.of(level.getServer());
-        watch.prey = level.players().stream().filter(player -> player.isAlive() && !player.isSpectator()
+    /** La frégate qui le combat de près, ou le navire du joueur le plus proche, ni à quai, ni sous la garde d'un port. */
+    private static Optional<LoadedServerShip> prey(ServerLevel level, Voyager one, Vector3dc at) {
+        LoadedServerShip frigate = SeaLedger.of(level.getServer()).voyagers().stream()
+            .filter(other -> other.kind == Voyager.Kind.MARINE && other.fights(one.ship))
+            .flatMap(other -> loaded(level, other.ship).stream())
+            .filter(deck -> deck.getTransform().getPositionInWorld().distance(at) < 2 * SeaSettings.PIRATE_RANGE.get())
+            .findFirst().orElse(null);
+        if (frigate != null) {
+            return Optional.of(frigate);
+        }
+        return level.players().stream().filter(player -> player.isAlive() && !player.isSpectator()
                 && Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) < SIGHT
                 && awayFromPorts(level, player.getX(), player.getZ())
-                && under(player).filter(ship -> ledger.voyager(ship.getId()).isEmpty()
-                    && !CrewLedger.of(level.getServer()).isWreck(ship.getId())
-                    && !HavenGuard.docked(level, ship)).isPresent())
-            .min(Comparator.comparingDouble(player -> player.distanceToSqr(at.x(), at.y(), at.z()))).orElse(null);
-        return watch.prey == null ? Optional.empty() : under(watch.prey);
+                && under(player).filter(ship -> fair(level, ship)).isPresent())
+            .min(Comparator.comparingDouble(player -> player.distanceToSqr(at.x(), at.y(), at.z())))
+            .flatMap(Voyages::under);
     }
 
     private static Optional<ServerPlayer> nearest(Collection<ServerPlayer> players, Vector3dc at) {
@@ -499,6 +705,9 @@ public final class Voyages {
             return;
         }
         one.hands = Math.max(0, one.hands - 1);
+        if (one.kind != Voyager.Kind.PIRATE && winner instanceof ServerPlayer player) {
+            loaded(level, ship).ifPresent(deck -> offend(level, player, deck.getTransform().getPositionInWorld()));
+        }
         ledger.setDirty();
         if (one.hands > 0) {
             return;
@@ -529,7 +738,11 @@ public final class Voyages {
     }
 
     private static String of(Voyager one) {
-        return (one.kind == Voyager.Kind.PIRATE ? "du pirate « " : "du marchand « ") + one.name + " »";
+        return switch (one.kind) {
+            case PIRATE -> "du pirate « ";
+            case MARCHAND -> "du marchand « ";
+            case MARINE -> "de la frégate royale « ";
+        } + one.name + " »";
     }
 
     /** Vient de sombrer : ce qu'il portait remonte. Vide si c'était le navire d'un joueur. */
@@ -537,6 +750,11 @@ public final class Voyages {
         SeaLedger ledger = SeaLedger.of(level.getServer());
         Voyager one = ledger.voyager(ship.getId()).orElse(null);
         if (one == null) {
+            if (ledger.voyagers().stream().anyMatch(other -> other.kind == Voyager.Kind.MARINE && other.fights(ship.getId()))) {
+                Vector3dc at = ship.getTransform().getPositionInWorld();
+                level.players().stream().filter(player -> Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) < COLLISION)
+                    .forEach(Watchlist::settle);
+            }
             return Optional.empty();
         }
         // Avant d'ôter les blocs : un coffre retiré plein répandrait son contenu au fond.

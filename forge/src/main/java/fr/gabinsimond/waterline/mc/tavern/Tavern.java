@@ -55,6 +55,11 @@ public final class Tavern {
         wall(player);
     }
 
+    /** Ce que vaut la tête de ce joueur. */
+    public static int bounty(ServerPlayer player) {
+        return TavernLedger.of(player.server).bounties().on(player.getUUID());
+    }
+
     private static void wall(ServerPlayer player) {
         MinecraftServer server = player.server;
         Stall stall = new Stall();
