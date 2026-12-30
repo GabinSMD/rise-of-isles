@@ -46,6 +46,12 @@ public final class Storm {
         return ends != 0;
     }
 
+    /** De 0, beau temps, à 1. Le vent se lève pendant le préavis : on la sent venir. */
+    static double strength(ServerLevel level) {
+        double left = (breaks - level.getGameTime()) / (SeaSettings.STORM_NOTICE.get() * 20.0 + 1);
+        return brewing() ? Math.max(0, Math.min(1, 1 - left)) : 0;
+    }
+
     static boolean gather(ServerLevel level) {
         if (brewing()) {
             return false;
@@ -64,7 +70,7 @@ public final class Storm {
         breaks = 0;
         ends = 0;
         raging = false;
-        RigAttachment.weather(1, 0);
+        RigAttachment.swell(0);
         level.setWeatherParameters(12_000, 0, false, false);
     }
 
@@ -89,7 +95,7 @@ public final class Storm {
             level.setWeatherParameters(0, (int) (ends - now), true, true);
             tell(level, "La tempête est sur nous !", ChatFormatting.RED);
         }
-        RigAttachment.weather(SeaSettings.STORM_WIND.get() / 100.0, SeaSettings.STORM_SWELL.get() / 100.0);
+        RigAttachment.swell(SeaSettings.STORM_SWELL.get() / 100.0);
         int every = SeaSettings.STORM_TEAR.get();
         if (every > 0 && now / 20 % every == 0) {
             Set<Long> torn = new HashSet<>();
@@ -173,6 +179,6 @@ public final class Storm {
         breaks = 0;
         ends = 0;
         raging = false;
-        RigAttachment.weather(1, 0);
+        RigAttachment.swell(0);
     }
 }
