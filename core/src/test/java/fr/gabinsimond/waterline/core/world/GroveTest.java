@@ -53,10 +53,10 @@ class GroveTest {
     /** Le chenal d'un port peut noyer un îlot sans nom : pas d'île à qui demander sa flore, et le serveur tombait. */
     @Test
     void aDrownedIsletIsPlainSea() {
-        Archipelago world = new Archipelago(821, Archipelago.WILD);
+        Archipelago world = new Archipelago(61, Archipelago.WILD);
         int drowned = 0;
-        for (int x = -3104; x <= -3040; x++) {
-            for (int z = -1152; z <= -1088; z++) {
+        for (int x = -253; x <= -189; x++) {
+            for (int z = 785; z <= 849; z++) {
                 Terrain here = world.at(x, z);
                 if (here.isle() == null && here.shore() > 24 && here.height() < Archipelago.WATER_TOP) {
                     assertEquals(Clime.MER_TEMPEREE, world.clime(here, x, z));
