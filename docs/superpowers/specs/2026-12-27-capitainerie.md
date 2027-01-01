@@ -172,6 +172,10 @@ Une annonce s'affiche aussi sur le site et dans le launcher, jusqu'à ce qu'on l
 maintenance prévient les outils que le serveur est fermé ; elle n'expulse personne. Chaque action du
 panel est notée dans un registre.
 
+Une annonce se supprime d'un bloc (`supprimer-annonce`, `n`) : le launcher et `/v1/etat` ne la montrent plus, le jeu ne la dira
+pas si elle attendait encore, et son message quitte Discord, au rapport suivant si Discord est en panne. Sa ligne reste dans
+`evenements`, vidée : elle empêche un rapport renvoyé de la ramener. `retirer-annonce` la cache sans la supprimer.
+
 ## La veille
 
 Chaque minute, la capitainerie regarde si quelque chose cloche et l'écrit dans `#moderation`. Chaque souci est dit une
@@ -232,7 +236,8 @@ base64url d'un secret à lui. Il reçoit `?billet=…`, valable une minute, et l
 
 | Adresse | Rend |
 |---|---|
-| `GET /v1/moi` | `{ "nom", "capitaine" }` ; `capitaine` est null sans Minecraft relié |
+| `GET /v1/moi` | `{ "nom", "capitaine", "couleur" }` ; `capitaine` est null sans Minecraft relié, `couleur` tant qu'aucune n'est choisie |
+| `POST /v1/moi/couleur` `{ "couleur" }` | launcher seulement : `goudron`, `bordeaux`, `rhum` ou `vert` ; le site et le panel la prennent |
 | `POST /v1/moi` `{ "code" }` | relie le Minecraft de ce code, puis comme `GET` |
 | `POST /v1/moi/passe` | launcher seulement : `{ "passe" }`, valable deux heures et une fois, ou null si déjà relié |
 | `POST /v1/moi/partie` | launcher seulement : de quoi jouer, voir « Le compte maison » |

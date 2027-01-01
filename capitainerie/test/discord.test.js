@@ -53,8 +53,15 @@ class FauxDiscord {
     if (quoi === 'POST channels/messages') {
       const salon = this.salons.find(s => s.id === b);
       if (!salon) return [404, { message: 'Unknown Channel' }];
-      if (!corps.nonce || !this.messages.some(m => m.nonce === corps.nonce)) this.messages.push({ salon: salon.name, ...corps });
-      return [200, {}];
+      let recu = corps.nonce && this.messages.find(m => m.nonce === corps.nonce);
+      if (!recu) this.messages.push(recu = { id: this.id(), salon: salon.name, ...corps });
+      return [200, { id: recu.id }];
+    }
+    if (quoi.startsWith('GET channels/messages')) return [200, this.messages.filter(m => m.salon === this.salons.find(s => s.id === b)?.name)];
+    if (quoi === 'DELETE channels/messages') {
+      const avant = this.messages.length;
+      this.messages = this.messages.filter(m => m.id !== d);
+      return this.messages.length < avant ? [204, null] : [404, { message: 'Unknown Message' }];
     }
     throw new Error(`Appel imprévu : ${methode} ${chemin}`);
   }
@@ -222,6 +229,55 @@ test('un salon supprimé se signale sans bloquer les autres', async () => {
   assert.equal(faux.dans('gazette').length, 1);
 });
 
+test('une annonce supprimée quitte Discord, même après une panne ou si son numéro manque', async () => {
+  await brancher();
+  const annoncer = (texte, reste) => panel('POST', 'ordres', { genre: 'annonce', texte, ...reste });
+  const annonces = async () => (await panel('GET', 'tout')).lu.annonces;
+  await annoncer('Un test [1]', { rendezvous: DEBUT + 3_600_000 }); await annoncer('Un test'); await annoncer('À garder');
+  const [, deux, un] = await annonces();
+  const [{ custom_id }] = boutons(faux.messages.find(m => m.salon === 'annonces'));
+  await env.BASE.prepare('UPDATE evenements SET message = NULL').run(); // annoncées avant la mise à jour
+  assert.equal((await panel('POST', 'ordres', { genre: 'supprimer-annonce', n: deux.n })).code, 200);
+  assert.equal(faux.dans('annonces').length, 2);
+  assert.ok(!faux.dans('annonces').some(t => t.endsWith('Un test')), 'la bonne, pas celle qui commence pareil');
+  faux.panne = 503;
+  assert.equal((await panel('POST', 'ordres', { genre: 'supprimer-annonce', n: un.n })).code, 200);
+  assert.deepEqual((await annonces()).map(a => a.texte), ['À garder']);
+  assert.equal(faux.dans('annonces').length, 2);
+  faux.panne = null;
+  await rapport();
+  assert.equal(faux.dans('annonces').length, 1);
+  assert.match(textes((await agir(3, { custom_id })).data), /n'existe plus/);
+  const avant = faux.appels.length;
+  await rapport();
+  assert.equal(faux.appels.slice(avant).filter(a => a.includes('/messages')).length, 0, 'rien à refaire');
+  // Supprimée à la main sur Discord, puis au panel.
+  const [trois] = await annonces();
+  faux.messages = [];
+  await panel('POST', 'ordres', { genre: 'supprimer-annonce', n: trois.n });
+  assert.equal((await env.BASE.prepare("SELECT count(*) AS n FROM evenements WHERE effacer = 2 AND texte = ''").first()).n, 3);
+  assert.equal((await panel('GET', 'tout')).lu.discord.souci, null);
+});
+
+test('une annonce supprimée avant de partir ne part pas, et rattrapée en plein départ elle repart', async () => {
+  await brancher();
+  faux.panne = 503;
+  await panel('POST', 'ordres', { genre: 'annonce', texte: 'Trop tôt' });
+  const [a] = (await panel('GET', 'tout')).lu.annonces;
+  await panel('POST', 'ordres', { genre: 'supprimer-annonce', n: a.n });
+  faux.panne = null;
+  await rapport();
+  assert.equal(faux.dans('annonces').length, 0);
+  const vrai = faux.repondre.bind(faux);
+  faux.repondre = async (...x) => {
+    const r = await vrai(...x);
+    if (x[0] === 'POST' && x[1].endsWith('/messages')) await env.BASE.prepare('UPDATE evenements SET effacer = 2').run();
+    return r;
+  };
+  await panel('POST', 'ordres', { genre: 'annonce', texte: 'Pendant' });
+  assert.equal(faux.dans('annonces').length, 0);
+});
+
 test('« J’en suis » compte par équipage, se retire, et ferme à l’heure dite', async () => {
   await brancher();
   await rapport({ capitaines: [{ uuid: MORVAN, nom: 'Morvan', equipage: '1' }], equipages: [{ id: '1', nom: 'Les Tenaces' }] });
@@ -335,11 +391,14 @@ test('le rôle Discord ouvre le panel, et le retirer le ferme dans la minute', a
   const r = await connexion(ANNE);
   assert.equal(r.vers, `${SITE}/#compte`);
   const anne = comme(r.poses['__Host-panel']);
-  assert.deepEqual((await anne('GET', 'tout')).lu.moi, { nom: 'Anne', rang: 'moderateur', jeu: null });
+  assert.deepEqual((await anne('GET', 'tout')).lu.moi, { nom: 'Anne', rang: 'moderateur', jeu: null, couleur: null });
   assert.equal((await anne('POST', 'ordres', { genre: 'expulser', joueur: 'Morvan' })).code, 200);
   assert.equal((await panel('GET', 'tout')).lu.ordres[0].par, 'Anne');
   for (const genre of ['sauvegarder', 'maintenance']) assert.equal((await anne('POST', 'ordres', { genre })).code, 403);
   assert.equal((await anne('POST', 'discord', {})).code, 403);
+
+  assert.equal((await anne('POST', 'couleur', { couleur: 'rhum' })).code, 200);
+  assert.equal((await anne('GET', 'tout')).lu.moi.couleur, 'rhum');
 
   faux.membres.get(ANNE).clear();
   mock.timers.tick(60_000);
@@ -431,7 +490,7 @@ test('le site : une session à lui, que lui seul lit et change', async () => {
   assert.equal(r.vers, `${OUVERTURE}/#compte`);
   const cookie = `__Host-compte=${r.poses['__Host-compte']}`, moi = (methode, corps, origin = OUVERTURE) => appel(methode, '/v1/moi', corps, { cookie, origin });
   const lu = await moi('GET');
-  assert.deepEqual(lu.lu, { nom: 'Bob', capitaine: null });
+  assert.deepEqual(lu.lu, { nom: 'Bob', capitaine: null, couleur: null });
   assert.deepEqual(['origin', 'credentials'].map(e => lu.entetes.get(`access-control-allow-${e}`)), [OUVERTURE, 'true']);
   assert.equal((await moi('POST', { code: await code() }, 'https://pirate.test')).code, 403);
   assert.equal((await moi('POST', { code: await code() })).lu.capitaine.nom, 'Morvan');

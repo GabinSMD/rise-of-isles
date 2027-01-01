@@ -29,9 +29,9 @@ public final class RankCommands {
                 Seasons.show(ctx.getSource().getPlayerOrException(), "", true);
                 return 1;
             })
-            .then(piece("prendre", kind -> kind == Reward.Kind.FLAG, Seasons::take))
-            .then(piece("porter", kind -> kind != Reward.Kind.FLAG, Seasons::wear))
-            .then(piece("ranger", kind -> kind != Reward.Kind.FLAG,
+            .then(piece("prendre", kind -> kind == Reward.Kind.FLAG || kind == Reward.Kind.ITEM, Seasons::take))
+            .then(piece("porter", kind -> kind.worn() || kind == Reward.Kind.LIVERY, Seasons::wear))
+            .then(piece("ranger", kind -> kind.worn() || kind == Reward.Kind.LIVERY,
                 (player, season, reward) -> Seasons.stow(player, reward.kind()))));
         dispatcher.register(Commands.literal("naval").requires(source -> source.hasPermission(2))
             .then(Commands.literal("experience")

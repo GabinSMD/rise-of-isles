@@ -3,14 +3,17 @@ package fr.gabinsimond.waterline.mc.tavern;
 import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.core.tavern.BlackMarket;
 import fr.gabinsimond.waterline.core.trade.Commodity;
+import fr.gabinsimond.waterline.core.trinket.Trinket;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.trade.Exchange;
+import fr.gabinsimond.waterline.mc.trinket.TrinketRegistry;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +29,7 @@ public final class Smugglers {
     private record Rarity(Item item, String name, int price) {}
 
     /** Rien ici ne se porte au combat, ne se transforme ni n'appelle un monstre : pas de crâne de wither. */
-    private static final List<Rarity> RARITIES = List.of(
+    private static final List<Rarity> RARITIES = Stream.concat(Stream.of(
         new Rarity(Items.SKELETON_SKULL, "Crâne d'un mutin", 60),
         new Rarity(Items.DRAGON_HEAD, "Figure de proue maudite", 300),
         new Rarity(Items.GLOBE_BANNER_PATTERN, "Carton au globe, pour pavillon", 80),
@@ -39,7 +42,8 @@ public final class Smugglers {
         new Rarity(Items.VERDANT_FROGLIGHT, "Lanterne verte", 45),
         new Rarity(Items.PEARLESCENT_FROGLIGHT, "Lanterne nacrée", 45),
         new Rarity(Items.CREEPER_HEAD, "Trophée d'une île sauvage", 80),
-        new Rarity(Items.PIGLIN_HEAD, "Masque de contrebandier", 130));
+        new Rarity(Items.PIGLIN_HEAD, "Masque de contrebandier", 130)),
+        Trinket.rarities().stream().map(one -> new Rarity(TrinketRegistry.item(one), one.title(), one.price()))).toList();
 
     private static final int SHOWN = 5;
 

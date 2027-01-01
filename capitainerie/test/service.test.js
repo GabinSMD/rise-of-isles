@@ -175,7 +175,7 @@ const donner = code => appel('POST', '/v1/moi', { code }, MIEN);
 
 test('un code relie une fois, un joueur jamais vu y compris', async () => {
   await connecte();
-  assert.deepEqual((await appel('GET', '/v1/moi', undefined, MIEN)).lu, { nom: 'Anne', capitaine: null });
+  assert.deepEqual((await appel('GET', '/v1/moi', undefined, MIEN)).lu, { nom: 'Anne', capitaine: null, couleur: null });
   const code = await lien();
   assert.match(code, /^[A-Z2-9]{8}$/);
   assert.equal((await donner(` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()}`)).lu.capitaine.nom, 'Morvan');
@@ -275,6 +275,37 @@ test('une annonce faite en jeu s’affiche partout, et une fois retirée ne revi
   attendre(700_000);
   await rapport({ actions: [{ ...actions[0], id: 'a2', texte: 'Trop vieille' }] });
   assert.equal((await lire('/v1/etat')).annonce, null);
+});
+
+test('supprimer une annonce la retire partout, et un rapport renvoyé ne la ramène pas', async () => {
+  const p = await panel(), annonces = async () => (await p('GET', 'tout')).lu.annonces.map(a => a.texte);
+  const actions = [{ id: 'a1', quand: DEBUT, genre: 'annonce', par: 'Anne', texte: 'Dite en jeu' }];
+  await rapport({ actions });
+  attendre(1000);
+  await p('POST', 'ordres', { genre: 'annonce', texte: 'Blocus ce soir' });
+  const [blocus, dite] = (await p('GET', 'tout')).lu.annonces;
+  const supprimer = n => p('POST', 'ordres', { genre: 'supprimer-annonce', n });
+  await supprimer(dite.n);
+  assert.equal((await lire('/v1/etat')).annonce.texte, 'Blocus ce soir', 'celle qui est affichée reste');
+  await supprimer(blocus.n);
+  assert.equal((await lire('/v1/etat')).annonce, null);
+  assert.deepEqual((await rapport({ actions })).lu.ordres, [], 'le jeu ne la dira plus');
+  assert.deepEqual(await annonces(), []);
+  assert.equal((await lire('/v1/etat')).annonce, null);
+  assert.equal((await supprimer(blocus.n)).code, 409);
+  for (const n of [undefined, 'x', 999]) assert.equal((await supprimer(n)).code, 409);
+  assert.deepEqual((await p('GET', 'tout')).lu.ordres[0].details, { texte: 'Blocus ce soir' }, 'le registre garde qui a supprimé quoi');
+});
+
+test('la couleur choisie dans le launcher suit le compte, sans ouvrir la porte à une autre valeur', async () => {
+  const dire = (couleur, entetes = MIEN) => appel('POST', '/v1/moi/couleur', { couleur }, entetes);
+  assert.equal((await dire('rhum')).code, 401);
+  await connecte();
+  assert.deepEqual((await dire('rhum')).lu, { couleur: 'rhum' });
+  await dire('vert');
+  assert.equal((await appel('GET', '/v1/moi', undefined, MIEN)).lu.couleur, 'vert');
+  for (const faute of ['mauve', null, 'RHUM', ['vert']]) assert.equal((await dire(faute)).code, 400);
+  assert.equal((await (await panel())('POST', 'couleur', { couleur: 'rhum' })).code, 409, 'la clé de secours n’a pas de compte');
 });
 
 test('rendre muet demande une durée connue, avertir une raison', async () => {

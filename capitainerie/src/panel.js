@@ -5,7 +5,7 @@ import { rangActuel } from './discord/equipe.js';
 import { installer } from './discord/installer.js';
 import { reglages, suivre } from './discord/suivi.js';
 import { etat, journal, SILENCE } from './public.js';
-import { JOUR, Refus, corps, ecrire, estNom, hexa, json, lire, lireCookie, nombre, pareil, poserCookie, texte } from './outils.js';
+import { JOUR, Refus, corps, ecrire, estNom, hexa, json, laCouleur, lire, lireCookie, nombre, pareil, poserCookie, teindre, texte } from './outils.js';
 
 const COOKIE = COOKIES.panel;
 const DUREE = 12 * 3_600_000;
@@ -54,23 +54,25 @@ const LIGNE = 'n, quand, genre, nom, par, raison, fin, lieu, regle, regle_le';
 
 async function tout(env, qui, maintenant) {
   const base = env.BASE;
-  const [e, serveur, machine, equipages, iles, evenements, ordres, bot, signalements] = await Promise.all([
+  const [e, serveur, machine, equipages, iles, evenements, ordres, bot, signalements, annonces] = await Promise.all([
     etat(base, maintenant), lire(base, 'serveur'), lire(base, 'machine'), lire(base, 'equipages'), lire(base, 'iles'),
     journal(base, null),
     base.prepare('SELECT * FROM ordres ORDER BY id DESC LIMIT 30').all(),
     reglages(base),
     base.prepare(`SELECT ${LIGNE} FROM dossier WHERE genre = 'signaler' AND regle_le IS NULL ORDER BY n DESC LIMIT 50`).all(),
+    base.prepare("SELECT n, quand, texte, rendezvous FROM evenements WHERE genre = 'annonce' AND effacer = 0 ORDER BY n DESC LIMIT 20").all(),
   ]);
   const vivant = !!serveur && maintenant - serveur.quand < SILENCE;
   return {
     ...e, maintenant, vivant,
-    moi: { nom: qui.nom, rang: qui.rang, jeu: qui.compte ? await pseudo(base, qui.compte) : null },
+    moi: { nom: qui.nom, rang: qui.rang, jeu: qui.compte ? await pseudo(base, qui.compte) : null,
+      couleur: qui.compte ? await laCouleur(base, qui.compte) : null },
     presents: vivant ? serveur.valeur.joueurs : [],
     tps: vivant ? serveur.valeur.tps : null,
     machine: machine?.valeur ?? null,
     discord: { jeton: !!env.DISCORD_JETON, serveur: bot.discord?.nom ?? null, souci: bot.gazette?.souci ?? null },
     equipages: equipages?.valeur ?? [], iles: iles?.valeur ?? [], journal: evenements,
-    signalements: signalements.results,
+    signalements: signalements.results, annonces: annonces.results,
     ordres: ordres.results.map(o => ({ ...o, details: JSON.parse(o.details),
       etat: o.etat === 'attente' && o.limite <= maintenant ? 'oublie' : o.etat })),
   };
@@ -96,6 +98,19 @@ async function ordonner(base, qui, demande, maintenant) {
   }
   if (genre === 'retirer-annonce') {
     await base.batch([ecrire(base, 'annonce', null, maintenant), noter(base, qui, genre, {}, maintenant)]);
+    return { fait: true };
+  }
+  if (genre === 'supprimer-annonce') {
+    const a = await base.prepare(`UPDATE evenements SET effacer = 1 WHERE n = ? AND genre = 'annonce' AND effacer = 0
+      RETURNING quand, texte`).bind(nombre(demande.n)).first();
+    if (!a) throw new Refus(409, 'Cette annonce est déjà supprimée.');
+    await base.batch([
+      base.prepare("UPDATE etat SET valeur = 'null', quand = ?1 WHERE cle = 'annonce' AND quand = ?2 AND valeur = ?3")
+        .bind(maintenant, a.quand, JSON.stringify(a.texte)),
+      // Pas encore dite en jeu : elle ne le sera pas.
+      base.prepare(`UPDATE ordres SET limite = ?1 WHERE genre = 'annonce' AND etat = 'attente' AND quand = ?2 AND limite > ?1
+        AND details ->> 'texte' = ?3`).bind(maintenant, a.quand, a.texte),
+      noter(base, qui, genre, { texte: a.texte }, maintenant)]);
     return { fait: true };
   }
   if (genre === 'regler') {
@@ -169,6 +184,10 @@ export async function panel(requete, env, ctx, chemin, maintenant) {
     const reponse = json(await ordonner(env.BASE, qui, await corps(requete), maintenant));
     ctx.waitUntil(suivre(env, maintenant)); // une annonce part sur Discord même serveur éteint
     return reponse;
+  }
+  if (adresse === 'POST couleur') {
+    if (!qui.compte) throw new Refus(409, 'La clé de secours n’a pas de compte où garder une couleur.');
+    return json(await teindre(env.BASE, qui.compte, await corps(requete)));
   }
   if (adresse === 'POST discord') {
     reserver(qui);

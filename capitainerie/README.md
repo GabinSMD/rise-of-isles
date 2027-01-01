@@ -5,7 +5,7 @@ d'échange est dans [la spec](../docs/superpowers/specs/2026-12-27-capitainerie.
 
 - **`src/`** : le Worker. `jeu.js` reçoit les rapports, `public.js` répond aux outils, `connexion.js`
   ouvre les sessions avec Discord, `comptes.js` relie Minecraft, `maison.js` tient les comptes maison, `panel.js` donne les ordres et tient le registre, `veille.js` alerte quand le serveur tombe, `discord/` est le bot. Aucune dépendance.
-- **`public/`** : le panel, aux mêmes onglets et à la même allure que celui du jeu. Couleurs, coins et polices sont des copies de `site/public/style.css`.
+- **`public/`** : le panel, aux mêmes onglets et à la même allure que celui du jeu. Couleurs, coins et polices sont des copies de `site/public/style.css`. Le logo vient de `scripts/logo.py`, qui refait aussi l'icône du site et du launcher.
 - **`migrations/`** : la base D1. On n'édite jamais une migration déjà appliquée, on en ajoute une.
 
 ## Essayer

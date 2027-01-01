@@ -3,13 +3,22 @@ window.Commun = (() => {
 'use strict';
 const $ = i => document.getElementById(i);
 
-/* Dans le launcher, la page prend la couleur choisie en jeu, et retire l'en-tête que la fenêtre a déjà.
-   Retenu le temps de la visite : les liens d'une page à l'autre n'ont pas à le redire. */
+/* La page prend la couleur choisie en jeu : le compte la donne (compte.js), ou le launcher qui affiche la page, et retire l'en-tête que la fenêtre a déjà.
+   Ce que dit le launcher est retenu le temps de la visite : les liens d'une page à l'autre n'ont pas à le redire. */
 {
   const q = new URLSearchParams(location.search), racine = document.documentElement;
   let ici = q.get('dans') === 'launcher' && `dans-launcher ${/^(bordeaux|rhum|vert)$/.exec(q.get('couleur'))?.[0] ?? ''}`;
   try { if (ici) sessionStorage.setItem('ici', ici); else ici = sessionStorage.getItem('ici'); } catch {}
   if (ici) racine.className = ici;
+  else try { teindre(localStorage.getItem('couleur')); } catch {}
+}
+/* `null` : plus de compte, la couleur de départ. */
+function teindre(couleur) {
+  const c = document.documentElement.classList;
+  if (c.contains('dans-launcher')) return;
+  const choisie = /^(bordeaux|rhum|vert)$/.exec(couleur ?? '')?.[0];
+  c.remove('bordeaux', 'rhum', 'vert'); if (choisie) c.add(choisie);
+  try { if (choisie) localStorage.setItem('couleur', choisie); else localStorage.removeItem('couleur'); } catch {}
 }
 const calme = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -67,5 +76,5 @@ function pavillon(couleur) {
   return { cv, flotter };
 }
 
-return { $, calme, visible, enPause, reprises, animer, pavillon };
+return { $, teindre, calme, visible, enPause, reprises, animer, pavillon };
 })();

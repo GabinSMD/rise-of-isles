@@ -51,6 +51,16 @@ export function texte(v, max) {
   return propre ? [...propre].slice(0, max).join('') : null;
 }
 
+/** Les couleurs des écrans, comme `Tint` en jeu et dans le launcher : à changer ensemble. */
+const COULEURS = ['goudron', 'bordeaux', 'rhum', 'vert'];
+export const laCouleur = (base, compte) => base.prepare('SELECT couleur FROM couleurs WHERE compte = ?').bind(compte).first()
+  .then(l => l?.couleur ?? null);
+export async function teindre(base, compte, { couleur }) {
+  if (!COULEURS.includes(couleur)) throw new Refus(400, 'Couleur inconnue.');
+  await base.prepare('INSERT INTO couleurs VALUES (?1, ?2) ON CONFLICT (compte) DO UPDATE SET couleur = ?2').bind(compte, couleur).run();
+  return { couleur };
+}
+
 export const hexa = octets => [...new Uint8Array(octets)].map(o => o.toString(16).padStart(2, '0')).join('');
 export const empreinte = async v => hexa(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
 
