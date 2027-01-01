@@ -108,15 +108,16 @@ def crew(rcon, chart, taken):
     wools = rcon.quiet(f"clone {x - 5} {my} {z - 5} {x + 5} {my + 26} {z + 5} {x - 5} 220 {z - 5} filtered minecraft:red_wool")
     others = rcon.quiet(f"clone {x - 5} {my} {z - 5} {x + 5} {my + 26} {z + 5} {x - 5} 220 {z - 5} filtered minecraft:white_wool")
     check("ses bandes sont aux couleurs de l'équipage", "Successfully" in wools and "Successfully" not in others, (wools, others))
-    rcon.quiet(f"fill {x - 5} 220 {z - 5} {x + 5} 246 {z + 5} minecraft:air")
+    rcon.quiet(f"fill {x - 5} 220 {z - 5} {x + 5} 250 {z + 5} minecraft:air")
     check("un seul par île", "a déjà son phare" in told(rcon, "ile phare"))
-    solid = f"execute if block {x} {my + 18} {z + 3} minecraft:spruce_planks"
+    solid = f"execute if block {x} {my + 17} {z + 3} minecraft:spruce_planks"
     check("la galerie est à sa place", "passed" in rcon.quiet(solid))
-    rcon.quiet(f"tp Essai {x + 2}.5 {my + 19} {z}.5 0 90")
+    rcon.quiet(f"tp Essai {x + 2}.5 {my + 18} {z}.5 0 90")
     time.sleep(1.5)
     subprocess.run(["xdotool", "mousedown", "1", "sleep", "4", "mouseup", "1"], check=False)
-    check("personne ne le casse", "passed" in rcon.quiet(f"execute if block {x + 2} {my + 18} {z} minecraft:spruce_planks"))
+    check("personne ne le casse", "passed" in rcon.quiet(f"execute if block {x + 2} {my + 17} {z} minecraft:spruce_planks"))
     snap(rcon, "phare-2-equipage", x + 24, my + 13, z - 26, x, my + 12, z)
+    snap(rcon, "phare-2-de-pres", x + 3, my + 24, z - 15, x, my + 17, z, 4)
     rcon.quiet("time set midnight")
     snap(rcon, "phare-3-nuit", x + 24, my + 13, z - 26, x, my + 12, z, 4)
     rcon.quiet("time set noon")
@@ -204,7 +205,7 @@ def strike(rcon, x, y, z):
     time.sleep(3)
     check("l'équipage le démonte", "démonté" in told(rcon, "ile phare demonter"))
     time.sleep(1)
-    gone = rcon.quiet(f"execute if blocks {x - 4} {y} {z - 4} {x + 4} {y + 24} {z + 4} {x - 4} 220 {z - 4} all")
+    gone = rcon.quiet(f"execute if blocks {x - 5} {y} {z - 5} {x + 5} {y + 27} {z + 5} {x - 5} 220 {z - 5} all")
     check("il n'en reste rien", "passed" in gone.lower(), gone)
 
 
@@ -222,6 +223,9 @@ def trial(rcon, chart, others):
     if not short:
         not_by_others(rcon, others)
     strike(rcon, x, y, z)
+    home = chart["iles"][1]  # Fort-Galet
+    snap(rcon, "phare-8-fort-galet", home["port"]["x"] + 20, 100, home["port"]["z"] + 45, home["port"]["x"], 80, home["port"]["z"] - 30, 20)
+    rcon.quiet("gamemode creative Essai")
     rcon.quiet("tp Essai {}.5 {} {}.5".format(mast[0], mast[1], mast[2] - 2))
     time.sleep(1)
     told(rcon, "couronne")

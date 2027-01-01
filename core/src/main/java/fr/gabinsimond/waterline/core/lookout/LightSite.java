@@ -9,7 +9,7 @@ import java.util.SplittableRandom;
 public final class LightSite {
 
     /** Du milieu du phare au bord de la place qu'il lui faut. */
-    private static final int HALF = 4;
+    private static final int HALF = 5;
 
     /** Du point haut au point bas de sa place. */
     private static final int UNEVEN = 2;

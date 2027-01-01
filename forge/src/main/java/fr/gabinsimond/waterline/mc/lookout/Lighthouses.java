@@ -186,7 +186,7 @@ public final class Lighthouses extends SavedData {
         }
         Edifice.Site site = Edifice.site(level, template, at, gaze).orElse(null);
         if (site == null) {
-            return Ports.no("Le sol est trop en pente ici : il faut 9 blocs sur 9 à peu près plats, à ciel ouvert et au sec.");
+            return Ports.no("Le sol est trop en pente ici : il faut 11 blocs sur 11 à peu près plats, à ciel ouvert et au sec.");
         }
         Optional<String> refusal = Edifice.refusal(level, isle, site.box(), "Le phare");
         if (refusal.isPresent()) {

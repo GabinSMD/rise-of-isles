@@ -10,7 +10,7 @@ public final class LightKit {
 
     public static final RegistryObject<Item> ITEM = WaterlineBlocks.ITEMS.register("light_kit",
         () -> new Kit(Lighthouses::build, "Clic droit au sol, sur une île de votre équipage",
-            "Prend 9 blocs sur 9, à peu près plats"));
+            "Prend 11 blocs sur 11, à peu près plats"));
 
     private LightKit() {}
 
