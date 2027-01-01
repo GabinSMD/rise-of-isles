@@ -101,6 +101,7 @@ public final class SeaEvents {
             case KRAKEN -> Kraken.rouse(player);
             case SERPENT -> SerpentFight.rouse(player);
             case NOYES -> Haunting.rouse(player);
+            case EPAVE, CARGAISON, RESCAPE, FOIRE, COURSE, FANTOME, GALION -> Calls.raise(player.serverLevel(), event);
         };
         Waterline.LOGGER.info("mer : événement « {} » près de {} : {}", event.id(),
             player.getGameProfile().getName(), done ? "lancé" : "pas la place");
@@ -149,10 +150,11 @@ public final class SeaEvents {
             && happen(event, player);
     }
 
-    /** Ramène le beau temps, et renvoie les monstres. */
+    /** Ramène le beau temps, renvoie les monstres et oublie l'appel en cours. */
     public static void calm(MinecraftServer server) {
         Storm.calm(server.overworld());
         SeaFight.calm();
+        Calls.calm(server.overworld());
     }
 
     /** Ce que la carte en jeu montre à ce joueur : les navires à portée de vue, et les croix des cartes qu'il porte. */
@@ -197,6 +199,7 @@ public final class SeaEvents {
             lines.add(Storm.describe(level));
         }
         lines.addAll(SeaFight.describe(player));
+        lines.addAll(Calls.describe(player));
         Treasure.read(player).ifPresent(lines::add);
         String all = String.join("\n", lines);
         source.sendSuccess(() -> Component.literal(all), false);

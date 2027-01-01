@@ -176,4 +176,17 @@ class MarketTest {
         }
         assertTrue(Commodity.byId("tabac").isEmpty());
     }
+
+    @Test
+    void a_fair_doubles_one_price_and_a_full_hold_brings_it_back_down() {
+        Market fair = new Market(CALM, SEED, 0, new Fair(Harbour.BRAISE, Commodity.EPICES, 2));
+        assertEquals(2.0 * calm.price(Harbour.BRAISE, Commodity.EPICES, 0),
+            fair.price(Harbour.BRAISE, Commodity.EPICES, 0), 1);
+        assertEquals(calm.price(Harbour.BRAISE, Commodity.ETOFFES, 0), fair.price(Harbour.BRAISE, Commodity.ETOFFES, 0));
+        assertEquals(calm.price(Harbour.GALET, Commodity.EPICES, 0), fair.price(Harbour.GALET, Commodity.EPICES, 0));
+        // Vingt caisses d'un coup, et la suivante ne vaut plus que le prix d'un jour ordinaire.
+        assertTrue(fair.price(Harbour.BRAISE, Commodity.EPICES, 20) <= calm.price(Harbour.BRAISE, Commodity.EPICES, 0));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+            () -> new Fair(Harbour.BRAISE, Commodity.RHUM, 2));
+    }
 }
