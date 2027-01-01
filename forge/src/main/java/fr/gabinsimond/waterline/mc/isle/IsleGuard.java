@@ -75,6 +75,13 @@ public final class IsleGuard {
             crewOf(player.server, player.getUUID()));
     }
 
+    /** Vrai pour qui est sur une île de son équipage, hors bataille : là, personne ne lui fait les poches. */
+    public static boolean sheltered(ServerPlayer player) {
+        Isle isle = guarding(player.serverLevel(), player.blockPosition());
+        return isle != null && !conquest(player.server).embattled(isle.id())
+            && conquest(player.server).atHome(isle.id(), crewOf(player.server, player.getUUID()));
+    }
+
     private static boolean fights(ServerPlayer player, BlockPos pos) {
         Isle isle = guarding(player.serverLevel(), pos);
         return isle != null && conquest(player.server).fights(isle.id(),
