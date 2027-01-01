@@ -118,8 +118,16 @@ def install():
     installer = HOME / "installer.jar"
     fetch(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{mc}-{forge}/"
           f"forge-{mc}-{forge}-installer.jar", installer)
-    subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, check=True,
-                   stdout=subprocess.DEVNULL)
+    # Il télécharge des dizaines de bibliothèques, et s'arrête à la première qui manque. Ce qu'il a déjà reste acquis.
+    for left in (2, 1, 0):
+        done = subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if done.returncode == 0:
+            break
+        print("l'installation de Forge a échoué :", *done.stdout.splitlines()[-15:], sep="\n", flush=True)
+        if not left:
+            raise SystemExit("Forge ne s'installe pas")
+        time.sleep(20)
     for mod in MANIFEST["mods"]:
         if mod["id"] != "waterline":
             fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])
