@@ -5,7 +5,7 @@
 ## Choix
 
 - **Dix figures**, une par taille de navire : goéland (yole), dauphin (pinasse), espadon (sloop), hippocampe (cotre),
-  sirène (brick et marchand), loup (corvette), lion couronné (frégate), dragon de mer (trois-mâts), Victoire ailée
+  sirène (brick et marchand), loup (corvette), lion couronné (frégate et Marine royale), dragon de mer (trois-mâts), Victoire ailée
   (galion), squelette à la lanterne (pirate).
 - **Dessin seul.** Une figure pèse vingt kilos, n'arrête rien et ne change ni la vitesse ni la solidité.
 - **Un bloc ordinaire.** Elle se taille à l'établi (planches, deux pépites d'or et un objet propre à chacune), se pose

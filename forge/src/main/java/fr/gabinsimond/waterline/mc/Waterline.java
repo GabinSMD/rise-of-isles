@@ -28,6 +28,7 @@ import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
 import fr.gabinsimond.waterline.mc.sea.SeaSettings;
+import fr.gabinsimond.waterline.mc.sea.TrafficSettings;
 import fr.gabinsimond.waterline.mc.quest.QuestRegistry;
 import fr.gabinsimond.waterline.mc.season.RankReport;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
@@ -81,6 +82,7 @@ public final class Waterline {
         RankReport.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeaSettings.SPEC, "waterline-mer.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TrafficSettings.SPEC, "waterline-trafic.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");

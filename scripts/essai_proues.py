@@ -11,8 +11,8 @@ from ports.etabli import read_nbt
 DATA = ROOT / "forge/src/main/resources/data/waterline"
 NAMES = [one.stem.removeprefix("proue_") for one in sorted((DATA / "recipes").glob("proue_*.json"))]
 COATS = "sang", "nuit", "fantome"
-# NAVIRES=yole,galion : ceux-là seulement, et les deux que mène le jeu.
-SHIPS = [f"chantier/{name}" for name in yard.CHOSEN] + ["mer/pirate", "mer/marchand"]
+# NAVIRES=yole,galion : ceux-là seulement, et les trois que mène le jeu.
+SHIPS = [f"chantier/{name}" for name in yard.CHOSEN] + ["mer/pirate", "mer/marchand", "mer/marine"]
 
 
 def figurehead(ship):
@@ -52,9 +52,10 @@ def at_sea(rcon, port, ships):
         rcon.quiet(f"give Essai waterline:doubloon {plan}")
         essai.sailor(rcon, f"chantier acheter {ship}")
         rcon.quiet(f"give Essai waterline:doubloon {labour}")
-        essai.sailor(rcon, f"chantier construire {ship}")
+        yard.draw_near(rcon, essai.sailor(rcon, f"chantier construire {ship}"))
         time.sleep(4)
         rcon.quiet("clear Essai")
+        until(lambda: "marche : erre" in rcon.quiet(f"naval debug {yard.ship()}"), 30, 1)  # le galion s'assemble en plusieurs secondes
         boat = yard.Helm(rcon, yard.ship(), middle)
         check(f"{ship} : bien droit à l'ancre", re.search("gîte 0,0°", boat.debug))
         rcon.quiet("naval experience Essai 3300")  # le rang qui donne toutes les livrées
