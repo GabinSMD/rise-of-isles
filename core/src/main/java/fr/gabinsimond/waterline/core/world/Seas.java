@@ -23,11 +23,11 @@ final class Seas {
      * Le côté d'une case, en blocs. Il règle la traversée : d'une côte à la plus proche, de deux à cinq
      * minutes à 3 blocs par seconde. Assez pour naviguer, pas assez pour s'ennuyer.
      */
-    static final int CELL = 1200;
+    private static final int CELL = 1200;
     /** La même dans un monde aux mers larges. */
-    private static final int WIDE_CELL = 3200;
+    static final int WIDE_CELL = 3200;
     /** D'un des deux premiers ports à l'autre, dans ce monde-là : la première traversée reste courte. */
-    private static final int WIDE_HOME = 1350;
+    private static final int WIDE_HOME = 1450;
     /**
      * Chaque île tombe au hasard dans sa case ou un peu à côté, puis les trop proches se repoussent,
      * plusieurs fois de suite : vues de haut elles ne s'alignent plus, et l'écart reste régulier.

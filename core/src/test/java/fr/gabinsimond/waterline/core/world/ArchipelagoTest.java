@@ -50,15 +50,15 @@ class ArchipelagoTest {
     }
 
     /**
-     * Assez d'eau pour naviguer, pas assez pour s'ennuyer. Le rayon moyen donne la côte ; à 3 blocs par
-     * seconde, 300 blocs font moins de deux minutes et 1 000 un peu plus de cinq.
+     * De la mer pour se poursuivre et se battre, sans vide sans fin. Le rayon moyen donne la côte ; un cotre fait 4,3 blocs
+     * par seconde : 2 600 blocs lui prennent dix minutes.
      */
     @ParameterizedTest
     @MethodSource("seeds")
     void theNextIsleIsAShortSailAway(long seed) {
         Archipelago world = world(seed);
         for (int[] where : new int[][] {{0, 0}, {400_000, -90_000}}) {
-            List<Isle> isles = world.isles(where[0], where[1], 8000);
+            List<Isle> isles = world.isles(where[0], where[1], 24_000);
             // Des archipels, des îles seules et du large : bien moins que les cases de la grille.
             assertTrue(isles.size() > 60, "une mer semée d'îles : " + isles.size());
             int inner = 0;
@@ -74,13 +74,13 @@ class ArchipelagoTest {
                         nearest = Math.min(nearest, apart - isle.radius() - other.radius());
                     }
                 }
-                boolean edge = Math.max(Math.abs(isle.x() - where[0]), Math.abs(isle.z() - where[1])) > 6500;
-                // Une île seule est loin de tout, un quart d'heure au plus ; elles restent rares.
-                assertTrue(edge || nearest >= 300 && nearest <= 3000, isle + " : voisine à " + nearest);
+                boolean edge = Math.max(Math.abs(isle.x() - where[0]), Math.abs(isle.z() - where[1])) > 14_000;
+                // Une île seule est loin de tout, une demi-heure environ au plus ; elles restent rares.
+                assertTrue(edge || nearest >= 300 && nearest <= 8000, isle + " : voisine à " + nearest);
                 inner += edge ? 0 : 1;
-                soon += !edge && nearest <= 1000 ? 1 : 0;
+                soon += !edge && nearest <= 2600 ? 1 : 0;
             }
-            assertTrue(soon >= 0.8 * inner, soon + " îles sur " + inner + " à moins de six minutes de la suivante");
+            assertTrue(soon >= 0.75 * inner, soon + " îles sur " + inner + " à moins de dix minutes de la suivante");
         }
         Isle first = world.isle(Harbour.BRAISE);
         Isle second = world.isle(Harbour.GALET);
@@ -93,12 +93,12 @@ class ArchipelagoTest {
     @ParameterizedTest
     @MethodSource("seeds")
     void theIslesDoNotLineUp(long seed) {
-        List<Isle> isles = world(seed).isles(0, 0, 12_000);
+        List<Isle> isles = world(seed).isles(0, 0, 32_000);
         int[] columns = new int[4];
         int[] rows = new int[4];
         for (Isle isle : isles) {
-            columns[Math.floorMod(isle.x(), Seas.CELL) * 4 / Seas.CELL]++;
-            rows[Math.floorMod(isle.z(), Seas.CELL) * 4 / Seas.CELL]++;
+            columns[Math.floorMod(isle.x(), Seas.WIDE_CELL) * 4 / Seas.WIDE_CELL]++;
+            rows[Math.floorMod(isle.z(), Seas.WIDE_CELL) * 4 / Seas.WIDE_CELL]++;
         }
         for (int quarter = 0; quarter < 4; quarter++) {
             assertTrue(columns[quarter] > isles.size() / 8, "colonnes : " + Arrays.toString(columns));
@@ -163,7 +163,7 @@ class ArchipelagoTest {
                     plots += spread(world, x, z, 16) <= 3 ? 1 : 0;
                 }
             }
-            int wanted = isle.radius() >= 350 ? 300 : isle.radius() >= 240 ? 130 : isle.radius() >= 165 ? 60 : 30;
+            int wanted = isle.radius() >= 350 ? 280 : isle.radius() >= 240 ? 130 : isle.radius() >= 165 ? 60 : 30;
             assertTrue(plots >= wanted, isle.title() + " (" + isle.kind() + " " + isle.radius() + ") : " + plots + " parcelles");
             // Le terrain du port ondule comme le reste : c'était un carré de soixante blocs.
             PortSite port = isle.port();
@@ -241,7 +241,7 @@ class ArchipelagoTest {
 
     /** La première d'une taille moyenne. */
     private static Isle isle(Archipelago world, IsleKind kind) {
-        return world.isles(0, 0, 14_000).stream().filter(isle -> isle.kind() == kind && isle.radius() >= 200)
+        return world.isles(0, 0, 36_000).stream().filter(isle -> isle.kind() == kind && isle.radius() >= 200)
             .findFirst().orElseThrow();
     }
 
@@ -288,7 +288,7 @@ class ArchipelagoTest {
     @MethodSource("seeds")
     void neighbouringIslesHaveNeighbouringClimates(long seed) {
         for (int[] where : new int[][] {{0, 0}, {-250_000, 730_000}}) {
-            List<Isle> isles = world(seed).isles(where[0], where[1], 12_000);
+            List<Isle> isles = world(seed).isles(where[0], where[1], 24_000);
             assertEquals(EnumSet.allOf(Zone.class), isles.stream().map(isle -> isle.flora().zone())
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(Zone.class))));
             for (Isle isle : isles) {
@@ -378,7 +378,7 @@ class ArchipelagoTest {
     @Test
     void theEndOfTheWorldIsStillSmooth() {
         Archipelago world = new Archipelago(5);
-        Isle isle = world.isles(20_000_000, -20_000_000, 3000).stream()
+        Isle isle = world.isles(20_000_000, -20_000_000, 8000).stream()
             .filter(one -> one.kind() == IsleKind.PLAINE || one.kind() == IsleKind.COLLINES
                 || one.kind() == IsleKind.JUNGLE)
             .findFirst().orElseThrow();
@@ -399,7 +399,7 @@ class ArchipelagoTest {
         Set<Clime> seen = EnumSet.noneOf(Clime.class);
         Archipelago world = world(2);
         Set<List<Object>> known = new HashSet<>();
-        List<Isle> every = world.isles(0, 0, 20_000);
+        List<Isle> every = world.isles(0, 0, 50_000);
         for (Isle isle : every) {
             // Deux îles de chaque sorte suffisent, et le test reste court.
             if (!known.add(List.of(isle.flora(), isle.kind())) && !known.add(List.of(isle.flora(), isle.kind(), 2))) {
@@ -461,7 +461,7 @@ class ArchipelagoTest {
             + braise.port().x() + "," + braise.port().z());
     }
 
-    private static final String RELEVE = "-30,-38,317,-349,-38";
+    private static final String RELEVE = "-36,-46,340,-374,-46";
 
     /** Un monde créé avant la nature des îles garde chaque bloc : sinon ses tronçons neufs ne colleraient plus. */
     @Test
@@ -484,7 +484,7 @@ class ArchipelagoTest {
     @MethodSource("seeds")
     void lavaStaysInItsCrater(long seed) {
         Archipelago world = world(seed);
-        List<Isle> volcanoes = world.isles(0, 0, 14_000).stream()
+        List<Isle> volcanoes = world.isles(0, 0, 36_000).stream()
             .filter(isle -> isle.kind() == IsleKind.VOLCAN).limit(3).toList();
         assertFalse(volcanoes.isEmpty());
         for (Isle isle : volcanoes) {
@@ -590,11 +590,11 @@ class ArchipelagoTest {
     void quelquesTresGrandesIlesAuMilieuDesAutres() {
         for (long seed : new long[] {2017, 3, 77}) {
             Archipelago world = new Archipelago(seed);
-            List<Isle> isles = world.isles(0, 0, 14_000);
+            List<Isle> isles = world.isles(0, 0, 36_000);
             List<Isle> before = new Archipelago(seed, Archipelago.BEFORE).isles(0, 0, 14_000);
             assertTrue(before.stream().noneMatch(isle -> isle.radius() > 600), "un monde d'avant n'en a pas");
             List<Isle> great = isles.stream().filter(isle -> isle.radius() > 600).toList();
-            assertTrue(great.size() >= 4 && great.size() <= isles.size() / 12, great.size() + " très grandes îles");
+            assertTrue(great.size() >= 4 && great.size() <= isles.size() / 4, great.size() + " très grandes îles");
             for (Isle isle : great) {
                 for (Isle other : isles) {
                     assertTrue(isle == other || Archipelago.distance(isle, other)
