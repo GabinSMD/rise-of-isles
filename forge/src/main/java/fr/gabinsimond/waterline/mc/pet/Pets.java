@@ -3,11 +3,12 @@ package fr.gabinsimond.waterline.mc.pet;
 import fr.gabinsimond.waterline.core.pet.Larceny;
 import fr.gabinsimond.waterline.core.pet.Larceny.Verdict;
 import fr.gabinsimond.waterline.core.pet.Species;
-import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.IsleGuard;
+import fr.gabinsimond.waterline.mc.net.CryView;
+import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.pet.PetLedger.Keeper;
 import fr.gabinsimond.waterline.mc.pet.PetLedger.Kept;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
@@ -506,8 +507,9 @@ public final class Pets {
             .min(Comparator.comparingDouble(master::distanceToSqr)).orElse(null);
         if (near != null) {
             watch.seen.put(near.getUUID(), now + CRY_AGAIN);
-            cry(master, pet, watch, now, near instanceof Player ? "Inconnu" : near.getType().getDescription().getString(),
-                near.getX(), near.getZ());
+            boolean someone = near instanceof Player;
+            cry(master, pet, watch, now, someone ? CryView.Kind.STRANGER : CryView.Kind.ENEMY,
+                someone ? Component.literal("Un inconnu") : near.getType().getDescription(), near.getX(), near.getZ());
             return;
         }
         if (now % 40 < 10 && PetSettings.SAILS.get() > 0) {
@@ -540,17 +542,17 @@ public final class Pets {
                 continue;
             }
             watch.seen.put(ship.getId(), now + SAIL_AGAIN);
-            cry(master, pet, watch, now, "Une voile", at.x(), at.z());
+            cry(master, pet, watch, now, CryView.Kind.SAIL, Component.literal("Une voile"), at.x(), at.z());
             return;
         }
     }
 
-    private static void cry(ServerPlayer master, Pet pet, Watch watch, long now, String what, double x, double z) {
+    /** Une carte sous le cadran du vent, et un cri. */
+    private static void cry(ServerPlayer master, Pet pet, Watch watch, long now, CryView.Kind kind, Component what, double x, double z) {
         watch.cried = now;
-        tell(master, pet.getName().getString() + " crie : « " + what + " ! À "
-            + WreckSite.direction(Mth.floor(x - master.getX()), Mth.floor(z - master.getZ())) + " ! »", ChatFormatting.GOLD);
+        WaterlineNetwork.show(master, new CryView(kind, what, pet.coat(), x, z));
         master.playNotifySound(SoundEvents.PARROT_AMBIENT, SoundSource.NEUTRAL, 1, 1.3f);
-        Waterline.LOGGER.debug("familiers : le perroquet de {} voit {}", master.getScoreboardName(), what);
+        Waterline.LOGGER.debug("familiers : le perroquet de {} voit {}", master.getScoreboardName(), what.getString());
     }
 
     // ------------------------------------------------------------------ le bernard-l'ermite fouille

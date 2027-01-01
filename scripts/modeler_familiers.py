@@ -119,6 +119,22 @@ def objet(name, rows, palette):
     art.save(ASSETS / f"textures/item/{name}.png", optimize=True)
 
 
+def cris():
+    """Le perroquet au milieu de son cadran, un par robe."""
+    rows = """
+        ................ ................ .....kkkk....... ....kxxxxkk..... ...kxxwwxyyk.... ...kxxkwxyyyk... ...kxxxxxkyk....
+        ...kxxxxxxkk.... ..kuxxxxxxk..... ..kuuvxxxxk..... ..kuuvvxxxk..... ...kuuvxxk...... ....kuukkk...... .....kuuk.......
+        ......kkk....... ................""".split()
+    art = Image.new("RGBA", (48, 16))
+    for coat, (x, u, v) in enumerate([(0xC8402C, 0x2A5DB0, 0xE0A92E), (0x3A84D8, 0x1E4F9A, 0xE8B030), (0x46A653, 0x25713A, 0xC8402C)]):
+        palette = dict(k=0x17110C, x=x, u=u, v=v, w=0xF2E8D2, y=0x4A4348)
+        for row, line in enumerate(rows):
+            for column, c in enumerate(line):
+                if c != ".":
+                    art.putpixel((coat * 16 + column, row), rgb(palette[c]) + (255,))
+    art.save(ASSETS / "textures/gui/perroquet.png", optimize=True)
+
+
 def objets():
     gold = dict(k=0x3A2410, d=0x8E6426, b=0xC99A45, l=0xF1CF7C, r=0x9C2A22, s=0x64181A)
     objet("sifflet", """
@@ -145,3 +161,4 @@ if __name__ == "__main__":
                                            (0x2F8A3E, 0x25713A, 0xB8322A, 0x86B83C)])
     robes("familier_ermite", ermite, [(0x7B5232, 0xA9803E, 0xD9633A), (0x4B3A52, 0xB9BEC6, 0xC94F5E), (0x3E5A4A, 0xC99A45, 0xD98A4A)])
     objets()
+    cris()

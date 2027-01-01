@@ -329,9 +329,13 @@ def sails(rcon):
     rcon("gamemode spectator Essai")
     rcon(f"tp Essai {x} 75 {z} 90 0")
     time.sleep(10)
-    rcon(f"fill {x - 2} 70 {z - 2} {x + 2} 70 {z + 2} minecraft:oak_planks")
+    hull = int(re.search(r"navire gréé (\d+)", rcon(
+        f"execute as Essai positioned {x} 63 {z} rotated 90 0 run naval testhull mouillage")).group(1))
+    time.sleep(3)
+    px, pz = place(rcon, hull)
     rcon("gamemode survival Essai")
-    rcon(f"tp Essai {x} 71 {z}")
+    rcon(f"tp Essai {px} 66 {pz} 90 5")
+    time.sleep(3)
     rcon("naval familier donner Essai perroquet")
     rcon("execute as Essai at Essai run naval trafic marchand")
     for shot in range(12):

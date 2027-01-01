@@ -34,6 +34,9 @@ Au sol, il laisse ce qu'un joueur a jeté exprès, et laisse dix secondes d'avan
 
 ## Les choix qui comptent
 
+- **Le perroquet parle sur une carte, pas au milieu de l'écran.** C'est la carte du vent, juste dessous : lui au centre du
+  cadran, une flèche vers ce qu'il a vu, le nom, la distance et le côté. Corail pour un ennemi, or pour une voile, crème
+  pour un inconnu. La flèche montre où c'était au moment du cri : il prévient, il ne piste pas.
 - **L'animal n'est pas enregistré dans le monde.** Un registre (`PetLedger`) dit qui a quoi ; l'animal est refait près
   de son maître à la connexion, après une mort ou un voyage. On ne le perd donc pas, et il ne se dédouble pas.
 - **Il ne meurt pas** tant qu'il a un maître : un coup le fait lâcher et bouder.
