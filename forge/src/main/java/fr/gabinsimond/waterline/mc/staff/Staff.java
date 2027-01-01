@@ -248,7 +248,8 @@ public final class Staff {
             return new Outcome(false, "Ce joueur n'est plus connecté.");
         }
         if (!SeaEvents.launch(event, target)) {
-            return new Outcome(false, "Pas là : il faut être au large, avec de l'eau tout autour.");
+            return new Outcome(false, event.shared() ? "Un appel est déjà en cours, ou la mer n'a pas d'endroit pour lui."
+                : "Pas là : il faut être au large, avec de l'eau tout autour.");
         }
         return noted(player, "evenement", target.getGameProfile().getName(), "« " + id + " »", "C'est lancé.");
     }

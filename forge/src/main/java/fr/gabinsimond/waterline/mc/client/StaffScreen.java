@@ -62,7 +62,8 @@ public final class StaffScreen extends Screen {
 
     private static final String[] LENGTHS = {"10m", "1h", "1j", "7j", "toujours"};
     private static final String[] LENGTH_NAMES = {"10 min", "1 h", "1 j", "7 j", "Toujours"};
-    private static final String[] EVENT_NAMES = {"Pirate", "Convoi", "Tempête", "Trésor", "Kraken", "Serpent", "Noyés"};
+    private static final String[] EVENT_NAMES = {"Pirate", "Convoi", "Tempête", "Trésor", "Kraken", "Serpent", "Noyés",
+        "Épave", "Cargaison", "Naufragé", "Foire", "Course", "Fantôme", "Galion"};
     private static final DateTimeFormatter WHEN =
         DateTimeFormatter.ofPattern("dd/MM HH:mm").withZone(ZoneId.systemDefault());
 
