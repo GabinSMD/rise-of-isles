@@ -1,7 +1,9 @@
 package fr.gabinsimond.waterline.mc.season;
 
+import fr.gabinsimond.waterline.core.pet.Species;
 import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.core.trinket.Trinket;
+import fr.gabinsimond.waterline.mc.pet.PetRegistry;
 import fr.gabinsimond.waterline.mc.trinket.TrinketRegistry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.nbt.ListTag;
@@ -18,6 +20,7 @@ public final class Gifts {
     private static ItemStack plain(Reward reward) {
         return new ItemStack(switch (reward) {
             case ANNEAU_D_OR -> TrinketRegistry.item(Trinket.ANNEAU_D_OR);
+            case SINGE_EN_CAGE -> PetRegistry.cage(Species.SINGE);
             case LANTERNE -> TrinketRegistry.item(Trinket.LANTERNE);
             case PISTOLETS -> TrinketRegistry.item(Trinket.PISTOLETS);
             case TRICORNE -> TrinketRegistry.item(Trinket.TRICORNE);

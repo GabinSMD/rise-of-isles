@@ -12,6 +12,8 @@ public enum Reward {
     PAVILLON("pavillon", "Grand pavillon", Kind.FLAG, Rank.MATELOT),
     ANNEAU_D_OR("anneau-d-or", "Anneau d'or", Kind.ITEM, Rank.MATELOT),
     SINGE("singe", "Singe de gabier", Kind.FAMILIAR, Rank.GABIER),
+    /** Le vrai, qui va chercher et chaparde : il s'attrape aussi dans la jungle, le rang ne donne donc pas d'avantage. */
+    SINGE_EN_CAGE("singe-en-cage", "Singe en cage", Kind.ITEM, Rank.GABIER),
     PAVILLON_GALONNE("pavillon-galonne", "Pavillon galonné", Kind.FLAG, Rank.BOSCO),
     LIVREE_SANG("livree-sang", "Livrée sang et or", Kind.LIVERY, Rank.BOSCO),
     LANTERNE("lanterne", "Lanterne de ceinture", Kind.ITEM, Rank.BOSCO),
