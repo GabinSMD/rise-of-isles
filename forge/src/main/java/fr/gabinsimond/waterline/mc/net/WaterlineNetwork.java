@@ -18,6 +18,7 @@ import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
+import fr.gabinsimond.waterline.mc.client.pet.CryCard;
 import fr.gabinsimond.waterline.mc.client.season.Breeze;
 import fr.gabinsimond.waterline.mc.client.season.Finery;
 import fr.gabinsimond.waterline.mc.client.season.Livery;
@@ -37,7 +38,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "28";
+    private static final String PROTOCOL = "29";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -294,6 +295,12 @@ public final class WaterlineNetwork {
                     () -> () -> ReputeScreen.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(45, CryView.class, CryView::write, CryView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> CryCard.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(30, ReputeMark.class, ReputeMark::write, ReputeMark::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
@@ -324,6 +331,10 @@ public final class WaterlineNetwork {
 
     public static void ask(StaffAction action) {
         CHANNEL.sendToServer(action);
+    }
+
+    public static void show(ServerPlayer player, CryView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
     public static void show(ServerPlayer player, WindView view) {
