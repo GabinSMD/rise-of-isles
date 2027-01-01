@@ -221,15 +221,12 @@ class SeaTrialTest {
 
     @Test
     void fullRudderTurnsItWithinAFewLengths() {
-        // Régime établi : le couple de barre égale l'amortissement de lacet, d'où ω, puis v/ω.
-        double speed = 3.0;
-        double torque = Propulsion.rudderTorque(
-            Propulsion.MAX_RUDDER_ANGLE, speed, Propulsion.DEFAULT_RUDDER_COEFFICIENT);
-        double displaced = totalMass() / 1000.0; // à l'équilibre, en m³
-        double damping = -Hydrodynamics.angularDamping(displaced, 1.0,
-            Hydrodynamics.gyrationRadius(grid.sizeX(), grid.sizeY(), grid.sizeZ()),
-            1000.0, Hydrodynamics.ANGULAR_DAMPING);
-        double radius = speed / (torque / damping);
+        double speed = HullSpeed.top(totalMass());
+        double turn = HullSpeed.turn(totalMass());
+        // Régime établi : le couple de barre égale le frein de l'eau.
+        assertEquals(Propulsion.YAW_DAMPING * turn, Propulsion.rudderTorque(
+            Propulsion.MAX_RUDDER_ANGLE, speed, turn, HullSpeed.bite(speed, speed), turn, 1), 1e-9);
+        double radius = speed / turn;
         assertTrue(radius > SeaTrial.LENGTH && radius < 2.5 * SeaTrial.LENGTH,
             "rayon de giration : " + radius);
     }

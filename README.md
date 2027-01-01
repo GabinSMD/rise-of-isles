@@ -154,7 +154,7 @@ n'expire, et y renoncer ne coûte rien.
 | Contrat | À faire | Payé |
 |---|---|---|
 | **Courrier** | Porter 3 à 5 lettres à l'autre port, comme on veut | 20 doublons, plus 4 par 100 blocs |
-| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
+| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 200 kg | 40 à 50 doublons, plus 10 par 100 blocs |
 | **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
 
 `/contrat`, ouverte à tous, montre le contrat en cours, avec une boussole vers la prochaine caisse ou le port
@@ -262,7 +262,8 @@ travers, et vous donne de quoi tirer.
 - Un boulet casse les **navires**, et les bâtiments d'une île **pendant sa bataille**. Le sol, les quais
   et les navires à quai ne craignent rien, et on ne tire pas depuis un port.
 - L'eau arrête les boulets : on coule un navire en le touchant **à la flottaison**.
-- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt.
+- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt. Tant que la mer entre dans une petite
+  cale, elle ne fait que gagner du temps : il faut boucher.
 - Quand toutes ses cales sont sous l'eau, le navire est perdu. Le naufrage est annoncé à tous, avec le
   nom de qui l'a coulé, et l'épave n'a plus de maître : sa cargaison est à qui plonge la chercher.
 
@@ -344,6 +345,21 @@ de côté ou de face, il ne freine jamais. À bord, un cadran le montre dans le 
 pavillons, les voiles, la pluie, et en traînées sur l'eau. Pendant une tempête, il souffle fort et saute d'un bord à
 l'autre. Le bonus se règle dans `serverconfig/waterline-mer.toml` ; chacun peut cacher le cadran ou les traînées dans
 `config/waterline-client.toml`. Un opérateur le tient avec `/naval vent <d'où il vient, en degrés> [force]`.
+
+### Vitesse et naufrage
+
+Rien à régler à bord : **un petit navire est vif, un grand est lent et solide**, d'après sa seule masse. Plus de voiles
+qu'il n'en faut n'y change rien. Une cale pleine de caisses coûte de 10 à 20 % de l'allure ; l'eau embarquée ralentit
+bien davantage.
+
+Une cale touchée se remplit peu à peu, si éventrée soit-elle, et les pompes du bord tiennent seules deux ou trois trous
+dans une grande cale : une bordée isolée ne coule personne. On a donc le temps d'enfoncer un tampon, de pomper, ou de
+fuir. Le navire sombre quand assez de cales sont noyées : des cloisons étanches le sauvent plus sûrement qu'une coque
+épaisse.
+
+Vitesse, virage, coût de la cargaison, débit des trous et temps de remplissage se règlent dans
+`serverconfig/waterline-navires.toml`, dans le dossier du monde, serveur arrêté. Pour mesurer un navire sans personne à
+bord, un opérateur a `/naval banc lancer|barre|caisses|trous`.
 
 ### Bêtes et plantes des îles
 
