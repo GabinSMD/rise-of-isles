@@ -43,8 +43,8 @@ deux gargousses, une seule fois. Entre parenthèses, la version 0.40.0.
 
 | Navire | Tonnes | Vitesse à vide, blocs/s | Cale pleine | Virage, °/s | Sous le feu du pirate | Une grosse bordée |
 |---|---|---|---|---|---|---|
-| Yole | 73 | 6,5 | 5,7 | 19 | 3 min 05 | à flot |
-| Pinasse | 122 | 5,7 (5,8) | 4,8 (coule) | 14 (12) | 4 min 20 (1 min 35) | à flot (21 s) |
+| Yole | 73 | 6,5 | 5,7 | 19 | 4 min 10 | à flot |
+| Pinasse | 122 | 5,7 (5,8) | 4,8 (coule) | 14 (12) | 3 min 20 (1 min 35) | à flot (21 s) |
 | Sloop | 485 | 4,5 | 3,7 | 11 | 5 min 25 | à flot |
 | Cotre | 552 | 4,3 (4,0) | 3,5 (coule) | 7 (7) | 3 min 50 (10 s) | à flot (11 s) |
 | Pirate | 664 | 4,1 (3,8) | 3,6 (coule) | 6 (7) | 5 min 55 (5 min 20) | à flot (à flot) |
@@ -54,11 +54,12 @@ deux gargousses, une seule fois. Entre parenthèses, la version 0.40.0.
 | Frégate | 1257 | 3,7 | 3,0 | 7 | plus de 7 min | à flot |
 | Galion | 2659 | 3,2 | 2,8 | 6,5 | plus de 7 min | à flot |
 
-Sous dix pièces toutes les 15 secondes : de 2 min 25 à 3 min 25. Le galion, lui, tient plus de 7 minutes, les trois quarts
+Sous dix pièces toutes les 15 secondes : de 2 min 25 à 4 min 30. Le galion, lui, tient plus de 7 minutes, les trois quarts
 de ses cales noyés. Un essai par case : le hasard des coups y compte pour une bonne minute.
 
 Face au vrai pirate, un cotre à l'ancre qui rend coup pour coup était encore à flot au bout de dix minutes : le
-pirate, troué lui aussi, ne le touchait presque plus.
+pirate, troué lui aussi, ne le touchait presque plus. S'il ne répond pas, il coule en huit minutes : le pirate tourne autour
+de lui et manque plus souvent qu'au banc.
 
 ## Le pirate
 
