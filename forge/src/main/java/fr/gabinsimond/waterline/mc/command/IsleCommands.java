@@ -9,6 +9,8 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import fr.gabinsimond.waterline.mc.chart.Charts;
 import fr.gabinsimond.waterline.mc.isle.Isles;
+import fr.gabinsimond.waterline.mc.lookout.Lighthouses;
+import fr.gabinsimond.waterline.mc.lookout.Lookouts;
 import fr.gabinsimond.waterline.mc.market.Markets;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
@@ -58,6 +60,16 @@ public final class IsleCommands {
                 .executes(ctx -> ContractCommands.run(ctx.getSource(), Markets::order))
                 .then(Commands.literal("demonter")
                     .executes(ctx -> ContractCommands.run(ctx.getSource(), Markets::strike))))
+            .then(Commands.literal("phare")
+                .executes(ctx -> ContractCommands.run(ctx.getSource(), Lighthouses::order))
+                .then(Commands.literal("demonter")
+                    .executes(ctx -> ContractCommands.run(ctx.getSource(), Lighthouses::strike))))
+            .then(Commands.literal("phares")
+                .executes(ctx -> {
+                    Lookouts.bulletin(ctx.getSource().getPlayerOrException())
+                        .forEach(line -> ctx.getSource().sendSuccess(() -> line, false));
+                    return 1;
+                }))
             .then(Commands.literal("marches")
                 .executes(ctx -> {
                     Markets.bulletin(ctx.getSource().getPlayerOrException())

@@ -9,6 +9,7 @@ import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -19,12 +20,18 @@ public final class GreatFlag extends BlockEntity {
     private static final String NAME = "name";
     private static final String PIRATE = "pirate";
     private static final String MARINE = "marine";
+    private static final String CLOTH = "etoffe";
+
+    /** Le début du nom des étoffes unies, avant leur couleur. */
+    public static final String PLAIN = "uni_";
 
     private Worn piece = SeasonFlags.read((CompoundTag) null);
     private Component name;
     /** Hissé par un navire sans joueur : personne ne l'a gagné, il ne se vole donc pas. */
     private boolean pirate;
     private boolean marine;
+    /** Sur un bâtiment, le nom de son étoffe. Vide pour tous les autres. */
+    private String cloth = "";
 
     /** Où l'étoffe pointait à l'image d'avant, pour qu'elle tourne sans à-coup. Au dessin seulement. */
     public float heading = Float.NaN;
@@ -44,6 +51,24 @@ public final class GreatFlag extends BlockEntity {
 
     public boolean marine() {
         return marine;
+    }
+
+    public String cloth() {
+        return cloth;
+    }
+
+    /** Vrai pour un pavillon que personne n'a gagné : il ne se ramasse pas. */
+    boolean common() {
+        return pirate || marine || !cloth.isEmpty();
+    }
+
+    /** Donne au pavillon d'un bâtiment la couleur d'un équipage. */
+    public void dye(String colour) {
+        cloth = PLAIN + colour;
+        setChanged();
+        if (level != null) {
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
     }
 
     void name(Component name) {
@@ -73,6 +98,9 @@ public final class GreatFlag extends BlockEntity {
         if (marine) {
             tag.putBoolean(MARINE, true);
         }
+        if (!cloth.isEmpty()) {
+            tag.putString(CLOTH, cloth);
+        }
         if (name != null) {
             tag.putString(NAME, Component.Serializer.toJson(name));
         }
@@ -84,6 +112,7 @@ public final class GreatFlag extends BlockEntity {
         piece = SeasonFlags.read(tag);
         pirate = tag.getBoolean(PIRATE);
         marine = tag.getBoolean(MARINE);
+        cloth = tag.getString(CLOTH);
         if (tag.contains(NAME)) {
             name = Component.Serializer.fromJson(tag.getString(NAME));
         }
@@ -102,6 +131,6 @@ public final class GreatFlag extends BlockEntity {
     /** L'étoffe déborde de six blocs de tous côtés, selon le vent. */
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(6, 0, 6).expandTowards(0, 5, 0);
+        return new AABB(worldPosition).inflate(6, 0, 6).expandTowards(0, 7, 0);
     }
 }

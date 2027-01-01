@@ -7,10 +7,10 @@ import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.trade.IsleMarket;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.isle.Edifice;
 import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.isle.Isles;
-import fr.gabinsimond.waterline.mc.market.MarketStands.Stand;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
@@ -47,33 +47,19 @@ public final class Markets {
 
     // ------------------------------------------------------------------ bâtir
 
-    /** L'île de son équipage où se tient ce joueur, ou la raison pour laquelle il n'y bâtira rien. */
-    private record Ground(Isle isle, int crew, String refusal) {}
-
-    private static Ground ground(ServerPlayer player) {
-        Isle isle = Isles.isleAt(player.serverLevel(), player.blockPosition()).orElse(null);
-        int crew = crewOf(player);
-        String refusal = isle == null ? "Un marché se bâtit sur une île."
-            : crew == 0 || Isles.holder(player.server, isle.id()) != crew
-                ? "Cette île n'est pas à votre équipage : hissez d'abord votre pavillon au mât."
-            : IsleLedger.of(player.server).conquest().siegeOf(isle.id()).isPresent()
-                ? "Pas pendant un siège." : null;
-        return new Ground(isle, crew, refusal);
-    }
-
-    private static Outcome already(Stand stand, Isle isle) {
-        return Ports.no(isle.name() + " a déjà son marché, en " + stand.keeper().getX() + ", " + stand.keeper().getZ() + ".");
+    private static Outcome already(Edifice stand, Isle isle) {
+        return Ports.no(isle.name() + " a déjà son marché, en " + stand.heart().getX() + ", " + stand.heart().getZ() + ".");
     }
 
     /** Paie de quoi monter un marché. */
     public static Outcome order(ServerPlayer player) {
-        Ground ground = ground(player);
-        if (ground.refusal != null) {
-            return Ports.no(ground.refusal);
+        Isles.Ground ground = Isles.ground(player, "Un marché");
+        if (ground.refusal() != null) {
+            return Ports.no(ground.refusal());
         }
-        Stand stand = MarketStands.of(player.server).stand(ground.isle.id()).orElse(null);
+        Edifice stand = MarketStands.of(player.server).stand(ground.isle().id()).orElse(null);
         if (stand != null) {
-            return already(stand, ground.isle);
+            return already(stand, ground.isle());
         }
         if (player.getInventory().contains(new ItemStack(MarketKit.ITEM.get()))) {
             return Ports.no("Vous avez déjà un marché à monter. Tenez-le en main et cliquez le sol.");
@@ -87,43 +73,43 @@ public final class Markets {
     }
 
     static Outcome build(ServerPlayer player, BlockPos at, Direction gaze) {
-        Ground ground = ground(player);
-        if (ground.refusal != null) {
-            return Ports.no(ground.refusal);
+        Isles.Ground ground = Isles.ground(player, "Un marché");
+        if (ground.refusal() != null) {
+            return Ports.no(ground.refusal());
         }
         MarketStands stands = MarketStands.of(player.server);
-        Stand stand = stands.stand(ground.isle.id()).orElse(null);
+        Edifice stand = stands.stand(ground.isle().id()).orElse(null);
         if (stand != null) {
-            return already(stand, ground.isle);
+            return already(stand, ground.isle());
         }
-        Optional<String> refusal = stands.raise(player.serverLevel(), ground.isle, at, gaze, ground.crew);
+        Optional<String> refusal = stands.raise(player.serverLevel(), ground.isle(), at, gaze, ground.crew());
         if (refusal.isPresent()) {
             return Ports.no(refusal.get());
         }
-        String crew = CrewLedger.of(player.server).roster().byId(ground.crew).map(Crew::name).orElse("");
+        String crew = CrewLedger.of(player.server).roster().byId(ground.crew()).map(Crew::name).orElse("");
         player.server.getPlayerList().broadcastSystemMessage(Component.literal("Commerce : ").withStyle(ChatFormatting.GOLD)
-            .append(Component.literal("un marché ouvre sur " + ground.isle.name() + ", chez " + crew + ".")
+            .append(Component.literal("un marché ouvre sur " + ground.isle().name() + ", chez " + crew + ".")
                 .withStyle(ChatFormatting.WHITE)), false);
         return Ports.yes("Votre marché est ouvert à tous.");
     }
 
     /** Démonte le marché de l'île où l'on est. Ce que les joueurs y avaient laissé les attend ailleurs. */
     public static Outcome strike(ServerPlayer player) {
-        Ground ground = ground(player);
-        if (ground.refusal != null) {
-            return Ports.no(ground.refusal);
+        Isles.Ground ground = Isles.ground(player, "Un marché");
+        if (ground.refusal() != null) {
+            return Ports.no(ground.refusal());
         }
-        if (!MarketStands.of(player.server).strike(player.serverLevel(), ground.isle.id())) {
-            return Ports.no("Il n'y a pas de marché sur " + ground.isle.name() + ".");
+        if (!MarketStands.of(player.server).strike(player.serverLevel(), ground.isle().id())) {
+            return Ports.no("Il n'y a pas de marché sur " + ground.isle().name() + ".");
         }
         MarketBook book = MarketBook.of(player.server);
-        book.refund(offer -> offer.isle().equals(ground.isle.id()));
-        int coffer = book.empty(ground.isle.id());
+        book.refund(offer -> offer.isle().equals(ground.isle().id()));
+        int coffer = book.empty(ground.isle().id());
         if (coffer > 0) {
             Goods.pay(player, coffer);
         }
         Goods.give(player, new ItemStack(MarketKit.ITEM.get()));
-        Waterline.LOGGER.info("marché : {} démonte celui de {}", player.getScoreboardName(), ground.isle.id());
+        Waterline.LOGGER.info("marché : {} démonte celui de {}", player.getScoreboardName(), ground.isle().id());
         return Ports.yes("Marché démonté, à remonter où vous voulez."
             + (coffer > 0 ? " Sa caisse contenait " + coffer + " doublons." : ""));
     }
@@ -156,15 +142,15 @@ public final class Markets {
     }
 
     /** Les marchés ouverts, les plus proches de ce joueur d'abord. */
-    static List<Map.Entry<Isle, Stand>> nearest(ServerPlayer player) {
+    static List<Map.Entry<Isle, Edifice>> nearest(ServerPlayer player) {
         Vec3 here = VSGameUtilsKt.toWorldCoordinates(player.level(), player.position());
         return MarketStands.open(player.server).entrySet().stream()
-            .sorted(Comparator.comparingDouble(one -> one.getValue().keeper().distToCenterSqr(here))).toList();
+            .sorted(Comparator.comparingDouble(one -> one.getValue().heart().distToCenterSqr(here))).toList();
     }
 
-    static String way(ServerPlayer player, Stand stand) {
+    static String way(ServerPlayer player, Edifice stand) {
         Vec3 here = VSGameUtilsKt.toWorldCoordinates(player.level(), player.position());
-        return WreckSite.direction((int) (stand.keeper().getX() - here.x), (int) (stand.keeper().getZ() - here.z));
+        return WreckSite.direction((int) (stand.heart().getX() - here.x), (int) (stand.heart().getZ() - here.z));
     }
 
     /** {@code /ile marches} : où aller, et pour quoi faire. */

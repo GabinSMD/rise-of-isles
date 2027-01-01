@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
+import fr.gabinsimond.waterline.mc.lookout.Lighthouses;
 import fr.gabinsimond.waterline.mc.market.MarketStands;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
@@ -170,7 +171,8 @@ public final class HavenGuard {
                 }
             }
         }
-        return StartIsle.holds(level, pos) || Stalls.holds(level, pos) || MarketStands.holds(level, pos);
+        return StartIsle.holds(level, pos) || Stalls.holds(level, pos) || MarketStands.holds(level, pos)
+            || Lighthouses.holds(level, pos);
     }
 
     /** Vrai si cette place mord sur la ville d'un port, ses rues comprises. */
@@ -207,6 +209,7 @@ public final class HavenGuard {
         }
         tell(player, StartIsle.holds(level, pos) ? "L'île de départ est à tout le monde : on n'y touche pas."
             : MarketStands.holds(level, pos) ? "Le marché ne se casse pas. Son équipage le démonte : /ile marche demonter"
+            : Lighthouses.holds(level, pos) ? "Un phare ne se casse pas. Son équipage démonte le sien : /ile phare demonter"
             : "Le quai appartient au port : seules les caisses s'y posent.");
         return true;
     }

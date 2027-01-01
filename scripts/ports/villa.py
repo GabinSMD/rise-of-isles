@@ -438,19 +438,18 @@ def church():
 
 
 def beacon():
-    """Le phare : une tour blanche cerclée de rouge sur son rocher, la maison du gardien à ses pieds, un escalier dehors."""
+    """Le phare : une tour blanche sur son rocher, sans bande peinte comme en ce temps-là, la maison du gardien à ses pieds, un escalier dehors."""
     p, s = Draft(), style(WHITE, TILE, shutter="warped")
     crag(p, 0, 0, 9, 9, 4, ROCK, 16)
     home = Mass(-3, 6, 3, 10, 5, (4,), roof="z", salt=2, ends=(False, True), dormers=(("east", 6),))
     build(p, [home], s)
     cz, girth = -2, lambda y: 5.6 - y * .075
     for y in range(0, 36):
-        band = y in (9, 10, 11, 20, 21, 22, 31, 32)
         ledge = y in (8, 19, 30)
         for x, z in disc(0, cz, girth(y) + (.7 if ledge or y < 2 else 0)):
             inner = math.hypot(x, z - cz) < girth(y) - 1.2 and y > 0
             paint(p, x, y, z, "air" if inner else "smooth_quartz" if ledge else
-                  (lambda a, b, c: "red_terracotta" if grain(a, b, c) > .25 else "bricks") if band else WHITE if y > 4 else CORAL)
+                  WHITE if y > 4 else CORAL)
         if y and y % 7 == 0:
             for x, z in disc(0, cz, girth(y) - 1.2):
                 p.set(x, y, z, "dark_oak_planks")
@@ -474,14 +473,14 @@ def beacon():
         soft(p, x, 35, z, "smooth_quartz_slab[type=top]")
     for y in range(37, 42):
         for x, z in ring(0, cz, 3.3):
-            p.set(x, y, z, "dark_oak_log[axis=y]" if x == 0 or z == cz else "yellow_stained_glass")
+            p.set(x, y, z, "dark_oak_log[axis=y]" if x == 0 or z == cz else "glass")
     p.fill(0, 37, cz, 0, 37, cz, "polished_blackstone"), p.set(0, 38, cz, "campfire[lit=true,facing=south]")
     for at in ((1, 38), (-1, 38), (0, 40)):
         p.set(at[0], at[1], cz, "ochre_froglight[axis=y]")
     for y, r in ((42, 4.6), (43, 4), (44, 3.4), (45, 2.6), (46, 1.9), (47, 1), (48, 0)):
         for x, z in disc(0, cz, r):
             paint(p, x, y, z, lambda a, b, c: TILE(a, b, c)[0])
-    p.set(0, 49, cz, "brick_wall"), p.set(0, 50, cz, "lightning_rod[facing=up]")
+    p.set(0, 49, cz, "brick_wall"), p.set(0, 50, cz, "spruce_fence")
     # l'escalier taillé dans le rocher, jusqu'à la porte de la tour
     for i in range(5):
         for z in (cz - 1, cz, cz + 1):

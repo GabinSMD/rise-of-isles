@@ -242,11 +242,8 @@ def mast(p):
         for i in range(0, 12):
             y, at = 37 - i, z + sign * (3 + i * 2 // 3)
             soft(p, x, y, at, "spruce_fence")
-    for row, line in enumerate(("bbbbbbb", "bbwwwbb", "bwbwbwb", "bbwwwbb", "bwbbbwb", "bbwwwbb", "bbbbb.b")):
-        for col, dot in enumerate(line):
-            if dot != ".":
-                p.set(x, 53 - row, z + 1 + col, "black_wool" if dot == "b" else "white_wool")
-    pillar(p, x, 47, 53, z, "dark_oak_fence")
+    pillar(p, x, 47, 50, z, "dark_oak_fence")
+    p.flag(x, 51, z, "crane")
 
 
 def street(p):
