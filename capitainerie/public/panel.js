@@ -75,7 +75,8 @@ const vieillir = () => document.querySelectorAll('time[data-quand]').forEach(t =
 const GENRES = {
   annonce: d => `Annonce : ${d.texte}`, expulser: d => `Expulser ${d.joueur}`, bannir: d => `Bannir ${d.joueur}`,
   gracier: d => `Gracier ${d.joueur}`, inviter: d => `Inviter ${d.joueur}`, retirer: d => `Désinviter ${d.joueur}`,
-  sauvegarder: () => 'Sauvegarder le monde', 'retirer-annonce': () => "Retirer l'annonce",
+  sauvegarder: () => 'Sauvegarder le monde', 'retirer-annonce': () => 'Ne plus afficher l’annonce',
+  'supprimer-annonce': d => `Supprimer l’annonce : ${d.texte}`,
   avertir: d => `Avertir ${d.joueur}`, muet: d => `Rendre ${d.joueur} muet (${d.duree})`, parole: d => `Rendre la parole à ${d.joueur}`,
   regler: d => `Régler le signalement de ${d.joueur}`,
   aller: d => (d.joueur ? `Rejoindre ${d.joueur}` : `Se rendre sur ${d.texte}`), amener: d => `Amener ${d.joueur} à soi`,
@@ -87,8 +88,9 @@ const SORTS = { attente: 'En route', fait: 'Fait', echec: 'Refusé', oublie: 'Ja
 
 const FAITS = { signaler: 'Signalé', avertir: 'Averti', muet: 'Rendu muet', parole: 'Parole rendue',
   expulser: 'Expulsé', bannir: 'Banni', gracier: 'Gracié' };
+const jour = ms => new Date(ms).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const jusqua = d => (d.genre !== 'muet' ? '' : d.fin
-  ? ` jusqu’au ${new Date(d.fin).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}` : ' pour toujours');
+  ? ` jusqu’au ${jour(d.fin)}` : ' pour toujours');
 const trace = d => h('small', {}, age(d.quand), ` · par ${d.par}`, d.lieu ? ` · ${d.lieu}` : '',
   d.regle ? ` · réglé par ${d.regle}` : '');
 
@@ -100,6 +102,9 @@ function dessiner(t) {
   const { nom, rang, jeu } = t.moi;
   $('qui').textContent = !nom ? 'Clé de secours' : `${nom}, ${rang === 'admin' ? 'admin' : 'modérateur'}${jeu ? `, ${jeu} en jeu` : ''}`;
   document.body.classList.toggle('moderateur', rang !== 'admin');
+  compte = !!nom;
+  // Un choix en route vers le service n'est pas défait par une réponse partie avant lui.
+  if (t.moi.couleur && !teinte) teindre(t.moi.couleur);
   tourner();
   const e = $('etat');
   if (t.vuLe === null) { e.className = 'etat'; e.textContent = 'Pas encore branché'; }
@@ -115,8 +120,14 @@ function dessiner(t) {
   ].map(([nom, valeur]) => h('div', {}, h('dt', {}, nom), h('dd', {}, valeur))));
   $('maintenance').textContent = t.maintenance ? 'Rouvrir le serveur' : 'Passer en maintenance';
   $('maintenance').dataset.actif = t.maintenance ? '' : 'oui';
-  $('affichee').textContent = t.annonce ? `« ${t.annonce.texte} »` : 'Rien d’affiché.';
-  $('retirer-annonce').disabled = !t.annonce;
+  const affichee = a => a.quand === t.annonce?.quand && a.texte === t.annonce.texte;
+  lister('annonces', t.annonces.map(a => ({ ...a, affichee: affichee(a) })), a => h('li', {},
+    h('span', {}, a.texte, h('small', {}, age(a.quand), a.rendezvous ? ` · rendez-vous le ${jour(a.rendezvous)}` : '',
+      a.affichee ? ' · ' : '', a.affichee ? h('span', { className: 'affichee' }, 'Affichée') : '')),
+    a.affichee ? h('button', { type: 'button', className: 'bouton second petit',
+      onclick: () => ordonner({ genre: 'retirer-annonce' }, 'L’annonce n’est plus affichée.') }, 'Ne plus afficher') : null,
+    h('button', { type: 'button', className: 'bouton second petit', onclick: () => supprimer(a) }, 'Supprimer')),
+  'Aucune annonce.');
   const { jeton, serveur, souci } = t.discord;
   $('branche').textContent = !jeton ? 'Il manque le jeton du bot.' : !serveur ? 'Pas encore branché.'
     : souci ? `${serveur}. Dernier envoi manqué : ${souci}` : `Branché sur ${serveur}.`;
@@ -252,13 +263,23 @@ function sevir(genre, joueur) {
   boite.showModal();
 }
 
+function supprimer({ n, texte }) {
+  const boite = $('confirmer');
+  $('question').textContent = `Supprimer « ${texte} » ? Elle disparaîtra d’ici, du launcher et de Discord.`;
+  $('oui').textContent = 'Supprimer';
+  $('bloc-raison').hidden = $('bloc-duree').hidden = true;
+  $('raison').required = false;
+  boite.returnValue = '';
+  boite.onclose = () => { if (boite.returnValue === 'oui') ordonner({ genre: 'supprimer-annonce', n }, 'Annonce supprimée.'); };
+  boite.showModal();
+}
+
 $('annoncer').onsubmit = async e => {
   e.preventDefault();
   const quand = $('rendezvous').value;
   if (await ordonner({ genre: 'annonce', texte: $('texte').value,
     ...(quand && { rendezvous: new Date(quand).getTime() }) }, 'Annonce affichée.')) e.target.reset();
 };
-$('retirer-annonce').onclick = () => ordonner({ genre: 'retirer-annonce' }, 'Annonce retirée.');
 $('brancher').onclick = async () => {
   $('brancher').disabled = true;
   try {
@@ -306,6 +327,32 @@ function ouvrir(nom) {
   $('pseudo').value = nom;
   chercher();
   $('joueur').scrollIntoView({ block: 'center' });
+}
+
+/* ---------- La couleur, gardée avec le compte Discord ---------- */
+
+let compte = false, teinte = false;
+const choix = [...$('couleurs').querySelectorAll('button')];
+function teindre(couleur) {
+  if (!choix.some(b => b.value === couleur)) return;
+  document.documentElement.className = couleur;
+  for (const b of choix) b.setAttribute('aria-pressed', b.value === couleur);
+  try { localStorage.setItem('couleur', couleur); } catch { /* navigation privée */ }
+}
+for (const b of choix) {
+  b.onclick = async () => {
+    teindre(b.value);
+    $('couleurs').hidePopover();
+    if (!compte) return; // la clé de secours n'a pas de compte : ce navigateur s'en souvient
+    teinte = true;
+    try { await appel('POST', 'couleur', { couleur: b.value }); } catch (e) { dire(e.message); }
+    teinte = false;
+  };
+}
+{
+  let gardee = null;
+  try { gardee = localStorage.getItem('couleur'); } catch { /* navigation privée */ }
+  teindre(gardee ?? 'goudron');
 }
 
 /* ---------- Les onglets, comme dans le panel du jeu ---------- */
