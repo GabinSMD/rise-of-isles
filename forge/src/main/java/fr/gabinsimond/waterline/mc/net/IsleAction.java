@@ -1,13 +1,14 @@
 package fr.gabinsimond.waterline.mc.net;
 
 import fr.gabinsimond.waterline.mc.isle.Isles;
+import fr.gabinsimond.waterline.mc.market.Markets;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 
 /** Un bouton de la couronne des mers. L'île est celle du mât à portée : le serveur la connaît. */
 public record IsleAction(Verb verb) {
 
-    public enum Verb { HOIST, COLLECT, SUPPLY }
+    public enum Verb { HOIST, COLLECT, SUPPLY, MARKET }
 
     void write(FriendlyByteBuf buf) {
         buf.writeEnum(verb);
@@ -22,6 +23,7 @@ public record IsleAction(Verb verb) {
             case HOIST -> Isles.hoist(player);
             case COLLECT -> Isles.collect(player);
             case SUPPLY -> Isles.supply(player);
+            case MARKET -> Markets.order(player);
         }).message(), false);
     }
 }

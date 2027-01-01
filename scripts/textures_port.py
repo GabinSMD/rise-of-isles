@@ -251,6 +251,16 @@ def items():
         letter.rect(13 - i, 4 + i, 1, 1, "#8a6a40")
     letter.art(6, 7, [".xx.", "xoxx", "xxxx", ".xx."], {"x": "#b3271b", "o": "#ee7a62"})
     letter.save("item/letter.png")
+    # Un marché à monter : la toile rayée roulée sur ses deux perches, tenue par une corde.
+    kit = Sheet(16, 16)
+    kit.rect(1, 3, 14, 11, INK)
+    kit.rect(2, 4, 12, 1, "#8a5a2c"), kit.rect(2, 12, 12, 1, "#6d4522")
+    for i in range(6):
+        cloth = "#b3271b" if i % 2 == 0 else "#ead9ae"
+        kit.rect(2 + 2 * i, 5, 2, 7, cloth), kit.rect(2 + 2 * i, 5, 2, 1, cloth, 1.2), kit.rect(2 + 2 * i, 10, 2, 2, cloth, .75)
+    for x in (4, 11):
+        kit.rect(x, 4, 1, 9, BRASS)
+    kit.save("item/market_kit.png")
 
 
 

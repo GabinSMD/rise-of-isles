@@ -5,10 +5,12 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
+import fr.gabinsimond.waterline.mc.market.MarketStands;
 import fr.gabinsimond.waterline.mc.mooring.Roads;
 import fr.gabinsimond.waterline.mc.shipyard.Shipyard;
 import fr.gabinsimond.waterline.mc.shipyard.Stalls;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
+import java.util.Arrays;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -46,6 +48,10 @@ public final class HavenGuard {
 
     /** Le quai et ses abords, autour du tableau. */
     static final double QUAY = 12.0;
+
+    /** Largeur d'une rue, et portée de la ville autour de son tableau. */
+    private static final int STREET = 8;
+    private static final double TOWN = 64;
 
     private HavenGuard() {}
 
@@ -164,7 +170,16 @@ public final class HavenGuard {
                 }
             }
         }
-        return StartIsle.holds(level, pos) || Stalls.holds(level, pos);
+        return StartIsle.holds(level, pos) || Stalls.holds(level, pos) || MarketStands.holds(level, pos);
+    }
+
+    /** Vrai si cette place mord sur la ville d'un port, ses rues comprises. */
+    public static boolean crowds(ServerLevel level, BoundingBox place) {
+        PortLedger ledger = PortLedger.of(level.getServer());
+        BoundingBox wide = place.inflatedBy(STREET);
+        return level.dimension() == Level.OVERWORLD && (Arrays.stream(Harbour.values())
+                .anyMatch(harbour -> ledger.works(harbour).stream().anyMatch(wide::intersects))
+            || Ports.boardWithin(level, board -> board.closerThan(place.getCenter(), TOWN)).isPresent());
     }
 
     private static boolean sheltered(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -191,6 +206,7 @@ public final class HavenGuard {
             return false;
         }
         tell(player, StartIsle.holds(level, pos) ? "L'île de départ est à tout le monde : on n'y touche pas."
+            : MarketStands.holds(level, pos) ? "Le marché ne se casse pas. Son équipage le démonte : /ile marche demonter"
             : "Le quai appartient au port : seules les caisses s'y posent.");
         return true;
     }
