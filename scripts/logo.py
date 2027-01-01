@@ -1,50 +1,55 @@
-"""Le logo de Rise of Isles : le R de nos titres posé sur la houle, sur une grille de 32 pixels.
+"""Le logo de Rise of Isles : le R de nos titres devenu un bateau. Ses deux fûts font le mât, sa jambe la voile.
 
 Refait l'icône du site, celle du panel, la marque de son en-tête et l'icône du launcher, toutes pareilles.
-    pip install fonttools brotli pillow && python scripts/logo.py
+    pip install pillow && python scripts/logo.py
 """
-import io
 from pathlib import Path
 
-from fontTools.ttLib import TTFont
-from fontTools.varLib.instancer import instantiateVariableFont
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 DEPOT = Path(__file__).resolve().parent.parent
-COTE, HAUT = 32, 20
+COTE, HAUT = 32, 2
 FOND, LISERE = '#151311', '#3a342f'
 # L'or des titres du jeu : clair en haut, plus chaud en bas.
-OR = ['#ffe3a3'] * 4 + ['#ffd88a'] * 5 + ['#f2be5c'] * 6 + ['#dfa244'] * 5
-TOILE = '#f6ecd9'
+OR = ['#ffe3a3'] * 4 + ['#ffd88a'] * 5 + ['#f2be5c'] * 6 + ['#dfa244'] * 9
+COULEURS = {'t': '#f6ecd9', 'u': '#d8c8a8', 'l': '#f2be5c', 'b': '#a8642e', 'n': '#7c4520', 'v': '#f6ecd9'}
 
-
-def lettre():
-    """Le R en pixels : dessiné huit fois trop grand, puis réduit."""
-    police = TTFont(DEPOT / 'site/public/fonts/grenze-gotisch-latin-wght-normal.woff2')
-    police.flavor = None
-    octets = io.BytesIO()
-    instantiateVariableFont(police, {'wght': 700}).save(octets)
-    for taille in range(HAUT * 6, HAUT * 20):
-        octets.seek(0)
-        f = ImageFont.truetype(octets, taille)
-        g, h, d, b = f.getbbox('R')
-        if b - h >= HAUT * 8:
-            break
-    grand = Image.new('L', (-(-(d - g) // 8) * 8, HAUT * 8))
-    ImageDraw.Draw(grand).text((-g, -h), 'R', 255, font=f)
-    return grand.resize((grand.width // 8, HAUT), Image.BOX).point(lambda v: 255 * (v > 110))
+# o : l'or de la lettre, d'après Grenze Gotisch. t, u : la toile et son ombre. l, b, n : la lisse et la coque. v : la houle.
+DESSIN = '''
+......ooooo...oooooo............
+......oooooo.ooooooooo..........
+......oooooo.oo..oooooo.........
+........oooo.oo...oooooo........
+........oooo.oo...oooooo........
+........oooo.oo...oooooo........
+........oooo.oo...oooooo........
+........oooo.oo...ooooo.........
+........oooo.oooooooo...........
+........oooo.ooooooo............
+........oooo.oo.ttt.............
+........oooo.oo.ttttt...........
+........oooo.oo.ttttttt.........
+........oooo.oo..ttttttt........
+........oooo.oo..tttttttt.......
+........oooo.oo..ttttttttt......
+........oooo.oo..ttttttttt......
+........oooo.oo.ttttttttttt.....
+........oooo.oo.uuuuuuuuuuu.....
+........oooo.oo.................
+...ll...oooo.oo............lll..
+...llllllllllllllllllllllllll...
+....bbbbbbbbbbbbbbbbbbbbbbbb....
+.....bbbbbbbbbbbbbbbbbbbbbb.....
+......nvvvnnnvvvnnnvvvnnnvvv....
+....vvvvvvvvvvvvvvvvvvvvvvvv....
+....vvv...vvv...vvv...vvv.......
+'''.split()
 
 
 def marque():
-    """{(x, y): couleur} : la lettre, et deux vagues en escalier dessous."""
-    r, pixels = lettre(), {}
-    for y in range(HAUT):
-        for x in range(r.width):
-            if r.getpixel((x, y)):
-                pixels[(COTE - r.width) // 2 + x, 3 + y] = OR[y]
-    for x in range(5, 26):
-        pixels[x, 26 - ((x - 5) // 3 % 2)] = pixels[x, 27 - ((x - 5) // 3 % 2)] = TOILE
-    return pixels
+    """{(x, y): couleur} : le bateau seul."""
+    return {(x, HAUT + y): OR[y] if c == 'o' else COULEURS[c]
+            for y, ligne in enumerate(DESSIN) for x, c in enumerate(ligne) if c != '.'}
 
 
 def carre():
