@@ -24,6 +24,9 @@ public final class CrewRoster {
     /** Au-delà, un seul équipage réunirait la moitié d'un serveur de vingt joueurs. */
     public static final int MAX_MEMBERS = 8;
 
+    /** Au-delà, tout le monde commanderait. */
+    public static final int MAX_MATES = 2;
+
     private static final Pattern NAME = Pattern.compile("[\\p{L}\\p{N}][\\p{L}\\p{N} '’-]{1,22}[\\p{L}\\p{N}]");
 
     private final Map<Integer, Crew> crews = new TreeMap<>();
@@ -52,6 +55,11 @@ public final class CrewRoster {
     /** Vrai pour un joueur et lui-même, même sans équipage. */
     public boolean together(UUID a, UUID b) {
         return a.equals(b) || membership.containsKey(a) && membership.get(a).equals(membership.get(b));
+    }
+
+    /** Le rôle de ce joueur. Sans équipage, il est son propre capitaine. */
+    public Role roleOf(UUID player) {
+        return of(player).map(crew -> crew.roleOf(player)).orElse(Role.CAPITAINE);
     }
 
     /** Le plus grand numéro jamais donné : un équipage dissous ne rend pas le sien. */
@@ -121,7 +129,7 @@ public final class CrewRoster {
         }
         List<UUID> members = new ArrayList<>(crew.members());
         members.add(guest);
-        put(new Crew(crew.id(), crew.name(), members));
+        put(new Crew(crew.id(), crew.name(), members, crew.mates()));
         invitations.remove(guest);
         return Optional.empty();
     }
@@ -151,6 +159,29 @@ public final class CrewRoster {
         return Optional.empty();
     }
 
+    /** Nomme ce matelot quartier-maître, ou le remet matelot s'il l'est déjà. */
+    public Optional<String> appoint(UUID captain, UUID member) {
+        Crew crew = commandedBy(captain);
+        if (crew == null) {
+            return Optional.of("Seul un capitaine nomme un quartier-maître.");
+        }
+        if (captain.equals(member)) {
+            return Optional.of("Vous êtes déjà le capitaine.");
+        }
+        if (!crew.members().contains(member)) {
+            return Optional.of("Ce joueur n'est pas de votre équipage.");
+        }
+        List<UUID> mates = new ArrayList<>(crew.mates());
+        if (!mates.remove(member)) {
+            if (mates.size() >= MAX_MATES) {
+                return Optional.of("Pas plus de " + MAX_MATES + " quartiers-maîtres.");
+            }
+            mates.add(member);
+        }
+        put(new Crew(crew.id(), crew.name(), crew.members(), mates));
+        return Optional.empty();
+    }
+
     private Crew commandedBy(UUID player) {
         return of(player).filter(c -> c.captain().equals(player)).orElse(null);
     }
@@ -168,7 +199,7 @@ public final class CrewRoster {
             crews.remove(crew.id());
             invitations.values().forEach(ids -> ids.remove(crew.id()));
         } else {
-            put(new Crew(crew.id(), crew.name(), members));
+            put(new Crew(crew.id(), crew.name(), members, crew.mates()));
         }
     }
 }

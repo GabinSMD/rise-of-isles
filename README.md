@@ -359,9 +359,26 @@ invite, rejoint et débarque ; les mêmes gestes se tapent (`/equipage fonder <n
 aussi depuis la pause et l'inventaire. Huit marins au plus. Le
 nom s'affiche devant celui du joueur, et deux membres d'un même bord ne se blessent pas.
 
+Le capitaine nomme jusqu'à deux **quartiers-maîtres**, d'un clic sur le rôle d'un marin ou par `/equipage nommer <joueur>`.
+
 Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À quai, personne d'autre que
 votre équipage ne peut y toucher, et le quai lui-même ne se démonte pas. Au large, tout est permis. Un
 opérateur n'est jamais arrêté par ces protections.
+
+### Les coffres de bord
+
+Deux coffres se posent à bord, et nulle part ailleurs. On les fabrique, ou on les achète au comptoir.
+
+| Coffre | Recette | Au comptoir | Pour qui |
+|---|---|---|---|
+| **Coffre d'équipage** | un coffre entre 2 lingots de fer, sur 3 planches | 12 doublons | Tout l'équipage, 54 places |
+| **Coffre de marin** | un coffre et 1 lingot de fer | 6 doublons | Vous seul : 27 places au capitaine, 18 au quartier-maître, 9 au matelot |
+
+Plus le navire est grand, plus il en porte : d'un coffre d'équipage sur une yole à huit sur un galion. Le capitaine et ses
+quartiers-maîtres posent ceux de l'équipage. Un étranger peut en **forcer la serrure** en dix secondes, et l'équipage est prévenu.
+
+Navire pris ou coulé, le coffre d'équipage est perdu. Vos affaires à vous, non : posez un coffre de marin sur le navire suivant, elles y
+sont. Tout se règle dans `serverconfig/waterline-coffres.toml`, dans le dossier du monde.
 
 ### Des marins à engager
 
@@ -547,6 +564,8 @@ porte la couronne après un redémarrage.
 Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
 Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
 
+Avec `--joueur --coffres`, deux marins posent leurs coffres à bord, puis l'un force celui de l'autre.
+
 Avec `--joueur --monstres`, il affronte le serpent, l'équipage noyé et le grand crabe, puis parle à la sirène.
 `--monstres=crabe,sirene` n'en joue que deux.
 Avec `--joueur --faune`, il croise les bêtes de passage, cueille et vend. `MODS=<dossier>` y ajoute Alex's Mobs et Citadel.
@@ -621,6 +640,7 @@ n'est ouvert qu'à son équipe.
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
+| [Les coffres de bord](docs/superpowers/specs/2026-12-30-coffres-de-bord.md) | Combien par navire, qui les ouvre, et ce qu'un naufrage emporte |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
