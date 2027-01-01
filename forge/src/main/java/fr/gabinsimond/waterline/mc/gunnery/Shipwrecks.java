@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.sea.Voyages;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.tally.Tallies;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -95,6 +96,9 @@ public final class Shipwrecks {
         UNDER.remove(ship.getId());
         UUID owner = ledger.masterOf(ship.getId()).orElse(null);
         ledger.wreck(ship.getId());
+        if (owner != null) {
+            Tallies.lost(level.getServer(), owner);
+        }
         Hit hit = HITS.remove(ship.getId());
         boolean credited = hit != null && level.getGameTime() - hit.tick() < CREDIT_TICKS
             && (owner == null || !ledger.roster().together(owner, hit.gunner()));

@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.hands.HandsTalk;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
+import fr.gabinsimond.waterline.mc.mooring.Ferryman;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.quest.Quests;
 import fr.gabinsimond.waterline.mc.tavern.Smugglers;
@@ -37,8 +38,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerData;
 import net.minecraft.world.entity.npc.VillagerType;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -47,7 +50,8 @@ import net.minecraftforge.fml.common.Mod;
 /**
  * Les gens de l'île de départ. Leurs noms et ce qu'ils disent viennent du paquet de l'île, jamais du jar.
  *
- * <p>Ils sont nombreux et tout le monde passe chez eux : ils ne marchent pas et ne pensent pas, pour ne rien coûter.
+ * <p>Ils sont nombreux et tout le monde passe chez eux : ils se promènent sans penser comme des villageois, et seulement
+ * quand un joueur est là pour les voir.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
 public final class Islanders {
@@ -60,6 +64,10 @@ public final class Islanders {
 
     /** Celui qui accueille se tient près du tableau. */
     private static final double ABOUT = 48;
+
+    /** Jusqu'où l'on s'éloigne de sa place, en blocs. Qui tient un étal ou accueille y reste à peu près. */
+    private static final int LEASH = 7;
+    private static final int SHOP = 2;
 
     private Islanders() {}
 
@@ -80,7 +88,6 @@ public final class Islanders {
         String name = GsonHelper.getAsString(who, "nom");
         one.wear(attire(who, name));
         one.setCustomName(Component.literal(name));
-        one.setNoAi(true);
         one.setInvulnerable(true);
         one.setPersistenceRequired();
         one.addTag(TAG);
@@ -91,7 +98,21 @@ public final class Islanders {
         one.getPersistentData().put(SAYS, says);
         one.getPersistentData().putBoolean(HOST, GsonHelper.getAsBoolean(who, "accueil", false));
         one.getPersistentData().putString(TRADE, GsonHelper.getAsString(who, "commerce", ""));
+        one.stroll(BlockPos.containing(one.position()), Math.max(1, GsonHelper.getAsInt(who, "rayon", leash(one))));
         level.addFreshEntity(one);
+    }
+
+    private static int leash(Townsman one) {
+        CompoundTag data = one.getPersistentData();
+        return data.getBoolean(HOST) || !data.getString(TRADE).isEmpty() ? SHOP : LEASH;
+    }
+
+    /** Dans un monde d'avant, ils étaient des statues : ils s'animent dès qu'on les revoit. */
+    @SubscribeEvent
+    public static void onJoin(EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide && event.getEntity() instanceof Townsman one && ours(one) && !one.strolls()) {
+            one.stroll(one.blockPosition(), leash(one));
+        }
     }
 
     /** Le paquet peut dire la tenue (« corsaire ») et s'il s'agit d'une femme ; sinon, le métier en décide. */
@@ -158,6 +179,13 @@ public final class Islanders {
         if (data.getBoolean(HOST)) {
             Ports.desk(player).ifPresent(desk ->
                 replies.add(Talk.main("Voir les contrats", who -> Ports.open(who, desk.board()))));
+        }
+        if (data.getString(TRADE).isEmpty() && !(player.getVehicle() instanceof Boat)) {
+            Ferryman.directions(player).ifPresent(way ->
+                replies.add(Talk.ask("Où prendre une barque ?", who -> {
+                    Welcome.seek(who);
+                    return new Talk.Page(way, List.of(Talk.bye()));
+                })));
         }
         if (at + 1 < says.size()) {
             replies.add(Talk.ask("Et ensuite ?", who -> page(who, one, says, at + 1)));

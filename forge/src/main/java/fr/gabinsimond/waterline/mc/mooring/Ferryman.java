@@ -5,12 +5,14 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import fr.gabinsimond.waterline.core.folk.Attire;
 import fr.gabinsimond.waterline.core.folk.Garb;
 import fr.gabinsimond.waterline.core.port.Harbour;
+import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.world.PortSite;
 import fr.gabinsimond.waterline.core.world.TownPlan;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
 import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
+import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -71,6 +73,10 @@ public final class Ferryman extends SavedData {
     private static final int CALM = 200;
 
     private static final int WATCH = 100;
+
+    /** La barque qui attend est à portée de main du passeur ; plus loin, elle a dérivé et on la reprend. */
+    private static final double MOORED = 16;
+    private static final double ADRIFT = 40;
 
     /** Un ponton, et le côté que regarde le passeur, en degrés. */
     private record Post(BlockPos at, float yaw) {}
@@ -136,7 +142,38 @@ public final class Ferryman extends SavedData {
                     && level.getEntitiesOfClass(Villager.class, new AABB(post.at).inflate(3), Ferryman::ours).isEmpty()) {
                 appear(level, post);
             }
+            moor(level, post);
         }
+    }
+
+    /** Une barque attend toujours au ponton : on la voit, on clique, on part, sans avoir à savoir qu'il faut demander. */
+    private static void moor(ServerLevel level, Post post) {
+        if (!level.isPositionEntityTicking(post.at) || !level.areEntitiesLoaded(ChunkPos.asLong(post.at))) {
+            return;
+        }
+        List<Barque> there = level.getEntitiesOfClass(Barque.class, new AABB(post.at).inflate(ADRIFT), Barque::waiting);
+        there.stream().filter(one -> !one.position().closerThan(post.at.getCenter(), MOORED)).forEach(Entity::discard);
+        if (there.stream().allMatch(Entity::isRemoved)) {
+            Barques.lend(level, post.at).ifPresent(Barque::await);
+        }
+    }
+
+    private static Optional<Barque> moored(ServerLevel level, Post post) {
+        return level.getEntitiesOfClass(Barque.class, new AABB(post.at).inflate(MOORED), one ->
+            one.waiting() && !one.isVehicle()).stream().findFirst();
+    }
+
+    /** Le ponton de l'île le plus proche de lui, ou vide s'il n'est pas sur l'île de départ. */
+    public static Optional<BlockPos> nearest(ServerPlayer player) {
+        return player.level().dimension() != Level.OVERWORLD || !ashore(player) ? Optional.empty()
+            : piers(player.server).stream().min(Comparator.comparingDouble(pier -> pier.distToCenterSqr(player.position())));
+    }
+
+    /** Le chemin d'un ponton, dit par un habitant, ou vide s'il n'y en a pas. */
+    public static Optional<String> directions(ServerPlayer player) {
+        return nearest(player).map(pier -> "Au ponton le plus proche, à "
+            + WreckSite.direction(pier.getX() - player.getBlockX(), pier.getZ() - player.getBlockZ())
+            + ". Une barque y attend toujours : montez dedans, c'est gratuit. Suivez la flèche.");
     }
 
     private static void appear(ServerLevel level, Post post) {
@@ -223,7 +260,7 @@ public final class Ferryman extends SavedData {
         if (player.getVehicle() instanceof Barque) {
             return Optional.of("Tu en as déjà une.");
         }
-        Barque barque = Barques.lend(player.serverLevel(), post.at).orElse(null);
+        Barque barque = moored(player.serverLevel(), post).or(() -> Barques.lend(player.serverLevel(), post.at)).orElse(null);
         if (barque == null) {
             return Optional.of("Trop de monde au ponton. Attends qu'une barque s'en aille.");
         }
@@ -262,6 +299,13 @@ public final class Ferryman extends SavedData {
         return Optional.empty();
     }
 
+    /** Montre le chemin du ponton. */
+    private static Optional<String> ask(ServerPlayer player) {
+        Optional<String> way = directions(player);
+        Welcome.seek(player);
+        return way.or(() -> Optional.of("Les barques attendent aux pontons de l'île de départ."));
+    }
+
     private static int order(CommandSourceStack source, Function<ServerPlayer, Optional<String>> deed)
             throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
@@ -276,6 +320,7 @@ public final class Ferryman extends SavedData {
     public static void onCommands(RegisterCommandsEvent event) {
         CommandDispatcher<CommandSourceStack> dispatcher = event.getDispatcher();
         dispatcher.register(Commands.literal("barque")
+            .executes(context -> order(context.getSource(), Ferryman::ask))
             .then(Commands.literal("emprunter").executes(context -> order(context.getSource(), Ferryman::borrow)))
             .then(Commands.literal("traverser").executes(context -> order(context.getSource(), Ferryman::cross))));
         dispatcher.register(Commands.literal("naval").requires(source -> source.hasPermission(2))

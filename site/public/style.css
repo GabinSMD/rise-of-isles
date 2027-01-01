@@ -60,11 +60,6 @@ section{position:relative;padding:clamp(2.4rem,4.2vw,4.2rem) 0}
 .dans-launcher .tete{display:none}
 .dans-launcher{scroll-padding-top:1rem}
 
-#compte .bouton{margin-top:1.3rem}
-#compte .carte p{margin-top:.6rem}
-#compte label{display:block;margin-top:1rem;font-weight:700}
-#compte input{width:100%;margin-top:.35rem;font:700 1.5rem/1.3 Texte,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--toile);background:rgba(0,0,0,.35);border:2px solid #817b71;border-radius:0;padding:.5rem .7rem}
-#compte .refus{font-weight:700;color:var(--corail)}
 
 .ouverture{padding:0;height:calc(100svh - 4.1rem);min-height:600px;max-height:1050px;overflow:hidden}
 .ouverture picture,.ouverture img,.ouverture video{position:absolute;inset:0;width:100%;height:100%}
@@ -175,6 +170,39 @@ footer .marque{color:var(--toile);font-size:2.4rem}
 .lignes li>:nth-child(2){flex:none;font-weight:700;color:var(--or)}
 .lignes .alerte.alerte{color:var(--corail)}
 
+/* L'espace du joueur */
+.espace main{min-height:70svh}
+.espace #proue{grid-template-columns:minmax(0,1fr)}
+.avec-portrait #proue{grid-template-columns:minmax(0,3fr) minmax(0,9fr)}
+#portrait canvas{width:100%;max-width:20rem;margin-inline:auto;cursor:grab;touch-action:pan-y}
+#portrait canvas:active{cursor:grabbing}
+#lien,#carnet,#reglages{padding-top:0}
+.espace h2{font:700 1.5rem/1.2 Texte,system-ui,sans-serif}
+#grade{margin-top:1.6rem;max-width:34rem}
+.grade{display:flex;justify-content:space-between;align-items:baseline;gap:1.5rem}
+.grade b{font-size:1.5rem;color:var(--or)}
+.grade span{color:var(--doux)}
+.jauge{height:calc(6*var(--p));margin-top:.6rem;background:var(--voile2);clip-path:var(--petit)}
+.jauge i{display:block;height:100%;background:var(--or)}
+.espace .faits{margin-top:0}
+.espace .faits dd{font-size:2.5rem}
+.espace .bord{display:block;columns:2;column-gap:1.2rem;margin-bottom:0}
+.espace .bord .carte{break-inside:avoid;margin-bottom:1.2rem}
+.espace:not(.avec-portrait) #pause{display:none}
+#saisons li>:nth-child(2){flex:0 1 auto;text-align:right}
+#saisons li>:first-child{flex:none}
+.renom{margin-top:.6rem;font-weight:700;font-size:1.5rem;color:var(--or)}
+.balance{position:relative;height:calc(4*var(--p));margin:1rem calc(2*var(--p)) 0;background:linear-gradient(90deg,var(--corail),var(--voile2) 40% 60%,var(--vert))}
+.balance i{position:absolute;top:calc(-2*var(--p));width:calc(4*var(--p));height:calc(8*var(--p));translate:-50%;background:var(--toile)}
+.bouts{display:flex;justify-content:space-between;max-width:none;margin-top:.7rem;font-size:1.0625rem;color:var(--doux)}
+#contrat{margin-top:.6rem}
+.lignes .date.date{color:var(--doux);font-weight:500}
+#lier p{margin-top:.6rem}
+#lier label{display:block;margin-top:1rem;font-weight:700}
+#lier input{width:100%;max-width:24rem;display:block;margin-top:.35rem;font:700 1.5rem/1.3 Texte,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--toile);background:rgba(0,0,0,.35);border:2px solid #817b71;border-radius:0;padding:.5rem .7rem}
+#lier .refus{font-weight:700;color:var(--corail)}
+#lier .bouton,#reglages .bouton{margin-top:1.3rem}
+
 @media(max-width:1020px){
   .tete{flex-wrap:wrap;gap:.6rem 1rem}
   .tete .onglets{order:3;width:100%;overflow-x:auto;clip-path:none;scrollbar-width:none}
@@ -209,13 +237,19 @@ footer .marque{color:var(--toile);font-size:2.4rem}
   .scene img{height:auto;aspect-ratio:1/1;object-position:66% 50%}
   .scene .cadre{position:relative;margin-top:-3.5rem}
   .etapes li{grid-template-columns:minmax(0,1fr)}
-  #proue,.faits,.bord{grid-template-columns:minmax(0,1fr)}
+  #proue,.avec-portrait #proue,.faits,.bord{grid-template-columns:minmax(0,1fr)}
   #mat{max-width:13rem}
   .faits div{flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:1rem}
   .faits dd{min-width:3.5rem}
   .rangs a{grid-template-columns:2.4rem 4rem minmax(0,1fr);gap:.9rem;padding:.8rem 1rem}
   .rangs b,.rang{font-size:1.35rem}
-  #journal li{flex-direction:column;gap:0}
+  #portrait canvas{max-width:11rem;margin-inline:0}
+  .espace .bord{columns:1}
+  .espace .faits{grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+  .espace .faits div{flex-direction:column-reverse;align-items:flex-start;gap:0;padding:.8rem 1rem .9rem}
+  .espace .faits dd{font-size:1.9rem}
+  .espace .faits dt{font-size:1.125rem;line-height:1.3}
+  #bloc-nouvelles li,#journal li{flex-direction:column;gap:0}
 }
 @media(max-width:360px){.ouverture .bouton{flex-basis:100%;padding-block:.7em}.nature{display:none}.ouverture h1{font-size:4.4rem}.ouverture{min-height:640px}}
 
