@@ -335,7 +335,7 @@ montre les pirates en rouge, les marchands en brun, et la croix des trésors.
 
 Même sans événement, la mer est vivante : des **marchands** vont de port en port, et des **frégates de la Marine
 royale** patrouillent. Elles attaquent les pirates et laissent les autres tranquilles. Qui attaque un marchand, ou voit sa
-tête mise à prix 100 doublons ou plus, est pris en chasse. `waterline-trafic.toml` règle leur nombre et leur humeur.
+tête mise à prix 100 doublons ou plus, est pris en chasse. Les forbans le sont toujours. `waterline-trafic.toml` règle leur nombre et leur humeur.
 
 Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
 `/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans

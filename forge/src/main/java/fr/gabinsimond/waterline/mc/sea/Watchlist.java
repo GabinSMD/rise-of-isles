@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.tavern.Tavern;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,7 +37,7 @@ public final class Watchlist extends SavedData {
     public static boolean wanted(ServerPlayer player) {
         int price = TrafficSettings.BOUNTY.get();
         return of(player.server).grudges.getOrDefault(player.getUUID(), 0L) > player.serverLevel().getGameTime()
-            || price > 0 && Tavern.bounty(player) >= price;
+            || price > 0 && Tavern.bounty(player) >= price || Reputation.of(player).wanted();
     }
 
     /** Il vient de s'en prendre à un marchand ou à la Marine. Rend vrai s'il n'était pas encore recherché pour ça. */
@@ -64,7 +65,9 @@ public final class Watchlist extends SavedData {
         Watchlist list = of(player.server);
         if (list.grudges.remove(player.getUUID()) != null) {
             list.setDirty();
-            player.sendSystemMessage(Component.literal("Justice est faite : la Marine royale ne vous recherche plus.")
+            player.sendSystemMessage(Component.literal(wanted(player)
+                ? "Votre attaque est payée, mais votre nom vous fait encore rechercher."
+                : "Justice est faite : la Marine royale ne vous recherche plus.")
                 .withStyle(ChatFormatting.GRAY));
         }
     }
