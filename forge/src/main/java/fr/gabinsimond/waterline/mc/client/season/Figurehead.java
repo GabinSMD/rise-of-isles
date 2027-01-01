@@ -3,7 +3,10 @@ package fr.gabinsimond.waterline.mc.client.season;
 import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
@@ -16,6 +19,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
@@ -27,8 +31,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Accorde une figure de proue à son navire : elle prend les couleurs de sa livrée, et sans livrée sa console est
- * taillée dans le bois qui la porte. Au dessin seulement, comme {@link Livery}.
+ * Accorde une figure de proue à son navire : elle prend les couleurs de sa livrée, et sans livrée elle est taillée
+ * dans le bois qui la porte. Au dessin seulement, comme {@link Livery}.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 final class Figurehead extends BakedModelWrapper<BakedModel> {
@@ -38,6 +42,34 @@ final class Figurehead extends BakedModelWrapper<BakedModel> {
 
     /** Marque les faces de la console : voir proue.mtl. */
     private static final int CONSOLE = 1;
+
+    /** Les bois peints par sculpter_proues.py, et leur couleur sur une carte. Le premier n'a pas de suffixe. */
+    private enum Wood {
+        SAPIN(0x815631), CHENE_NOIR(0x664C33), CHENE(0x8F7748), BOULEAU(0xF7E9A3);
+
+        private final int colour;
+
+        Wood(int colour) {
+            this.colour = colour;
+        }
+
+        static Wood nearest(int colour) {
+            return Arrays.stream(values()).min(Comparator.comparingInt(one -> apart(one.colour, colour))).orElseThrow();
+        }
+
+        private static int apart(int one, int two) {
+            int sum = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                int gap = (one >> shift & 0xFF) - (two >> shift & 0xFF);
+                sum += gap * gap;
+            }
+            return sum;
+        }
+
+        String suffix() {
+            return this == SAPIN ? "" : "_" + name().toLowerCase(Locale.ROOT);
+        }
+    }
 
     private record Coat(BakedQuad quad, TextureAtlasSprite sprite) {}
 
@@ -82,11 +114,12 @@ final class Figurehead extends BakedModelWrapper<BakedModel> {
         String coat = livery == null ? null : livery.id().replace('-', '_');
         TextureAtlasSprite console = livery != null ? Livery.sprite("block/" + coat + "_coque")
             : Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(timber);
-        TextureAtlasSprite figure = livery == null ? null : Livery.sprite("block/proue/" + name + "_" + coat);
+        String look = livery != null ? "_" + coat
+            : Wood.nearest(timber.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).col).suffix();
+        TextureAtlasSprite figure = Livery.sprite("block/proue/" + name + look);
         return quads.stream().map(quad -> {
             TextureAtlasSprite sprite = quad.getTintIndex() == CONSOLE ? console : figure;
-            return sprite == null ? quad
-                : done.computeIfAbsent(new Coat(quad, sprite), one -> Livery.cover(one.quad, one.sprite));
+            return done.computeIfAbsent(new Coat(quad, sprite), one -> Livery.cover(one.quad, one.sprite));
         }).toList();
     }
 }

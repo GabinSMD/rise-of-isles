@@ -13,7 +13,7 @@ import colorsys, json, math
 from PIL import Image
 
 import modeler_recompenses as shop
-from modeler_recompenses import ASSETS, FACE, lit, mix, noise
+from modeler_recompenses import ASSETS, FACE, mix, noise
 from peindre_livrees import LIVERIES
 
 GOLD, CREAM, BONE, INK = 0xDDA63A, 0xE9DCBC, 0xE0D4B4, 0x1C1418
@@ -21,6 +21,13 @@ RED, TEAL, NAVY, WOOD, SKIN = 0xA32C24, 0x2F8C86, 0x2C4A78, 0x6E4628, 0xE0AE86
 
 
 # ------------------------------------------------------------------ peindre
+
+def lit(colour, k):
+    """Sous une livrée, la peinture du jeu ; en bois nu, l'ombre garde la chaleur du bois."""
+    if livery not in WOODS:
+        return shop.lit(colour, k)
+    return tuple(max(0, min(255, round(c * (1 + k * warm)))) for c, warm in zip(colour[:3], (.95, 1.02, 1.12)))
+
 
 # La peau, les yeux, la flamme : ce qu'aucune peinture ne recouvre.
 BARE = {INK, SKIN, 0xF6F0E0, 0xF3E9C8, 0x2F6F66, 0x3A5C8C, 0xB5503E, 0xF2C23C, 0xF6D24A, 0xE0442A, 0xF2A83A, 0xFFE89A, 0xF0A83A}
@@ -31,18 +38,49 @@ COATS = {
     "nuit": dict(froid=0x2B5296, chaud=0x6E2A5A, clair=0xA9AFCB, gris=0x4A3B62, brun=0x3B2C4A),
     "fantome": dict(froid=0x5E9484, chaud=0x3A5A60, clair=0xC8D2BE, gris=0x7F9488, brun=0x5B6A5C),
 }
-livery = None  # celle qu'on peint, ou rien pour les couleurs d'origine
+# Sans livrée, la figure est taillée dans le bois du navire : le jeu prend le plus proche de ces quatre tons.
+WOODS = {"sapin": 0x89653F, "chene_noir": 0x644629, "chene": 0xA38656, "bouleau": 0xBFAC78}
+FLAME = {0xF2C23C, 0xF6D24A, 0xF2A83A, 0xFFE89A, 0xF0A83A}
+AGED = 0xB58A3A  # la dorure que la mer a mangée
+livery = "sapin"  # la livrée ou le bois qu'on peint
+
+
+def brass(hue, rich, bright):
+    return 34 <= hue <= 50 and rich > .38 and bright > .5
+
+
+def stain(value):
+    """Sans livrée, pas de peinture : rien que du bois, plus clair ou plus sombre, et de la dorure."""
+    if value in FLAME:
+        return value
+    hue, rich, bright = colorsys.rgb_to_hsv(*(c / 255 for c in shop.rgb(value)))
+    if value not in BARE and brass(hue * 360, rich, bright):
+        value = 0xC8C8C8  # une grande surface dorée coûterait une fortune : du bois clair
+    light = sum(k * c for k, c in zip((.3, .59, .11), shop.rgb(value))) / 255
+    red, green, blue = lit(shop.rgb(WOODS[livery]), max(-.62, min(.28, (light - .5) * (1.1 if light < .25 else .8))))
+    return red << 16 | green << 8 | blue
+
+
+def weather(colour, face, x, y, w, h, seed):
+    """Le fil du bois, les gerces et le creux des arêtes, par-dessus la sculpture."""
+    along, across = (x, y) if w > h and face not in ("top", "bottom") else (y, x)
+    k = .07 * noise(seed, face, across, along // 5) + .03 * noise(seed, face, x, y)
+    if noise(seed, face, across, along // 4, 7) > .8 and min(w, h) > 2:
+        k -= .15
+    return lit(tuple(colour[:3]), k)
 
 
 def worn(value):
     """La couleur d'une matière, sous la livrée qu'on peint."""
-    if livery is None or value in BARE:
+    if livery in WOODS:
+        return stain(value)
+    if value in BARE:
         return value if livery != "fantome" or value != SKIN else 0xA9BCA6
     hue, rich, bright = colorsys.rgb_to_hsv(*(c / 255 for c in shop.rgb(value)))
     hue *= 360
     if bright < .28:
         return value
-    if 34 <= hue <= 50 and rich > .38 and bright > .5:
+    if brass(hue, rich, bright):
         role, usual = LIVERIES[livery]["or_"], .88
     else:
         family, usual = (("clair", .9) if rich < .32 and bright > .68 else ("gris", .5) if rich < .25 else
@@ -76,7 +114,7 @@ def hull(*_):
 
 def carved(colour, grain=.05, gold_edge=False):
     """Du bois sculpté et peint : arête claire en haut, creux sombre en bas, le fil du bois dessous."""
-    colour, gilt = rgb(colour), rgb(GOLD)
+    colour, gilt = rgb(colour), shop.rgb(AGED) if livery in WOODS else rgb(GOLD)
 
     def paint(face, x, y, w, h, seed):
         k = FACE[face] + noise(seed, face, x, y // 3) * grain + noise(seed, face, x, y) * .025
@@ -90,9 +128,11 @@ def carved(colour, grain=.05, gold_edge=False):
 
 def gilt(colour=GOLD):
     """La feuille d'or : des éclats larges, et l'usure là où la mer frappe."""
-    colour = rgb(colour)
+    plain, colour = rgb(colour), shop.rgb(AGED) if livery in WOODS else rgb(colour)
 
     def paint(face, x, y, w, h, seed):
+        if livery in WOODS and (0 < y < h - 1 and min(w, h) > 3 or noise(seed, face, x // 2, y, 3) > .6):
+            return lit(plain, FACE[face] + noise(seed, face, x, y // 3) * .05)
         k = FACE[face] + .2 * (1 - (x + y) / max(1, w + h - 2)) - .08 + noise(seed, face, x // 2, y // 2) * .05
         if h > 2 and y == h - 1:
             k -= .2
@@ -210,6 +250,8 @@ class Figure:
                     for py in range(fh):
                         # Le dessus se lit de l'arrière vers l'avant : on le retourne pour peindre de l'avant.
                         colour = paint(face, px, fh - 1 - py if face == "top" else py, fw, fh, seed)
+                        if livery in WOODS:
+                            colour = weather(colour, face, px, py, fw, fh, seed)
                         sheet.putpixel((u + fx + px, v + fy + py), tuple(colour[:3]))
                         used.append((u + fx + px, v + fy + py))
         # De loin, le jeu mélange les points voisins : le vide prend la teinte moyenne, pas du noir.
@@ -618,7 +660,10 @@ if __name__ == "__main__":
         one.paint()
         for livery in COATS:
             sculpt().paint(f"_livree_{livery}")
-        livery = None
+        for livery in WOODS:
+            if livery != "sapin":
+                sculpt().paint(f"_{livery}")
+        livery = "sapin"
         shelve(one, item)
         print(one.name, len(one.boxes), "pièces")
     (ASSETS / "models/block/proue/proue.mtl").write_text("newmtl figure\nmap_Kd #figure\nnewmtl coque\nmap_Kd #coque\nforge_TintIndex 1\n")
