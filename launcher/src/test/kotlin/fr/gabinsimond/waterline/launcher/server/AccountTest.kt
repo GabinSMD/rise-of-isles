@@ -59,7 +59,7 @@ class AccountTest {
                 token !in sessions -> 401 to "{}"
                 asked == "DELETE /v1/moi" -> { sessions.clear(); 200 to "{}" }
                 asked == "POST /v1/moi/partie" -> house
-                else -> 200 to """{"nom":"Anne","capitaine":{"nom":"Morvan","contratsHonores":3}}"""
+                else -> 200 to """{"nom":"Anne","capitaine":{"nom":"Morvan","contratsHonores":3,"rang":{"saison":2,"titre":"Légende","experience":3300,"suivant":null,"passees":[]},"exploits":[{"id":"navire","titre":"Navire coulé","nombre":1}],"prive":{"minutes":10,"reputation":{"points":-3,"actes":[{"titre":"Recel","points":-3,"quand":1}]}}}}"""
             }
             ex.sendResponseHeaders(code, body.toByteArray().size.toLong())
             ex.responseBody.use { it.write(body.toByteArray()) }
@@ -90,7 +90,10 @@ class AccountTest {
             assertEquals(404, visit(port, "/?billet=%zz"))
             assertFalse(waiting.isDone)
             assertEquals(200, visit(port, "/?billet=bon"))
-            assertEquals(Member("Anne", Captain("Morvan")), waiting.get(5, TimeUnit.SECONDS))
+            val morvan = Captain(
+                "Morvan", contratsHonores = 3, rang = Rank(2, "Légende", 3300), exploits = listOf(Deed("Navire coulé", 1)),
+                prive = Secret(minutes = 10, reputation = Repute(-3, listOf(Act("Recel", -3)))))
+            assertEquals(Member("Anne", morvan), waiting.get(5, TimeUnit.SECONDS))
         }
         assertEquals("Anne", account.member()?.nom, "gardé au prochain lancement")
         if ("posix" in file.fileSystem.supportedFileAttributeViews()) {

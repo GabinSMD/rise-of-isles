@@ -1,5 +1,5 @@
 import { COOKIES, consommerJeton, fermer, ouvrir, session } from './connexion.js';
-import { capitaine, inscrire } from './public.js';
+import { capitaine, carnet, ficheEntiere, inscrire } from './public.js';
 import { Refus, corps, estNom, estUuid, lireCookie, porteur, poserCookie } from './outils.js';
 
 /** Échange un code contre son joueur. Le code sert une fois : la suppression le rend. */
@@ -57,19 +57,29 @@ export const delierDiscord = (base, compte, maintenant) => base.batch([
   base.prepare('UPDATE discord SET uuid = NULL, a_revoir = ? WHERE compte = ?').bind(maintenant, compte),
 ]);
 
-export async function parDiscord(base, compte) {
+export async function parDiscord(base, compte, lire = capitaine) {
   const ligne = await base.prepare('SELECT uuid FROM discord WHERE compte = ? AND uuid IS NOT NULL').bind(compte).first();
   if (!ligne) throw new Refus(404, "Ce compte Discord n'est pas relié.");
-  return capitaine(base, ligne.uuid);
+  return lire(base, ligne.uuid);
 }
 
-export const relie = (base, compte) => parDiscord(base, compte).catch(e => {
+/** Sa fiche entière, part privée comprise : à ne rendre qu'à lui. */
+export const relie = (base, compte) => parDiscord(base, compte, ficheEntiere).catch(e => {
   if (e instanceof Refus && e.code === 404) return null;
   throw e;
 });
 
 /** Ce que le site et le launcher montrent d'un compte. */
 const fiche = async (base, c) => ({ nom: c.nom, capitaine: await relie(base, c.compte) });
+
+/** GET /v1/moi/carnet : ce que sa page ajoute à sa fiche. */
+export async function monCarnet(requete, base, maintenant) {
+  const porte = porteur(requete);
+  const compte = await session(base, porte ?? lireCookie(requete, COOKIES.site), porte ? 'launcher' : 'site', maintenant);
+  if (!compte) throw new Refus(401, 'Connectez-vous avec Discord.');
+  const c = await relie(base, compte.compte);
+  return c ? carnet(base, c) : { marins: null, place: null, nouvelles: [] };
+}
 
 /** GET, POST et DELETE /v1/moi : le compte de qui appelle, par le cookie du site ou le jeton du launcher. */
 export async function moi(requete, env, maintenant) {

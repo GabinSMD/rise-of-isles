@@ -96,7 +96,7 @@ fun LauncherWindow(
         when {
             // En retrait : une page web ne sait pas suivre les coins de la fenêtre.
             page != null -> Box(Modifier.fillMaxSize().padding(start = 22.dp, end = 22.dp, top = HEADER, bottom = 22.dp)) { SitePageView(page) }
-            account -> AccountScreen(identity, actions)
+            account -> AccountScreen(identity, skin, actions)
             settings -> SettingsScreen(options, game, actions)
             else -> HomeScreen(game, sea, notes, skin, photo, actions)
         }

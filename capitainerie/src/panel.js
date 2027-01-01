@@ -4,7 +4,7 @@ import { RefusDiscord } from './discord/api.js';
 import { rangActuel } from './discord/equipe.js';
 import { installer } from './discord/installer.js';
 import { reglages, suivre } from './discord/suivi.js';
-import { etat, journal, SILENCE } from './public.js';
+import { etat, journal, publique, SILENCE } from './public.js';
 import { JOUR, Refus, corps, ecrire, estNom, hexa, json, lire, lireCookie, nombre, pareil, poserCookie, texte } from './outils.js';
 
 const COOKIE = COOKIES.panel;
@@ -188,7 +188,7 @@ export async function panel(requete, env, ctx, chemin, maintenant) {
     const { results } = await env.BASE.prepare(
       'SELECT fiche, quand FROM capitaines WHERE nom >= ?1 AND nom < ?2 ORDER BY nom LIMIT 50')
       .bind(debut, `${debut}\u{10FFFF}`).all();
-    return json(results.map(l => ({ ...JSON.parse(l.fiche), quand: l.quand })));
+    return json(results.map(l => ({ ...publique(JSON.parse(l.fiche)), quand: l.quand })));
   }
   if (adresse === 'GET dossier') {
     const nom = new URL(requete.url).searchParams.get('nom') ?? '';
