@@ -77,6 +77,6 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 ## Essayer
 
 ```bash
-python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.46.0.jar
-MODS=dossier-des-trois-mods python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.46.0.jar
+python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.49.0.jar
+MODS=dossier-des-trois-mods python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.49.0.jar
 ```
