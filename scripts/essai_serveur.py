@@ -619,6 +619,12 @@ def harbour(rcon):
     if PLAYER:
         check("le joueur est à bord", [p["nom"] for p in server["joueurs"]] == ["Essai"])
         check("sa fiche suit ses contrats", Harbour.told("capitaines")[-1]["contratsHonores"] == 3)
+        card = Harbour.told("capitaines")[-1]
+        deeds = {one["id"]: one["nombre"] for one in card.get("exploits", [])}
+        check("ses exploits sont comptés et publics", sum(deeds.values()) >= 3 and "courrier" in deeds, card)
+        secret = card.get("prive", {})
+        check("son carnet privé est à part", {"minutes", "route", "navires", "perdus", "reputation", "familiers"}
+              <= secret.keys() and not {"minutes", "route", "familiers"} & card.keys(), card)
         check("son équipage est connu", [(c["nom"], c["membres"]) for c in Harbour.told("equipages")][-1:]
               == [("Les Embruns", 1)] and Harbour.told("capitaines")[-1].get("role") == "capitaine")
         check("sa fondation est racontée",

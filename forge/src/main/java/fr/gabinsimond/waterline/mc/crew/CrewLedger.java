@@ -43,6 +43,11 @@ public final class CrewLedger extends SavedData {
         return Optional.ofNullable(masters.get(ship));
     }
 
+    /** Combien de navires il mène. */
+    public int shipsOf(UUID player) {
+        return (int) masters.values().stream().filter(player::equals).count();
+    }
+
     public void take(long ship, UUID master) {
         if (!master.equals(masters.put(ship, master))) {
             setDirty();

@@ -19,6 +19,7 @@ import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import fr.gabinsimond.waterline.mc.repute.Reputation;
+import fr.gabinsimond.waterline.mc.tally.Tallies;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -102,6 +103,9 @@ public final class Seasons {
     }
 
     private static void award(ServerPlayer player, Deed deed, int worth, int season) {
+        if (worth > 0) {
+            Tallies.did(player, deed); // ce qu'on a fait compte, même quand ça ne rapporte plus rien aujourd'hui
+        }
         if (!SeasonSettings.ACTIVE.get()) {
             return;
         }

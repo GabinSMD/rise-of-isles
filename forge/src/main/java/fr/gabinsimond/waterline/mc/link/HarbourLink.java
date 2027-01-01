@@ -156,6 +156,14 @@ public final class HarbourLink {
         DETAILS.add(details);
     }
 
+    /** La part d'une fiche que seul le joueur lit, sur son compte. Le reste est public. */
+    public static JsonObject secret(JsonObject card) {
+        if (!card.has("prive")) {
+            card.add("prive", new JsonObject());
+        }
+        return card.getAsJsonObject("prive");
+    }
+
     // ------------------------------------------------------------------ le rapport
 
     @SubscribeEvent
