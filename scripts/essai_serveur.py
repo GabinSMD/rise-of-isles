@@ -1226,7 +1226,7 @@ def awakening(rcon, restart):
     time.sleep(20)
     rcon(f"setblock {' '.join(hole.groups())} minecraft:oak_planks")
     time.sleep(3)
-    before = water(rcon(f"naval debug {leaking}"))
+    before = hold_water(rcon(f"naval debug {leaking}"))
     check("la cale a pris l'eau avant l'arrêt", before > 2, f"{before} m³")
     rcon = restart(lambda: check("la boîte est faussée", shrink_box(whole)))
     for ship, x in ((whole, 0), (leaking, 100)):
@@ -1236,7 +1236,7 @@ def awakening(rcon, restart):
         heel = number(r"gîte ([\d.,]+)", debug)
         check(f"le navire {ship} se réveille avec ses deux cales", debug.count("— 70 m³") == 2)
         check("il flotte droit", "force(s)" in debug and heel is not None and heel < 12, f"{heel}°")
-    after = water(rcon(f"naval debug {leaking}"))
+    after = hold_water(rcon(f"naval debug {leaking}"))
     check("il a gardé son eau", abs(after - before) < 0.5, f"{before} puis {after} m³")
     check("aucun naufrage", "naufrage" not in (HOME / "console.log").read_text(errors="replace"))
 

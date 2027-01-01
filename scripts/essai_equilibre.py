@@ -270,7 +270,9 @@ def trial(rcon, parts):
     rcon.quiet(f"tp Essai {OPEN[0]} 110 {OPEN[1] + 60} 0 90")
     sea(rcon, 512 if "marche" in parts else 256)
     # Cinq navires à la fois : plus loin du joueur, Valkyrien Skies les fige. ESCADRE=0 ou 1 n'en mesure que cinq.
-    for fleet in [FLEETS[int(os.environ["ESCADRE"])]] if "ESCADRE" in os.environ else FLEETS:
+    # FLOTTE=yole,pinasse ne mesure que ceux-là.
+    fleets = [os.environ["FLOTTE"].split(",")] if "FLOTTE" in os.environ else FLEETS
+    for fleet in [fleets[int(os.environ["ESCADRE"])]] if "ESCADRE" in os.environ else fleets:
         if "marche" in parts:
             sail(rcon, "à vide", fleet)
         if "charge" in parts:

@@ -127,6 +127,36 @@ class FloodModelTest {
         assertEquals(0.0, FloodModel.pump(0.2, 0.5, 1.0), 1e-9);
     }
 
+    /** Une cale de 216 m³, percée ou non à un bloc du fond. */
+    private static HullGrid grandeCale(boolean percee) {
+        HullGrid grid = new HullGrid(-3, -3, -3, 17, 14, 14);
+        for (int x = 0; x < 8; x++) {
+            for (int y = 0; y < 8; y++) {
+                for (int z = 0; z < 8; z++) {
+                    boolean shell = x == 0 || x == 7 || y == 0 || y == 7 || z == 0 || z == 7;
+                    grid.setSolid(x, y, z, shell && !(percee && x == 0 && y == 1 && z == 3));
+                }
+            }
+        }
+        return grid;
+    }
+
+    @Test
+    void lesPompesDuBordSeNoientAuTiersTantQueLaMerEntre() {
+        FloodConfig pumps = FloodConfig.defaults();
+        FloodConfig none = new FloodConfig(pumps.dischargeCoefficient(), pumps.gravity(), pumps.rateMultiplier(),
+            pumps.fillSeconds(), 0);
+        HullGrid grid = grandeCale(true);
+        Compartment c = CompartmentDetector.detect(grid, 1).get(0);
+        Plane sea = Plane.horizontal(7.0);
+        assertTrue(FloodModel.tick(grid, c, sea, 60, 1, pumps) < FloodModel.tick(grid, c, sea, 60, 1, none), "sous le tiers");
+        assertEquals(FloodModel.tick(grid, c, sea, 80, 1, none), FloodModel.tick(grid, c, sea, 80, 1, pumps), 1e-9);
+
+        HullGrid mended = grandeCale(false);
+        Compartment dry = CompartmentDetector.detect(mended, 1).get(0);
+        assertTrue(FloodModel.tick(mended, dry, sea, 80, 1, pumps) < 80, "rebouchée, elles repartent");
+    }
+
     @Test
     void unMatelotALaPompeNeTientPasUneCaleEventree() {
         Compartment c = CompartmentDetector.detect(holedHold(), 1).get(0);

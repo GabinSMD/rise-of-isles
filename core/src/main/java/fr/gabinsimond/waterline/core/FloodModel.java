@@ -38,6 +38,9 @@ public final class FloodModel {
      */
     private static final double PUMPS_DROWN = 1 / 3.0;
 
+    /** En m³. Les cales plus petites y échappent : une seule grosse bordée y fait entrer le tiers et coulait la yole. */
+    private static final double SMALL_HOLD = 100;
+
     private FloodModel() {}
 
     /** Toutes les brèches grandes ouvertes : le cas du navire qu'on ne répare pas. */
@@ -88,7 +91,7 @@ public final class FloodModel {
         }
 
         double most = compartment.volume() / cfg.fillSeconds();
-        if (net > 0 && waterVolume > PUMPS_DROWN * compartment.volume()) {
+        if (net > 0 && compartment.volume() > SMALL_HOLD && waterVolume > PUMPS_DROWN * compartment.volume()) {
             drained = 0;
         }
         return clamp(waterVolume + (Math.max(-most, Math.min(most, net)) - drained) * dtSeconds, compartment.volume());

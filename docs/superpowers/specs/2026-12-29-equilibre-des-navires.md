@@ -30,7 +30,7 @@ Mesuré en jeu, à la version 0.40.0 :
 | Une caisse pèse 200 kg. La cargaison ne coûte jamais plus de 20 % de l'allure ; l'eau, elle, coûte tout son poids | `HullSpeed.laden` |
 | Une cale ne se remplit jamais en moins de 100 secondes | `FloodConfig.fillSeconds` |
 | Les pompes du bord marchent seules et vident une grande cale en 400 secondes, une petite plus vite : elles tiennent deux ou trois trous dans une grande cale, pas une cale criblée | `FloodConfig.drainSeconds` |
-| Au tiers de la cale, l'eau noie ces pompes tant qu'un trou reste ouvert ; rebouché, elles repartent | `FloodModel.PUMPS_DROWN` |
+| Au tiers de la cale, l'eau noie ces pompes tant qu'un trou reste ouvert ; rebouché, elles repartent. Pas dans une cale de moins de 100 m³, que remplirait une seule bordée | `FloodModel.PUMPS_DROWN` |
 | Dans une petite cale encore ouverte, un matelot à la pompe ne retient qu'un quart de l'eau ; rebouchée, il la vide à plein | `FloodModel.stroke` |
 | La houle entre par un trou de boulet ouvert jusqu'à 1,5 bloc au-dessus de l'eau. Pas par une écoutille | `FloodModel`, `Breach.torn` |
 | Un bloc arraché par un coup est une voie d'eau, jamais une porte. Le mod les note déjà pour le charpentier | `VoxelClassifier`, `Scars` |
@@ -57,8 +57,8 @@ deux gargousses, une seule fois. Entre parenthèses, la version 0.40.0.
 Sous dix pièces toutes les 15 secondes : de 2 min 25 à 3 min 25. Le galion, lui, tient plus de 7 minutes, les trois quarts
 de ses cales noyés. Un essai par case : le hasard des coups y compte pour une bonne minute.
 
-Face au vrai pirate, un cotre à l'ancre qui rend coup pour coup était encore à flot au bout de dix minutes : nos boulets
-tuent les canonniers d'en face, et son tir s'éteint.
+Face au vrai pirate, un cotre à l'ancre qui rend coup pour coup était encore à flot au bout de dix minutes : le
+pirate, troué lui aussi, ne le touchait presque plus.
 
 ## Le pirate
 
