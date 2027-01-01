@@ -14,6 +14,8 @@ import fr.gabinsimond.waterline.mc.isle.ConquestSettings;
 import fr.gabinsimond.waterline.mc.isle.IsleRegistry;
 import fr.gabinsimond.waterline.mc.isle.IsleReport;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
+import fr.gabinsimond.waterline.mc.lookout.LightKit;
+import fr.gabinsimond.waterline.mc.lookout.LightSettings;
 import fr.gabinsimond.waterline.mc.market.MarketKit;
 import fr.gabinsimond.waterline.mc.market.MarketSettings;
 import fr.gabinsimond.waterline.mc.mooring.EbbAttachment;
@@ -73,6 +75,7 @@ public final class Waterline {
         GunneryRegistry.register(bus);
         IsleRegistry.register();
         MarketKit.register();
+        LightKit.register();
         SeaRegistry.register(bus);
         FolkRegistry.register(bus);
         QuestRegistry.register(bus);
@@ -108,6 +111,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipSettings.SPEC, "waterline-navires.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, NatureSettings.SPEC, "waterline-nature.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MarketSettings.SPEC, "waterline-marches.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, LightSettings.SPEC, "waterline-phares.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, StowSettings.SPEC, "waterline-coffres.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, PetSettings.SPEC, "waterline-familiers.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->

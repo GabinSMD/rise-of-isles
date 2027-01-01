@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
@@ -240,14 +241,15 @@ public final class Town {
             .anyMatch(structure -> level.structureManager().getStructureWithPieceAt(pos, structure).isValid());
     }
 
-    static boolean natural(BlockState state) {
+    /** Vrai pour ce que le monde a fait seul. */
+    public static boolean natural(BlockState state) {
         return state.isAir() || state.canBeReplaced() || plant(state)
             || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND) || state.is(BlockTags.TERRACOTTA)
             || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.SNOW) || state.is(BlockTags.ICE)
             || state.is(BlockTags.OVERWORLD_CARVER_REPLACEABLES);
     }
 
-    private static boolean plant(BlockState state) {
+    public static boolean plant(BlockState state) {
         Block block = state.getBlock();
         return block instanceof BushBlock || block instanceof HugeMushroomBlock
             || state.is(BlockTags.LOGS) || state.is(BlockTags.LEAVES) || state.is(BlockTags.FLOWERS)
@@ -272,7 +274,7 @@ public final class Town {
                     cursor.set(x, y, z);
                     BlockState state = level.getBlockState(cursor);
                     if (state.is(BlockTags.LOGS)) {
-                        fell(cursor.immutable());
+                        fell(level, cursor.immutable(), at -> works.stream().anyMatch(work -> work.isInside(at)));
                     } else if (!state.isAir() && (plant(state)
                             || inside && y > world.at(x, z).height() && mine(state, cursor))) {
                         level.setBlock(cursor, Blocks.AIR.defaultBlockState(), CLIENTS);
@@ -288,14 +290,14 @@ public final class Town {
             || virgin && works.stream().noneMatch(work -> work.isInside(pos));
     }
 
-    /** Un tronc coupé à moitié flotterait : tout l'arbre part, avec son feuillage. */
-    private void fell(BlockPos trunk) {
+    /** Un tronc coupé à moitié flotterait : tout l'arbre part, avec son feuillage, sauf ce qui est à garder. */
+    public static void fell(ServerLevel level, BlockPos trunk, Predicate<BlockPos> kept) {
         Deque<BlockPos> queue = new ArrayDeque<>(List.of(trunk));
         List<BlockPos> logs = new ArrayList<>();
         while (!queue.isEmpty() && logs.size() < TREE) {
             BlockPos at = queue.poll();
             if (!level.getBlockState(at).is(BlockTags.LOGS)
-                    || works.stream().anyMatch(work -> work.isInside(at))) {
+                    || kept.test(at)) {
                 continue;
             }
             level.setBlock(at, Blocks.AIR.defaultBlockState(), CLIENTS);
@@ -309,7 +311,7 @@ public final class Town {
         for (BlockPos log : logs) {
             for (BlockPos leaf : BlockPos.betweenClosed(log.offset(-3, -1, -3), log.offset(3, 3, 3))) {
                 if (level.getBlockState(leaf).is(BlockTags.LEAVES)
-                        && works.stream().noneMatch(work -> work.isInside(leaf))) {
+                        && !kept.test(leaf)) {
                     level.setBlock(leaf, Blocks.AIR.defaultBlockState(), CLIENTS);
                 }
             }
@@ -435,7 +437,7 @@ public final class Town {
                 continue;
             }
             if (state.is(BlockTags.LOGS)) {
-                fell(cursor.immutable());
+                fell(level, cursor.immutable(), at -> works.stream().anyMatch(work -> work.isInside(at)));
             } else if (state.getBlock() instanceof HugeMushroomBlock) {
                 level.setBlock(cursor, Blocks.AIR.defaultBlockState(), CLIENTS);
             }

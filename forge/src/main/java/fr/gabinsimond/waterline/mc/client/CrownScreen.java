@@ -85,7 +85,8 @@ public final class CrownScreen extends Screen {
         }
         int second = left + WIDTH - BUTTON_WIDTH;
         if (view.held()) {
-            order(left, MAP_WIDTH, "Marché de l'île", true, Verb.MARKET);
+            order(left, MAP_WIDTH / 2 - 2, "Marché", true, Verb.MARKET);
+            order(left + MAP_WIDTH / 2 + 2, MAP_WIDTH / 2 - 2, "Phare", true, Verb.LIGHT);
             order(left + RIGHT, BUTTON_WIDTH, "Toucher : " + view.yield(), view.yield() > 0, Verb.COLLECT);
             order(second, BUTTON_WIDTH, "Livrer : " + view.owed(), view.owed() > 0, Verb.SUPPLY);
         } else {
@@ -102,6 +103,9 @@ public final class CrownScreen extends Screen {
         }
         if (verb == Verb.MARKET) {
             button.setTooltip(Look.hint("De quoi monter un marché, contre des doublons. On y vient acheter et vendre."));
+        }
+        if (verb == Verb.LIGHT) {
+            button.setTooltip(Look.hint("De quoi monter un phare, contre des doublons. Lui montre à votre équipage, sur la carte, les navires passés au large."));
         }
         addRenderableWidget(button);
     }

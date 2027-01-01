@@ -27,6 +27,7 @@ et répond mieux : aucun code d'un autre projet n'est repris ici.
 ## Ce qu'elle tait
 
 - **La place des autres joueurs**, et celle de son propre navire quand d'autres sont à bord sans soi.
+  Depuis la 0.52.0, un phare dit où un navire **était** : voir [les phares](2027-01-01-phares.md).
 - **La graine.** Le serveur dessine et envoie des images : avec la graine, un tricheur saurait tout du monde.
 - **Le nom et le relief d'une île que personne n'a découverte.** Le serveur ne les envoie pas.
 

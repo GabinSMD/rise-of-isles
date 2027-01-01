@@ -5,6 +5,8 @@ from .etabli import *
 
 SHIPS = {"navire_braise": ("queen-annes-revenge", 5, "minecraft:dark_oak_planks"),
          "navire_galet": ("whydah", 5, "minecraft:mangrove_planks")}
+FLAGS = {"queen-annes-revenge": "crane", "whydah": "marine"}
+DYED = ("black_wool", "red_wool", "yellow_wool")
 
 
 def ship(archive, name, hull):
@@ -61,7 +63,32 @@ def moored(archive, name, waterline, hull):
             props = turn(turn(turn(props)))
             x, z = z, sx - 1 - x
         piece.cells[x, y, z] = kind, tuple(sorted(props.items()))
+    hoist(piece, FLAGS[name])
     return piece
+
+
+def hoist(piece, cloth):
+    """Les pavillons en laine du modèle s'en vont ; un vrai flotte en haut du plus grand mât, comme sur les navires des joueurs."""
+    def kind(at):
+        return piece.cells.get(at, ("minecraft:air", ()))[0].split(":")[1]
+
+    def near(x, y, z):
+        return [(x + a, y + b, z + c) for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1)]
+
+    cloths = {at for at in piece.cells if at[1] > 12 and kind(at).endswith("_wool")}  # plus bas, c'est la coque
+    while cloths:
+        flag, queue = set(), [next(iter(cloths))]
+        while queue:
+            at = queue.pop()
+            if at in cloths:
+                cloths.remove(at), flag.add(at)
+                queue += near(*at)
+        if len(flag) < 40 and any(kind(at) in DYED for at in flag):  # une voile est bien plus grande
+            for at in flag:
+                del piece.cells[at]
+    x, y, z = max((at for at in piece.cells if not kind(at).endswith(("air", "wool"))), key=lambda at: at[1])
+    piece.size = piece.size[0], max(piece.size[1], y + 2), piece.size[2]
+    piece.flag(x, y + 1, z, cloth)
 
 
 # ---------------------------------------------------------------------- le Nid

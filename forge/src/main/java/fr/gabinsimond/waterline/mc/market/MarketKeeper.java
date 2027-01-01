@@ -3,10 +3,10 @@ package fr.gabinsimond.waterline.mc.market;
 import fr.gabinsimond.waterline.core.folk.Attire;
 import fr.gabinsimond.waterline.core.folk.Garb;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.isle.Edifice;
 import fr.gabinsimond.waterline.mc.folk.FolkRegistry;
 import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
-import fr.gabinsimond.waterline.mc.market.MarketStands.Stand;
 import java.util.List;
 import java.util.Optional;
 import net.minecraft.core.BlockPos;
@@ -44,8 +44,8 @@ public final class MarketKeeper {
 
     // ------------------------------------------------------------------ être là
 
-    static void attend(ServerLevel level, String isle, Stand stand) {
-        BlockPos at = stand.keeper();
+    static void attend(ServerLevel level, String isle, Edifice stand) {
+        BlockPos at = stand.heart();
         if (!level.isPositionEntityTicking(at) || !level.areEntitiesLoaded(ChunkPos.asLong(at))
                 || !level.getEntitiesOfClass(Townsman.class, new AABB(at).inflate(2), MarketKeeper::ours).isEmpty()) {
             return;
@@ -71,8 +71,8 @@ public final class MarketKeeper {
         level.addFreshEntity(one);
     }
 
-    static void leave(ServerLevel level, Stand stand) {
-        level.getEntitiesOfClass(Townsman.class, new AABB(stand.keeper()).inflate(4), MarketKeeper::ours)
+    static void leave(ServerLevel level, Edifice stand) {
+        level.getEntitiesOfClass(Townsman.class, new AABB(stand.heart()).inflate(4), MarketKeeper::ours)
             .forEach(Entity::discard);
     }
 
