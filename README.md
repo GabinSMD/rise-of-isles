@@ -227,6 +227,9 @@ tourne à la souris, la molette approche. Le charpentier de Port-Braise, le maî
 
 Les prix se règlent, en pour cent, dans `serverconfig/waterline-chantier.toml`, dans le dossier du monde, serveur arrêté.
 
+Chacun porte sa figure de proue, du goéland de la yole à la Victoire ailée du galion. Sculptée dans le bois du navire, elle prend d'elle-même les couleurs de sa livrée. Toutes se taillent aussi à l'établi :
+des planches, deux pépites d'or et un objet propre à chacune. Un ornement : ni le poids ni la vitesse ne changent.
+
 ### Canon, pompe et naufrage
 
 Pour essayer tout de suite : `/naval testhull canons` lance un navire armé, une cible par son
@@ -605,7 +608,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.57.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.59.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

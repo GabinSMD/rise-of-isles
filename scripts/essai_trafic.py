@@ -101,8 +101,11 @@ def rescue(rcon):
     aboard(rcon)
     check("un pirate attaque", essai_mer.order(rcon, "pirate"))
     pirate = voyagers(rcon)[-1]
-    frigate = bring(rcon, "marine")
-    check("la Marine se porte contre lui", until(lambda: f"(navire {frigate}) chasse le navire {pirate}" in log(), 30))
+    bring(rcon, "marine")
+    # Une patrouille de passage peut le voir avant celle qu'on vient d'appeler.
+    chase = until(lambda: re.search(rf"\(navire (\d+)\) chasse le navire {pirate}\b", log()), 30)
+    check("la Marine se porte contre lui", chase)
+    frigate = chase and chase.group(1)
     check("elle ouvre le feu", until(lambda: f"(navire {frigate}) ouvre le feu" in log(), 120))
     check("le joueur n'est pas recherché", "est recherché" not in log())
     whole = essai.mass(rcon, pirate)
