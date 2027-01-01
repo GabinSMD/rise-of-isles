@@ -1,6 +1,6 @@
 # Les familiers
 
-**Date** : 2027-01-01 · **Version** : 0.54.0, protocole 27, à renuméroter à la fusion
+**Date** : 2027-01-01 · **Version** : 0.55.0, protocole 28, à renuméroter à la fusion
 
 ## Ce qu'on obtient
 

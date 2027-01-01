@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.54.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--familiers] [--longue-vue] [--equilibre]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.55.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--familiers] [--longue-vue] [--coffres] [--equilibre]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -25,11 +25,13 @@ Avec --familiers à la place, il apprivoise un singe qui ramasse et chaparde, un
 Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
 Avec --panel à la place, l'équipe amène, bannit, gracie et expulse un second joueur, puis lance un événement en mer.
 Avec --longue-vue à la place, il lit un navire à la longue-vue, de loin puis de près, à flot puis en train de couler.
+Avec --coffres à la place, deux marins posent leurs coffres à bord, et l'un force celui de l'autre.
 """
 import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
 import essai_accueil
 import essai_chantier
+import essai_coffres
 import essai_equilibre
 import essai_familiers
 import essai_faune
@@ -58,6 +60,7 @@ HANDS = "--marins" in sys.argv
 PIECES = "--pieces" in sys.argv
 KRAKEN = "--kraken" in sys.argv
 FAUNA = "--faune" in sys.argv
+CHESTS = "--coffres" in sys.argv
 PETS = "--familiers" in sys.argv
 MONSTERS = next((arg.partition("=")[2] or ",".join(essai_monstres.PARTS)
                  for arg in sys.argv if arg.startswith("--monstres")), None)
@@ -722,6 +725,11 @@ def main():
             others.append(essai.join(rcon, "Rival"))
             client = essai.join(rcon)
             essai_panel.at_sea(rcon, others)
+        elif CHESTS:
+            client = essai.join(rcon)
+            rival, play = essai_coffres.trial(rcon)
+            others.append(rival)
+            play()
         elif SPYGLASS:
             client = essai.join(rcon)
             essai_longue_vue.trial(rcon, Pilot)
@@ -730,7 +738,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or TRAFFIC or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA or PETS or SPYGLASS):
+        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or TRAFFIC or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA or PETS or SPYGLASS or CHESTS):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

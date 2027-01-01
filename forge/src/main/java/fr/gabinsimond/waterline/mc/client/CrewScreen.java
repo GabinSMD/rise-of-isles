@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.client;
 
+import fr.gabinsimond.waterline.core.crew.Role;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.client.dress.Look;
 import fr.gabinsimond.waterline.mc.client.dress.LookButton;
@@ -43,6 +44,8 @@ public final class CrewScreen extends Screen {
     private static final int BUTTON_WIDTH = 72;
     private static final int LIST_TOP = TOP + 46;
     private static final int ROW = 14;
+    /** Le bouton qui dit le rôle d'un marin, et le change. */
+    private static final int RANK = 64;
     private static final int ISLES = 7;
     private static final int INVITATIONS = 7;
 
@@ -77,6 +80,11 @@ public final class CrewScreen extends Screen {
 
     private boolean alone() {
         return view.name().isEmpty();
+    }
+
+    private Role role() {
+        return view.sailors().stream().filter(one -> one.id().equals(me())).map(CrewView.Sailor::role).findFirst()
+            .orElse(Role.MATELOT);
     }
 
     private UUID me() {
@@ -140,6 +148,14 @@ public final class CrewScreen extends Screen {
                 boolean marked = sailor.equals(doomed);
                 gesture(i, marked ? "Débarquer ?" : "×", marked ? 62 : 13, true,
                     () -> twice(sailor, CrewAction.about(Verb.EXPEL, sailor)));
+                if (!marked) {
+                    boolean mate = view.sailors().get(i).role() == Role.QUARTIER_MAITRE;
+                    LookButton rank = new LookButton(left + LIST_WIDTH - 9 - 13 - 3 - RANK, row(i) - 3, RANK, 13, Kind.QUIET,
+                        view.sailors().get(i).role().title(), () -> WaterlineNetwork.ask(CrewAction.about(Verb.APPOINT, sailor)));
+                    rank.setTooltip(Look.hint(mate ? "Le remettre matelot."
+                        : "Le nommer quartier-maître : il pose les coffres d'équipage, et le sien est plus grand."));
+                    addRenderableWidget(rank);
+                }
             }
         }
     }
@@ -274,7 +290,7 @@ public final class CrewScreen extends Screen {
         return alone() && !view.invitations().isEmpty()
                 ? "Cliquez sur un équipage qui vous invite pour le rejoindre."
             : alone() ? "Un équipage partage ses navires et tient des îles."
-            : view.captain() ? "Vous êtes le capitaine." : "Vous êtes à bord comme marin.";
+            : view.captain() ? "Vous êtes le capitaine." : "Vous êtes à bord comme " + role().title() + ".";
     }
 
     /** Le pavillon aux couleurs de l'équipage, le même qu'à ses mâts. */
@@ -294,9 +310,12 @@ public final class CrewScreen extends Screen {
     private void sailors(GuiGraphics graphics) {
         for (int i = 0; i < view.sailors().size(); i++) {
             CrewView.Sailor sailor = view.sailors().get(i);
-            person(graphics, i, sailor.id(), sailor.name(), sailor.online());
+            boolean titled = sailor.role() != Role.MATELOT;
+            person(graphics, i, sailor.id(), sailor.name(), sailor.online(), view.captain() && i > 0 ? 66 : titled ? 70 : 88);
+            if (titled && (i == 0 || !view.captain())) {
+                Look.drawRight(graphics, Look.text(sailor.role().title()), left + LIST_WIDTH - 11, row(i), Look.GOLD);
+            }
         }
-        Look.drawRight(graphics, Look.text("capitaine"), left + LIST_WIDTH - 11, row(0), Look.GOLD);
     }
 
     /** Deux lignes par marin : qui il est, et ce qu'il fait. */
@@ -316,11 +335,11 @@ public final class CrewScreen extends Screen {
                 LIST_WIDTH - 24, 2, Palette.mist());
         }
         for (int i = 0; i < view.guests().size(); i++) {
-            person(graphics, i, view.guests().get(i).id(), view.guests().get(i).name(), true);
+            person(graphics, i, view.guests().get(i).id(), view.guests().get(i).name(), true, 88);
         }
     }
 
-    private void person(GuiGraphics graphics, int index, UUID id, String name, boolean online) {
+    private void person(GuiGraphics graphics, int index, UUID id, String name, boolean online, int room) {
         int x = left + 13;
         int y = row(index);
         PlayerInfo known = minecraft.getConnection().getPlayerInfo(id);
@@ -329,7 +348,7 @@ public final class CrewScreen extends Screen {
         if (!online) {
             graphics.fill(x, y - 1, x + 10, y + 9, Palette.glass(0xA0, Palette.ground()));
         }
-        Look.draw(graphics, Look.text(Look.clip(name, 88)), x + 16, y, online ? Look.SAIL : Palette.faint());
+        Look.draw(graphics, Look.text(Look.clip(name, room)), x + 16, y, online ? Look.SAIL : Palette.faint());
     }
 
     private void isles(GuiGraphics graphics) {
