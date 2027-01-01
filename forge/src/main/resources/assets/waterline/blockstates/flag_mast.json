@@ -4,40 +4,40 @@
       "model": "waterline:block/flag_mast"
     },
     "flag=red": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=blue": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=green": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=orange": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=purple": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=cyan": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=yellow": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=black": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=white": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=magenta": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=lime": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     },
     "flag=brown": {
-      "model": "waterline:block/flag_mast_foot"
+      "model": "waterline:block/flag_mast"
     }
   }
 }

@@ -69,9 +69,9 @@ def public(rcon, chart):
         place = next(i for i in chart["iles"] if i["id"] == isle)
         dx, dz = x - place["x"], z - place["z"]
         far = math.hypot(dx, dz) or 1
+        snap(rcon, f"phare-1-public-{n + 1}", x + 34 * dx / far + 14 * dz / far, y + 9, z + 34 * dz / far - 14 * dx / far, x, y + 1, z)
         around = [rcon.quiet(f"data get block {x + a} {y + 25} {z + b} etoffe") for a, b in ((4, 0), (-4, 0), (0, 4), (0, -4))]
         check("l'étendard d'un phare public est gris", any("uni_gray" in one for one in around), around)
-        snap(rcon, f"phare-1-public-{n + 1}", x + 34 * dx / far + 14 * dz / far, y + 9, z + 34 * dz / far - 14 * dx / far, x, y + 1, z)
     return found
 
 
@@ -154,7 +154,7 @@ def crew(rcon, chart, taken):
     check("personne ne le casse", "passed" in rcon.quiet(f"execute if block {x + 2} {my + 17} {z} minecraft:spruce_planks"))
     snap(rcon, "phare-2-equipage", x + 24, my + 13, z - 26, x, my + 12, z)
     snap(rcon, "phare-2-de-pres", x + 13, my + 24, z - 15, x, my + 22, z - 2, 4)
-    snap(rcon, "mat-d-ile", mx - 9, my + 4, mz - 11, mx, my + 2, mz)
+    snap(rcon, "mat-d-ile", mx - 10, my + 4, mz - 12, mx, my + 4, mz)
     rcon.quiet("time set midnight")
     snap(rcon, "phare-3-nuit", x + 24, my + 13, z - 26, x, my + 12, z, 4)
     rcon.quiet("time set noon")
@@ -199,7 +199,8 @@ def seen_by_all(rcon, chart):
     noticed = until(lambda: heard("Essai", "vous a vus"), 25)
     check("celui qu'un phare voit le sait tout de suite", noticed)
     check("et personne d'autre avant le délai", "aucun navire signalé" in told(rcon, "ile phares"))
-    news = until(lambda: "vu il y a" in (text := told(rcon, "ile phares")) and text, DELAY + 15)
+    # Un marchand peut passer au même moment : on ne lit que la ligne du petit navire.
+    news = until(lambda: next((l for l in told(rcon, "ile phares").splitlines() if "Petit navire" in l), ""), DELAY + 15)
     check("puis tout le monde l'apprend", news, news)
     age = re.search(r"vu il y a (\d+) s", news or "")
     check("toujours avec le retard", age and int(age.group(1)) >= DELAY, news)

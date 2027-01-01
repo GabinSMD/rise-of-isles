@@ -47,8 +47,8 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
     /** Au mât, il doit se lire du pont d'un autre navire. */
     private static final float GREAT = 1.5f;
 
-    /** Le socle de pierre d'un mât d'île, sous la hampe. */
-    private static final float FOOT = 3 / 16f;
+    /** Sur une île, il part du haut du mât : l'étoffe passe au-dessus des têtes. */
+    private static final float MAST = 2;
 
     public static final IClientItemExtensions ITEM = new IClientItemExtensions() {
 
@@ -83,7 +83,7 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
         }
         float time = flag.getLevel().getGameTime() % 72_000 + partial;
         pose.pushPose();
-        pose.translate(0.5, mast ? FOOT : 0, 0.5);
+        pose.translate(0.5, mast ? MAST : 0, 0.5);
         pose.mulPose(Axis.YP.rotation(heading(flag, time)));
         pose.scale(GREAT, GREAT, GREAT);
         String cloth = mast ? "pavillon_" + GreatFlag.PLAIN + state.getValue(FlagMastBlock.FLAG).getSerializedName()

@@ -131,6 +131,6 @@ public final class GreatFlag extends BlockEntity {
     /** L'étoffe déborde de six blocs de tous côtés, selon le vent. */
     @Override
     public AABB getRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(6, 0, 6).expandTowards(0, 5, 0);
+        return new AABB(worldPosition).inflate(6, 0, 6).expandTowards(0, 7, 0);
     }
 }
