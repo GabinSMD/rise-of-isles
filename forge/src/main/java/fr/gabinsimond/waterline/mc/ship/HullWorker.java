@@ -36,7 +36,7 @@ public final class HullWorker {
         WORKER.submit(() -> {
             try {
                 List<Compartment> comps =
-                    CompartmentDetector.detect(snapshot.grid(), SEAL_RADIUS);
+                    CompartmentDetector.detect(snapshot.grid(), SEAL_RADIUS, snapshot.wounds());
                 publisher.accept(
                     new HullModel(snapshot.grid(), comps, GENERATION.incrementAndGet()));
             } catch (RuntimeException e) {

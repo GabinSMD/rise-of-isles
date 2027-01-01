@@ -25,6 +25,12 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public class CrateBlock extends BaseEntityBlock {
 
+    /**
+     * En kg, comme dans {@code vs_mass/cargaison.json}. Une cale pleine pèse alors un sixième du navire : il s'enfonce
+     * et ralentit, et ne coule pas. À 1,5 tonne, toute cale remplie envoyait le sien par le fond.
+     */
+    public static final double WEIGHT = 200;
+
     public CrateBlock(Properties properties) {
         super(properties);
     }

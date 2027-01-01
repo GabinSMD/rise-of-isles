@@ -6,6 +6,8 @@ import fr.gabinsimond.waterline.core.SailPanel;
 import fr.gabinsimond.waterline.mc.block.HelmBlock;
 import fr.gabinsimond.waterline.mc.block.SailBlock;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import fr.gabinsimond.waterline.mc.port.CrateBlock;
+import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.ship.ShipBlocks;
 import java.util.ArrayList;
 import java.util.List;
@@ -47,6 +49,7 @@ public final class RigScanner {
 
         List<SailPanel> panels = new ArrayList<>();
         Bow bow = null;
+        int crates = 0;
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
         for (int x = box.minX(); x <= box.maxX(); x++) {
@@ -66,6 +69,8 @@ public final class RigScanner {
                     } else if (state.is(BlockTags.WOOL) && hangsFromAYard(level, cursor)) {
                         // Voile de fortune : pas d'état à porter, donc toujours déployée.
                         panels.add(new SailPanel(1.0, 1.0, SailPanel.WOOL, true));
+                    } else if (state.is(PortRegistry.CRATE.get())) {
+                        crates++;
                     } else if (bow == null && state.is(WaterlineBlocks.HELM.get())) {
                         Direction ahead = HelmBlock.ahead(state);
                         bow = new Bow(ahead.getStepX(), ahead.getStepZ());
@@ -73,7 +78,7 @@ public final class RigScanner {
                 }
             }
         }
-        return Rig.of(panels, generation, bow == null ? Bow.NORTH : bow);
+        return Rig.of(panels, generation, bow == null ? Bow.NORTH : bow, crates * CrateBlock.WEIGHT);
     }
 
     private static boolean hangsFromAYard(ServerLevel level, BlockPos sail) {
