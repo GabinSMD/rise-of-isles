@@ -197,7 +197,7 @@ final class GunWork {
         boolean any = crew.fire == ShipHands.Fire.VOLONTE;
         Voyager voyager = SeaLedger.of(crew.level.getServer()).voyager(other.getId()).orElse(null);
         if (voyager != null) {
-            return voyager.sails() && (any || voyager.pirate());
+            return voyager.sails() && (any || voyager.pirate() || voyager.fights(crew.ship.getId()));
         }
         UUID owner = ledger.masterOf(other.getId()).orElse(null);
         if (owner == null || owner.equals(crew.captain) || ledger.roster().together(owner, crew.captain)) {

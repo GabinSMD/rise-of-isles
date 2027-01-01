@@ -9,12 +9,12 @@ import net.minecraft.server.level.ServerPlayer;
 /**
  * Un bouton de l'écran de l'équipage. Le serveur revérifie qui commande et qui est invité.
  *
- * @param sailor le joueur à inviter ou à débarquer, ou le marin engagé à renvoyer
+ * @param sailor le joueur à inviter, à nommer ou à débarquer, ou le marin engagé à renvoyer
  * @param name   l'équipage à fonder ou à rejoindre
  */
 public record CrewAction(Verb verb, UUID sailor, String name) {
 
-    public enum Verb { FOUND, JOIN, INVITE, EXPEL, LEAVE, DISCHARGE }
+    public enum Verb { FOUND, JOIN, INVITE, EXPEL, LEAVE, DISCHARGE, APPOINT }
 
     /** Le plus long nom d'équipage. */
     public static final int LONGEST = 24;
@@ -51,6 +51,7 @@ public record CrewAction(Verb verb, UUID sailor, String name) {
             case INVITE -> Crews.invite(player, sailor);
             case EXPEL -> Crews.expel(player, sailor);
             case LEAVE -> Crews.leave(player);
+            case APPOINT -> Crews.appoint(player, sailor);
             case DISCHARGE -> Hands.discharge(player, sailor);
         }).message(), false);
     }

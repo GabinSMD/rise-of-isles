@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.trade;
 
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
+import fr.gabinsimond.waterline.mc.stow.StowRegistry;
 import java.util.Optional;
 import java.util.function.Supplier;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +27,10 @@ public enum Supply {
     CANON(() -> GunneryRegistry.CANNON.get(), 1, 40),
     GARGOUSSES(() -> GunneryRegistry.POWDER.get(), 8, 6),
     BOULETS(() -> GunneryRegistry.SHOT.get(), 8, 6),
-    POMPE(() -> GunneryRegistry.PUMP.get(), 1, 10);
+    POMPE(() -> GunneryRegistry.PUMP.get(), 1, 10),
+    LONGUE_VUE(() -> Items.SPYGLASS, 1, 8),
+    COFFRE_MARIN(() -> StowRegistry.LOCKER_ITEM.get(), 1, 6),
+    COFFRE_EQUIPAGE(() -> StowRegistry.CREW_CHEST_ITEM.get(), 1, 12);
 
     private final Supplier<ItemLike> item;
     private final int count;

@@ -48,7 +48,7 @@ public final class CounterScreen extends Screen {
     private static final int SHELF_WIDTH = WIDTH - SHELF_LEFT;
     private static final int SHELF_COLUMNS = 3;
     private static final int CELL_WIDTH = 28;
-    private static final int CELL_HEIGHT = 36;
+    private static final int CELL_HEIGHT = 30;
 
     private CounterView view;
     private int left;

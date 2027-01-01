@@ -26,6 +26,7 @@ import fr.gabinsimond.waterline.launcher.mojang.Os
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.server.Skins
+import fr.gabinsimond.waterline.launcher.state.Graphics
 import java.awt.Color
 import java.awt.Component
 import java.awt.Container
@@ -186,6 +187,7 @@ fun run(model: (CoroutineScope) -> LauncherModel) = singleWindowApplication(
             link = { launcher.openSite() },
             change = { launcher.change(it) },
             dye = { launcher.dye(it) },
+            draw = { launcher.draw(it) },
             openFolder = { runCatching { Desktop.getDesktop().open(launcher.folder(it).toFile()) } },
             repair = { launcher.repair() },
             leaveMicrosoft = { launcher.leaveMicrosoft() },
@@ -243,7 +245,8 @@ fun createModel(
     }
     return LauncherModel(
         scope, gameDir, readPack, PackInstaller(gameDir, downloader), forge, official, icon, direct,
-        Skins(gameDir.resolve("launcher")), machineMemory(), engine) { Desktop.getDesktop().browse(it) }
+        Skins(gameDir.resolve("launcher")), machineMemory(), engine,
+        Graphics.advised(machineMemory(), Runtime.getRuntime().availableProcessors())) { Desktop.getDesktop().browse(it) }
 }
 
 /** La mémoire de la machine, en gigaoctets. */

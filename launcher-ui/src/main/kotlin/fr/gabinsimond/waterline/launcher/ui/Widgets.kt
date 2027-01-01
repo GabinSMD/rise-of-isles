@@ -144,6 +144,23 @@ fun Stepper(value: Int, range: IntRange, unit: String, onChange: (Int) -> Unit) 
     }
 }
 
+/** Un choix parmi quelques mots. Celui qu'on a est plein. */
+@Composable
+fun Choice(label: String, current: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered by source.collectIsHoveredAsState()
+    Box(
+        Modifier.height(40.dp).pressable(source, enabled, Role.RadioButton, onClick = onClick)
+            .semantics { selected = current }
+            .background(if (current) Ink.Sail else if (hovered && enabled) Ink.Line else Ink.Veil, Corner)
+            .padding(horizontal = 16.dp),
+        Alignment.Center,
+    ) {
+        BasicText(label, style = text(
+            16, if (current) Ink.Night else if (enabled) Ink.Sail else Ink.Mist.copy(alpha = .5f), bold = true))
+    }
+}
+
 /** Une couleur à choisir. Celle qu'on porte est cerclée d'or. */
 @Composable
 fun Swatch(tint: Tint, worn: Boolean, enabled: Boolean, onClick: () -> Unit) {

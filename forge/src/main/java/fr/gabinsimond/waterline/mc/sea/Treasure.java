@@ -352,7 +352,7 @@ final class Treasure {
                     Sailor guard = SeaRegistry.SAILOR.get().create(level);
                     if (guard != null) {
                         guard.moveTo(feet.getX() + 0.5, feet.getY(), feet.getZ() + 0.5, 0, 0);
-                        guard.enlist(0, true);
+                        guard.enlist(0, Voyager.Kind.PIRATE, false);
                         level.addFreshEntity(guard);
                         risen++;
                     }
