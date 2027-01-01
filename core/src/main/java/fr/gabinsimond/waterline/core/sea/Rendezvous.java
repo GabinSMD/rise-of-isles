@@ -13,6 +13,8 @@ public final class Rendezvous {
 
     /** Tirages, au plus : la plupart tombent à terre ou sur un fond qui ne convient pas. */
     private static final int TRIES = 1500;
+    /** Au-delà, la recherche couvre surtout de la haute mer. */
+    private static final double WIDE = 2500;
     /** De combien on élargit quand il n'y a rien à portée. */
     private static final double FURTHER = 1.7;
     /** On garde le plus juste de ceux-là. */
@@ -72,7 +74,9 @@ public final class Rendezvous {
         Spot best = null;
         double least = Double.MAX_VALUE;
         int found = 0;
-        for (int i = 0; i < TRIES && found < CHOICE; i++) {
+        // Au large, les hauts-fonds sont rares : on y cherche quatre fois plus.
+        int tries = farthest > WIDE ? 4 * TRIES : TRIES;
+        for (int i = 0; i < tries && found < CHOICE; i++) {
             double angle = 2 * Math.PI * dice.nextDouble();
             double away = farthest * Math.sqrt(dice.nextDouble());
             Spot spot = new Spot((int) Math.round(x + away * Math.cos(angle)), (int) Math.round(z + away * Math.sin(angle)));
