@@ -49,7 +49,7 @@ final class GreatFlagBlock extends BaseEntityBlock {
 
     @Override
     public List<ItemStack> getDrops(BlockState state, LootParams.Builder loot) {
-        return loot.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof GreatFlag flag && !flag.pirate() && !flag.marine()
+        return loot.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof GreatFlag flag && !flag.common()
             ? List.of(flag.item()) : List.of();
     }
 

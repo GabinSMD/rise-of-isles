@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.isle;
 
 import fr.gabinsimond.waterline.core.conquest.Isle;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
+import fr.gabinsimond.waterline.mc.season.GreatFlag;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.WallBannerBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -31,7 +33,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Un bâtiment monté d'un coup sur une île, marché ou phare : où il peut tenir, comment il se pose, se reteint et se
- * démonte. Sa façade est à l'est sur le plan, et sa laine rouge prend la couleur de l'équipage.
+ * démonte. Sa façade est à l'est sur le plan, et sa toile rouge prend la couleur de l'équipage.
  *
  * @param heart  où se tient celui qui l'habite, ou son milieu
  * @param front  le côté de l'entrée
@@ -160,9 +162,9 @@ public record Edifice(ResourceKey<Level> dimension, BlockPos heart, Direction fr
                     continue;
                 }
                 blocks.add(pos.asLong());
-                if (state.is(Blocks.RED_WOOL)) {
+                if (dyes(level, pos, state)) {
                     cloth.add(pos.asLong());
-                    level.setBlock(pos, wool(colour), CLIENTS);
+                    dye(level, pos.immutable(), colour);
                 }
                 for (BlockPos under = pos.below(); pos.getY() == box.minY() && level.getBlockState(under).canBeReplaced()
                         && box.minY() - under.getY() <= UNEVEN; under = under.below()) {
@@ -188,8 +190,26 @@ public record Edifice(ResourceKey<Level> dimension, BlockPos heart, Direction fr
         return all.stream().mapToLong(Long::longValue).toArray();
     }
 
-    private static BlockState wool(String colour) {
-        return BuiltInRegistries.BLOCK.get(new ResourceLocation(colour + "_wool")).defaultBlockState();
+    /** Sur le plan, la laine et les bannières rouges, et le pavillon uni, prennent la couleur de l'équipage. */
+    private static boolean dyes(ServerLevel level, BlockPos pos, BlockState state) {
+        return state.is(Blocks.RED_WOOL) || state.is(Blocks.RED_WALL_BANNER)
+            || level.getBlockEntity(pos) instanceof GreatFlag flag && flag.cloth().startsWith(GreatFlag.PLAIN);
+    }
+
+    private static void dye(ServerLevel level, BlockPos pos, String colour) {
+        BlockState state = level.getBlockState(pos);
+        if (level.getBlockEntity(pos) instanceof GreatFlag flag) {
+            flag.dye(colour);
+        } else if (state.getBlock() instanceof WallBannerBlock) {
+            level.setBlock(pos, block(colour + "_wall_banner").setValue(WallBannerBlock.FACING,
+                state.getValue(WallBannerBlock.FACING)), CLIENTS);
+        } else {
+            level.setBlock(pos, block(colour + "_wool"), CLIENTS);
+        }
+    }
+
+    private static BlockState block(String id) {
+        return BuiltInRegistries.BLOCK.get(new ResourceLocation(id)).defaultBlockState();
     }
 
     private static void attract(ServerLevel level, List<Long> blocks, boolean open) {
@@ -209,7 +229,7 @@ public record Edifice(ResourceKey<Level> dimension, BlockPos heart, Direction fr
     public Edifice dyed(ServerLevel level, String due) {
         IsleJournal.unrecorded(() -> {
             for (long at : cloth) {
-                level.setBlock(BlockPos.of(at), wool(due), CLIENTS);
+                dye(level, BlockPos.of(at), due);
             }
             return 0;
         });

@@ -3,14 +3,13 @@
 Pas de bandes peintes ni de lentille de verre : elles viennent des siècles suivants (Chassiron, bâti sans elles, n'a
 reçu les siennes que vers 1930). On le reconnaît à sa fumée le jour, à ses flammes la nuit, et à sa toile.
 
-La porte est vers l'est, et la couche 0 est la première au-dessus du sol. La laine rouge prend la couleur de
-l'équipage, ou le gris pour un phare public : ne pas en mettre ailleurs que sur la toile.
+La porte est vers l'est, et la couche 0 est la première au-dessus du sol. Son pavillon et ses bannières prennent la
+couleur de l'équipage, ou le gris pour un phare public.
 """
 import math
 
 from .etabli import Piece, blend, cloud, disc, grain, paint, soft
 
-CREW = "red_wool"
 M, TOP = 5, 17  # le milieu, et le plancher de la galerie
 
 
@@ -106,14 +105,10 @@ def lighthouse():
                     p.set(x, TOP + up, z, f"deepslate_tile_stairs[facing={side},half=bottom,shape=straight,waterlogged=false]")
                 elif up == 5 and far > 1.5:
                     p.set(x, TOP + up, z, "deepslate_tiles")
-    # Le pavillon, à sa hampe, et deux toiles pendues sous la galerie.
-    for y in range(TOP + 1, TOP + 10):
+    # Le pavillon, plus haut que le toit, et deux bannières pendues sous la galerie.
+    for y in range(TOP + 1, TOP + 8):
         p.set(9, y, M, "stripped_spruce_log[axis=y]" if y == TOP + 1 else "spruce_fence")
-    for y in (TOP + 7, TOP + 8, TOP + 9):
-        for z in range(M + 1, M + 5):
-            if z < M + 4 or y != TOP + 8:  # fendu, comme une flamme
-                p.set(9, y, z, CREW)
+    p.flag(9, TOP + 8, M, "uni_red")
     for z in (M - 2, M + 2):
-        for y in range(TOP - 5, TOP - 1):
-            p.set(8, y, z, CREW)
+        p.set(8, TOP - 2, z, "red_wall_banner[facing=east]")
     return p

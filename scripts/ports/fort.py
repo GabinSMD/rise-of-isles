@@ -209,11 +209,8 @@ def heights(p, far, c, gate):
     balcony(p, Face(p, "west", c + 1), c - 3, c + 1, 15, s, 2, True)
     # le pavillon à la croix de Bourgogne, sur la tourelle
     pole = 45
-    p.fill(c + 1, pole - 2, c + 5, c + 1, pole + 11, c + 5, "stripped_spruce_log[axis=y]")
-    for row in range(7):
-        for col in range(1, 11):
-            cross = abs(row - (col - 1) * 6 / 9) < .8 or abs(row - (6 - (col - 1) * 6 / 9)) < .8
-            p.set(c + 1, pole + 11 - row, c + 5 + col, "red_wool" if cross else "white_wool")
+    p.fill(c + 1, pole - 2, c + 5, c + 1, pole + 7, c + 5, "stripped_spruce_log[axis=y]")
+    p.flag(c + 1, pole + 8, c + 5, "bourgogne")
     # des rochers au pied des murs
     for n, (x, z) in enumerate(((3, 18), (4, 40), (52, 20), (53, 38), (20, 53), (38, 4))):
         crag(p, x, z, 4 + n % 2, 4.4, 3.5 + n % 3, ROCK, 60 + n)

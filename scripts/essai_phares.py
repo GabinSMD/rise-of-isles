@@ -2,11 +2,12 @@
 
 Un phare public se dresse, un équipage bâtit le sien, et chacun lit sur sa carte ce qu'il a le droit de lire, en retard.
 """
-import math, os, re, signal, subprocess, time
+import math, os, re, signal, subprocess, time, zlib
 
 import essai_serveur as essai
 from essai_mer import log, order, until
 from essai_serveur import HOME, check
+from ports import etabli
 
 DELAY = 24  # secondes, réglées avant le démarrage
 
@@ -68,8 +69,43 @@ def public(rcon, chart):
         place = next(i for i in chart["iles"] if i["id"] == isle)
         dx, dz = x - place["x"], z - place["z"]
         far = math.hypot(dx, dz) or 1
+        around = [rcon.quiet(f"data get block {x + a} {y + 25} {z + b} etoffe") for a, b in ((4, 0), (-4, 0), (0, 4), (0, -4))]
+        check("l'étendard d'un phare public est gris", any("uni_gray" in one for one in around), around)
         snap(rcon, f"phare-1-public-{n + 1}", x + 34 * dx / far + 14 * dz / far, y + 9, z + 34 * dz / far - 14 * dx / far, x, y + 1, z)
     return found
+
+
+def hoisted():
+    """Les étendards des bâtiments déjà dans le monde, lus dans sa sauvegarde : (étoffe, x, y, z)."""
+    found = []
+    for region in (HOME / "world/region").glob("*.mca"):
+        raw = region.read_bytes()
+        for slot in range(0, 4096, 4) if len(raw) > 8192 else ():
+            at = int.from_bytes(raw[slot:slot + 3], "big") * 4096
+            if at:
+                size = int.from_bytes(raw[at:at + 4], "big")
+                chunk = zlib.decompress(raw[at + 5:at + 4 + size])
+                if b"etoffe" in chunk:
+                    found += [(one["etoffe"], one["x"], one["y"], one["z"])
+                              for one in etabli.read_nbt(chunk)["block_entities"] if one.get("etoffe")]
+    return found
+
+
+def ports(rcon, chart):
+    """Les étendards des deux villes : tavernes, fort et navires à quai."""
+    for isle in chart["iles"][:2]:
+        rcon.quiet("gamemode spectator Essai")
+        rcon.quiet(f"tp Essai {isle['port']['x']} 110 {isle['port']['z']}")
+        time.sleep(4)
+    rcon("save-all flush")
+    flags = hoisted()
+    print("MESURE étendards des ports :", flags)
+    check("les deux ports ont leurs étendards", {"crane", "espagne", "bourgogne", "marine"} <= {one[0] for one in flags}, flags)
+    for n, (cloth, x, y, z) in enumerate(flags):
+        port = min((isle["port"] for isle in chart["iles"][:2]), key=lambda p: math.hypot(p["x"] - x, p["z"] - z))
+        dx, dz = port["x"] - x, port["z"] - z
+        far = math.hypot(dx, dz) or 1
+        snap(rcon, f"etendard-{n}-{cloth}", x + 24 * dx / far, y + 3, z + 24 * dz / far, x, y - 5, z)
 
 
 def crew(rcon, chart, taken):
@@ -105,10 +141,10 @@ def crew(rcon, chart, taken):
     built = until(lambda: lamps("d'équipage"), 8)
     check("le phare se monte d'un clic", built, built)
     _, x, y, z = built[0]
-    wools = rcon.quiet(f"clone {x - 5} {my} {z - 5} {x + 5} {my + 26} {z + 5} {x - 5} 220 {z - 5} filtered minecraft:red_wool")
-    others = rcon.quiet(f"clone {x - 5} {my} {z - 5} {x + 5} {my + 26} {z + 5} {x - 5} 220 {z - 5} filtered minecraft:white_wool")
-    check("ses bandes sont aux couleurs de l'équipage", "Successfully" in wools and "Successfully" not in others, (wools, others))
-    rcon.quiet(f"fill {x - 5} 220 {z - 5} {x + 5} 250 {z + 5} minecraft:air")
+    flag = rcon.quiet(f"data get block {x} {my + 25} {z - 4} etoffe")
+    check("son étendard est à la couleur de l'équipage", "uni_red" in flag, flag)  # le premier fondé est rouge
+    banners = [rcon.quiet(f"execute if block {x + side} {my + 15} {z - 3} minecraft:red_wall_banner") for side in (-2, 2)]
+    check("ses bannières aussi", all("passed" in one for one in banners), banners)
     check("un seul par île", "a déjà son phare" in told(rcon, "ile phare"))
     solid = f"execute if block {x} {my + 17} {z + 3} minecraft:spruce_planks"
     check("la galerie est à sa place", "passed" in rcon.quiet(solid))
@@ -117,7 +153,7 @@ def crew(rcon, chart, taken):
     subprocess.run(["xdotool", "mousedown", "1", "sleep", "4", "mouseup", "1"], check=False)
     check("personne ne le casse", "passed" in rcon.quiet(f"execute if block {x + 2} {my + 17} {z} minecraft:spruce_planks"))
     snap(rcon, "phare-2-equipage", x + 24, my + 13, z - 26, x, my + 12, z)
-    snap(rcon, "phare-2-de-pres", x + 3, my + 24, z - 15, x, my + 17, z, 4)
+    snap(rcon, "phare-2-de-pres", x + 13, my + 24, z - 15, x, my + 22, z - 2, 4)
     rcon.quiet("time set midnight")
     snap(rcon, "phare-3-nuit", x + 24, my + 13, z - 26, x, my + 12, z, 4)
     rcon.quiet("time set noon")
@@ -210,12 +246,16 @@ def strike(rcon, x, y, z):
 
 
 def trial(rcon, chart, others):
-    """PHARES=carte ne joue que les navires signalés, sans les phares publics des îles ni le rival."""
+    """PHARES=carte ne joue que les navires signalés, sans les phares publics des îles ni le rival ; PHARES=etendards, que les pavillons."""
     rcon("time set noon")
     rcon("gamerule doDaylightCycle false")
     rcon("gamerule doWeatherCycle false")
     started = time.time()
     short = os.environ.get("PHARES") == "carte"
+    if os.environ.get("PHARES") == "etendards":
+        ports(rcon, chart)
+        _, x, y, z, _ = crew(rcon, chart, [])
+        return strike(rcon, x, y, z)
     found = [] if short else public(rcon, chart)
     isle, x, y, z, mast = crew(rcon, chart, found)
     seen_by_all(rcon, chart)

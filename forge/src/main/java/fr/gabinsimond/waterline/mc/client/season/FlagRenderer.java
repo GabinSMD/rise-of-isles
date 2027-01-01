@@ -76,7 +76,9 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
         pose.translate(0.5, 0, 0.5);
         pose.mulPose(Axis.YP.rotation(heading(flag, time)));
         pose.scale(GREAT, GREAT, GREAT);
-        draw(pole, flag.pirate() ? JOLLY : flag.marine() ? ROYAL : cloth(flag.piece()), pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
+        String cloth = !flag.cloth().isEmpty() ? "pavillon_" + flag.cloth()
+            : flag.pirate() ? JOLLY : flag.marine() ? ROYAL : cloth(flag.piece());
+        draw(pole, cloth, pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
         pose.popPose();
     }
 

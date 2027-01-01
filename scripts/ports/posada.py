@@ -194,11 +194,8 @@ def posada():
     for z in (13, 16, 24, 27):
         y = crown[abs(z - 20)]
         p.set(32, y + 1, z, "chiseled_quartz_block"), p.set(32, y + 2, z, "lightning_rod[facing=up]")
-    pillar(p, 32, 27, 33, 20, "dark_oak_fence")
-    for row, wool in enumerate(("red_wool", "yellow_wool", "yellow_wool", "red_wool")):
-        for z in range(21, 27):
-            if z < 26 or row % 3 == 0:
-                p.set(32, 33 - row - (z > 23), z, wool)
+    pillar(p, 32, 27, 30, 20, "dark_oak_fence")
+    p.flag(32, 31, 20, "espagne")
     # -- les galeries -----------------------------------------------------------
     balcony(p, Face(p, "east", 31), 8, 16, 7, 2), balcony(p, Face(p, "east", 31), 24, 32, 7, 2)
     p.fill(32, 7, 18, 34, 7, 22, "dark_oak_planks")

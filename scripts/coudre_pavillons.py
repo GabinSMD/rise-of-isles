@@ -4,7 +4,8 @@
     python3 scripts/coudre_pavillons.py [apercu.png]
 
 Donne `textures/entity/recompense/pavillon_<saison>_<façon>.png`, un point pour un seizième de bloc, le mât à gauche.
-Donne aussi `pavillon_sans_nom.png`, qui ne vient d'aucune saison. Avec un nom de fichier, pose aussi une planche de tous les pavillons.
+Donne aussi `pavillon_sans_nom.png`, qui ne vient d'aucune saison, et ceux des bâtiments : `uni_<couleur>` pour
+les équipages, `bourgogne` et `espagne` pour les ports. Avec un nom de fichier, pose aussi une planche de tous les pavillons.
 """
 import math, random, sys
 
@@ -246,6 +247,50 @@ def flag(season, make):
     return out
 
 
+# Les couleurs des équipages (FlagMastBlock.Flag), puis les gris d'un phare public et d'une île libre.
+CREWS = {"red": 0xC0392B, "blue": 0x4A86D0, "green": 0x4E9A4E, "orange": 0xD9953A, "purple": 0x8E57B5,
+         "cyan": 0x2FA6A6, "yellow": 0xE8CF4A, "black": 0x2B2B33, "white": 0xF2F2F2, "magenta": 0xC45BB8,
+         "lime": 0x9AD04A, "brown": 0x8A5A35, "gray": 0x6E747A, "light_gray": 0xA3A39B}
+
+
+def house(name, field, draw):
+    """Le pavillon d'un bâtiment : une étoffe simple, effilochée au vent. « draw » y pose son dessin."""
+    cloth = Image.new("RGB", (LONG, TALL), rgb(field))
+    draw(cloth)
+    ends = cut("simple", random.Random(name))
+    out = Image.new("RGBA", (LONG, TALL))
+    for y in range(TALL):
+        for x in range(ends[y]):
+            weave = noise("trame", x, y) * .04 + .03 * ((x + y) % 2)
+            if x < 3:
+                colour = lit(rgb(0xB59A6C), weave - .35 * (x == 1 and y % 6 == 3))
+            else:
+                hem = .14 * (y in (0, TALL - 1) or x >= ends[y] - 1)
+                colour = lit(cloth.getpixel((x, y)), weave - hem - .1 * y / TALL - .08 * x / LONG)
+            out.putpixel((x, y), colour + (255,))
+    return out
+
+
+def houses():
+    for name, field in CREWS.items():
+        pale = name in ("white", "yellow", "lime")
+        motif, size = (barre, .8) if name.endswith("gray") else (ancre, .74)
+        yield f"uni_{name}", house(name, field, lambda cloth: lay(
+            cloth, motif, (31, 17.5), size, INK if pale else BONE, None if pale else lit_hex(field, -.55)))
+    yield "bourgogne", house("bourgogne", 0xEDE6D3, saltire)
+    yield "espagne", house("espagne", 0xB3262B, lambda cloth: cloth.paste(rgb(0xE3B23C), (0, 9, LONG, 27)))
+
+
+def saltire(cloth):
+    """La croix de Bourgogne : deux troncs rouges écotés."""
+    for x in range(LONG):
+        for y in range(TALL):
+            for along in (y / TALL, 1 - y / TALL):
+                off = abs((x - 3) / (LONG - 3) - along) * TALL * .86
+                if off < 2.6 or off < 4.6 and (x + y) % 8 < 3:
+                    cloth.putpixel((x, y), rgb(0xA8242A))
+
+
 def royal():
     """Le pavillon de la Marine royale : bleu de France, une ancre d'or sous sa couronne, un galon tout autour."""
     cloth = Image.new("RGB", (LONG, TALL), rgb(0x1F3A78))
@@ -281,6 +326,8 @@ if __name__ == "__main__":
             one.save(OUT / f"pavillon_{season}_{make}.png", optimize=True)
             board.paste(one, (4 + (season - 1) * (LONG + 4), 4 + row * (TALL + 4)), one)
     royal().save(OUT / "pavillon_marine.png", optimize=True)
+    for name, one in houses():
+        one.save(OUT / f"pavillon_{name}.png", optimize=True)
     flag(None, "simple").save(OUT / "pavillon_sans_nom.png", optimize=True)
     if len(sys.argv) > 1:
         board.resize((board.width * 3, board.height * 3), Image.NEAREST).save(sys.argv[1])
