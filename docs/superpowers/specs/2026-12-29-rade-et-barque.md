@@ -38,6 +38,11 @@ Touché depuis moins de trente secondes, on ne peut pas y jeter l'ancre : la rad
 Un par ponton de l'île, et un à Port-Braise. Il prête une barque, ou mène de l'autre côté quand on n'a pas de navire.
 Il refuse les caisses, les lettres, et qui vient de se battre : le commerce reste une affaire de navires.
 
+**Une barque attend toujours à chaque ponton** (0.64.0), sous le nom « Barque libre ». On monte dedans d'un clic, sans rien
+demander à personne ; une autre la remplace. Elle ne s'efface pas tant que personne n'y est monté, et revient au ponton
+si elle dérive. Pour la trouver : `/barque` montre une flèche pendant cinq minutes, les habitants savent répondre « Où
+prendre une barque ? », et l'étape du canot, sur l'île, mène au ponton. Une quête qui se fait par l'eau aussi.
+
 L'index de l'île peut donner ses pontons : `"pontons": [[dx, y, dz, "east"], …]`, depuis le coin nord-ouest, tournés vers le large.
 Sinon, un opérateur les place avec `/naval passeur poser`.
 

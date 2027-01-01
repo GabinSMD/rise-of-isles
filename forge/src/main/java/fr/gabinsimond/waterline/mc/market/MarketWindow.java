@@ -6,11 +6,11 @@ import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.trade.IsleMarket;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.Names;
+import fr.gabinsimond.waterline.mc.isle.Edifice;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.market.MarketBook.Dues;
 import fr.gabinsimond.waterline.mc.market.MarketBook.Offer;
-import fr.gabinsimond.waterline.mc.market.MarketStands.Stand;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
@@ -475,7 +475,7 @@ final class MarketWindow {
     private void elsewhere() {
         Stall stall = stall(Tab.COURS);
         int slot = 0;
-        for (Map.Entry<Isle, Stand> one : Markets.nearest(player)) {
+        for (Map.Entry<Isle, Edifice> one : Markets.nearest(player)) {
             if (slot == SHELF) {
                 break;
             }

@@ -191,6 +191,10 @@ def chart():
     s.rect(118, 2, 1, 7, "#d8d8d8")
     s.art(80, 16, ["ww.......ww", "www.....www", ".www...www.", "..www.www..", "...wwwww...", "....www....", "...wwwww...",
                    "bbwww.wwwbb", ".bbw...wbb.", ".bbb...bbb.", "bb.......bb"], {"w": "#f4f4f4", "b": "#c0392b"})
+    # Le phare : sa tour claire et son feu.
+    s.art(0, 18, ["...ooo...", "..obbbo..", ".oowwwoo.", "oywwwwwyo", ".oowwwoo.", "..obbbo..", "..ossdo..",
+                  "..ossdo..", "..occco..", "..ossdo..", "..ossdo..", ".osssddo.", ".occccco.", ".ooooooo."],
+          {"o": INK, "b": "#8a5a30", "w": "#fff3b8", "y": "#f6d48a", "s": "#f1e8d5", "d": "#c9bda2", "c": "#b3271b"})
     s.save("gui/carte.png")
 
 
@@ -261,6 +265,13 @@ def items():
     for x in (4, 11):
         kit.rect(x, 4, 1, 9, BRASS)
     kit.save("item/market_kit.png")
+    # Un phare à monter : la tour en modèle réduit, son feu allumé, sur une planche.
+    light = Sheet(16, 16)
+    light.art(3, 0, ["....oo....", "...orro...", "..orrrro..", "..oyyyyo..", "..oywwyo..", ".obbbbbbo.", "..ossddo..", "..ossddo..",
+                     "..occcco..", "..ossddo..", ".osssdddo.", ".occcccco.", ".osssdddo.", "obbbbbbbbo", "oooooooooo"],
+              {"o": INK, "r": "#5b3b1a", "y": "#f6d48a", "w": "#fffbe0", "b": "#8a5a2c", "s": "#f1e8d5", "d": "#c9bda2",
+               "c": "#b3271b"})
+    light.save("item/light_kit.png")
 
 
 

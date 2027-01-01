@@ -46,6 +46,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -218,6 +219,23 @@ public final class Isles {
     public static int reigning(MinecraftServer server) {
         List<Conquest.Crown> crowns = IsleLedger.of(server).conquest().crowns();
         return crowns.isEmpty() ? 0 : crowns.get(crowns.size() - 1).id();
+    }
+
+    // ------------------------------------------------------------------ bâtir
+
+    /** L'île de son équipage où se tient ce joueur, ou la raison pour laquelle il n'y bâtira rien. */
+    public record Ground(Isle isle, int crew, String refusal) {}
+
+    /** @param what « Un marché », « Un phare » */
+    public static Ground ground(ServerPlayer player, String what) {
+        Isle isle = isleAt(player.serverLevel(), player.blockPosition()).orElse(null);
+        int crew = crewOf(player).map(Crew::id).orElse(0);
+        String refusal = isle == null ? what + " se bâtit sur une île."
+            : crew == 0 || holder(player.server, isle.id()) != crew
+                ? "Cette île n'est pas à votre équipage : hissez d'abord votre pavillon au mât."
+            : IsleLedger.of(player.server).conquest().siegeOf(isle.id()).isPresent()
+                ? "Pas pendant un siège." : null;
+        return new Ground(isle, crew, refusal);
     }
 
     // ------------------------------------------------------------------ au pied du mât
@@ -454,6 +472,9 @@ public final class Isles {
             Flag.of(ledger.conquest().holdOf(isle.id()).map(Hold::crew).orElse(0)));
         if (level.getBlockState(mast.pos()) != due) {
             level.setBlockAndUpdate(mast.pos(), due);
+        } else if (!level.getChunkAt(mast.pos()).getBlockEntities().containsKey(mast.pos())) {
+            level.getBlockEntity(mast.pos()); // un mât d'avant les étendards : le jeu crée le sien, puis l'envoie
+            level.sendBlockUpdated(mast.pos(), due, due, Block.UPDATE_CLIENTS);
         }
     }
 

@@ -189,7 +189,7 @@ public final class Barques extends SavedData {
 
     /** Vrai quand la barque a fini de servir : hissée à bord, rendue au passeur, ou remplacée par une autre. */
     static boolean done(ServerLevel level, Barque barque, int emptyFor) {
-        if (barque.isVehicle()) {
+        if (barque.isVehicle() || barque.waiting()) {
             return false;
         }
         if (barque.ship() == 0) {
