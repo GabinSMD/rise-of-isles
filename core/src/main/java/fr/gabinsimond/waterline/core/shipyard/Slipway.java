@@ -25,7 +25,7 @@ public final class Slipway {
     public record Berth(double x, double z, int quarters, double away) {}
 
     /**
-     * Toutes les places à portée du port. À distance égale, l'étrave regarde le large : on part sans manœuvrer.
+     * Toutes les places à portée du port. À quelques blocs près, l'étrave regarde le large : on part sans manœuvrer.
      *
      * @param wide    la largeur du navire, étrave au nord
      * @param deep    sa longueur
@@ -47,8 +47,9 @@ public final class Slipway {
                 }
             }
         }
-        berths.sort(Comparator.comparingDouble(Berth::away)
-            .thenComparing(berth -> -seaward(berth.quarters, seaX, seaZ)));
+        berths.sort(Comparator.comparingInt((Berth berth) -> (int) ((berth.away - NEAREST) / STEP))
+            .thenComparing(berth -> -seaward(berth.quarters, seaX, seaZ))
+            .thenComparingDouble(Berth::away));
         return berths;
     }
 
