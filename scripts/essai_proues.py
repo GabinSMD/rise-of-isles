@@ -37,10 +37,10 @@ def timbers(rcon, port):
     x, y, z = port[0] + 600, 140, port[2]
     rcon.quiet(f"tp Essai {x + 6} {y} {z - 8}")
     time.sleep(8)
-    for n, wood in enumerate(("spruce", "dark_oak", "birch", "cherry", "mangrove", "oak")):
+    for n, wood in enumerate(("spruce", "dark_oak", "birch", "cherry", "mangrove", "oak", "warped", "bamboo")):
         rcon.quiet(f"fill {x + 2 * n} {y} {z} {x + 2 * n} {y + 1} {z} {wood}_planks")
         rcon.quiet(f"setblock {x + 2 * n} {y} {z - 1} waterline:proue_loup[facing=north]")
-    watch(rcon, (x + 9, y - 1, z - 7), (x + 5.5, y + .5, z), "proue-bois", 3)
+    watch(rcon, (x + 11, y, z - 9), (x + 7, y + .5, z), "proue-bois", 3)
 
 
 def at_sea(rcon, port, ships):
