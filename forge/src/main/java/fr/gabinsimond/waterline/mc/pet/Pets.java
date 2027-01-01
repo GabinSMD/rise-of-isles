@@ -71,6 +71,8 @@ public final class Pets {
     private static final String ROBBED = "waterline_vole";
 
     private static final int WILD_EVERY = 10 * 20;
+    /** Une jungle a plus de troncs et de mares que de bonnes places. */
+    private static final int WILD_TRIES = 3;
     private static final double WILD_AROUND = 80;
     /** À côté d'un autre joueur, un objet qui vient de tomber est d'abord à lui. */
     private static final double THEIRS = 6;
@@ -612,21 +614,27 @@ public final class Pets {
                 || !level.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING)) {
             return;
         }
+        for (int tries = 0; tries < WILD_TRIES && !appear(level, player, dice); tries++) { }
+    }
+
+    /** Un endroit au hasard, et qui y vit. Vrai si une bête y paraît. */
+    private static boolean appear(ServerLevel level, ServerPlayer player, RandomSource dice) {
         double way = dice.nextDouble() * 2 * Math.PI;
         double far = 22 + dice.nextInt(26);
         BlockPos at = new BlockPos(Mth.floor(player.getX() + far * Math.sin(way)), 0, Mth.floor(player.getZ() + far * Math.cos(way)));
         if (!level.isPositionEntityTicking(at)) {
-            return;
+            return false;
         }
         at = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, at);
         if (!level.getFluidState(at.below()).isEmpty() || StartIsle.holds(level, at)) {
-            return;
+            return false;
         }
         Species species = dweller(level, at, dice);
         if (species != null && level.getEntitiesOfClass(Pet.class, new AABB(at).inflate(WILD_AROUND),
                 one -> !one.owned() && one.species() == species).size() < PetSettings.WILD.get()) {
-            Pet.wild(level, species, at);
+            return Pet.wild(level, species, at) != null;
         }
+        return false;
     }
 
     /** Qui peut vivre là, ou personne. */

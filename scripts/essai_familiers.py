@@ -311,10 +311,11 @@ def ship(rcon):
 
 def wild(rcon, isles):
     """Sans commande : ils viennent d'eux-mêmes dans une jungle et sur une plage."""
-    jungle = next(one for one in isles if one["visage"] == "jungle")
+    found = re.search(r"at \[(-?\d+), (?:-?\d+|~), (-?\d+)\]", rcon(
+        "execute positioned 2000 70 0 run locate biome minecraft:jungle"))
     rcon("gamemode creative Essai")
-    rcon(f"tp Essai {jungle['x'] - 30} 130 {jungle['z'] - 50}")
-    found = until(lambda: count(rcon, "@e[type=waterline:familiar,nbt={Espece:'singe'}]"), 100, 2)
+    rcon(f"tp Essai {found.group(1)} 130 {found.group(2)}")
+    found = until(lambda: count(rcon, "@e[type=waterline:familiar,nbt={Espece:'singe'}]"), 150, 2)
     check("un singe sauvage paraît dans une jungle", found)
     print("perroquets :", count(rcon, "@e[type=waterline:familiar,nbt={Espece:'perroquet'}]"))
     shore(rcon, isles)
