@@ -392,6 +392,15 @@ repousse. Le marchand d'un port achète la récolte par lots de 8, ou l'on en fa
 Les comptes se règlent dans `serverconfig/waterline-nature.toml`.
 Le détail : `docs/superpowers/specs/2026-12-29-faune-et-flore.md`.
 
+### Familiers
+
+Un singe, un perroquet ou un bernard-l'ermite s'apprivoise avec un ananas, un piment ou une morue crue. Le singe rapporte
+ce qui traîne et fait les poches sur ordre, le perroquet annonce ennemis et voiles, le bernard-l'ermite fouille les plages.
+Le **sifflet** donne les ordres, la **cage** garde ou prête l'animal. Jamais de vol dans un port ni dans un coffre.
+
+Réglages : `serverconfig/waterline-familiers.toml`, serveur arrêté. Règles et limites :
+[Les familiers](docs/superpowers/specs/2027-01-01-familiers.md).
+
 ### Rang de saison
 
 Contrats, commerce, trésors, pirates, batailles : tout ce qu'on réussit en mer donne de l'expérience, de
@@ -599,7 +608,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.55.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.56.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -722,6 +731,7 @@ n'est ouvert qu'à son équipe.
 | [Les coffres de bord](docs/superpowers/specs/2026-12-30-coffres-de-bord.md) | Combien par navire, qui les ouvre, et ce qu'un naufrage emporte |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
+| [Les familiers](docs/superpowers/specs/2027-01-01-familiers.md) | Ce que font singe, perroquet et bernard-l'ermite, et les limites du vol |
 | [Le trafic en mer](docs/superpowers/specs/2026-12-30-trafic-en-mer.md) | Marchands et Marine royale, qui est recherché, et pourquoi un navire loin de tous ne coûte rien |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |

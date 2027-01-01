@@ -9,6 +9,7 @@ public enum Act {
     MARCHAND("Marchand pillé", -12),
     INNOCENT("Marin honnête attaqué", -10),
     RECEL("Marchandises recelées", -3, Duration.ofMinutes(20)),
+    LARCIN("Poches d'un honnête marin", -2, Duration.ofMinutes(20)),
     PIRATE("Pirate vaincu", 10),
     HORS_LA_LOI("Hors-la-loi vaincu", 10),
     MONSTRE("Monstre marin vaincu", 6),
