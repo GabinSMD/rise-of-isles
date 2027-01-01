@@ -47,6 +47,7 @@ De −100 à +100, une par joueur. Elle ne s'efface ni avec le temps ni avec la 
 - **Jamais de punition sur les prix** : un port froid garde ses prix ordinaires. Chaque camp a son avantage, aucun n'est une corvée.
 - Les pirates évités laissent leur place aux convois : un forban a toujours une proie.
 - Vaincre un forban est un exploit : l'avantage d'être craint a son prix.
+- La Marine royale chasse en mer forbans et terreurs : [le trafic en mer](2026-12-30-trafic-en-mer.md).
 - Le nom suit celui du joueur, dans la discussion et au-dessus de sa tête : « Morvan, capitaine forban ».
 - **La grâce** s'achète à Fort-Galet, 8 doublons par point, et ramène à zéro. On peut donc toujours changer de vie.
 
@@ -77,5 +78,4 @@ Un opérateur corrige avec `/naval reputation <joueur> <points>`.
 
 | Absent | Raison |
 |---|---|
-| Des patrouilles de la Marine | Elles arrivent à part ; l'acte et le point d'accès les attendent |
 | Une réputation d'équipage | Chacun répond de ses actes, et un équipage peut mêler les deux |

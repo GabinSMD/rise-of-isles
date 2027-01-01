@@ -263,7 +263,7 @@ public final class Townsfolk {
     private static Optional<String> unclaimed(ServerPlayer player) {
         Conquest conquest = IsleLedger.of(player.server).conquest();
         return ArchipelWorld.of(player.server).flatMap(world ->
-            world.isles(player.getX(), player.getZ(), 2500).stream()
+            world.isles(player.getX(), player.getZ(), 4500).stream()
                 .filter(isle -> !isle.holds(player.getX(), player.getZ())
                     && conquest.holdOf(isle.id()).isEmpty())
                 .min(Comparator.comparingDouble(isle -> far(isle, player))))

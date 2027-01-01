@@ -17,6 +17,7 @@ import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
+import fr.gabinsimond.waterline.mc.sea.Calls;
 import fr.gabinsimond.waterline.mc.sea.SeaEvents;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
@@ -116,7 +117,7 @@ public final class Charts {
         Conquest conquest = IsleLedger.of(server).conquest();
         double x = (column + 0.5) * ChartTile.BLOCKS;
         double z = (row + 0.5) * ChartTile.BLOCKS;
-        if (!charted(player, conquest, x, z)) {
+        if (!charted(player, world, conquest, x, z)) {
             WaterlineNetwork.show(player, new ChartSheet(column, row, new byte[0], List.of()));
             return;
         }
@@ -173,8 +174,8 @@ public final class Charts {
             ChartTile.draw(world, tile.column, tile.row, isle -> tile.known.contains(isle.id())), strangers);
     }
 
-    private static boolean charted(ServerPlayer player, Conquest conquest, double x, double z) {
-        return Math.max(Math.abs(x), Math.abs(z)) < Archipelago.WORLD_RADIUS + ChartTile.BLOCKS
+    private static boolean charted(ServerPlayer player, Archipelago world, Conquest conquest, double x, double z) {
+        return Math.max(Math.abs(x), Math.abs(z)) < world.chartRadius() + ChartTile.BLOCKS
             || at(player).filter(here -> Math.hypot(here.x - x, here.z - z) < SIGHT).isPresent()
             || conquest.isles().stream()
                 .anyMatch(isle -> Math.hypot(isle.x() - x, isle.z() - z) < isle.waters() + AROUND);
@@ -210,7 +211,7 @@ public final class Charts {
             ports.add(new ChartView.Port(Ports.RELAY, place.pos().getX(), place.pos().getZ())));
         WaterlineNetwork.show(player, new ChartView(ArchipelWorld.of(server).isPresent(),
             Isles.onChart(server, at(player).orElse(Vec3.ZERO), MOST_ISLES), ports, ships(player),
-            SeaEvents.sights(player), open));
+            SeaEvents.sights(player), Calls.zones(player), open));
     }
 
     /**

@@ -86,6 +86,9 @@ public final class CrewLedger extends SavedData {
             ListTag members = new ListTag();
             crew.members().forEach(m -> members.add(NbtUtils.createUUID(m)));
             one.put("members", members);
+            ListTag mates = new ListTag();
+            crew.mates().forEach(m -> mates.add(NbtUtils.createUUID(m)));
+            one.put("mates", mates);
             crews.add(one);
         }
         tag.put("crews", crews);
@@ -105,12 +108,9 @@ public final class CrewLedger extends SavedData {
         CrewLedger ledger = new CrewLedger();
         for (Tag raw : tag.getList("crews", Tag.TAG_COMPOUND)) {
             CompoundTag one = (CompoundTag) raw;
-            List<UUID> members = new ArrayList<>();
-            for (Tag member : one.getList("members", Tag.TAG_INT_ARRAY)) {
-                members.add(NbtUtils.loadUUID(member));
-            }
+            List<UUID> members = people(one, "members");
             if (!members.isEmpty()) {
-                ledger.roster.restore(new Crew(one.getInt("id"), one.getString("name"), members));
+                ledger.roster.restore(new Crew(one.getInt("id"), one.getString("name"), members, people(one, "mates")));
             }
         }
         ledger.roster.restoreLastId(tag.getInt("lastId"));
@@ -122,5 +122,13 @@ public final class CrewLedger extends SavedData {
             ledger.wrecks.add(ship);
         }
         return ledger;
+    }
+
+    private static List<UUID> people(CompoundTag crew, String key) {
+        List<UUID> people = new ArrayList<>();
+        for (Tag one : crew.getList(key, Tag.TAG_INT_ARRAY)) {
+            people.add(NbtUtils.loadUUID(one));
+        }
+        return people;
     }
 }

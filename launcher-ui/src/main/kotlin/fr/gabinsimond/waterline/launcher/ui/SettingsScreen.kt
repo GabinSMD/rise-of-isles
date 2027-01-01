@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import fr.gabinsimond.waterline.launcher.state.Graphics
 import fr.gabinsimond.waterline.launcher.state.Settings
 import fr.gabinsimond.waterline.launcher.state.Tint
 
@@ -23,7 +24,7 @@ fun SettingsScreen(options: Options, game: Game, actions: Actions) {
     val busy = game is Game.Working || game == Game.Playing || game == Game.SigningIn || game == Game.Checking
     Column(
         Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 104.dp, bottom = 32.dp),
-        Arrangement.spacedBy(26.dp),
+        Arrangement.spacedBy(if (options.direct) 15.dp else 26.dp),
     ) {
         Title("Réglages", 64)
         if (options.direct) {
@@ -31,6 +32,19 @@ fun SettingsScreen(options: Options, game: Game, actions: Actions) {
                 BasicText(options.microsoft ?: "Demandé au premier départ", style = text(18, bold = options.microsoft != null))
                 if (options.microsoft != null) SmallButton("Changer de compte", !busy, actions.leaveMicrosoft)
             }
+        }
+        Line("Image du jeu") {
+            for (level in Graphics.values()) {
+                Choice(level.label, level == settings.graphics, !busy) { actions.draw(level) }
+            }
+            BasicText(
+                when {
+                    game == Game.Playing -> "Fermez le jeu pour la changer."
+                    settings.graphics == null -> "Conseillé ici : ${options.suited.label}"
+                    settings.graphics == Graphics.LEGER -> "Pour les petits ordinateurs : on voit moins loin."
+                    settings.graphics == options.suited -> "Conseillé pour cet ordinateur"
+                    else -> "Conseillé ici : ${options.suited.label}"
+                }, style = text(16, Ink.Mist))
         }
         Line("Mémoire du jeu") {
             val memory = settings.memory ?: options.advised

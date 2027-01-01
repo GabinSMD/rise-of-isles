@@ -64,17 +64,18 @@ public final class ChartPrinter {
         Files.writeString(folder.resolve("iles.json"), Chart.json(world));
     }
 
-    private static int pixel(double block) {
-        return (int) Math.round((block + Archipelago.WORLD_RADIUS) * SIZE / Chart.SPAN);
+    private static int pixel(Archipelago world, double block) {
+        return (int) Math.round((block + world.chartRadius()) * SIZE / (2.0 * world.chartRadius()));
     }
 
     private static void dress(Graphics2D g, Archipelago world) {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
             RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setColor(new Color(255, 255, 255, 18));
-        for (int line = -3000; line <= 3000; line += 1000) {
-            g.fillRect(pixel(line), 0, 2, SIZE);
-            g.fillRect(0, pixel(line), SIZE, 2);
+        int edge = world.chartRadius() / 1000 * 1000;
+        for (int line = -edge; line <= edge; line += 1000) {
+            g.fillRect(pixel(world, line), 0, 2, SIZE);
+            g.fillRect(0, pixel(world, line), SIZE, 2);
         }
         Font title = font();
         g.setFont(title.deriveFont(34f));
@@ -82,8 +83,8 @@ public final class ChartPrinter {
         for (Isle isle : world.isles()) {
             String name = isle.title();
             int width = metrics.stringWidth(name) + 24;
-            int left = Math.max(8, Math.min(SIZE - width - 8, pixel(isle.x()) - width / 2));
-            int top = Math.min(SIZE - 56, pixel(isle.z() + isle.radius() * 1.25));
+            int left = Math.max(8, Math.min(SIZE - width - 8, pixel(world, isle.x()) - width / 2));
+            int top = Math.min(SIZE - 56, pixel(world, isle.z() + isle.radius() * 1.25));
             g.setColor(new Color(13, 27, 38, 215));
             g.fillRect(left, top, width, 44);
             g.setColor(new Color(0xC8963C));
@@ -92,14 +93,14 @@ public final class ChartPrinter {
             g.drawString(name, left + 12, top + 33);
         }
         for (Isle isle : world.isles()) {
-            int x = pixel(isle.port().x());
-            int z = pixel(isle.port().z());
+            int x = pixel(world, isle.port().x());
+            int z = pixel(world, isle.port().z());
             g.setColor(INK);
             g.fillRect(x - 7, z - 7, 14, 14);
             g.setColor(GOLD);
             g.fillRect(x - 5, z - 5, 10, 10);
         }
-        compass(g, title);
+        compass(g, world, title);
         g.setColor(INK);
         g.setStroke(new BasicStroke(16));
         g.drawRect(0, 0, SIZE, SIZE);
@@ -109,7 +110,7 @@ public final class ChartPrinter {
     }
 
     /** La rose des vents et l'échelle, dans le coin sud-est. */
-    private static void compass(Graphics2D g, Font title) {
+    private static void compass(Graphics2D g, Archipelago world, Font title) {
         int x = SIZE - 130;
         int z = SIZE - 170;
         g.setColor(GOLD);
@@ -117,7 +118,7 @@ public final class ChartPrinter {
         g.fillPolygon(new int[] {x - 62, x, x + 62, x}, new int[] {z, z - 9, z, z + 9}, 4);
         g.setFont(title.deriveFont(34f));
         g.drawString("N", x - g.getFontMetrics().stringWidth("N") / 2, z - 70);
-        int length = 1000 * SIZE / Chart.SPAN;
+        int length = 1000 * SIZE / (2 * world.chartRadius());
         g.fillRect(SIZE - 40 - length, SIZE - 44, length, 5);
         g.setFont(title.deriveFont(28f));
         g.drawString("1 000 blocs", SIZE - 40 - length, SIZE - 54);

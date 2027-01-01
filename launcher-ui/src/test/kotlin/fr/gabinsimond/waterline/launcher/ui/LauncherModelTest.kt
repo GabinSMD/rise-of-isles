@@ -6,6 +6,7 @@ import fr.gabinsimond.waterline.launcher.install.PackRefused
 import fr.gabinsimond.waterline.launcher.manifest.JavaInfo
 import fr.gabinsimond.waterline.launcher.manifest.Links
 import fr.gabinsimond.waterline.launcher.manifest.MinecraftInfo
+import fr.gabinsimond.waterline.launcher.manifest.ModEntry
 import fr.gabinsimond.waterline.launcher.manifest.PackInfo
 import fr.gabinsimond.waterline.launcher.manifest.PackManifest
 import fr.gabinsimond.waterline.launcher.manifest.ServerInfo
@@ -13,6 +14,7 @@ import fr.gabinsimond.waterline.launcher.microsoft.Session
 import fr.gabinsimond.waterline.launcher.net.DownloadException
 import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
+import fr.gabinsimond.waterline.launcher.state.Graphics
 import fr.gabinsimond.waterline.launcher.state.Settings
 import fr.gabinsimond.waterline.launcher.server.Isle
 import fr.gabinsimond.waterline.launcher.state.Tint
@@ -90,13 +92,14 @@ class LauncherModelTest {
 
     private fun model(
         scope: CoroutineScope, dir: Path, withMinecraft: Boolean = true, direct: DirectPlay? = null, engine: Engine? = direct,
+        machine: Int = 8, suited: Graphics = Graphics.EQUILIBRE,
     ): LauncherModel {
         val minecraft = Files.createDirectories(dir.resolve("minecraft"))
         if (withMinecraft) Files.writeString(minecraft.resolve("launcher_profiles.json"), """{"profiles":{}}""")
         val game = Files.createDirectories(dir.resolve("jeu"))
         return LauncherModel(
             scope, game, { read() }, PackInstaller(game, Downloader()), forge,
-            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone", direct, engine = engine) { opened += it }
+            OfficialLauncher(minecraft, listOf(listOf("true"))), "icone", direct, machineMemory = machine, engine = engine, suited = suited) { opened += it }
     }
 
     private suspend fun CoroutineScope.settle() = coroutineContext.job.children.toList().joinAll()
@@ -289,6 +292,41 @@ class LauncherModelTest {
     }
 
     @Test
+    fun `the last colour chosen wins, here or on the panel`(@TempDir dir: Path) = runBlocking {
+        var kept: String? = null
+        val harbour = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        harbour.createContext("/") { ex ->
+            if (ex.requestURI.path == "/v1/moi/couleur") {
+                kept = Regex("\"couleur\":\"(\\w+)\"").find(ex.requestBody.reader().readText())!!.groupValues[1]
+            }
+            val body = """{"nom":"Anne","couleur":${kept?.let { "\"$it\"" }}}""".toByteArray()
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        harbour.start()
+        read = { pack().copy(links = Links("http://127.0.0.1:${harbour.address.port}")) }
+        try {
+            val model = model(this, dir)
+            val game = dir.resolve("jeu")
+            Files.writeString(game.resolve("compte"), "j")
+            model.check(); settle()
+            Tint.write(game, Tint.RHUM)
+            model.lookAtAccount()
+            assertEquals("rhum", kept, "choisie en jeu, le compte l'apprend")
+            kept = "vert"
+            model.lookAtAccount()
+            assertEquals(Tint.VERT, Tint.read(game), "choisie au panel, le jeu la prend")
+            Tint.write(game, Tint.BORDEAUX)
+            model.lookAtAccount()
+            model.lookAtAccount()
+            assertEquals("bordeaux" to Tint.BORDEAUX, kept to Tint.read(game))
+        } finally {
+            harbour.stop(0)
+            Ink.tint = Tint.GOUDRON
+        }
+    }
+
+    @Test
     fun `marks the site pages and never leaves the site`() {
         val home = URI("https://site.fr/equipage")
         assertEquals("https://site.fr/equipage?dans=launcher&couleur=goudron", address(home, Tint.GOUDRON))
@@ -363,6 +401,56 @@ class LauncherModelTest {
         model.act(); settle()
         assertTrue(Files.readString(dir.resolve("minecraft/launcher_profiles.json")).contains("-Xmx6G"))
         assertEquals(6, model(this, dir).settings.memory, "le choix est gardé")
+    }
+
+    @Test
+    fun `a small machine starts light, and can have the rest later`(@TempDir dir: Path) = runBlocking {
+        val game = Files.createDirectories(dir.resolve("jeu"))
+        val site = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/") { ex -> ex.sendResponseHeaders(200, 3); ex.responseBody.use { it.write("mod".toByteArray()) } }
+            start()
+        }
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest("mod".toByteArray()).joinToString("") { "%02x".format(it) }
+        fun mod(id: String, extra: Boolean) =
+            ModEntry(id, "$id.jar", "http://127.0.0.1:${site.address.port}/$id", sha, 3, extra)
+        read = { pack().copy(java = JavaInfo(17, listOf("-Xmx4G")), mods = listOf(mod("navires", false), mod("ambiance", true))) }
+        try {
+            val model = model(this, dir, machine = 4, suited = Graphics.LEGER)
+            model.check(); settle()
+            model.act(); settle()
+            assertEquals(Game.HandedOver, model.game)
+            assertEquals(Graphics.LEGER, model.settings.graphics)
+            assertTrue("renderDistance:8" in Files.readAllLines(game.resolve("options.txt")))
+            assertTrue(Files.exists(game.resolve("mods/navires.jar")))
+            assertFalse(Files.exists(game.resolve("mods/ambiance.jar")))
+            assertTrue("-Xmx2G" in Files.readString(dir.resolve("minecraft/launcher_profiles.json")), "4 Go n'y tiennent pas")
+
+            model.check(); settle()
+            assertEquals(Game.UpToDate, model.game)
+            model.draw(Graphics.BEAU); settle()
+            assertEquals(Game.UpdateReady, model.game)
+            model.act(); settle()
+            assertTrue(Files.exists(game.resolve("mods/ambiance.jar")))
+            assertTrue("-Xmx3G" in Files.readString(dir.resolve("minecraft/launcher_profiles.json")), "la mémoire remonte")
+
+            model.draw(Graphics.LEGER); settle()
+            model.act(); settle()
+            assertFalse(Files.exists(game.resolve("mods/ambiance.jar")), "un mod que l'on a posé se retire")
+        } finally {
+            site.stop(0)
+        }
+    }
+
+    @Test
+    fun `the settings a player already has are left alone`(@TempDir dir: Path) = runBlocking {
+        val options = Files.createDirectories(dir.resolve("jeu")).resolve("options.txt")
+        Files.writeString(options, "renderDistance:16\n")
+        val model = model(this, dir, suited = Graphics.LEGER)
+        model.check(); settle()
+        model.act(); settle()
+        assertEquals(Game.HandedOver, model.game)
+        assertEquals(null, model.settings.graphics)
+        assertEquals("renderDistance:16\n", Files.readString(options))
     }
 
     /** Une capitainerie qui ne sait répondre qu'à « je veux jouer ». */

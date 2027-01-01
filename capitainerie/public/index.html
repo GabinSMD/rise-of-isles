@@ -8,12 +8,20 @@
 <script src="panel.js" type="module"></script>
 
 <header class="tete">
-  <span class="marque">Rise of Isles</span>
+  <span class="marque"><img src="logo.svg" width="40" height="40" alt="">Rise of Isles</span>
   <nav id="onglets" class="onglets" aria-label="Parties du panel" hidden>
     <a href="#serveur">Serveur</a><a href="#joueurs">Joueurs</a><a href="#signalements">Signalements<b id="combien"></b></a><a href="#mer">Mer</a><a href="#discord" class="admin">Discord</a><a href="#registre">Registre</a>
   </nav>
-  <div id="moi" class="moi" hidden><span id="qui"></span><button id="sortir" class="discret" type="button">Sortir</button></div>
+  <div id="moi" class="moi" hidden><span id="qui"></span><button id="couleur" class="discret" type="button" popovertarget="couleurs" aria-label="Couleur des écrans"><i class="pastille"></i></button><button id="sortir" class="discret" type="button">Sortir</button></div>
 </header>
+<div id="couleurs" class="carte" popover role="group" aria-labelledby="t-couleurs">
+  <h2 id="t-couleurs">Couleur</h2>
+  <p>La même en jeu, dans le launcher et sur le site.</p>
+  <button type="button" value="goudron"><i class="pastille goudron"></i>Noir goudron</button>
+  <button type="button" value="bordeaux"><i class="pastille bordeaux"></i>Bordeaux</button>
+  <button type="button" value="rhum"><i class="pastille rhum"></i>Rhum</button>
+  <button type="button" value="vert"><i class="pastille vert"></i>Vert profond</button>
+</div>
 <p id="alerte" role="status" hidden></p>
 
 <main id="porte" class="cadre" hidden>
@@ -45,15 +53,15 @@
 
   <form id="annoncer" class="carte" data-onglet="serveur">
     <h2>Annonce</h2>
-    <p id="affichee"></p>
     <label for="texte">Dite en jeu, dans le launcher et sur Discord</label>
     <textarea id="texte" rows="3" maxlength="200" required></textarea>
     <label for="rendezvous">Rendez-vous, facultatif</label>
     <input id="rendezvous" type="datetime-local">
     <div class="actions">
       <button class="bouton">Annoncer</button>
-      <button id="retirer-annonce" class="bouton second" type="button">Retirer</button>
     </div>
+    <h3 id="t-annonces">Déjà annoncé</h3>
+    <ul id="annonces" class="lignes longue" aria-labelledby="t-annonces"></ul>
   </form>
 
   <section class="large" data-onglet="serveur" aria-labelledby="t-charge">

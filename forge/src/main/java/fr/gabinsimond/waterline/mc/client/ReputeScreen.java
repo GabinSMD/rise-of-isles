@@ -150,6 +150,7 @@ public final class ReputeScreen extends Screen {
             default -> {}
         }
         if (standing.wanted()) {
+            lines.add("La Marine vous chasse.");
             lines.add("Vous vaincre est un exploit.");
         } else {
             lines.add("Qui vous attaque y perd son nom.");

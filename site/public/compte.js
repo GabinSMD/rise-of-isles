@@ -18,7 +18,8 @@ async function appel(methode, corps) {
   return lu;
 }
 
-function montrer({ nom, capitaine }) {
+function montrer({ nom, capitaine, couleur }) {
+  window.Commun.teindre(couleur);
   $('nom').textContent = `Bienvenue, ${nom}.`;
   $('entrer').textContent = nom; $('entrer').href = '#compte';
   $('capitaine').hidden = !capitaine; $('lier').hidden = !!capitaine;
@@ -44,7 +45,7 @@ $('lier').addEventListener('submit', async e => {
 });
 $('sortir').addEventListener('click', async () => {
   try { await appel('DELETE'); } catch { dire('Pas de réseau. Vous êtes encore connecté.'); return; }
-  memoire.ecrire(false);
+  memoire.ecrire(false); window.Commun.teindre(null);
   location.replace(location.pathname);
 });
 

@@ -23,8 +23,9 @@ fond sur lequel un texte se lirait mal.
 
 Le choix est écrit dans `config/waterline-client.toml`, clé `couleur` sous `[affichage]` : `GOUDRON`,
 `BORDEAUX`, `RHUM` ou `VERT`. Le jeu le lit à son démarrage. Le launcher le lit et l'écrit au même
-endroit (`state.Tint`), et transmet la couleur aux pages du site qu'il affiche. Ailleurs, le site et la capitainerie
-gardent la couleur de départ.
+endroit (`state.Tint`), et transmet la couleur aux pages du site qu'il affiche. La capitainerie la garde
+avec le compte Discord (`/v1/moi/couleur`) : le site et le panel la prennent, et le panel peut la changer. Le dernier
+choix gagne : `waterline-couleur`, à côté du jeu, retient la couleur sur laquelle les deux côtés étaient d'accord.
 
 ## Les écrans du jeu
 
