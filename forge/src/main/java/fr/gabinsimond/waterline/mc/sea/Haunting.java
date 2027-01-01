@@ -7,6 +7,7 @@ import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.BossEvent;
@@ -139,7 +140,7 @@ final class Haunting extends SeaFight {
     private List<Revenant> board(LoadedServerShip hull, EntityType<Revenant> kind, int wanted) {
         List<Revenant> risen = new ArrayList<>();
         for (int i = 0; i < wanted; i++) {
-            Vec3 rail = rail(hull, i % 2 == 0 ? 1 : -1);
+            Vec3 rail = rail(level, hull, i % 2 == 0 ? 1 : -1);
             Revenant man = rail == null ? null : kind.create(level);
             if (man == null) {
                 continue;
@@ -163,9 +164,9 @@ final class Haunting extends SeaFight {
     }
 
     /** Un bout de pont, juste à l'intérieur de la lisse. */
-    private Vec3 rail(LoadedServerShip hull, int side) {
+    static Vec3 rail(ServerLevel level, LoadedServerShip hull, int side) {
         for (int tries = 0; tries < 8; tries++) {
-            Vector3d at = Kraken.berth(level, hull, side, 0.2 + 0.6 * dice.nextDouble(), Integer.MAX_VALUE)
+            Vector3d at = Kraken.berth(level, hull, side, 0.2 + 0.6 * level.getRandom().nextDouble(), Integer.MAX_VALUE)
                 .map(Kraken.Berth::rail).orElse(null);
             if (at != null) {
                 Vector3d to = hull.getTransform().getShipToWorld().transformPosition(new Vector3d(at));
@@ -182,7 +183,7 @@ final class Haunting extends SeaFight {
         if (prey != null && captain.windup(0) < 0 && (captain.isInWater() || captain.distanceTo(prey) > LOST)) {
             Vec3 best = null;
             for (int i = 0; i < 6; i++) {
-                Vec3 rail = rail(hull, i % 2 == 0 ? 1 : -1);
+                Vec3 rail = rail(level, hull, i % 2 == 0 ? 1 : -1);
                 if (rail != null && (best == null || rail.distanceTo(prey.position()) < best.distanceTo(prey.position()))) {
                     best = rail;
                 }

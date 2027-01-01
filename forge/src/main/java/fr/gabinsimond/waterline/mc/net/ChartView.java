@@ -10,7 +10,7 @@ import net.minecraft.network.FriendlyByteBuf;
  * @param open  vrai pour ouvrir l'écran s'il ne l'est pas
  */
 public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<Vessel> ships, List<Sight> sights,
-                        boolean open) {
+                        List<Zone> zones, boolean open) {
 
     /**
      * Une île découverte.
@@ -77,17 +77,36 @@ public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<
         }
     }
 
+    /**
+     * Un appel lancé à tous : le cercle où chercher.
+     *
+     * @param radius  zéro quand l'endroit exact est connu
+     * @param minutes ce qui reste avant qu'il n'y ait plus rien
+     */
+    public record Zone(String name, String clue, int x, int z, int radius, int minutes) {
+
+        void write(FriendlyByteBuf buf) {
+            buf.writeUtf(name).writeUtf(clue).writeVarInt(x).writeVarInt(z).writeVarInt(radius).writeVarInt(minutes);
+        }
+
+        static Zone read(FriendlyByteBuf buf) {
+            return new Zone(buf.readUtf(), buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                buf.readVarInt());
+        }
+    }
+
     void write(FriendlyByteBuf buf) {
         buf.writeBoolean(drawn);
         buf.writeCollection(isles, (out, isle) -> isle.write(out));
         buf.writeCollection(ports, (out, port) -> port.write(out));
         buf.writeCollection(ships, (out, ship) -> ship.write(out));
         buf.writeCollection(sights, (out, sight) -> sight.write(out));
+        buf.writeCollection(zones, (out, zone) -> zone.write(out));
         buf.writeBoolean(open);
     }
 
     static ChartView read(FriendlyByteBuf buf) {
         return new ChartView(buf.readBoolean(), buf.readList(Land::read), buf.readList(Port::read),
-            buf.readList(Vessel::read), buf.readList(Sight::read), buf.readBoolean());
+            buf.readList(Vessel::read), buf.readList(Sight::read), buf.readList(Zone::read), buf.readBoolean());
     }
 }
