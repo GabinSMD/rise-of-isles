@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.isle;
 
+import fr.gabinsimond.waterline.mc.season.GreatFlag;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
@@ -9,6 +10,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
@@ -16,8 +19,8 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/** Le mât d'une île, aux couleurs de qui la tient. Clic droit : la couronne des mers. */
-public class FlagMastBlock extends Block {
+/** Le mât d'une île : nu si elle est libre, sinon il porte le grand pavillon de qui la tient. Clic droit : la couronne des mers. */
+public class FlagMastBlock extends Block implements EntityBlock {
 
     /** Les couleurs des équipages, dans l'ordre où on les donne. {@code NONE} : île libre. */
     public enum Flag implements StringRepresentable {
@@ -63,6 +66,11 @@ public class FlagMastBlock extends Block {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FLAG);
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new GreatFlag(pos, state);
     }
 
     @Override

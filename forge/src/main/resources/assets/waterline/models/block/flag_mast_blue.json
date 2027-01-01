@@ -1,6 +1,0 @@
-{
-  "parent": "waterline:block/flag_mast_hoisted",
-  "textures": {
-    "cloth": "minecraft:block/blue_wool"
-  }
-}

@@ -154,6 +154,7 @@ def crew(rcon, chart, taken):
     check("personne ne le casse", "passed" in rcon.quiet(f"execute if block {x + 2} {my + 17} {z} minecraft:spruce_planks"))
     snap(rcon, "phare-2-equipage", x + 24, my + 13, z - 26, x, my + 12, z)
     snap(rcon, "phare-2-de-pres", x + 13, my + 24, z - 15, x, my + 22, z - 2, 4)
+    snap(rcon, "mat-d-ile", mx - 9, my + 4, mz - 11, mx, my + 2, mz)
     rcon.quiet("time set midnight")
     snap(rcon, "phare-3-nuit", x + 24, my + 13, z - 26, x, my + 12, z, 4)
     rcon.quiet("time set noon")

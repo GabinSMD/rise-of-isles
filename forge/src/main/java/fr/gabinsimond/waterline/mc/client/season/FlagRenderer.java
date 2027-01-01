@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.isle.FlagMastBlock;
 import fr.gabinsimond.waterline.mc.season.GreatFlag;
 import fr.gabinsimond.waterline.mc.season.SeasonFlags;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
@@ -21,6 +22,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
@@ -44,6 +46,9 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
 
     /** Au mât, il doit se lire du pont d'un autre navire. */
     private static final float GREAT = 1.5f;
+
+    /** Le socle de pierre d'un mât d'île, sous la hampe. */
+    private static final float FOOT = 3 / 16f;
 
     public static final IClientItemExtensions ITEM = new IClientItemExtensions() {
 
@@ -71,12 +76,18 @@ public final class FlagRenderer implements BlockEntityRenderer<GreatFlag> {
 
     @Override
     public void render(GreatFlag flag, float partial, PoseStack pose, MultiBufferSource buffers, int light, int overlay) {
+        BlockState state = flag.getBlockState();
+        boolean mast = state.hasProperty(FlagMastBlock.FLAG);
+        if (mast && state.getValue(FlagMastBlock.FLAG) == FlagMastBlock.Flag.NONE) {
+            return;
+        }
         float time = flag.getLevel().getGameTime() % 72_000 + partial;
         pose.pushPose();
-        pose.translate(0.5, 0, 0.5);
+        pose.translate(0.5, mast ? FOOT : 0, 0.5);
         pose.mulPose(Axis.YP.rotation(heading(flag, time)));
         pose.scale(GREAT, GREAT, GREAT);
-        String cloth = !flag.cloth().isEmpty() ? "pavillon_" + flag.cloth()
+        String cloth = mast ? "pavillon_" + GreatFlag.PLAIN + state.getValue(FlagMastBlock.FLAG).getSerializedName()
+            : !flag.cloth().isEmpty() ? "pavillon_" + flag.cloth()
             : flag.pirate() ? JOLLY : flag.marine() ? ROYAL : cloth(flag.piece());
         draw(pole, cloth, pose, buffers, light, time + Math.floorMod(flag.getBlockPos().asLong(), 97));
         pose.popPose();

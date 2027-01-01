@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.season;
 
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.isle.IsleRegistry;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
@@ -35,7 +36,7 @@ public final class SeasonRegistry {
         () -> new GreatFlagItem(FLAG.get(), new Item.Properties().stacksTo(1)));
 
     public static final RegistryObject<BlockEntityType<GreatFlag>> FLAG_ENTITY = BLOCK_ENTITIES.register("great_flag",
-        () -> BlockEntityType.Builder.of(GreatFlag::new, FLAG.get()).build(null));
+        () -> BlockEntityType.Builder.of(GreatFlag::new, FLAG.get(), IsleRegistry.MAST.get()).build(null));
 
     /** Il ne vit que chez qui le regarde : jamais sauvegardé, jamais invoqué. */
     public static final RegistryObject<EntityType<ShipMonkey>> MONKEY = ENTITIES.register("ship_monkey",

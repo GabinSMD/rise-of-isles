@@ -46,6 +46,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
@@ -471,6 +472,9 @@ public final class Isles {
             Flag.of(ledger.conquest().holdOf(isle.id()).map(Hold::crew).orElse(0)));
         if (level.getBlockState(mast.pos()) != due) {
             level.setBlockAndUpdate(mast.pos(), due);
+        } else if (!level.getChunkAt(mast.pos()).getBlockEntities().containsKey(mast.pos())) {
+            level.getBlockEntity(mast.pos()); // un mât d'avant les étendards : le jeu crée le sien, puis l'envoie
+            level.sendBlockUpdated(mast.pos(), due, due, Block.UPDATE_CLIENTS);
         }
     }
 
