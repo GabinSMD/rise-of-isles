@@ -1,6 +1,6 @@
 # L'équilibre des navires
 
-**Date** : 2026-12-29 · **Version** : 0.50.0
+**Date** : 2026-12-29 · **Version** : 0.51.0
 
 ## Ce qu'on obtient
 
@@ -44,18 +44,21 @@ deux gargousses, une seule fois. Entre parenthèses, la version 0.40.0.
 | Navire | Tonnes | Vitesse à vide, blocs/s | Cale pleine | Virage, °/s | Sous le feu du pirate | Une grosse bordée |
 |---|---|---|---|---|---|---|
 | Yole | 73 | 6,5 | 5,7 | 19 | 3 min 05 | à flot |
-| Pinasse | 122 | 5,7 (5,8) | 4,8 (coule) | 14 (12) | 5 min 10 (1 min 35) | à flot (21 s) |
-| Sloop | 485 | 4,5 | 3,7 | 11 | 5 min 40 | à flot |
-| Cotre | 552 | 4,3 (4,0) | 3,5 (coule) | 7 (7) | 5 min (10 s) | à flot (11 s) |
-| Pirate | 664 | 4,1 (3,8) | 3,6 (coule) | 6 (7) | plus de 7 min (5 min 20) | à flot (à flot) |
-| Corvette | 713 | 4,0 | 3,3 | 7 | 4 min 20 | à flot |
-| Brick | 760 | 3,9 (3,3) | 3,3 (coule) | 5,5 (8) | 6 min 10 (30 s) | à flot (10 s) |
-| Trois-mâts | 1019 | 3,9 (5,0) | 3,3 (coule) | 6 (13) | 4 min 35 (plus de 7 min) | à flot (1 min) |
-| Frégate | 1257 | 3,7 | 3,0 | 7 | 6 min 35 | à flot |
+| Pinasse | 122 | 5,7 (5,8) | 4,8 (coule) | 14 (12) | 4 min 20 (1 min 35) | à flot (21 s) |
+| Sloop | 485 | 4,5 | 3,7 | 11 | 5 min 25 | à flot |
+| Cotre | 552 | 4,3 (4,0) | 3,5 (coule) | 7 (7) | 3 min 50 (10 s) | à flot (11 s) |
+| Pirate | 664 | 4,1 (3,8) | 3,6 (coule) | 6 (7) | 5 min 55 (5 min 20) | à flot (à flot) |
+| Corvette | 713 | 4,0 | 3,3 | 7 | 4 min 05 | à flot |
+| Brick | 760 | 3,9 (3,3) | 3,3 (coule) | 5,5 (8) | 4 min 50 (30 s) | à flot (10 s) |
+| Trois-mâts | 1019 | 3,9 (5,0) | 3,3 (coule) | 6 (13) | 5 min 25 (plus de 7 min) | à flot (1 min) |
+| Frégate | 1257 | 3,7 | 3,0 | 7 | plus de 7 min | à flot |
 | Galion | 2659 | 3,2 | 2,8 | 6,5 | plus de 7 min | à flot |
 
-Sous dix pièces toutes les 15 secondes : de 2 min 35 à 5 min 25, sauf le vaisseau pirate et la frégate, encore à flot au
-bout de 7 minutes. Un essai par case : le hasard des coups y compte pour une bonne minute.
+Sous dix pièces toutes les 15 secondes : de 2 min 25 à 3 min 25. Le galion, lui, tient plus de 7 minutes, les trois quarts
+de ses cales noyés. Un essai par case : le hasard des coups y compte pour une bonne minute.
+
+Face au vrai pirate, un cotre à l'ancre qui rend coup pour coup était encore à flot au bout de dix minutes : nos boulets
+tuent les canonniers d'en face, et son tir s'éteint.
 
 ## Le pirate
 
