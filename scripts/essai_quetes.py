@@ -184,6 +184,8 @@ class Player:
             if number < begun:
                 continue
             doing, _ = state(self.rcon)
+            if stage["faire"] == "fait" and doing.get(name) == number + 1:
+                continue  # c'était déjà fait, pour une autre histoire : le jeu l'a vu avant nous
             if doing.get(name) != number:
                 check(f"{name} : étape {number}", False, doing)
                 return
