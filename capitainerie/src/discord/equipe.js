@@ -29,7 +29,7 @@ export async function rangActuel(env, compte, maintenant) {
   if (!c) return null;
   if (c.rang_vu > maintenant - FRAICHEUR) return c.rang;
   try { return await revoirRang(env, compte, maintenant); } catch (e) {
-    if (e instanceof RefusDiscord) throw new Refus(503, 'Discord ne répond pas. Ta clé de secours marche toujours.');
+    if (e instanceof RefusDiscord) throw new Refus(503, 'Discord ne répond pas. Votre clé de secours marche toujours.');
     throw e;
   }
 }

@@ -74,7 +74,7 @@ export function alerte(origine, { titre, phrase, qui, grave = false, bien = fals
 }
 
 export const accueil = origine => message(carte(VERT, image(origine, 'port', 'Un port au bord de l’eau'),
-  texte('## Monte à bord\n1. En jeu, tape `/lier`. Tu reçois un code.\n2. Donne-le ici.\n\nTon rang te suit sur Discord.'),
+  texte('## Montez à bord\n1. En jeu, tapez `/lier`. Vous recevez un code.\n2. Donnez-le ici.\n\nVotre rang vous suit sur Discord.'),
   bouton('Relier mon compte', 'lier')));
 
 export const mot = (phrase, couleur = ROUGE) => prive(message(carte(couleur, texte(phrase))));

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rise of Isles, serveur Minecraft de piraterie</title>
-<meta name="description" content="Rise of Isles, serveur Minecraft semi-RP de piraterie, en essai. Monte un équipage, bâtis ton île, livre des batailles où les navires prennent l’eau et deviens roi des mers.">
+<meta name="description" content="Rise of Isles, serveur Minecraft semi-RP de piraterie, en essai. Montez un équipage, bâtissez votre île, livrez des batailles où les navires prennent l’eau et devenez roi des mers.">
 <meta name="theme-color" content="#151311">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
@@ -39,7 +39,7 @@
     </picture>
     <div class="cadre">
       <h1>Rise of Isles</h1>
-      <p class="accroche">Monte un équipage.<br>Deviens roi des mers.</p>
+      <p class="accroche">Montez un équipage.<br>Devenez roi des mers.</p>
       <p class="nature">Serveur Minecraft pirate, en essai.</p>
       <p class="actions"><a class="bouton" href="#jeu">Découvrir le jeu</a><a class="bouton second" href="#avancee">Où en est-on&nbsp;?</a></p>
     </div>
@@ -50,9 +50,9 @@
   <section id="compte" hidden>
     <div class="cadre deux">
       <div>
-        <h2>Ton compte</h2>
+        <h2>Votre compte</h2>
         <p class="chapeau" id="nom"></p>
-        <p class="note">On garde ton pseudo et ton identifiant Discord, et le lien avec ton Minecraft.</p>
+        <p class="note">On garde votre pseudo et votre identifiant Discord, et le lien avec votre Minecraft.</p>
         <p><button type="button" class="bouton second" id="sortir">Se déconnecter</button></p>
       </div>
       <div class="carte">
@@ -63,9 +63,9 @@
           <p><a class="bouton" id="bord" hidden>Voir mon équipage</a></p>
         </div>
         <form id="lier" hidden>
-          <h3>Relie ton Minecraft</h3>
-          <p>En jeu, tape <b>/lier</b>, puis donne ton code ici.</p>
-          <label for="code">Ton code</label>
+          <h3>Reliez votre Minecraft</h3>
+          <p>En jeu, tapez <b>/lier</b>, puis donnez votre code ici.</p>
+          <label for="code">Votre code</label>
           <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="8" maxlength="20" required>
           <p class="refus" id="refus" role="alert" hidden></p>
           <button class="bouton">Relier</button>
@@ -76,12 +76,12 @@
 
   <section id="jeu">
     <div class="cadre">
-      <h2>Prends la mer</h2>
+      <h2>Prenez la mer</h2>
       <p class="chapeau">Images prises en jeu, pendant les essais.</p>
       <ul class="vues">
-        <li class="grande"><img src="img/jeu-navires.webp" width="1280" height="720" loading="lazy" alt="Un trois-mâts et un cotre toutes voiles dehors, vus depuis une côte rocheuse."><div class="carte"><h3>Ton navire</h3><p>Quatre plans au chantier, ou le tien, bloc par bloc.</p></div></li>
-        <li><img src="img/jeu-port.webp" width="1280" height="720" loading="lazy" alt="Un galion à voiles blanches longe Port-Braise et sa tour de bois."><div class="carte"><h3>Tes contrats</h3><p>Porte un courrier, revends une cargaison.</p></div></li>
-        <li><img src="img/jeu-ile.webp" width="1294" height="666" loading="lazy" alt="Une île : cerisiers en fleur, forêt de sapins et sommet de pierre."><div class="carte"><h3>Ton île</h3><p>Hisse ton pavillon, bâtis, défends.</p></div></li>
+        <li class="grande"><img src="img/jeu-navires.webp" width="1280" height="720" loading="lazy" alt="Un trois-mâts et un cotre toutes voiles dehors, vus depuis une côte rocheuse."><div class="carte"><h3>Votre navire</h3><p>Neuf plans au chantier, ou le vôtre, bloc par bloc.</p></div></li>
+        <li><img src="img/jeu-port.webp" width="1280" height="720" loading="lazy" alt="Un galion à voiles blanches longe Port-Braise et sa tour de bois."><div class="carte"><h3>Vos contrats</h3><p>Portez un courrier, revendez une cargaison.</p></div></li>
+        <li><img src="img/jeu-ile.webp" width="1294" height="666" loading="lazy" alt="Une île : cerisiers en fleur, forêt de sapins et sommet de pierre."><div class="carte"><h3>Votre île</h3><p>Hissez votre pavillon, bâtissez, défendez.</p></div></li>
       </ul>
     </div>
   </section>
@@ -90,14 +90,14 @@
     <div class="scene">
       <img src="img/naufrage.webp" width="2000" height="1000" loading="lazy" alt="Un navire en blocs s’enfonce par l’avant et penche, un vaisseau à voiles noires s’éloigne.">
       <div class="cadre">
-        <h2>Coule-les</h2>
+        <h2>Coulez-les</h2>
         <p class="chapeau">Une cale percée se remplit. Trop de cales noyées, et le navire sombre.</p>
       </div>
     </div>
     <div class="cadre essai">
       <div class="carte">
-        <h3>Perce ce navire</h3>
-        <p>Touche une cale.</p>
+        <h3>Percez ce navire</h3>
+        <p>Touchez une cale.</p>
         <p class="journal" id="journal" aria-live="polite">Le navire est à flot.</p>
         <button class="bouton" type="button" id="percer">Percer la coque</button>
       </div>
@@ -121,14 +121,14 @@
   <section id="couronne">
     <div class="cadre">
       <h2>Roi des mers</h2>
-      <p class="chapeau">Tiens le plus d’îles, et la couronne est à toi.</p>
+      <p class="chapeau">Tenez le plus d’îles, et la couronne est à vous.</p>
     </div>
     <div class="cadre essai archipel">
       <canvas class="tableau" id="archipel" role="img" aria-label="Une carte de douze îles, colorées selon l’équipage qui les tient."></canvas>
       <div class="carte">
-        <h3>Prends des îles</h3>
-        <p>Touche une île sur la carte.</p>
-        <p class="journal" id="annonce" aria-live="polite">Tu tiens une île, en rouge.</p>
+        <h3>Prenez des îles</h3>
+        <p>Touchez une île sur la carte.</p>
+        <p class="journal" id="annonce" aria-live="polite">Vous tenez une île, en rouge.</p>
         <button class="bouton" type="button" id="prendre">Prendre une île</button>
       </div>
     </div>
@@ -139,10 +139,10 @@
     </ul>
   </section>
 
-  <section id="ton-rang">
+  <section id="votre-rang">
     <div class="cadre deux">
       <div>
-        <h2>Ton rang</h2>
+        <h2>Votre rang</h2>
         <p class="chapeau">De mousse à légende, en une saison.</p>
         <p class="note">Pavillons, singe, manteau : du style, aucun avantage.</p>
         <p class="actions"><a class="bouton second" href="equipage">Voir les équipages</a></p>
@@ -156,8 +156,8 @@
       <img class="ecran" src="img/jeu-marins.webp" width="900" height="652" loading="lazy" alt="En jeu, une tavernière propose des marins : timonier, gabier, canonnier, charpentier, sabreur.">
       <div>
         <h2>Seul ce soir&nbsp;?</h2>
-        <p class="chapeau">Engage des marins à la taverne. Ils barrent, tirent, réparent.</p>
-        <p class="note">Le minerai s’achète au port. Ton île t’attend.</p>
+        <p class="chapeau">Engagez des marins à la taverne. Ils barrent, tirent, réparent.</p>
+        <p class="note">Le minerai s’achète au port. Votre île vous attend.</p>
       </div>
     </div>
   </section>
@@ -200,7 +200,7 @@
       <p>Serveur non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux.</p>
       <p lang="en">NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
       <p>Écrire à Gabin Simond&nbsp;: <a href="https://gabin-simond.fr">gabin-simond.fr</a></p>
-      <p>Hébergé par Cloudflare, sans mesure d’audience. Un seul cookie, si tu te connectes. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
+      <p>Hébergé par Cloudflare, sans mesure d’audience. Un seul cookie, si vous vous connectez. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
     </div>
   </div>
 </footer>

@@ -16,6 +16,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Function;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -84,7 +85,7 @@ public final class Crews {
             guest.sendSystemMessage(Component.literal(captain.getScoreboardName()
                 + " vous invite dans l'équipage « " + name + " ». ")
                 .append(Component.literal("[Rejoindre]").withStyle(style -> style
-                    .withColor(0xF2C876).withUnderlined(true)
+                    .withColor(ChatFormatting.GOLD).withUnderlined(true)
                     .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND,
                         "/equipage rejoindre " + name)))));
         }

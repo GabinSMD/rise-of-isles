@@ -65,7 +65,7 @@ pas tout perdre à la première brèche. Une coque pleine coule.
 | **Gouvernail** | 2 planches et un lingot de fer, en colonne | Se mène depuis la barre, ou d'un clic droit : tribord, accroupi : bâbord. Sans vitesse, il ne fait rien |
 | **Ancre** | 6 lingots de fer : `I I`, `III`, ` I ` | Clic droit : mouille ou relève |
 
-Le navire avance **devant la barre** : placez-vous à l'arrière, face à l'étrave, et posez-la. Tout est dans l'onglet créatif **Waterline**.
+Le navire avance **devant la barre** : placez-vous à l'arrière, face à l'étrave, et posez-la. Tout est dans l'onglet créatif **Rise of Isles**.
 
 Arrêtent l'eau : planches, blocs pleins, escaliers, dalles, portes et trappes **fermées**. La
 laissent passer : torches, tapis, vitres, barrières, portes ouvertes.

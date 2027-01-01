@@ -154,8 +154,8 @@ class MicrosoftAccount internal constructor(
                     if (door.isClosed) throw e
                     null // le navigateur ouvre parfois une connexion pour rien
                 } ?: continue
-                if (answer["error"] == "access_denied") throw SignInRefused("Connexion annulée", "Clique à nouveau pour recommencer.")
-                answer["error"]?.let { throw SignInRefused(LOST, "Recommence.", IOException("$it : ${answer["error_description"]}")) }
+                if (answer["error"] == "access_denied") throw SignInRefused("Connexion annulée", "Cliquez à nouveau pour recommencer.")
+                answer["error"]?.let { throw SignInRefused(LOST, "Recommencez.", IOException("$it : ${answer["error_description"]}")) }
                 return enter(answer["code"] ?: continue)
             }
         }
@@ -217,7 +217,7 @@ class MicrosoftAccount internal constructor(
         const val SCOPE = MsaConstants.SCOPE_OFFLINE_ACCESS
         const val LOST = "La connexion n'a pas abouti"
 
-        fun tooLate() = SignInRefused("Connexion trop longue", "Recommence.")
+        fun tooLate() = SignInRefused("Connexion trop longue", "Recommencez.")
 
         /** Les refus que le joueur peut comprendre. Le reste remonte tel quel. */
         fun explain(e: IOException): IOException = when (e) {
@@ -227,27 +227,27 @@ class MicrosoftAccount internal constructor(
                 XblRequestException.XO_E_ACCOUNT_CREATION_REQUIRED ->
                     SignInRefused("Pas encore de profil Xbox", "Crée-le sur xbox.com, c'est gratuit.", e)
                 XblRequestException.XO_E_ACCOUNT_TERMS_OF_USE_NOT_ACCEPTED ->
-                    SignInRefused("Conditions Xbox à accepter", "Connecte-toi une fois sur xbox.com.", e)
+                    SignInRefused("Conditions Xbox à accepter", "Connectez-vous une fois sur xbox.com.", e)
                 XblRequestException.XO_E_ACCOUNT_CHILD_NOT_IN_FAMILY,
                 XblRequestException.XO_E_ACCOUNT_PARENTALLY_RESTRICTED,
                 XblRequestException.XO_E_ACCOUNT_AGE_VERIFICATION_REQUIRED ->
                     SignInRefused("Compte enfant", "Un parent doit l'autoriser sur account.microsoft.com/family.", e)
                 XblRequestException.XO_E_ACCOUNT_COUNTRY_NOT_AUTHORIZED ->
-                    SignInRefused("Xbox Live absent de ton pays", "Microsoft n'ouvre pas ce compte.", e)
+                    SignInRefused("Xbox Live absent de votre pays", "Microsoft n'ouvre pas ce compte.", e)
                 XblRequestException.XO_E_ENFORCEMENT_BAN ->
                     SignInRefused("Compte suspendu par Xbox", "Vois avec le support Xbox.", e)
-                else -> SignInRefused(LOST, "Xbox Live a refusé. Copie le détail et envoie-le.", e)
+                else -> SignInRefused(LOST, "Xbox Live a refusé. Copiez le détail et envoyez-le.", e)
             }
             is MsaRequestException -> e
             is HttpRequestException -> if (e.response.statusCode == 429) {
-                SignInRefused("Mojang est débordé", "Attends cinq minutes, puis réessaie. Tu restes connecté.", e)
-            } else SignInRefused(LOST, "Minecraft a refusé. Copie le détail et envoie-le.", e)
+                SignInRefused("Mojang est débordé", "Attendez cinq minutes, puis réessayez. Vous restez connecté.", e)
+            } else SignInRefused(LOST, "Minecraft a refusé. Copiez le détail et envoyez-le.", e)
             else -> e
         }
 
         const val BACK = "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Rise of Isles</title>" +
             "<body style=\"background:#0b1a14;color:#f6ecd9;font:600 1.5rem system-ui;display:grid;place-items:center;min-height:90vh\">" +
-            "<p>C'est bon, le jeu se prépare. Tu peux fermer cette page.</p>"
+            "<p>C'est bon, le jeu se prépare. Vous pouvez fermer cette page.</p>"
 
         fun random(): String = base64(ByteArray(32).also { SecureRandom().nextBytes(it) })
         fun challenge(secret: String) = base64(MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()))

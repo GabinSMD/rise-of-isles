@@ -120,7 +120,7 @@ public class HelmBlock extends HorizontalDirectionalBlock {
         CrewLedger.of(server.getServer()).take(ship.getId(), player.getUUID());
         Hands.follow((ServerPlayer) player, ship.getId());
         player.displayClientMessage(Component.literal(
-            "Navire " + ship.getId() + " assemblé — " + structure.get().size() + " blocs"), true);
+            "Navire assemblé : " + structure.get().size() + " blocs."), true);
         return InteractionResult.CONSUME;
     }
 }

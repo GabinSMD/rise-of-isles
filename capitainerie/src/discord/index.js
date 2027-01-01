@@ -26,12 +26,12 @@ const plat = v => v.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 async function relier(base, code, compte, maintenant) {
   const { capitaine: c } = await relierDiscord(base, { code, discord: compte }, maintenant);
-  return cartes.mot(`## Bienvenue à bord, ${cartes.brut(c.nom)}\nTon rang arrive dans quelques secondes.`, cartes.VERT);
+  return cartes.mot(`## Bienvenue à bord, ${cartes.brut(c.nom)}\nVotre rang arrive dans quelques secondes.`, cartes.VERT);
 }
 
 async function fiche(base, compte) {
   try { return await parDiscord(base, compte); } catch (e) {
-    if (e instanceof Refus) throw new Refus(404, 'Ton compte n’est pas relié. En jeu, tape /lier, puis donne le code ici avec la même commande.');
+    if (e instanceof Refus) throw new Refus(404, 'Votre compte n’est pas relié. En jeu, tapez /lier, puis donnez le code ici avec la même commande.');
     throw e;
   }
 }
@@ -52,7 +52,7 @@ const COMMANDES = {
       id = (tous.find(e => e.id === option) ?? tous.find(e => plat(e.nom) === plat(option)))?.id;
     } else {
       id = (await fiche(base, compte)).equipage;
-      if (!id) throw new Refus(404, "Tu n'as pas encore d'équipage.");
+      if (!id) throw new Refus(404, "Vous n'avez pas encore d'équipage.");
     }
     return cartes.equipage(await equipage(base, id));
   },
@@ -71,8 +71,8 @@ async function inscrire(base, origine, n, compte, maintenant) {
   return cartes.nouvelle(origine, e, await presents(base, n), maintenant);
 }
 
-const FENETRE_LIER = { custom_id: 'lier', title: 'Relier mon compte', components: [{ type: 18, label: 'Ton code',
-  description: 'En jeu, tape /lier', component: { type: 4, custom_id: 'code', style: 1, min_length: 8, max_length: 20 } }] };
+const FENETRE_LIER = { custom_id: 'lier', title: 'Relier mon compte', components: [{ type: 18, label: 'Votre code',
+  description: 'En jeu, tapez /lier', component: { type: 4, custom_id: 'code', style: 1, min_length: 8, max_length: 20 } }] };
 
 async function repondre(base, i, reglage, maintenant) {
   const compte = (i.member?.user ?? i.user)?.id, { data = {} } = i;
@@ -114,6 +114,6 @@ export async function interaction(requete, env, ctx, maintenant) {
     if (!(e instanceof Refus)) console.error(e);
     // Discord n'affiche que les réponses 200 : le refus est une phrase, lue par le seul intéressé.
     return json({ type: REPONDRE,
-      data: cartes.mot(e instanceof Refus ? e.message : 'La capitainerie a un souci. Réessaie dans un instant.') });
+      data: cartes.mot(e instanceof Refus ? e.message : 'La capitainerie a un souci. Réessayez dans un instant.') });
   }
 }

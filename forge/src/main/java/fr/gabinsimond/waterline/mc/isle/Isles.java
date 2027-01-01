@@ -160,7 +160,7 @@ public final class Isles {
 
     private static Outcome undoable(int blocks, String isle) {
         return Ports.yes(blocks == 0 ? "Aucun bloc à remettre."
-            : blocks + " bloc(s) remis. Pour revenir en arrière : /naval restaurer defaire " + isle);
+            : blocks + (blocks > 1 ? " blocs" : " bloc") + " remis. Pour revenir en arrière : /naval restaurer defaire " + isle);
     }
 
     /** Ce qu'un opérateur doit savoir avant de remettre une île en état. */
@@ -289,7 +289,7 @@ public final class Isles {
             ledger.conquest().deliver(isle.id(), taken.size());
             ledger.setDirty();
             int left = owed - taken.size();
-            return Ports.yes(taken.size() + " caisse(s) livrée(s)."
+            return Ports.yes(taken.size() + (taken.size() > 1 ? " caisses livrées." : " caisse livrée.")
                 + (left == 0 ? " Tout y est." : " Il en manque " + left + "."));
         });
     }

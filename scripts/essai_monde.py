@@ -243,7 +243,7 @@ def conquer(rcon, isles):
         ship = anchor(rcon, isle, owed)
         foot(rcon, name)
         check(f"{name} : {owed} caisses livrées depuis un navire au large",
-              f"{owed} caisse(s) livrée(s). Tout y est" in essai.sailor(rcon, "ile ravitailler"))
+              f"{owed} caisses livrées. Tout y est" in essai.sailor(rcon, "ile ravitailler"))
         rcon(f"naval scuttle {ship}")
     essai.sailor(rcon, "couronne")
     time.sleep(2)

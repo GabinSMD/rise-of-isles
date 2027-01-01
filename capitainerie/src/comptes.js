@@ -7,7 +7,7 @@ async function consommer(base, code, maintenant) {
   const propre = typeof code === 'string' ? code.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
   const ligne = await base.prepare('DELETE FROM liens WHERE code = ? AND limite > ? RETURNING uuid')
     .bind(propre, maintenant).first();
-  if (!ligne) throw new Refus(404, 'Code inconnu ou périmé. Retape /lier en jeu.');
+  if (!ligne) throw new Refus(404, 'Code inconnu ou périmé. Retapez /lier en jeu.');
   return ligne.uuid;
 }
 
@@ -34,7 +34,7 @@ export const attacher = (base, uuid, discord, maintenant) => [
 /** POST /v1/moi/passe : le launcher le confie au jeu, qui relie Minecraft sans que personne ne recopie un code. */
 export async function passe(requete, base, maintenant) {
   const compte = await session(base, porteur(requete), 'launcher', maintenant);
-  if (!compte) throw new Refus(401, 'Connecte-toi avec Discord.');
+  if (!compte) throw new Refus(401, 'Connectez-vous avec Discord.');
   // Déjà relié : jouer avec un autre compte Minecraft ne doit rien changer tout seul.
   if (await relie(base, compte.compte)) return { passe: null };
   await base.prepare("DELETE FROM sessions WHERE compte = ? AND usage = 'passe'").bind(compte.compte).run();
@@ -81,7 +81,7 @@ export async function moi(requete, env, maintenant) {
     return [{ fait: true }, { 'set-cookie': poserCookie(COOKIES.site, '', 0, 'Lax') }];
   }
   const compte = await session(base, jeton, porte ? 'launcher' : 'site', maintenant);
-  if (!compte) throw new Refus(401, 'Connecte-toi avec Discord.');
+  if (!compte) throw new Refus(401, 'Connectez-vous avec Discord.');
   if (requete.method === 'POST') await relierDiscord(base, { code: (await corps(requete)).code, discord: compte.compte }, maintenant);
   return [await fiche(base, compte)];
 }

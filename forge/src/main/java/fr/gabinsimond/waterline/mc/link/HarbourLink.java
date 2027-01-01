@@ -312,22 +312,22 @@ public final class HarbourLink {
         long now = System.nanoTime();
         Long last = LAST_CODE.get(player.getUUID());
         if (last != null && now - last < PERIOD) {
-            player.sendSystemMessage(Component.literal("Attends quelques secondes avant un nouveau code."));
+            player.sendSystemMessage(Component.literal("Attendez quelques secondes avant un nouveau code."));
             return 0;
         }
         LAST_CODE.put(player.getUUID(), now);
         post(address, "/v1/jeu/lien", who(player), 8).whenComplete((answer, error) -> player.server.execute(() -> {
             if (error != null || !answer.has("code")) {
-                player.sendSystemMessage(Component.literal("Le code n'est pas venu. Réessaie dans un instant."));
+                player.sendSystemMessage(Component.literal("Le code n'est pas venu. Réessayez dans un instant."));
                 return;
             }
             String code = answer.get("code").getAsString();
-            player.sendSystemMessage(Component.literal("Ton code : ").append(Component.literal(code)
+            player.sendSystemMessage(Component.literal("Votre code : ").append(Component.literal(code)
                 .withStyle(style -> style.withColor(ChatFormatting.GOLD).withBold(true).withClickEvent(
                     new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, code)))));
             player.sendSystemMessage(Component.literal(
-                "Clique pour le copier, puis donne-le au site ou à Discord. Il vaut 10 minutes. "
-                    + "Ne le donne à personne d'autre.").withStyle(ChatFormatting.GRAY));
+                "Cliquez pour le copier, puis donnez-le au site ou à Discord. Il vaut 10 minutes. "
+                    + "Ne le donnez à personne d'autre.").withStyle(ChatFormatting.GRAY));
         }));
         return 1;
     }
@@ -346,8 +346,8 @@ public final class HarbourLink {
         post(address, "/v1/jeu/passe", who, 8).whenComplete((answer, error) -> player.server.execute(() -> {
             boolean linked = error == null && answer.has("compte");
             player.sendSystemMessage(Component.literal(linked
-                ? "Ton Minecraft est relié à ton compte Discord " + answer.get("compte").getAsString() + "."
-                : "Ton compte Discord n'a pas pu être relié. Relance le jeu depuis le launcher, ou tape /lier.")
+                ? "Votre Minecraft est relié à votre compte Discord " + answer.get("compte").getAsString() + "."
+                : "Votre compte Discord n'a pas pu être relié. Relancez le jeu depuis le launcher, ou tapez /lier.")
                 .withStyle(linked ? ChatFormatting.GOLD : ChatFormatting.GRAY));
         }));
     }

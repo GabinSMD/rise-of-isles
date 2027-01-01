@@ -81,7 +81,7 @@ public final class ReputeScreen extends Screen {
     }
 
     private static int opaque(Standing standing) {
-        return 0xFF000000 | Reputation.colour(standing);
+        return standing == Standing.LIBRE ? Palette.stone() : 0xFF000000 | Reputation.colour(standing);
     }
 
     /** L'échelle entière, cinq noms côte à côte, et un repère où l'on est. */
@@ -99,7 +99,7 @@ public final class ReputeScreen extends Screen {
             int from = start + (one.from() + Repute.MOST) * size / (2 * Repute.MOST);
             int to = start + (next + Repute.MOST) * size / (2 * Repute.MOST) - (one == Standing.HEROS ? 0 : 1);
             int strength = one == standing ? 0xFF : 0x60;
-            graphics.fill(from, bar, to, bar + 5, Palette.glass(strength, Reputation.colour(one)));
+            graphics.fill(from, bar, to, bar + 5, Palette.glass(strength, opaque(one)));
         }
         int here = start + (view.score() + Repute.MOST) * size / (2 * Repute.MOST);
         graphics.fill(here - 1, bar - 3, here + 2, bar + 8, Look.SAIL);

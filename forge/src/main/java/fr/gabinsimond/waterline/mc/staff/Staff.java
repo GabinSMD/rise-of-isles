@@ -94,7 +94,7 @@ public final class Staff {
         if (!allowed(player, action.verb())) {
             Waterline.LOGGER.warn("panel : {} refusé à {}", action.verb(), player.getGameProfile().getName());
             if (Moderation.inTeam(player)) {
-                show(player, action, new Outcome(false, "Ton rang ne le permet pas."), false);
+                show(player, action, new Outcome(false, "Votre rang ne le permet pas."), false);
             }
             return;
         }
@@ -116,8 +116,8 @@ public final class Staff {
             case UNMUTE -> sanction(player, name, "parole", "", "", () -> Moderation.unmute(server, name, by));
             case PARDON -> sanction(player, name, "gracier", "", "", () -> Moderation.pardon(server, name, by));
             case GO, BRING, WATCH -> move(player, action);
-            case RETURN -> Watch.stop(player) ? new Outcome(true, "Te revoilà, à ta place.")
-                : new Outcome(false, "Tu n'observes personne.");
+            case RETURN -> Watch.stop(player) ? new Outcome(true, "Vous revoilà à votre place.")
+                : new Outcome(false, "Vous n'observez personne.");
             case VISIT -> visit(player, action.extra());
             case SETTLE -> settle(player, action.extra());
             case ANNOUNCE -> reason.isEmpty() ? new Outcome(false, "L'annonce est vide.")
@@ -149,7 +149,7 @@ public final class Staff {
                                     Sentence sentence) {
         GameProfile target = Moderation.find(by.server, name);
         if (target != null && guarded(by, target.getId())) {
-            return new Outcome(false, target.getId().equals(by.getUUID()) ? "Pas sur toi-même."
+            return new Outcome(false, target.getId().equals(by.getUUID()) ? "Pas sur vous-même."
                 : "Il est de l'équipe : seul un admin le peut.");
         }
         Outcome outcome = sentence.run();
@@ -175,31 +175,31 @@ public final class Staff {
             return new Outcome(false, action.target() + " n'est plus connecté.");
         }
         if (target == player) {
-            return new Outcome(false, "C'est toi.");
+            return new Outcome(false, "C'est vous.");
         }
         String name = target.getGameProfile().getName();
         switch (action.verb()) {
             case WATCH -> {
                 Watch.start(player, target);
-                player.sendSystemMessage(Component.literal("Tu observes " + name
-                    + ". Rouvre le panel (K) et « Revenir » pour retrouver ta place.").withStyle(ChatFormatting.GRAY));
-                return noted(player, "observer", name, "", "Tu observes " + name + ". Personne ne te voit.");
+                player.sendSystemMessage(Component.literal("Vous observez " + name
+                    + ". Rouvrez le panel (K), puis « Revenir », pour retrouver votre place.").withStyle(ChatFormatting.GRAY));
+                return noted(player, "observer", name, "", "Vous observez " + name + ". Personne ne vous voit.");
             }
             case GO -> {
                 player.stopRiding();
                 player.teleportTo(target.serverLevel(), target.getX(), target.getY(), target.getZ(), target.getYRot(),
                     target.getXRot());
-                return noted(player, "aller", name, "", "Te voilà près de " + name + ".");
+                return noted(player, "aller", name, "", "Vous voilà près de " + name + ".");
             }
             default -> {
                 if (Watch.hidden(player)) {
-                    return new Outcome(false, "Tu observes : reviens d'abord à ta place.");
+                    return new Outcome(false, "Vous observez : revenez d'abord à votre place.");
                 }
                 target.stopRiding();
                 target.teleportTo(player.serverLevel(), player.getX(), player.getY(), player.getZ(), player.getYRot(),
                     player.getXRot());
-                target.sendSystemMessage(Component.literal("L'équipe t'a amené ici.").withStyle(ChatFormatting.GOLD));
-                return noted(player, "amener", name, "", name + " est près de toi.");
+                target.sendSystemMessage(Component.literal("L'équipe vous a amené ici.").withStyle(ChatFormatting.GOLD));
+                return noted(player, "amener", name, "", name + " est près de vous.");
             }
         }
     }
@@ -221,7 +221,7 @@ public final class Staff {
         player.stopRiding();
         player.teleportTo(level, Integer.parseInt(place[1]) + .5, Integer.parseInt(place[2]),
             Integer.parseInt(place[3]) + .5, player.getYRot(), player.getXRot());
-        return noted(player, "aller", "", "le lieu d'un signalement", "Te voilà où c'est arrivé.");
+        return noted(player, "aller", "", "le lieu d'un signalement", "Vous voilà où c'est arrivé.");
     }
 
     private static Outcome settle(ServerPlayer player, String id) {
@@ -238,7 +238,7 @@ public final class Staff {
     public static String announce(MinecraftServer server, String text) {
         server.getPlayerList().broadcastSystemMessage(Component.literal("⚑ " + text)
             .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), false);
-        return "Dite à " + server.getPlayerCount() + " joueur(s).";
+        return "Dite à " + server.getPlayerCount() + (server.getPlayerCount() > 1 ? " joueurs." : " joueur.");
     }
 
     private static Outcome event(ServerPlayer player, String near, String id) {

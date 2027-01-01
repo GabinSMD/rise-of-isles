@@ -155,7 +155,7 @@ public final class Seasons {
     }
 
     private static Component open() {
-        return Component.literal("[Voir]").withStyle(style -> style.withColor(0xF2C876).withUnderlined(true)
+        return Component.literal("[Voir]").withStyle(style -> style.withColor(ChatFormatting.GOLD).withUnderlined(true)
             .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/rang")));
     }
 

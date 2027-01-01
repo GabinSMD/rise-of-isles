@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.mc.gunnery.GunneryRegistry;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.world.InteractionHand;
@@ -73,7 +74,8 @@ public final class GunnerClient {
                              int width, int height) {
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
-        if (player == null || minecraft.options.hideGui) {
+        if (player == null || minecraft.options.hideGui || minecraft.options.renderDebug
+                || minecraft.screen != null && !(minecraft.screen instanceof ChatScreen)) {
             return;
         }
         GunnerSeat.gunOf(player).ifPresent(pos -> {

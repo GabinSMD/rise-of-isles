@@ -39,18 +39,18 @@ $('lier').addEventListener('submit', async e => {
   e.preventDefault();
   $('refus').hidden = true;
   try { montrer(await appel('POST', { code: $('code').value })); } catch (x) {
-    $('refus').textContent = x.code ? x.message : 'Pas de réseau. Réessaie.'; $('refus').hidden = false;
+    $('refus').textContent = x.code ? x.message : 'Pas de réseau. Réessayez.'; $('refus').hidden = false;
   }
 });
 $('sortir').addEventListener('click', async () => {
-  try { await appel('DELETE'); } catch { dire('Pas de réseau. Tu es encore connecté.'); return; }
+  try { await appel('DELETE'); } catch { dire('Pas de réseau. Vous êtes encore connecté.'); return; }
   memoire.ecrire(false);
   location.replace(location.pathname);
 });
 
 const [, souci] = /^#souci=(\w+)$/.exec(location.hash) ?? [], retour = location.hash === '#compte';
 if (souci) {
-  dire(SOUCIS[souci] ?? 'La connexion n’a pas abouti. Recommence.');
+  dire(SOUCIS[souci] ?? 'La connexion n’a pas abouti. Recommencez.');
   history.replaceState(null, '', location.pathname);
 }
 if (retour || memoire.lire()) {
@@ -59,7 +59,7 @@ if (retour || memoire.lire()) {
     if (retour) $('compte').scrollIntoView({ behavior: 'instant' });
   }, e => {
     if (e.code === 401) memoire.ecrire(false);
-    else if (retour) dire('Ton compte ne répond pas. Recharge la page dans un instant.');
+    else if (retour) dire('Votre compte ne répond pas. Rechargez la page dans un instant.');
   });
 }
 })();
