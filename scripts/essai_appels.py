@@ -462,21 +462,32 @@ def sink(rcon):
     time.sleep(10)
     check("la frégate laisse passer un honnête marin", f"(navire {frigate}) chasse" not in log())
     whole = essai.mass(rcon, ours)
-    fire(ship, 66, 14)
+    for _ in range(3):  # il avance : un coup peut passer à côté
+        fire(ship, 66, 14)
+        if until(lambda: "Essai est recherché" in log(), 6, 1):
+            break
     check("un boulet au but, et l'on est recherché", until(lambda: "Essai est recherché" in log(), 15, 1))
     check("sa frégate vient sur nous", until(lambda: f"(navire {frigate}) chasse le navire {ours}" in log(), 30, 1))
     rcon("clear Essai")
     rcon("gamemode spectator Essai")
     at = essai_mer.place(rcon, ship)
     rcon(f"tp Essai {at[0] + 38} 78 {at[1] + 20} facing {at[0]} 66 {at[1]}")
-    for shot in range(24):
-        if "a coulé le galion" in log():
-            break
-        fire(ship, 76, 3 + shot % 4 * 2)
-        time.sleep(2)
-        if shot == 8:
+    # Ses cales sont étanches et mettent au moins cent secondes à se remplir : couler un grand navire à la main est le
+    # sujet de essai_equilibre. Ici, le banc perce ses deux cales. Plus de huit blocs ôtés à la main feraient d'une cale un
+    # dehors, pas une cale noyée : seuls les boulets laissent une voie d'eau.
+    print(rcon.quiet(f"naval banc trous {ship} 14").strip()[:80], flush=True)
+    began = time.time()
+    while "a coulé le galion" not in log() and time.time() - began < 240:
+        time.sleep(5)
+        state = rcon.quiet(f"naval debug {ship}")
+        now = re.search(r"· à (-?[\d.]+), (-?[\d.]+)", state)
+        if now:  # hors de vue, il se replierait sur sa route
+            x1, z1 = map(float, now.groups())
+            rcon.quiet(f"tp Essai {x1 + 38} 78 {z1 + 20} facing {x1} 66 {z1}")
+        if 60 < time.time() - began < 66:
+            print(f"MESURE après une minute, {essai.water(state):.0f} m³ d'eau à bord", flush=True)
             essai.picture("galion-6-coule")
-    check("il coule, et c'est crédité au joueur", until(lambda: "a coulé le galion" in log(), 120))
+    check("il coule, et c'est crédité au joueur", "a coulé le galion" in log(), f"{time.time() - began:.0f} s")
     time.sleep(2)
     paid = essai.held(rcon, "waterline:doubloon")
     check("coulé, il paie la même part", paid == 70 and "a pris l'or de" in log(), paid)
@@ -485,6 +496,12 @@ def sink(rcon):
     check("l'appel est fini", "Galion" not in rcon("execute as Essai run mer"))
 
     # L'or est pris, mais la frégate n'en a pas fini avec le pillard.
+    # Suivre le galion nous a menés loin : un autre navire à nous, près d'elle.
+    x, z = round(x1 + 45), round(z1)
+    launched = rcon(f"execute as Essai positioned {x} 63 {z} rotated 90 0 run naval testhull mouillage")
+    ours = int(re.search(r"navire gréé (\d+)", launched)[1])
+    time.sleep(3)
+    whole = essai.mass(rcon, ours)
     rcon("gamemode creative Essai")
     rcon(f"tp Essai {x} 66 {z} 90 0")
     # En virant, elle peut sortir de la vue : elle revient alors sous un autre numéro, l'étrave sur nous.
