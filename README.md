@@ -335,6 +335,18 @@ pavillons, les voiles, la pluie, et en traînées sur l'eau. Pendant une tempêt
 l'autre. Le bonus se règle dans `serverconfig/waterline-mer.toml` ; chacun peut cacher le cadran ou les traînées dans
 `config/waterline-client.toml`. Un opérateur le tient avec `/naval vent <d'où il vient, en degrés> [force]`.
 
+### La longue-vue
+
+Celle de Minecraft, vendue 8 doublons au comptoir. Visez un navire : sa fiche s'affiche à côté de la lunette.
+
+| Distance | Ce qu'on lit |
+|---|---|
+| Jusqu'à 320 blocs | Pavillon ou nom, qui le mène, prime, cap et allure |
+| Moins de 130 | Marins à bord, canons, état de la coque et eau dans les cales, cale vide ou pleine |
+| Moins de 64 | Chaque marchandise, et le nombre de coffres, jamais ce qu'ils contiennent. Trous ouverts, vitesse à laquelle l'eau monte, et temps avant qu'il sombre |
+
+Une île entre les deux cache le navire. Pirates et marchands se lisent comme les navires des joueurs.
+
 ### Vitesse et naufrage
 
 Rien à régler à bord : **un petit navire est vif, un grand est lent et solide**, d'après sa seule masse. Plus de voiles
@@ -559,7 +571,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.53.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.54.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -619,7 +631,12 @@ Avec `-PmicrosoftClientId=…`, le numéro d'une application enregistrée chez M
 joueur se connecte une fois dans son navigateur, puis « Prendre la mer » ouvre le jeu sur le serveur.
 Il faut toujours un compte qui possède Minecraft : Java Edition.
 
-L'onglet **Réglages** change la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
+Dans l'onglet **Réglages**, **Image du jeu** a trois niveaux : Léger, Équilibré et Beau. À la première installation, le
+launcher prend Léger avec 8 Go de mémoire ou moins, ou quatre processeurs logiques ou moins. Il baisse alors les
+effets, demande 2 ou 3 Go au lieu de 4, et n'installe pas les mods marqués `"extra": true` dans le manifeste : n'y mettre que
+des mods d'ambiance, absents du serveur. Un joueur qui a déjà ses réglages les garde.
+
+L'onglet **Réglages** change aussi la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
 personnage de l'accueil est celui du joueur connecté, sinon du dernier qui a joué sur cette machine.
 
 Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».

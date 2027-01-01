@@ -13,7 +13,10 @@ data class PackManifest(
     val java: JavaInfo,
     val mods: List<ModEntry>,
     val links: Links = Links(),
-)
+) {
+    /** Le pack d'un joueur : sans les mods d'ambiance, s'il n'en veut pas. */
+    fun with(extras: Boolean): PackManifest = if (extras) this else copy(mods = mods.filterNot { it.extra })
+}
 
 /**
  * Les autres outils que la fenêtre consulte. Tout est facultatif : ce qui n'est pas en ligne
@@ -68,6 +71,7 @@ data class JavaInfo(
  * @param file nom de fichier nu — jamais un chemin. C'est vérifié à la lecture : un manifeste
  *             compromis pourrait autrement écrire n'importe où sur le disque.
  * @param sha256 empreinte en minuscules, normalisée à la lecture
+ * @param extra  vrai pour un mod d'ambiance, côté joueur seulement, dont on peut se passer
  */
 @Serializable
 data class ModEntry(
@@ -76,4 +80,5 @@ data class ModEntry(
     val url: String,
     val sha256: String,
     val size: Long,
+    val extra: Boolean = false,
 )
