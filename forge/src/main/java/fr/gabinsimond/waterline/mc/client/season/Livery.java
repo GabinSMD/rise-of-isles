@@ -62,7 +62,7 @@ public final class Livery {
     /** Lu par les fils qui préparent les blocs. */
     private static final Map<Long, Reward> SHIPS = new ConcurrentHashMap<>();
 
-    private static final Set<SoundType> WOODS = Set.of(SoundType.WOOD, SoundType.CHERRY_WOOD, SoundType.NETHER_WOOD,
+    static final Set<SoundType> WOODS = Set.of(SoundType.WOOD, SoundType.CHERRY_WOOD, SoundType.NETHER_WOOD,
         SoundType.BAMBOO_WOOD);
 
     /** Entre le sapin et le chêne : un navire en deux bois garde ses deux tons. */
@@ -131,6 +131,24 @@ public final class Livery {
     /** La livrée du navire à qui est ce bloc, ou rien. */
     public static Reward at(BlockPos pos) {
         return SHIPS.isEmpty() ? null : SHIPS.get(LiveryView.berth(pos.getX() >> 4, pos.getZ() >> 4));
+    }
+
+    static TextureAtlasSprite sprite(String path) {
+        return Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS)
+            .apply(new ResourceLocation(Waterline.MOD_ID, path));
+    }
+
+    /** La même face, au même endroit d'une autre texture. */
+    static BakedQuad cover(BakedQuad quad, TextureAtlasSprite now) {
+        TextureAtlasSprite old = quad.getSprite();
+        int[] points = quad.getVertices().clone();
+        for (int i = 0; i < 4; i++) {
+            int at = i * points.length / 4 + 4;
+            points[at] = Float.floatToRawIntBits(now.getU(old.getUOffset(Float.intBitsToFloat(points[at]))));
+            points[at + 1] = Float.floatToRawIntBits(now.getV(old.getVOffset(Float.intBitsToFloat(points[at + 1]))));
+        }
+        return new BakedQuad(points, quad.getTintIndex(), quad.getDirection(), now, quad.isShade(),
+            quad.hasAmbientOcclusion());
     }
 
     private static Part part(Block block) {
@@ -237,18 +255,7 @@ public final class Livery {
         }
 
         private BakedQuad paint(BakedQuad quad, Reward livery, Look look) {
-            TextureAtlasSprite old = quad.getSprite();
-            TextureAtlasSprite now = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS).apply(
-                new ResourceLocation(Waterline.MOD_ID, "block/" + livery.id().replace('-', '_') + "_"
-                    + look.name().toLowerCase(Locale.ROOT)));
-            int[] points = quad.getVertices().clone();
-            for (int i = 0; i < 4; i++) {
-                int at = i * points.length / 4 + 4;
-                points[at] = Float.floatToRawIntBits(now.getU(old.getUOffset(Float.intBitsToFloat(points[at]))));
-                points[at + 1] = Float.floatToRawIntBits(now.getV(old.getVOffset(Float.intBitsToFloat(points[at + 1]))));
-            }
-            return new BakedQuad(points, quad.getTintIndex(), quad.getDirection(), now, quad.isShade(),
-                quad.hasAmbientOcclusion());
+            return cover(quad, sprite("block/" + livery.id().replace('-', '_') + "_" + look.name().toLowerCase(Locale.ROOT)));
         }
     }
 }

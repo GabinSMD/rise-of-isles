@@ -41,6 +41,14 @@ class LaneTest {
         assertEquals(0, BEND.nearest(-20, 5), 1e-9);
     }
 
+    @Test
+    void ditDeQuelBordOnEst() {
+        assertEquals(46, BEND.aside(40, 46), 1e-9, "vers l'est, tribord est au sud");
+        assertEquals(-46, BEND.aside(40, -46), 1e-9);
+        Lane west = new Lane(List.of(new double[] {100, 0}, new double[] {0, 0}));
+        assertEquals(-46, west.aside(40, 46), 1e-9);
+    }
+
     /** Sur la vraie carte, une route de port à port, tenue à droite, garde de l'eau sous la quille presque partout. */
     @Test
     void lesRoutesDesPortsSontNavigables() {

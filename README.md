@@ -227,6 +227,9 @@ tourne à la souris, la molette approche. Le charpentier de Port-Braise, le maî
 
 Les prix se règlent, en pour cent, dans `serverconfig/waterline-chantier.toml`, dans le dossier du monde, serveur arrêté.
 
+Chacun porte sa figure de proue, du goéland de la yole à la Victoire ailée du galion. Sculptée dans le bois du navire, elle prend d'elle-même les couleurs de sa livrée. Toutes se taillent aussi à l'établi :
+des planches, deux pépites d'or et un objet propre à chacune. Un ornement : ni le poids ni la vitesse ne changent.
+
 ### Canon, pompe et naufrage
 
 Pour essayer tout de suite : `/naval testhull canons` lance un navire armé, une cible par son

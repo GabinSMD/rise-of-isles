@@ -1,0 +1,142 @@
+{
+  "parent": "waterline:block/proue/sirene",
+  "gui_light": "side",
+  "display": {
+    "gui": {
+      "rotation": [
+        20,
+        215,
+        0
+      ],
+      "translation": [
+        0.07,
+        0.35,
+        0.24
+      ],
+      "scale": [
+        0.254,
+        0.254,
+        0.254
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        -0.0,
+        0.41,
+        0.13
+      ],
+      "scale": [
+        0.254,
+        0.254,
+        0.254
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        3.24,
+        -0.08
+      ],
+      "scale": [
+        0.152,
+        0.152,
+        0.152
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        -0.0,
+        14.41,
+        0.13
+      ],
+      "scale": [
+        0.254,
+        0.254,
+        0.254
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        10,
+        200,
+        0
+      ],
+      "translation": [
+        0.03,
+        3.26,
+        0.13
+      ],
+      "scale": [
+        0.178,
+        0.178,
+        0.178
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        10,
+        200,
+        0
+      ],
+      "translation": [
+        0.03,
+        3.26,
+        0.13
+      ],
+      "scale": [
+        0.178,
+        0.178,
+        0.178
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        215,
+        0
+      ],
+      "translation": [
+        0.05,
+        3.28,
+        0.07
+      ],
+      "scale": [
+        0.178,
+        0.178,
+        0.178
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        215,
+        0
+      ],
+      "translation": [
+        0.05,
+        3.28,
+        0.07
+      ],
+      "scale": [
+        0.178,
+        0.178,
+        0.178
+      ]
+    }
+  }
+}

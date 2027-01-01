@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "waterline:block/proue/loup"
+    },
+    "facing=east": {
+      "model": "waterline:block/proue/loup",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "waterline:block/proue/loup",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "waterline:block/proue/loup",
+      "y": 270
+    }
+  }
+}
