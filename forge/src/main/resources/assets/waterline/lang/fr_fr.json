@@ -56,5 +56,11 @@
   "entity.waterline.giant_tortoise": "Tortue géante",
   "entity.waterline.humpback_whale": "Baleine à bosse",
   "block.waterline.crew_chest": "Coffre d'équipage",
-  "block.waterline.locker": "Coffre de marin"
+  "block.waterline.locker": "Coffre de marin",
+  "entity.waterline.familiar": "Familier",
+  "item.waterline.sifflet": "Sifflet de bosco",
+  "item.waterline.cage_vide": "Cage vide",
+  "item.waterline.cage_singe": "Singe en cage",
+  "item.waterline.cage_perroquet": "Perroquet en cage",
+  "item.waterline.cage_ermite": "Bernard-l'ermite en cage"
 }
