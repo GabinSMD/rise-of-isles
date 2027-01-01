@@ -112,14 +112,62 @@ class Harbour(http.server.BaseHTTPRequestHandler):
         return [x for r in cls.reports for x in r.get(field, [])]
 
 
+# Version de Forge, empreinte publiée de son installeur, empreinte de ce qu'il installe (voir forge_digest).
+FORGE = ("1.20.1-47.4.2", "4d11ae75b8cac931684093622a205c4b1b94de5547203583c4eb0cd23216ad0f",
+         "1f94c847c9ecd98cc57a07082955c7de74d67157a75cc1b37b1a9aff3008eeba")
+# Où garder Forge d'un essai à l'autre : il télécharge des dizaines de bibliothèques, et une seule qui manque arrête tout.
+FORGE_STORE = pathlib.Path(os.environ["FORGE_EN_RESERVE"]) if os.environ.get("FORGE_EN_RESERVE") else None
+
+
+def forge_digest(home):
+    """L'empreinte de tous les fichiers installés, noms compris : rien ne manque, rien n'a changé, rien ne s'ajoute."""
+    whole = hashlib.sha256()
+    for file in sorted([home / "run.sh", *(f for f in (home / "libraries").rglob("*") if f.is_file())]):
+        if file.is_file():
+            whole.update(f"{file.relative_to(home).as_posix()} {hashlib.sha256(file.read_bytes()).hexdigest()}\n".encode())
+    return whole.hexdigest()
+
+
+def copy_forge(source, target):
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source / "libraries", target / "libraries", dirs_exist_ok=True)
+    shutil.copy(source / "run.sh", target)
+
+
+def install_forge():
+    version, installer_digest, digest = FORGE
+    wanted = f'{MANIFEST["minecraft"]["version"]}-{MANIFEST["minecraft"]["forge"]}'
+    if wanted != version:
+        sys.exit(f"le manifeste demande Forge {wanted} : mettre à jour FORGE et ses deux empreintes")
+    if FORGE_STORE and FORGE_STORE.is_dir():
+        if forge_digest(FORGE_STORE) == digest:
+            copy_forge(FORGE_STORE, HOME)
+            print("Forge vient de la réserve, empreinte vérifiée", flush=True)
+            return
+        print("la réserve de Forge n'a pas la bonne empreinte : on réinstalle", flush=True)
+        shutil.rmtree(FORGE_STORE)
+    installer = HOME / "installer.jar"
+    fetch(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar",
+          installer, installer_digest)
+    for left in (3, 2, 1, 0):  # ce qui est déjà téléchargé reste acquis
+        done = subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if done.returncode == 0:
+            break
+        print("l'installation de Forge a échoué :", *done.stdout.splitlines()[-15:], sep="\n", flush=True)
+        if not left:
+            sys.exit("Forge ne s'installe pas")
+        time.sleep(20)
+    found = forge_digest(HOME)
+    if found != digest:
+        print(f"Forge installé, mais d'empreinte inattendue, donc pas gardé : {found}", flush=True)
+    elif FORGE_STORE:
+        copy_forge(HOME, FORGE_STORE)
+
+
 def install():
     (HOME / "mods").mkdir(parents=True, exist_ok=True)
-    mc, forge = MANIFEST["minecraft"]["version"], MANIFEST["minecraft"]["forge"]
-    installer = HOME / "installer.jar"
-    fetch(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{mc}-{forge}/"
-          f"forge-{mc}-{forge}-installer.jar", installer)
-    subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, check=True,
-                   stdout=subprocess.DEVNULL)
+    install_forge()
     for mod in MANIFEST["mods"]:
         if mod["id"] != "waterline":
             fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])

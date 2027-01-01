@@ -90,6 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     needs: coeur
+    env:
+      FORGE_EN_RESERVE: ${{ github.workspace }}/.forge-en-reserve
     steps:
       - uses: actions/checkout@v4
 
@@ -112,6 +114,14 @@ jobs:
           path: forge/build/libs/*.jar
           if-no-files-found: error
 
+      # Forge se garde d'un contrôle à l'autre. L'essai vérifie son empreinte avant de s'en servir, et le réinstalle sinon.
+      - name: Forge en réserve
+        id: forge
+        uses: actions/cache/restore@v4
+        with:
+          path: .forge-en-reserve
+          key: forge-serveur-${{ hashFiles('infra/manifest/manifest.json') }}
+
       # Le jar qui vient d'être construit, sur un vrai serveur Forge : c'est le seul contrôle qui
       # voie ce que ni les tests ni la compilation ne montrent (noms SRG, attachments VS2, physique).
       - name: Essai sur un serveur Minecraft
@@ -133,6 +143,14 @@ jobs:
       # Le monde de jeu, sans joueur : un type de monde mal enregistré ne se voit qu'au démarrage.
       - name: Essai du monde Rise of Isles
         run: python3 scripts/essai_monde.py forge/build/libs/waterline-forge-*.jar "$RUNNER_TEMP/monde"
+
+      # Même si un essai échoue : la relance n'aura pas à tout retélécharger.
+      - name: Garder Forge pour la prochaine fois
+        if: always() && steps.forge.outputs.cache-hit != 'true' && hashFiles('.forge-en-reserve/run.sh') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .forge-en-reserve
+          key: forge-serveur-${{ hashFiles('infra/manifest/manifest.json') }}
 
       - name: Journaux et captures de l'essai
         if: always()

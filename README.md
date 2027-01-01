@@ -318,6 +318,10 @@ Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**
 `/mer`, ouverte à tous, dit ce qui est en vue et ce que montre la carte au trésor qu'on tient. La carte des mers
 montre les pirates en rouge, les marchands en brun, et la croix des trésors.
 
+Même sans événement, la mer est vivante : des **marchands** vont de port en port, et des **frégates de la Marine
+royale** patrouillent. Elles attaquent les pirates et laissent les autres tranquilles. Qui attaque un marchand, ou voit sa
+tête mise à prix 100 doublons ou plus, est pris en chasse. Les forbans le sont toujours. `waterline-trafic.toml` règle leur nombre et leur humeur.
+
 Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
 `/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans
 `serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
@@ -546,7 +550,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.50.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.52.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -656,6 +660,7 @@ n'est ouvert qu'à son équipe.
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
+| [Le trafic en mer](docs/superpowers/specs/2026-12-30-trafic-en-mer.md) | Marchands et Marine royale, qui est recherché, et pourquoi un navire loin de tous ne coûte rien |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
 | [Publication du manifeste](infra/manifest/README.md) | Estampiller, signer, publier |
@@ -676,7 +681,7 @@ Les proportions de quatre arbres viennent de
 [Regions Unexplored](https://github.com/Apollounknowndev/RegionsUnexplored), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-RegionsUnexplored.txt).
 
-Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates et marchands et l'habit de leurs
+Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates, marchands et royaux et l'habit de leurs
 marins viennent de
 [Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par

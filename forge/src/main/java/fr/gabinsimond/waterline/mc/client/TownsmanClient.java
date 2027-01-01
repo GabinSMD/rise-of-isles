@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.EntityModelSet;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -78,7 +79,7 @@ public final class TownsmanClient {
             super(context, new Body<>(context.bakeLayer(ModelLayers.PLAYER), false), 0.5f);
             man = model;
             woman = new Body<>(context.bakeLayer(ModelLayers.PLAYER_SLIM), true);
-            addLayer(new Pieces<>(this, context.getModelSet()));
+            addLayer(new Pieces<>(this, context.getModelSet(), one -> one.attire().id()));
         }
 
         @Override
@@ -106,14 +107,17 @@ public final class TownsmanClient {
     }
 
     /** Ce qui dépasse du corps. Qui porte quoi est écrit par {@code scripts/habiller_habitants.py}. */
-    private static final class Pieces<T extends Mob & Speaker> extends RenderLayer<T, PlayerModel<T>> {
+    static final class Pieces<T extends Mob> extends RenderLayer<T, PlayerModel<T>> {
 
         private static final String NAME = "coiffes";
         private final Map<String, List<String>> worn = read();
         private final ModelPart root;
+        private final Function<T, String> attire;
 
-        Pieces(RenderLayerParent<T, PlayerModel<T>> parent, EntityModelSet models) {
+        /** @param attire le nom de la tenue, celui de son image */
+        Pieces(RenderLayerParent<T, PlayerModel<T>> parent, EntityModelSet models, Function<T, String> attire) {
             super(parent);
+            this.attire = attire;
             root = models.bakeLayer(Sculpture.layer(NAME));
         }
 
@@ -138,7 +142,7 @@ public final class TownsmanClient {
             if (one.isInvisible()) {
                 return;
             }
-            for (String name : worn.getOrDefault(one.attire().id(), List.of())) {
+            for (String name : worn.getOrDefault(attire.apply(one), List.of())) {
                 ModelPart piece = root.getChild(name);
                 boolean tails = name.startsWith("basques");
                 if (tails) { // les pans suivent la marche
