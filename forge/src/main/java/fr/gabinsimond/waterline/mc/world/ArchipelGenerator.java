@@ -81,11 +81,11 @@ public final class ArchipelGenerator extends ChunkGenerator {
     private volatile Archipelago world;
 
     ArchipelGenerator(HolderGetter<Biome> biomes, int nature) {
-        this(nature == NEWEST ? Guests.present() ? Archipelago.GUESTS : Archipelago.WILD : nature, biomes);
+        this(nature == NEWEST ? Guests.present() ? Archipelago.WIDE_GUESTS : Archipelago.WIDE : nature, biomes);
     }
 
     private ArchipelGenerator(int nature, HolderGetter<Biome> biomes) {
-        super(new ArchipelBiomes(biomes, nature >= Archipelago.GUESTS && Guests.present()), biome -> kept(biome, nature));
+        super(new ArchipelBiomes(biomes, Archipelago.invites(nature) && Guests.present()), biome -> kept(biome, nature));
         this.nature = nature;
     }
 
