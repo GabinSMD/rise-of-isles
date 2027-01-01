@@ -779,6 +779,17 @@ def gunnery(rcon):
         while gametime(rcon) <= ready:
             time.sleep(1)
         picture("15b-recharge-assis")
+        # Au même pointage, le second boulet passait parfois par le trou du premier sans rien ouvrir de plus.
+        # Plus bas, il se perd dans l'eau : on vise la même hauteur, un bloc à côté.
+        yaw = lambda: number(r"\[(-?[\d.]+)f,", rcon("data get entity Essai Rotation"))
+        before = yaw()
+        for _ in range(8):
+            subprocess.run(["xdotool", "mousemove_relative", "--", "-13", "0"], check=False)
+            time.sleep(0.5)
+            turned = (before - yaw()) % 360
+            if 5 <= turned < 180:
+                break
+        check("le canonnier tourne sa pièce d'un bloc", 5 <= turned < 9, f"{turned:.1f}°")
         click("1")
         check("puis elle tire de nouveau", "FOUL" in rcon(f"data get block {gun} etape"))
         # Les pompes du bord retiennent deux trous, et la houle les découvre : on guette l'eau au lieu de la mesurer une fois.
