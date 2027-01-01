@@ -25,6 +25,13 @@ class BlueprintTest {
     }
 
     @Test
+    void laListeVaDuMoinsCherAuPlusCher() {
+        for (int i = 1; i < Blueprint.values().length; i++) {
+            assertTrue(Blueprint.values()[i].price() > Blueprint.values()[i - 1].price(), Blueprint.values()[i].id());
+        }
+    }
+
+    @Test
     void chaqueIdentifiantRetrouveSonPlan() {
         for (Blueprint one : Blueprint.values()) {
             assertEquals(one, Blueprint.byId(one.id()).orElseThrow());

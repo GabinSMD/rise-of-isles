@@ -43,7 +43,7 @@ canons, et ses navires ne prennent pas l'eau.
 `scripts/batir_navires.py` transforme les coques : carène plus profonde, cloisons, ponts qui ferment, nos canons, nos
 voiles, notre barre. `scripts/habiller_marins.py` prépare les habits. Les deux partent du jar de Valkyrien Pirates.
 
-Depuis la 0.44.0, piller un marchand ou vaincre un pirate change la [réputation](2026-12-29-reputation.md), et un forban croise moins de pirates.
+Depuis la 0.50.0, piller un marchand ou vaincre un pirate change la [réputation](2026-12-29-reputation.md), et un forban croise moins de pirates.
 
 ## Essais
 

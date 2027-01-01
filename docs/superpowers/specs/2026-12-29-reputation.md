@@ -1,6 +1,6 @@
 # La réputation
 
-**Date** : 2026-12-29 · **Version** : 0.44.0
+**Date** : 2026-12-29 · **Version** : 0.50.0
 
 Les actes d'un marin lui font un nom, et la mer y répond. Le rang de saison dit combien on a navigué ; la réputation dit comment.
 
