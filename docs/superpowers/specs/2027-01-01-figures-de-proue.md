@@ -11,6 +11,8 @@
 - **Un bloc ordinaire.** Elle se taille à l'établi (planches, deux pépites d'or et un objet propre à chacune), se pose
   devant l'étrave, se reprend à la hache. N'importe quelle figure va sur n'importe quel navire, bâti ou acheté.
 - **Style** : des boîtes et de gros points, comme une créature de Minecraft. Bois peint et dorures.
+- **Les couleurs suivent le navire.** Livrée enfilée, la figure prend ses teintes et ses dorures, sans rien choisir ni
+  poser. Sans livrée, elle garde ses couleurs et sa console prend le bois du bloc qui la porte.
 - Un navire déjà à flot n'en reçoit pas : son équipage la pose lui-même.
 
 ## Comment
@@ -20,7 +22,8 @@
   la montre sans une ligne de plus.
 - `scripts/batir_navires.py` la met à l'étrave de chaque plan. Trois petits navires gagnent une case à l'avant ; la
   petite voile de beaupré de la frégate et du trois-mâts avance, sinon elle cachait la figure.
-- Essai : `scripts/essai_monde.py <jar> <dossier> --joueur --proues`.
+- `client/season/Figurehead.java` choisit l'image peinte pour la livrée du navire : le script en peint quatre par figure.
+- Essai : `scripts/essai_monde.py <jar> <dossier> --joueur --proues` (`COURT=couleurs` : les livrées seulement).
 
 ## Projets libres regardés
 

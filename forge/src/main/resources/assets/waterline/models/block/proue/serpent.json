@@ -7,6 +7,7 @@
   "render_type": "minecraft:solid",
   "textures": {
     "figure": "waterline:block/proue/serpent",
+    "coque": "minecraft:block/spruce_planks",
     "particle": "minecraft:block/spruce_planks"
   }
 }

@@ -8,17 +8,71 @@ et tout ce que le jeu attend d'un bloc : modèles, recette, butin, poids. Le des
 n'en occupe qu'un.
 Repère, en seizièmes : x = 0 au milieu, y = 0 au bas du bloc, l'avant vers -z, l'étrave derrière z = 8.
 """
-import json, math
+import colorsys, json, math
 
 from PIL import Image
 
-from modeler_recompenses import ASSETS, FACE, cloth, drawn, fur, leather, lit, noise, rgb
+import modeler_recompenses as shop
+from modeler_recompenses import ASSETS, FACE, lit, mix, noise
+from peindre_livrees import LIVERIES
 
 GOLD, CREAM, BONE, INK = 0xDDA63A, 0xE9DCBC, 0xE0D4B4, 0x1C1418
 RED, TEAL, NAVY, WOOD, SKIN = 0xA32C24, 0x2F8C86, 0x2C4A78, 0x6E4628, 0xE0AE86
 
 
 # ------------------------------------------------------------------ peindre
+
+# La peau, les yeux, la flamme : ce qu'aucune peinture ne recouvre.
+BARE = {INK, SKIN, 0xF6F0E0, 0xF3E9C8, 0x2F6F66, 0x3A5C8C, 0xB5503E, 0xF2C23C, 0xF6D24A, 0xE0442A, 0xF2A83A, 0xFFE89A, 0xF0A83A}
+
+# Ce que devient chaque famille de couleurs sous une livrée. L'or est celui de la livrée.
+COATS = {
+    "sang": dict(froid=0x8E2420, chaud=0x2A3C5C, clair=0xE9DCB8, gris=0x9A4630, brun=0x5A3522),
+    "nuit": dict(froid=0x2B5296, chaud=0x6E2A5A, clair=0xA9AFCB, gris=0x4A3B62, brun=0x3B2C4A),
+    "fantome": dict(froid=0x5E9484, chaud=0x3A5A60, clair=0xC8D2BE, gris=0x7F9488, brun=0x5B6A5C),
+}
+livery = None  # celle qu'on peint, ou rien pour les couleurs d'origine
+
+
+def worn(value):
+    """La couleur d'une matière, sous la livrée qu'on peint."""
+    if livery is None or value in BARE:
+        return value if livery != "fantome" or value != SKIN else 0xA9BCA6
+    hue, rich, bright = colorsys.rgb_to_hsv(*(c / 255 for c in shop.rgb(value)))
+    hue *= 360
+    if bright < .28:
+        return value
+    if 34 <= hue <= 50 and rich > .38 and bright > .5:
+        role, usual = LIVERIES[livery]["or_"], .88
+    else:
+        family, usual = (("clair", .9) if rich < .32 and bright > .68 else ("gris", .5) if rich < .25 else
+                         ("brun", .5) if 10 <= hue <= 45 and bright < .66 else
+                         ("froid", .55) if 60 < hue < 300 else ("chaud", .65))
+        role = COATS[livery][family]
+    red, green, blue = lit(shop.rgb(role), max(-.3, min(.3, (bright - usual) * .7)))
+    return red << 16 | green << 8 | blue
+
+
+def rgb(value):
+    return shop.rgb(worn(value))
+
+
+def cloth(colour, hem=None, **how):
+    return shop.cloth(worn(colour), hem and worn(hem), **how)
+
+
+def fur(colour, belly=None):
+    return shop.fur(worn(colour), None if belly is None else worn(belly))
+
+
+def drawn(rows, palette, over, face="front"):
+    return shop.drawn(rows, {key: worn(colour) for key, colour in palette.items()}, over, face)
+
+
+def hull(*_):
+    """Le bois du navire lui-même : le jeu le met à la place, selon la coque et sa livrée."""
+    raise AssertionError("se peint en jeu")
+
 
 def carved(colour, grain=.05, gold_edge=False):
     """Du bois sculpté et peint : arête claire en haut, creux sombre en bas, le fil du bois dessous."""
@@ -116,7 +170,7 @@ class Figure:
 
     def faces(self):
         """Chaque face : sa place sur la texture, ses quatre coins, et d'où elle se voit."""
-        for (u, v), (at, size, _, puff, bones) in zip(self.places, self.boxes):
+        for (u, v), (at, size, paint, puff, bones) in zip(self.places, self.boxes):
             (x0, y0, z0), (w, h, d) = (c - puff for c in at), size
             x1, y1, z1 = x0 + w + 2 * puff, y0 + h + 2 * puff, z0 + d + 2 * puff
             for (fu, fv, fw, fh), corners, normal in (
@@ -131,12 +185,12 @@ class Figure:
                     normal = spin(normal, (0, 0, 0), turn)
                 corners = [(x * self.grow, y * self.grow, 8 + (z - 8) * self.grow) for x, y, z in corners]
                 spots = ((u + fu, v + fv), (u + fu + fw, v + fv), (u + fu + fw, v + fv + fh), (u + fu, v + fv + fh))
-                yield spots, corners, normal
+                yield spots, corners, normal, paint is hull
 
     def pack(self):
-        order = sorted(range(len(self.boxes)), key=lambda i: -(self.boxes[i][1][1] + self.boxes[i][1][2]))
+        order = sorted((i for i, box in enumerate(self.boxes) if box[2] is not hull), key=lambda i: -(self.boxes[i][1][1] + self.boxes[i][1][2]))
         for side in (32, 64, 128, 256):
-            self.places, x, y, tall = [None] * len(order), 0, 0, 0
+            self.places, x, y, tall = [(0, 0)] * len(self.boxes), 0, 0, 0
             for i in order:
                 w, h, d = self.boxes[i][1]
                 if x + 2 * (w + d) > side:
@@ -148,6 +202,8 @@ class Figure:
             raise SystemExit(f"{self.name} : texture trop grande")
         sheet, used = Image.new("RGB", (side, side)), []
         for seed, ((u, v), (_, (w, h, d), paint, _, _)) in enumerate(zip(self.places, self.boxes)):
+            if paint is hull:
+                continue
             for face, fx, fy, fw, fh in (("top", d, 0, w, d), ("bottom", d + w, 0, w, d), ("right", 0, d, d, h),
                                          ("front", d, d, w, h), ("left", d + w, d, d, h), ("back", 2 * d + w, d, w, h)):
                 for px in range(fw):
@@ -166,24 +222,29 @@ class Figure:
         return sheet
 
     def save(self):
-        sheet = self.pack()
-        side = sheet.width
-        textures, models = ASSETS / "textures/block/proue", ASSETS / "models/block/proue"
-        for folder in (textures, models):
-            folder.mkdir(exist_ok=True)
-        sheet.save(textures / f"{self.name}.png", optimize=True)
+        side = self.pack().width
+        models = ASSETS / "models/block/proue"
+        models.mkdir(exist_ok=True)
         number = lambda value: f"{round(value, 4) + 0.0:g}"
-        points, spots, normals, quads = {}, {}, {}, []
+        points, spots, normals, quads = {}, {}, {}, ([], [])
         rank = lambda known, *values: known.setdefault(" ".join(map(number, values)), len(known) + 1)
-        for uv, corners, normal in self.faces():
-            side_of = rank(normals, *normal)
-            quads.append(" ".join("{}/{}/{}".format(rank(points, x / 16 + .5, y / 16, z / 16 + .5),
-                                                    rank(spots, u / side, 1 - v / side), side_of)
-                                  for (x, y, z), (u, v) in reversed(list(zip(corners, uv)))))
+        for uv, corners, normal, timber in self.faces():
+            side_of, wide = rank(normals, *normal), side
+            if timber:  # une planche du jeu : seize points, le fil couché
+                low, wide = [min(at[i] for at in uv) for i in range(2)], 16
+                uv = [(u - low[0], v - low[1]) for u, v in uv]
+            quads[timber].append(" ".join("{}/{}/{}".format(rank(points, x / 16 + .5, y / 16, z / 16 + .5),
+                                                            rank(spots, u / wide, 1 - v / wide), side_of)
+                                          for (x, y, z), (u, v) in reversed(list(zip(corners, uv)))))
         (models / f"{self.name}.obj").write_text("\n".join(
             ["# scripts/sculpter_proues.py", "mtllib proue.mtl", *(f"v {p}" for p in points),
-             *(f"vt {p}" for p in spots), *(f"vn {p}" for p in normals), "usemtl proue",
-             *(f"f {q}" for q in quads)]) + "\n")
+             *(f"vt {p}" for p in spots), *(f"vn {p}" for p in normals), "usemtl figure",
+             *(f"f {q}" for q in quads[0]), "usemtl coque", *(f"f {q}" for q in quads[1])]) + "\n")
+
+    def paint(self, suffix=""):
+        folder = ASSETS / "textures/block/proue"
+        folder.mkdir(exist_ok=True)
+        self.pack().save(folder / f"{self.name}{suffix}.png", optimize=True)
 
 
 def sides():
@@ -192,11 +253,11 @@ def sides():
         yield side, lambda x, w, side=side: x if side > 0 else -x - w
 
 
-def volute(m, colour, low=0, tall=8):
-    """Le pied de toute figure : une console peinte, ses enroulements dorés, appuyée sur l'étrave."""
+def volute(m, low=0, tall=8):
+    """Le pied de toute figure : une console taillée dans le bois de la coque, filets et enroulements dorés."""
     m.bone("socle", (0, 0, 8))
-    m.box((-3, low, 3), (6, tall, 5), carved(colour, gold_edge=True))
-    m.box((-2, low - 3, 5), (4, 3, 3), carved(colour, gold_edge=True))
+    m.box((-3, low, 3), (6, tall, 5), hull).box((-2, low - 3, 5), (4, 3, 3), hull)
+    m.box((-3, low, 3), (6, 1, 5), gilt(), .15).box((-2, low - 3, 5), (4, 1, 3), gilt(), .15)
     for side, at in sides():
         m.box((at(3, 1), low + tall - 5, 3), (1, 4, 4), drawn("gggg gwwg gwgg gggg", dict(g=GOLD, w=0x8A5A1E),
                                                               gilt(), "right" if side > 0 else "left"))
@@ -206,7 +267,7 @@ def goeland():
     """La yole : un goéland qui prend son envol."""
     white, grey = feathered(0xEFEBDD, 0xCFCBBE), feathered(0x9AA6AE, 0x2B2A30, 4)
     m = Figure("goeland")
-    volute(m, NAVY, 0, 6)
+    volute(m, 0, 6)
     m.bone("corps", (0, 8, 4), (24, 0, 0)).box((-3, 5, -5), (6, 6, 11), white)
     m.box((-2, 6, 6), (4, 2, 4), white)
     m.bone("cou", (0, 9, -3), (-14, 0, 0), "corps").box((-2, 7, -7), (4, 8, 5), white)
@@ -225,7 +286,7 @@ def dauphin():
     """La pinasse : un dauphin doré qui saute devant l'étrave."""
     back, belly = gilt(), carved(CREAM)
     m = Figure("dauphin", 1.2)
-    volute(m, TEAL, 0, 5)
+    volute(m, 0, 5)
     for n, (y, z, wide, tall) in enumerate(((3, 4, 5, 5), (7, 0, 6, 6), (10, -5, 7, 7), (10, -11, 6, 6))):
         turn = (62, 40, 8, -26)[n]
         m.bone(f"dos_{n}", (0, y, z), (turn, 0, 0)).box((-wide / 2, y - tall / 2 + 1, z - 5), (wide, tall, 8), back)
@@ -246,7 +307,7 @@ def espadon():
     """Le sloop : un espadon, le rostre en avant."""
     back, flank = carved(NAVY), carved(0xB9C4C8)
     m = Figure("espadon", 1.2)
-    volute(m, RED, 0, 6)
+    volute(m, 0, 6)
     m.bone("corps", (0, 6, 6), (26, 0, 0))
     m.box((-3, 5, -10), (6, 5, 15), back).box((-3, 2, -10), (6, 3, 15), flank)
     m.box((-3, 5, -10), (6, 1, 15), gilt(), .12)
@@ -267,7 +328,7 @@ def hippocampe():
     """Le cotre : un cheval marin, la crinière en nageoire et la queue enroulée."""
     body, belly, fin = scaled(TEAL, 0x6FC0AE), carved(0xE3C37A), feathered(0xC5452F, GOLD, 1)
     m = Figure("hippocampe", 1.1)
-    volute(m, NAVY, 2, 7)
+    volute(m, 2, 7)
     m.bone("ventre", (0, 4, 3), (-22, 0, 0)).box((-3, 1, -3), (6, 10, 7), body)
     m.box((-2, 1, -4), (4, 10, 1), belly)
     m.bone("poitrail", (0, 11, 0), (-10, 0, 0), "ventre").box((-3, 10, -5), (6, 8, 8), body, .2)
@@ -302,7 +363,7 @@ def sirene():
     skin, tail, hair = carved(SKIN, .02), scaled(0x2E8F7E, 0x8FD0A4), maned(0xB8482A, 0xE08A3C)
     dress = carved(0x27586E, gold_edge=True)
     m = Figure("sirene", 1.4)
-    volute(m, RED, 3, 6)
+    volute(m, 3, 6)
     m.bone("taille", (0, 6, 4), (-34, 0, 0))
     m.box((-3, 4, 0), (6, 5, 5), tail, .3).box((-3, 8, 0), (6, 2, 5), gilt(), .5)
     m.bone("buste", (0, 9, 3), (8, 0, 0), "taille")
@@ -334,7 +395,7 @@ def loup():
     coat, pale, dark = fur(0x6C7078, 0xB9B6AC), fur(0xC9C4B6), fur(0x3E4048)
     ruff = maned(0x565A64, 0xC9C4B6)
     m = Figure("loup", 1.3)
-    volute(m, NAVY, 1, 8)
+    volute(m, 1, 8)
     m.bone("poitrail", (0, 6, 6), (18, 0, 0))
     m.box((-4, 2, -5), (8, 9, 11), ruff).box((-3, 1, -6), (6, 8, 3), pale)
     m.bone("cou", (0, 9, -3), (24, 0, 0), "poitrail").box((-3.5, 6, -10), (7, 8, 9), ruff, .3)
@@ -366,7 +427,7 @@ def lion():
     """La frégate : le lion d'or couronné, dressé sur l'étrave."""
     gold, mane, pale = gilt(0xD9A036), maned(0x9C4A1E, GOLD), carved(0xF0D48A)
     m = Figure("lion", 1.4)
-    volute(m, RED, 1, 8)
+    volute(m, 1, 8)
     m.bone("corps", (0, 4, 5), (-16, 0, 0))
     m.box((-4, 2, -1), (8, 13, 7), gold).box((-3, 3, -2), (6, 11, 1), pale)
     m.box((-5, 10, -3), (10, 9, 9), mane, .2).box((-3, 6, -4), (6, 5, 2), mane)
@@ -398,7 +459,7 @@ def serpent():
     """Le trois-mâts : un dragon de mer, le cou en col de cygne et la gueule ouverte."""
     skin, belly, fin = scaled(0x1F6B58, 0x49A37E), carved(0xE0B65A), feathered(0xB23626, GOLD, 1)
     m = Figure("serpent", 1.4)
-    volute(m, RED, 1, 8)
+    volute(m, 1, 8)
     last = None
     chain = (((0, 2, 5), 6, 10, 9), ((0, 9, 3), -44, 9, 8), ((0, 16, 3), 34, 9, 7), ((0, 23, 3), 30, 8, 6))
     for n, (pivot, turn, tall, wide) in enumerate(chain):
@@ -434,7 +495,7 @@ def victoire():
     skin, robe, gold = carved(SKIN, .02), cloth(0xEDE4CC, GOLD, folds=4), gilt()
     hair, wing = maned(0x8A5A24, 0xD9A84A), feathered(0xEFE6CE, GOLD, 4, up=True)
     m = Figure("victoire", 1.6)
-    volute(m, NAVY, 0, 9)
+    volute(m, 0, 9)
     m.bone("jupe", (0, 2, 5), (-22, 0, 0))
     m.box((-5, -3, 0), (10, 6, 8), robe, .3).box((-4, 2, 0), (8, 12, 6), robe, .3)
     m.box((-4, 13, 0), (8, 2, 6), gold, .5)
@@ -473,7 +534,7 @@ def faucheur():
     """Le pirate : un squelette en haillons sous le beaupré, sa lanterne à bout de bras."""
     bone, rag = carved(BONE), cloth(0x2A2630, 0x15121A, folds=4)
     m = Figure("faucheur", 1.3)
-    m.bone("socle", (0, 0, 8)).box((-3, -2, 4), (6, 7, 4), carved(0x3A2A26)).box((-3, 4, 4), (6, 1, 4), carved(RED), .1)
+    m.bone("socle", (0, 0, 8)).box((-3, -2, 4), (6, 7, 4), hull).box((-3, 4, 4), (6, 1, 4), carved(RED), .1)
     m.bone("corps", (0, 2, 5), (-52, 0, 0))
     m.box((-3, 0, -1), (6, 4, 5), rag, .4).box((-1, 3, 1), (2, 5, 2), bone)
     for n in range(4):
@@ -519,11 +580,11 @@ def shelve(figure, item):
     write(ASSETS / f"models/block/proue/{name}.json", {
         "loader": "forge:obj", "model": f"waterline:models/block/proue/{name}.obj", "flip_v": True,
         "automatic_culling": False, "ambientocclusion": False, "render_type": "minecraft:solid",
-        "textures": {"figure": f"waterline:block/proue/{name}", "particle": "minecraft:block/spruce_planks"}})
+        "textures": {"figure": f"waterline:block/proue/{name}", "coque": "minecraft:block/spruce_planks", "particle": "minecraft:block/spruce_planks"}})
     write(ASSETS / f"blockstates/{block}.json", {"variants": {
         f"facing={side}": {"model": f"waterline:block/proue/{name}", **({"y": turn} if turn else {})}
         for side, turn in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}})
-    points = [c for _, corners, _ in figure.faces() for c in corners]
+    points = [c for _, corners, *_ in figure.faces() for c in corners]
     low, high = ([pick(p[i] for p in points) for i in range(3)] for pick in (min, max))
     fit = 15 / max(high[1] - low[1], math.hypot(high[0] - low[0], high[2] - low[2]) * .85)
 
@@ -554,9 +615,13 @@ if __name__ == "__main__":
     for sculpt, item in FIGURES.items():
         one = sculpt()
         one.save()
+        one.paint()
+        for livery in COATS:
+            sculpt().paint(f"_livree_{livery}")
+        livery = None
         shelve(one, item)
         print(one.name, len(one.boxes), "pièces")
-    (ASSETS / "models/block/proue/proue.mtl").write_text("newmtl proue\nmap_Kd #figure\n")
+    (ASSETS / "models/block/proue/proue.mtl").write_text("newmtl figure\nmap_Kd #figure\nnewmtl coque\nmap_Kd #coque\nforge_TintIndex 1\n")
     blocks = [f"waterline:proue_{sculpt.__name__}" for sculpt in FIGURES]
     write(DATA / "minecraft/tags/blocks/mineable/axe.json", {"values": blocks})
     write(DATA / "waterline/vs_mass/proues.json", [{"block": one, "mass": 20.0, "friction": 0.5} for one in blocks])
