@@ -16,6 +16,8 @@ class SettingsTest {
         assertEquals(Settings(), Settings.read(file))
         Settings.write(file, Settings(6, joinServer = false))
         assertEquals(Settings(6, joinServer = false), Settings.read(file))
+        Files.writeString(file, """{"memory":5,"graphics":"SUBLIME"}""")
+        assertEquals(Settings(5), Settings.read(file), "un niveau inconnu n'emporte pas le reste")
         Files.writeString(file, "{")
         assertEquals(Settings(), Settings.read(file))
     }

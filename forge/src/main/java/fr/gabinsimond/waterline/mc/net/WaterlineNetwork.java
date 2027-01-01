@@ -12,6 +12,7 @@ import fr.gabinsimond.waterline.mc.client.ReputeClient;
 import fr.gabinsimond.waterline.mc.client.ReputeScreen;
 import fr.gabinsimond.waterline.mc.client.ShipyardScreen;
 import fr.gabinsimond.waterline.mc.client.StaffScreen;
+import fr.gabinsimond.waterline.mc.client.SpyglassClient;
 import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
@@ -36,7 +37,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "25";
+    private static final String PROTOCOL = "27";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -269,6 +270,12 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(40, SightView.class, SightView::write, SightView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> SpyglassClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(28, WindView.class, WindView::write, WindView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
@@ -313,6 +320,10 @@ public final class WaterlineNetwork {
 
     public static void showAround(ServerPlayer player, TrinketView view) {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, SightView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 
     public static void show(ServerPlayer player, StaffView view) {

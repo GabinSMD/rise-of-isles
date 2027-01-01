@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.mc.NavalTicker;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
+import fr.gabinsimond.waterline.mc.sea.Lookout;
 import fr.gabinsimond.waterline.mc.season.Liveries;
 import fr.gabinsimond.waterline.mc.gunnery.CannonBlock;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
@@ -163,6 +164,12 @@ public final class NavalCommands {
                 .then(Commands.argument("id", StringArgumentType.word())
                     .executes(ctx -> IsleCommands.report(ctx.getSource(), Isles.hasten(
                         ctx.getSource().getServer(), StringArgumentType.getString(ctx, "id"))))))
+            .then(Commands.literal("vue")
+                .executes(ctx -> {
+                    String told = Lookout.told(ctx.getSource().getPlayerOrException());
+                    ctx.getSource().sendSuccess(() -> Component.literal(told), false);
+                    return 1;
+                }))
             .then(Commands.literal("couronner")
                 .executes(ctx -> IsleCommands.report(ctx.getSource(),
                     Isles.crown(ctx.getSource().getServer()))))
