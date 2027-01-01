@@ -351,6 +351,18 @@ pavillons, les voiles, la pluie, et en traînées sur l'eau. Pendant une tempêt
 l'autre. Le bonus se règle dans `serverconfig/waterline-mer.toml` ; chacun peut cacher le cadran ou les traînées dans
 `config/waterline-client.toml`. Un opérateur le tient avec `/naval vent <d'où il vient, en degrés> [force]`.
 
+### La longue-vue
+
+Celle de Minecraft, vendue 8 doublons au comptoir. Visez un navire : sa fiche s'affiche à côté de la lunette.
+
+| Distance | Ce qu'on lit |
+|---|---|
+| Jusqu'à 320 blocs | Pavillon ou nom, qui le mène, prime, cap et allure |
+| Moins de 130 | Marins à bord, canons, état de la coque et eau dans les cales, cale vide ou pleine |
+| Moins de 64 | Chaque marchandise, et le nombre de coffres, jamais ce qu'ils contiennent. Trous ouverts, vitesse à laquelle l'eau monte, et temps avant qu'il sombre |
+
+Une île entre les deux cache le navire. Pirates et marchands se lisent comme les navires des joueurs.
+
 ### Vitesse et naufrage
 
 Rien à régler à bord : **un petit navire est vif, un grand est lent et solide**, d'après sa seule masse. Plus de voiles

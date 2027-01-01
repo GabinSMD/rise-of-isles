@@ -72,6 +72,25 @@ public final class Voyager {
         } + name + " »";
     }
 
+    public String name() {
+        return name;
+    }
+
+    /** Ce qu'il est, tel qu'on le lit de loin. */
+    public String trade() {
+        return switch (kind) {
+            case PIRATE -> "Pirate";
+            case MARCHAND -> "Marchand";
+            case MARINE -> "Marine royale";
+            case GALION -> "Galion d'or";
+        };
+    }
+
+    /** Combien de marins lui restent. */
+    public int hands() {
+        return hands;
+    }
+
     /** Ce que vaut sa perte, en doublons. Couler un marchand ne rapporte que ce qu'on repêche. */
     public int bounty() {
         return kind == Kind.PIRATE ? SeaSettings.PIRATE_BOUNTY.get() : 0;
