@@ -8,6 +8,8 @@
   "vars": { "SITE": "https://riseofisles.gabin-simond.fr" },
   "workers_dev": false,
   "preview_urls": false,
+  // La veille, chaque minute. L'offre gratuite en permet cinq pour tout le compte.
+  "triggers": { "crons": ["* * * * *"] },
   "routes": [{ "pattern": "capitainerie.gabin-simond.fr", "custom_domain": true }],
   "d1_databases": [{ "binding": "BASE", "database_name": "capitainerie", "database_id": "cf503e37-6c1c-4cc3-b3e7-574bd1d787c5" }]
 }

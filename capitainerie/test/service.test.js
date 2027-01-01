@@ -36,7 +36,7 @@ async function panel() {
 }
 
 test("avant tout rapport, les outils savent que le serveur n'a jamais été vu", async () => {
-  assert.deepEqual(await lire('/v1/etat'), { ouvert: false, joueurs: 0, max: null, version: null,
+  assert.deepEqual(await lire('/v1/etat'), { ouvert: false, joueurs: 0, max: null, navires: null, version: null,
     vuLe: null, maintenance: false, annonce: null });
   assert.deepEqual(await lire('/v1/equipages'), { equipages: [] });
   assert.deepEqual(await lire('/v1/journal'), { evenements: [] });
@@ -80,6 +80,19 @@ test('fiches, équipages et îles se relisent partout', async () => {
   assert.equal((await appel('GET', '/v1/capitaines/Morvan')).code, 404);
   assert.deepEqual(await lire('/v1/equipages'), { equipages: [] });
   assert.equal((await lire('/v1/iles')).iles.length, 1, 'une liste absente du rapport ne change pas');
+});
+
+test('les marins de la saison se classent, une vieille saison ne compte plus', async () => {
+  assert.deepEqual(await lire('/v1/marins'), { saison: null, marins: [] });
+  const rang = (saison, titre, experience) => ({ saison, titre, experience, suivant: 650, passees: [] });
+  const ZOE = '33333333-3333-4333-8333-333333333333', NEUF = '44444444-4444-4444-8444-444444444444';
+  await rapport({ equipages: [{ id: '1', nom: 'Les Tenaces' }], capitaines: [
+    { uuid: MORVAN, nom: 'Morvan', equipage: '1', rang: rang(2, 'Matelot', 99 + 1) },
+    { uuid: LIA, nom: 'Lia', rang: rang(2, 'Capitaine', 2100) },
+    { uuid: ZOE, nom: 'Zoe', rang: rang(1, 'Légende', 9000) }, { uuid: NEUF, nom: 'Neuf', rang: rang(2, 'Mousse', 0) }] });
+  assert.deepEqual(await lire('/v1/marins'), { saison: 2, marins: [
+    { uuid: LIA, nom: 'Lia', titre: 'Capitaine', experience: 2100, equipage: null, equipageNom: null },
+    { uuid: MORVAN, nom: 'Morvan', titre: 'Matelot', experience: 100, equipage: '1', equipageNom: 'Les Tenaces' }] });
 });
 
 test('un événement renvoyé après une coupure ne compte qu’une fois', async () => {
@@ -162,7 +175,7 @@ const donner = code => appel('POST', '/v1/moi', { code }, MIEN);
 
 test('un code relie une fois, un joueur jamais vu y compris', async () => {
   await connecte();
-  assert.deepEqual((await appel('GET', '/v1/moi', undefined, MIEN)).lu, { nom: 'Anne', capitaine: null });
+  assert.deepEqual((await appel('GET', '/v1/moi', undefined, MIEN)).lu, { nom: 'Anne', capitaine: null, couleur: null });
   const code = await lien();
   assert.match(code, /^[A-Z2-9]{8}$/);
   assert.equal((await donner(` ${code.slice(0, 4)}-${code.slice(4).toLowerCase()}`)).lu.capitaine.nom, 'Morvan');
@@ -233,7 +246,66 @@ test('le dossier n’est lu que par l’équipe, et un signalement se règle une
   assert.deepEqual([(await p('POST', 'ordres', { genre: 'regler', n })).code, (await p('POST', 'ordres', { genre: 'regler', n })).code], [200, 409]);
   assert.deepEqual((await p('GET', 'tout')).lu.signalements, []);
   assert.equal((await p('GET', 'dossier?nom=Morvan')).lu[1].regle, 'Clé de secours');
-  assert.deepEqual((await rapport()).lu.ordres, [], 'régler n’est pas un ordre pour le jeu');
+  assert.deepEqual((await rapport()).lu.ordres.map(o => [o.genre, o.signalement]), [['regler', 'd1']], 'le jeu le ferme aussi');
+});
+
+test('ce que l’équipe fait en jeu entre au registre, une fois', async () => {
+  await rapport({ dossier: [{ id: 'd1', quand: DEBUT, genre: 'signaler', joueur: MORVAN, nom: 'Morvan', par: 'Lia' }] });
+  const fait = { quand: DEBUT, par: 'Anne' };
+  const actions = [{ ...fait, id: 'a1', genre: 'muet', joueur: 'Morvan', duree: '1h', raison: 'Insultes' },
+    { ...fait, id: 'a2', genre: 'regler', joueur: 'Morvan', signalement: 'd1' },
+    { ...fait, id: 'a3', genre: 'op', joueur: 'Anne' }, { ...fait, id: 'a4', genre: 'aller', joueur: '@a' }];
+  await rapport({ actions });
+  assert.deepEqual((await rapport({ actions })).lu.ordres, [], 'déjà fait : rien à renvoyer au jeu');
+  const p = await panel(), { lu: { ordres, signalements } } = await p('GET', 'tout');
+  assert.deepEqual(ordres.map(o => [o.genre, o.par, o.etat, o.details]), [['aller', 'Anne', 'fait', {}],
+    ['regler', 'Anne', 'fait', { joueur: 'Morvan' }], ['muet', 'Anne', 'fait', { joueur: 'Morvan', duree: '1h', raison: 'Insultes' }]]);
+  assert.deepEqual(signalements, []);
+  assert.equal((await p('GET', 'dossier?nom=Morvan')).lu[0].regle, 'Anne');
+});
+
+test('une annonce faite en jeu s’affiche partout, et une fois retirée ne revient pas', async () => {
+  const actions = [{ id: 'a1', quand: DEBUT, genre: 'annonce', par: 'Anne', texte: 'Blocus ce soir' }];
+  await rapport({ actions });
+  assert.equal((await lire('/v1/etat')).annonce.texte, 'Blocus ce soir');
+  await (await panel())('POST', 'ordres', { genre: 'retirer-annonce' });
+  await rapport({ actions });
+  assert.equal((await lire('/v1/etat')).annonce, null);
+  assert.equal((await env.BASE.prepare("SELECT count(*) AS n FROM evenements WHERE genre = 'annonce'").first()).n, 1, 'Discord la dit une fois');
+  attendre(700_000);
+  await rapport({ actions: [{ ...actions[0], id: 'a2', texte: 'Trop vieille' }] });
+  assert.equal((await lire('/v1/etat')).annonce, null);
+});
+
+test('supprimer une annonce la retire partout, et un rapport renvoyé ne la ramène pas', async () => {
+  const p = await panel(), annonces = async () => (await p('GET', 'tout')).lu.annonces.map(a => a.texte);
+  const actions = [{ id: 'a1', quand: DEBUT, genre: 'annonce', par: 'Anne', texte: 'Dite en jeu' }];
+  await rapport({ actions });
+  attendre(1000);
+  await p('POST', 'ordres', { genre: 'annonce', texte: 'Blocus ce soir' });
+  const [blocus, dite] = (await p('GET', 'tout')).lu.annonces;
+  const supprimer = n => p('POST', 'ordres', { genre: 'supprimer-annonce', n });
+  await supprimer(dite.n);
+  assert.equal((await lire('/v1/etat')).annonce.texte, 'Blocus ce soir', 'celle qui est affichée reste');
+  await supprimer(blocus.n);
+  assert.equal((await lire('/v1/etat')).annonce, null);
+  assert.deepEqual((await rapport({ actions })).lu.ordres, [], 'le jeu ne la dira plus');
+  assert.deepEqual(await annonces(), []);
+  assert.equal((await lire('/v1/etat')).annonce, null);
+  assert.equal((await supprimer(blocus.n)).code, 409);
+  for (const n of [undefined, 'x', 999]) assert.equal((await supprimer(n)).code, 409);
+  assert.deepEqual((await p('GET', 'tout')).lu.ordres[0].details, { texte: 'Blocus ce soir' }, 'le registre garde qui a supprimé quoi');
+});
+
+test('la couleur choisie dans le launcher suit le compte, sans ouvrir la porte à une autre valeur', async () => {
+  const dire = (couleur, entetes = MIEN) => appel('POST', '/v1/moi/couleur', { couleur }, entetes);
+  assert.equal((await dire('rhum')).code, 401);
+  await connecte();
+  assert.deepEqual((await dire('rhum')).lu, { couleur: 'rhum' });
+  await dire('vert');
+  assert.equal((await appel('GET', '/v1/moi', undefined, MIEN)).lu.couleur, 'vert');
+  for (const faute of ['mauve', null, 'RHUM', ['vert']]) assert.equal((await dire(faute)).code, 400);
+  assert.equal((await (await panel())('POST', 'couleur', { couleur: 'rhum' })).code, 409, 'la clé de secours n’a pas de compte');
 });
 
 test('rendre muet demande une durée connue, avertir une raison', async () => {

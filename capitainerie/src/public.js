@@ -13,6 +13,7 @@ export async function etat(base, maintenant) {
     ouvert: vivant && !maintenance,
     joueurs: vivant ? s.valeur.joueurs.length : 0,
     max: s?.valeur.max ?? null,
+    navires: vivant ? s.valeur.navires : null,
     version: s?.valeur.version ?? null,
     vuLe: s?.quand ?? null,
     maintenance,
@@ -51,6 +52,19 @@ export async function equipage(base, id) {
     iles: (await iles(base)).filter(i => i.equipage === id) };
 }
 
+/** Les marins de la saison en cours, du plus expérimenté au moins. Une vieille fiche ne compte pas. */
+export async function marins(base) {
+  const { results } = await base.prepare(`SELECT fiche FROM capitaines
+    WHERE fiche ->> '$.rang.experience' > 0
+      AND fiche ->> '$.rang.saison' = (SELECT max(fiche ->> '$.rang.saison') FROM capitaines)
+    ORDER BY fiche ->> '$.rang.experience' DESC, nom LIMIT 20`).all();
+  const nomme = Object.fromEntries((await equipages(base)).map(e => [e.id, e.nom]));
+  const lus = results.map(l => JSON.parse(l.fiche));
+  return { saison: lus[0]?.rang.saison ?? null, marins: lus.map(({ uuid, nom, equipage, rang }) => ({
+    uuid, nom, titre: rang.titre, experience: rang.experience, equipage: equipage ?? null,
+    equipageNom: nomme[equipage] ?? null })) };
+}
+
 /** Les annonces du panel n'y sont pas : `etat` les donne déjà, et elles se retirent. */
 export async function journal(base, apres) {
   const colonnes = 'SELECT n, quand, genre, texte, joueur, equipage, rendezvous FROM evenements';
@@ -68,6 +82,7 @@ export async function lecture(base, chemin, apres, maintenant) {
     if (genre === 'etat') return etat(base, maintenant);
     if (genre === 'equipages') return { equipages: await equipages(base) };
     if (genre === 'iles') return { iles: await iles(base) };
+    if (genre === 'marins') return marins(base);
     if (genre === 'journal') return { evenements: await journal(base, apres) };
     return undefined;
   }

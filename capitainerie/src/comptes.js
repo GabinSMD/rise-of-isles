@@ -1,6 +1,6 @@
 import { COOKIES, consommerJeton, fermer, ouvrir, session } from './connexion.js';
 import { capitaine, inscrire } from './public.js';
-import { Refus, corps, estNom, estUuid, lireCookie, porteur, poserCookie } from './outils.js';
+import { Refus, corps, estNom, estUuid, laCouleur, lireCookie, porteur, poserCookie, teindre } from './outils.js';
 
 /** Échange un code contre son joueur. Le code sert une fois : la suppression le rend. */
 async function consommer(base, code, maintenant) {
@@ -65,7 +65,15 @@ const relie = (base, compte) => parDiscord(base, compte).catch(e => {
 });
 
 /** Ce que le site et le launcher montrent d'un compte. */
-const fiche = async (base, c) => ({ nom: c.nom, capitaine: await relie(base, c.compte) });
+const fiche = async (base, c) => ({ nom: c.nom, capitaine: await relie(base, c.compte),
+  couleur: await laCouleur(base, c.compte) });
+
+/** POST /v1/moi/couleur : le launcher dit la couleur choisie chez lui ou en jeu. Le site et le panel la prennent. */
+export async function couleur(requete, base, maintenant) {
+  const compte = await session(base, porteur(requete), 'launcher', maintenant);
+  if (!compte) throw new Refus(401, 'Connectez-vous avec Discord.');
+  return teindre(base, compte.compte, await corps(requete));
+}
 
 /** GET, POST et DELETE /v1/moi : le compte de qui appelle, par le cookie du site ou le jeton du launcher. */
 export async function moi(requete, env, maintenant) {

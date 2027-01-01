@@ -24,7 +24,12 @@ const GENRES = {
   bataille: ['Bataille', ROUGE], blocus: ['Blocus', ROUGE], naufrage: ['Naufrage', ROUGE],
   'ile-prise': ['Île prise', OR, 'port', 'Un port au bord de l’eau'], 'ile-perdue': ['Île perdue', ROUGE],
   couronne: ['La couronne des mers', OR, 'flotte', 'Un navire toutes voiles dehors'],
-  loi: ['La loi de la semaine', OR], 'equipage-fonde': ['Nouvel équipage', VERT],
+  epave: ['Épave au trésor', OR, 'flotte', 'Un navire toutes voiles dehors'], cargaison: ['Cargaison abandonnée', OR],
+  rescape: ['Naufragé en vue', VERT], foire: ['Grande foire', OR, 'port', 'Un port au bord de l’eau'],
+  fantome: ['Vaisseau fantôme', ROUGE, 'flotte', 'Un navire toutes voiles dehors'],
+  galion: ['Galion chargé d’or', OR, 'flotte', 'Un navire toutes voiles dehors'],
+  course: ['Course en mer', OR, 'flotte', 'Un navire toutes voiles dehors'],
+  saison: ['La saison', OR], legende: ['Une Légende', OR], loi: ['La loi de la semaine', OR], 'equipage-fonde': ['Nouvel équipage', VERT],
 };
 
 function inscrits(presents) {
@@ -65,6 +70,14 @@ export function sanction(origine, d) {
   signale && { type: 1, components: [{ type: 2, style: 5, label: 'Ouvrir le panel', url: origine }] }));
 }
 
+/** L'état de la machine, pour l'équipe. Seule une panne notifie, et seulement `qui`. */
+export function alerte(origine, { titre, phrase, qui, grave = false, bien = false }) {
+  return { ...message(carte(grave ? ROUGE : bien ? VERT : OR,
+    texte([`## ${titre}`, phrase && brut(phrase), grave && qui && `<@${qui}>`].filter(Boolean).join('\n')),
+    grave && { type: 1, components: [{ type: 2, style: 5, label: 'Ouvrir le panel', url: origine }] })),
+  ...(grave && qui && { allowed_mentions: { users: [qui] } }) };
+}
+
 export const accueil = origine => message(carte(VERT, image(origine, 'port', 'Un port au bord de l’eau'),
   texte('## Monte à bord\n1. En jeu, tape `/lier`. Tu reçois un code.\n2. Donne-le ici.\n\nTon rang te suit sur Discord.'),
   bouton('Relier mon compte', 'lier')));
@@ -83,6 +96,7 @@ export function capitaine(c) {
   return message(carte(c.role === 'capitaine' ? OR : VERT, texte([`## ${brut(c.nom)}`,
     equipage ?? 'Sans équipage',
     c.renom !== undefined && `Renom : **${c.renom}**`,
+    c.rang && `Rang : **${brut(c.rang.titre)}**, saison ${c.rang.saison}`,
     c.contratsHonores !== undefined && `Contrats honorés : **${c.contratsHonores}**`,
     c.contrat && `En cours : ${brut(c.contrat.titre)}, ${c.contrat.livre} sur ${c.contrat.quantite}`,
   ].filter(Boolean).join('\n'))));
