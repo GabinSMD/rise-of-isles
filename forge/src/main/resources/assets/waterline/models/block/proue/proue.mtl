@@ -1,0 +1,5 @@
+newmtl figure
+map_Kd #figure
+newmtl coque
+map_Kd #coque
+forge_TintIndex 1
