@@ -259,9 +259,9 @@ public final class Archipelago {
     }
 
     /** Vrai si l'îlot gênerait l'île : trop près de sa côte, ou devant la sortie de son port. */
-    static boolean crowds(Islet islet, Isle isle) {
+    static boolean crowds(Islet islet, Isle isle, int sea) {
         double outward = isle.port().outward(islet.x, islet.z);
-        return length(islet.x - isle.x(), islet.z - isle.z()) < isle.reach() + 90
+        return length(islet.x - isle.x(), islet.z - isle.z()) < isle.reach() + sea
             || outward > 0 && outward < 600 && isle.port().aside(islet.x, islet.z) < 110;
     }
 
