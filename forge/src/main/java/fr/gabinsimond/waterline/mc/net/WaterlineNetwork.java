@@ -7,6 +7,7 @@ import fr.gabinsimond.waterline.mc.client.CounterScreen;
 import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.client.GuideClient;
+import fr.gabinsimond.waterline.mc.client.LockClient;
 import fr.gabinsimond.waterline.mc.client.RankScreen;
 import fr.gabinsimond.waterline.mc.client.ReputeClient;
 import fr.gabinsimond.waterline.mc.client.ReputeScreen;
@@ -36,7 +37,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "26";
+    private static final String PROTOCOL = "27";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -281,6 +282,12 @@ public final class WaterlineNetwork {
                     () -> () -> Breeze.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(35, LockView.class, LockView::write, LockView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> LockClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(29, ReputeView.class, ReputeView::write, ReputeView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
@@ -320,6 +327,10 @@ public final class WaterlineNetwork {
     }
 
     public static void show(ServerPlayer player, WindView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, LockView view) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 

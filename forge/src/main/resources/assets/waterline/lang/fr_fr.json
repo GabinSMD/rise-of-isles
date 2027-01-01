@@ -64,5 +64,7 @@
   "item.waterline.salade_du_gabier": "Salade du gabier",
   "item.waterline.punch_des_iles": "Punch des îles",
   "entity.waterline.giant_tortoise": "Tortue géante",
-  "entity.waterline.humpback_whale": "Baleine à bosse"
+  "entity.waterline.humpback_whale": "Baleine à bosse",
+  "block.waterline.crew_chest": "Coffre d'équipage",
+  "block.waterline.locker": "Coffre de marin"
 }

@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.net;
 
+import fr.gabinsimond.waterline.core.crew.Role;
 import fr.gabinsimond.waterline.mc.hands.Hands;
 import java.util.List;
 import java.util.UUID;
@@ -23,15 +24,16 @@ public record CrewView(String name, int colour, boolean captain, List<Sailor> sa
                        List<Holding> isles, List<Guest> guests, List<String> invitations,
                        List<Hands.Line> hands, int purse, String footer, boolean open) {
 
-    public record Sailor(UUID id, String name, boolean online) {
+    public record Sailor(UUID id, String name, boolean online, Role role) {
 
         void write(FriendlyByteBuf buf) {
             buf.writeUUID(id).writeUtf(name);
             buf.writeBoolean(online);
+            buf.writeEnum(role);
         }
 
         static Sailor read(FriendlyByteBuf buf) {
-            return new Sailor(buf.readUUID(), buf.readUtf(), buf.readBoolean());
+            return new Sailor(buf.readUUID(), buf.readUtf(), buf.readBoolean(), buf.readEnum(Role.class));
         }
     }
 
