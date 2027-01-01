@@ -54,5 +54,7 @@
   "item.waterline.salade_du_gabier": "Topman's Salad",
   "item.waterline.punch_des_iles": "Island Punch",
   "entity.waterline.giant_tortoise": "Giant Tortoise",
-  "entity.waterline.humpback_whale": "Humpback Whale"
+  "entity.waterline.humpback_whale": "Humpback Whale",
+  "block.waterline.crew_chest": "Crew Chest",
+  "block.waterline.locker": "Sailor's Locker"
 }

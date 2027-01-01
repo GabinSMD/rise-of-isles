@@ -36,6 +36,8 @@ import fr.gabinsimond.waterline.mc.season.SeasonSettings;
 import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import fr.gabinsimond.waterline.mc.shipyard.ShipyardSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.stow.StowRegistry;
+import fr.gabinsimond.waterline.mc.stow.StowSettings;
 import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -72,6 +74,7 @@ public final class Waterline {
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         NatureRegistry.register(bus);
+        StowRegistry.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
         WaterlineNetwork.register();
@@ -94,6 +97,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipSettings.SPEC, "waterline-navires.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, NatureSettings.SPEC, "waterline-nature.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MarketSettings.SPEC, "waterline-marches.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, StowSettings.SPEC, "waterline-coffres.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientSettings.SPEC));
         bus.addListener(Waterline::setup);
