@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.crew;
 
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.crew.CrewRoster;
+import fr.gabinsimond.waterline.core.crew.Role;
 import fr.gabinsimond.waterline.mc.hands.Hands;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.net.CrewView;
@@ -103,10 +104,34 @@ public final class Crews {
 
     /** Par pseudo et non par joueur connecté : un absent doit pouvoir être débarqué. */
     public static Outcome expel(ServerPlayer captain, String name) {
-        UUID member = of(captain).stream().flatMap(crew -> crew.members().stream())
+        return expel(captain, member(captain, name));
+    }
+
+    private static UUID member(ServerPlayer captain, String name) {
+        return of(captain).stream().flatMap(crew -> crew.members().stream())
             .filter(m -> Names.of(captain.server, m).equalsIgnoreCase(name))
             .findFirst().orElse(new UUID(0, 0));
-        return expel(captain, member);
+    }
+
+    /** Nomme un quartier-maître, ou le remet matelot. */
+    public static Outcome appoint(ServerPlayer captain, UUID member) {
+        MinecraftServer server = captain.server;
+        Outcome outcome = change(server, roster -> roster.appoint(captain.getUUID(), member), "");
+        if (!outcome.done()) {
+            return outcome;
+        }
+        boolean raised = CrewLedger.of(server).roster().roleOf(member) == Role.QUARTIER_MAITRE;
+        ServerPlayer told = server.getPlayerList().getPlayer(member);
+        if (told != null) {
+            told.sendSystemMessage(Component.literal(raised
+                ? "Votre capitaine vous nomme quartier-maître : vous posez les coffres d'équipage."
+                : "Votre capitaine vous remet matelot."));
+        }
+        return Ports.yes(Names.of(server, member) + (raised ? " est quartier-maître." : " redevient matelot."));
+    }
+
+    public static Outcome appoint(ServerPlayer captain, String name) {
+        return appoint(captain, member(captain, name));
     }
 
     public static Outcome leave(ServerPlayer player) {
@@ -154,7 +179,7 @@ public final class Crews {
         boolean captain = crew.captain().equals(player.getUUID());
         List<CrewView.Sailor> sailors = crew.members().stream()
             .map(m -> new CrewView.Sailor(m, Names.of(server, m),
-                server.getPlayerList().getPlayer(m) != null)).toList();
+                server.getPlayerList().getPlayer(m) != null, crew.roleOf(m))).toList();
         List<CrewView.Guest> guests = !captain ? List.of()
             : server.getPlayerList().getPlayers().stream()
                 .filter(p -> roster.of(p.getUUID()).isEmpty()).limit(GUESTS)
