@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.port.Ports;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.town.StartIsle;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.Comparator;
@@ -67,7 +68,8 @@ public final class Tavern {
         for (int i = 0; i < Math.min(FACES, notices.size()); i++) {
             Bounties.Notice notice = notices.get(i);
             String name = Names.of(server, notice.target());
-            stall.put(i, Stall.label(face(name), name, List.of(notice.sum() + " doublons", seen(server, notice.target()),
+            stall.put(i, Stall.label(face(name), name, List.of(notice.sum() + " doublons",
+                Reputation.of(server, notice.target()).title(), seen(server, notice.target()),
                 "Cliquez pour miser")), who -> stake(who, notice.target()));
         }
         if (notices.isEmpty()) {
@@ -87,7 +89,8 @@ public final class Tavern {
         for (int i = 0; i < marks.size(); i++) {
             UUID target = marks.get(i).getUUID();
             String name = marks.get(i).getScoreboardName();
-            stall.put(i, Stall.label(face(name), name, List.of("Cliquez pour miser")), who -> stake(who, target));
+            stall.put(i, Stall.label(face(name), name, List.of(Reputation.of(player.server, target).title(),
+                "Cliquez pour miser")), who -> stake(who, target));
         }
         if (marks.isEmpty()) {
             stall.put(13, Stall.label(new ItemStack(Items.PAPER), "Personne", List.of("Aucun autre équipage en mer.")),

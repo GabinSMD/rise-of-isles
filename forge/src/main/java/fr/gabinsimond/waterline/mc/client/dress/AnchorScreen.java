@@ -14,10 +14,10 @@ import net.minecraft.client.gui.screens.social.SocialInteractionsScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
-/** Le menu pause : la partie en haut (les cinq écrans de jeu), le jeu en dessous. */
+/** Le menu pause : la partie en haut (les six écrans de jeu), le jeu en dessous. */
 final class AnchorScreen extends PauseScreen {
 
-    private static final int WIDTH = 256;
+    private static final int WIDTH = 288;
     private static final int HEIGHT = 200;
     private static final int GAP = 4;
     private static final int TILE = 40;

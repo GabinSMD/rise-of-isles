@@ -40,8 +40,8 @@ par-dessus. Rien à installer ni à régler.
 
 - À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
   joueurs y sont.
-- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage** et le **rang**. L'inventaire
-  montre aussi la bourse.
+- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage**, le **rang** et le **renom**.
+  L'inventaire montre aussi la bourse.
 - Le menu pause propose quatre **couleurs** : noir goudron, bordeaux, rhum et vert profond. Le choix se voit
   aussitôt et reste sur l'ordinateur du joueur, sous `[affichage]` dans `config/waterline-client.toml`.
 - La police de Minecraft reste dans son monde : pancartes et noms au-dessus des têtes.
@@ -76,7 +76,8 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 ### Le monde Rise of Isles
 
 À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
-Une mer sans fin, une île toutes les deux à cinq minutes de voile, de 270 à 1 000 blocs de large. De loin en loin, une très grande île de deux kilomètres, avec sa
+Une mer sans fin et sans régularité : des archipels serrés, des îles seules au large, des îles espacées de deux à cinq
+minutes de voile, de 220 à 1 000 blocs de large. De loin en loin, une très grande île de deux kilomètres, avec sa
 chaîne de montagnes et ses fleuves. Chacune
 a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
 désert, mangrove, atoll… Le nord est froid, le sud est chaud, et tous les biomes de surface de Minecraft
@@ -185,6 +186,22 @@ montre le prix du moment dans les deux ports, et si le cours monte ou baisse.
 `/comptoir cours`, ouverte partout, donne les prix des deux ports. `/comptoir acheter`, `vendre` et `prendre`
 font la même chose que l'écran, devant le tableau. Prix, cours et nouvelles se règlent dans
 `serverconfig/waterline-commerce.toml`, dans le dossier du monde, serveur arrêté.
+
+### Le marché d'une île
+
+L'équipage qui tient une île y monte un marché : `/ile marche`, ou le bouton au pied du mât, 100 doublons. On clique le sol
+là où sera le comptoir ; il faut 13 blocs sur 7, à peu près plats. Un marché par île.
+
+- **Le marchand** vend deux marchandises et achète les quatre autres, à des prix propres à son île. Il prend aussi les
+  caisses à bord d'un navire mouillé dans ses eaux. De temps en temps, l'île a une envie et la paie 30 % de plus.
+- **Entre marins** : un clic sur un objet de son sac le met en vente ou en commande autant, au prix choisi. Tout est
+  payé d'avance ; ce qu'on gagne se retire dans n'importe quel marché.
+- **Les autres marchés** : leurs prix, leur cap et leur distance, dans la fenêtre ou avec `/ile marches`.
+- L'équipage de l'île touche 5 % sur les affaires des autres, 100 doublons par jour au plus.
+- Trêve à 12 blocs autour. Le marché reste debout quand l'île change de main, et ferme pendant une bataille.
+
+`/ile marche demonter` le range. Réglages : `serverconfig/waterline-marches.toml`, serveur arrêté. Règles et choix :
+`docs/superpowers/specs/2026-12-29-marches-des-iles.md`.
 
 ### Chantier naval
 
@@ -355,6 +372,16 @@ Le site classe les marins de la saison ; sur Discord, `/capitaine` donne le rang
 
 Vitesse et affichage se règlent dans `serverconfig/waterline-rang.toml`, dans le dossier du monde, serveur arrêté.
 
+### Réputation
+
+Le rang dit combien on a navigué, la réputation dit comment. Piller un marchand ou couler un innocent mène vers **Forban**
+puis **Terreur des mers** ; vaincre des pirates et honorer ses contrats, vers **Corsaire** puis **Héros de la Marine**.
+Port-Braise fait de meilleurs prix aux premiers et leurs semblables les évitent ; Fort-Galet choie les seconds. Aucun port
+ne fait payer plus cher. Le nom se lit dans la discussion et au-dessus des têtes. `/reputation` montre tout, et la grâce
+s'achète à Fort-Galet.
+
+Points, prix et affichage se règlent dans `serverconfig/waterline-reputation.toml`, serveur arrêté.
+
 ### Équipages
 
 `/equipage` ouvre l'écran de l'équipage : marins, pavillon, îles tenues et doublons à y toucher. On y fonde,
@@ -409,7 +436,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque`, `/ordres` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/reputation`, `/barque`, `/ordres` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -438,6 +465,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval escorte dauphins\|baleine [joueur]` | Appelle des dauphins ou une baleine autour du navire en route d'un joueur |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
+| `/naval reputation <joueur> <points>` | Fixe la réputation, de -100 à 100 |
+| `/reputation`, `/reputation grace` | Montre la réputation, achète la grâce à Fort-Galet |
 | `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
@@ -483,6 +512,7 @@ horizontalité, et la navigation à la voile.
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
 | **Chantier naval** | 🚧 neuf navires à acheter, aperçu 3D. Achat, construction et navigation réussis dans l'essai automatique. Les prix restent à juger en jouant |
 | **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau, livrées de navire. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
+| **Réputation** | 🚧 cinq noms, prix des ports, pirates, grâce. Réussie dans l'essai automatique. L'équilibre reste à juger en jouant |
 
 ## Cible technique
 
@@ -521,7 +551,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.47.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.53.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -536,6 +566,10 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 `scripts/essai_barque.py`, avec `--joueur`, essaie la rade, la barque et le passeur autour d'une île inventée.
 
 `scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
+
+`scripts/essai_marches.py` monte deux marchés et y commerce, avec deux équipages et deux vrais clients.
+
+`scripts/essai_reputation.py`, avec `--joueur`, essaie la réputation avec deux vrais clients : combat, prix des ports et grâce.
 
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
 `scripts/habiller_habitants.py` redessine leurs apparences.
@@ -624,8 +658,10 @@ n'est ouvert qu'à son équipe.
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
+| [Un marché sur chaque île](docs/superpowers/specs/2026-12-29-marches-des-iles.md) | Marchand, échanges entre marins, part de l'équipage, trêve |
 | [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Neuf plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
+| [La réputation](docs/superpowers/specs/2026-12-29-reputation.md) | Ce qui fait un forban ou un héros, et ce que la mer répond |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |

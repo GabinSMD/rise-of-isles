@@ -15,7 +15,8 @@ public enum Tabs {
     CONTRACT("Contrat", "contrat", 48, PortRegistry.LETTER, "Votre contrat en cours et le cap à suivre"),
     CROWN("Couronne", "couronne", 54, () -> Items.GOLDEN_HELMET, "Le classement, et l'île où vous êtes"),
     CREW("Équipage", "equipage", 53, () -> Items.WHITE_BANNER, "Votre équipage et vos compagnons"),
-    RANK("Rang", "rang", 34, PortRegistry.DOUBLOON, "Votre rang de saison et vos récompenses");
+    RANK("Rang", "rang", 34, PortRegistry.DOUBLOON, "Votre rang de saison et vos récompenses"),
+    REPUTE("Renom", "reputation", 40, () -> Items.BELL, "Votre réputation, et ce qu'elle change");
 
     static final int GAP = 1;
 

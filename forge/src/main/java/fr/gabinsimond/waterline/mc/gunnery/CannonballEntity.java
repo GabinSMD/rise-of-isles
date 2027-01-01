@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
 import fr.gabinsimond.waterline.mc.hands.Scars;
 import fr.gabinsimond.waterline.mc.isle.IsleGuard;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.sea.BeastPart;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -135,6 +136,7 @@ public final class CannonballEntity extends Entity implements ItemSupplier {
             apply(level, best, pos -> true);
             if (gunner != null && !(best.broken().isEmpty() && best.torn().isEmpty())) {
                 Shipwrecks.hit(hit.getId(), gunner, level.getGameTime());
+                Reputation.fired(level, hit.getId(), gunner);
             }
         } else {
             apply(level, best, pos -> IsleGuard.mayShell(level, pos, gunner));

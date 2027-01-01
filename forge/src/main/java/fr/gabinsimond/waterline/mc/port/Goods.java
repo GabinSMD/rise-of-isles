@@ -83,6 +83,18 @@ public final class Goods {
         return label(stack).getString(MARK);
     }
 
+    /** Vrai pour ce qui n'appartient pas à qui le porte : la cargaison ou le courrier d'un contrat. */
+    public static boolean entrusted(ItemStack stack) {
+        return (stack.is(PortRegistry.LETTER.get()) || stack.is(PortRegistry.CRATE_ITEM.get()))
+            && label(stack).contains(CONTRACT);
+    }
+
+    /** Ce que contient une caisse, en clair. */
+    public static String inside(ItemStack crate) {
+        String mark = markOf(crate);
+        return mark.isEmpty() ? "Caisse vide" : mark;
+    }
+
     private static boolean belongs(ItemStack stack, Contract contract) {
         return (stack.is(PortRegistry.LETTER.get()) || stack.is(PortRegistry.CRATE_ITEM.get()))
             && label(stack).getInt(CONTRACT) == contract.id();
@@ -196,11 +208,21 @@ public final class Goods {
 
     /** Toute caisse à revendre posée sur un navire de cet équipage et qui répond à la condition. */
     public static List<BlockPos> cargoOn(ServerPlayer player, Predicate<LoadedServerShip> where) {
+        return cargoOn(player, where, cargo -> !cargo.isEmpty());
+    }
+
+    /** La même chose pour une seule marchandise. */
+    public static List<BlockPos> cargoOn(ServerPlayer player, Predicate<LoadedServerShip> where, Commodity goods) {
+        return cargoOn(player, where, goods.id()::equals);
+    }
+
+    private static List<BlockPos> cargoOn(ServerPlayer player, Predicate<LoadedServerShip> where,
+                                          Predicate<String> goods) {
         CrewLedger crews = CrewLedger.of(player.server);
         return aboard(player.serverLevel(),
             ship -> where.test(ship) && crews.masterOf(ship.getId())
                 .filter(master -> crews.roster().together(master, player.getUUID())).isPresent(),
-            crate -> !crate.cargo().isEmpty());
+            crate -> goods.test(crate.cargo()));
     }
 
     private static List<BlockPos> aboard(ServerLevel level, BlockPos board,

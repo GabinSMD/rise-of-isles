@@ -85,19 +85,23 @@ public final class CrownScreen extends Screen {
         }
         int second = left + WIDTH - BUTTON_WIDTH;
         if (view.held()) {
-            order(left + RIGHT, "Toucher : " + view.yield(), view.yield() > 0, Verb.COLLECT);
-            order(second, "Livrer : " + view.owed(), view.owed() > 0, Verb.SUPPLY);
+            order(left, MAP_WIDTH, "Marché de l'île", true, Verb.MARKET);
+            order(left + RIGHT, BUTTON_WIDTH, "Toucher : " + view.yield(), view.yield() > 0, Verb.COLLECT);
+            order(second, BUTTON_WIDTH, "Livrer : " + view.owed(), view.owed() > 0, Verb.SUPPLY);
         } else {
-            order(second, "Hisser", true, Verb.HOIST);
+            order(second, BUTTON_WIDTH, "Hisser", true, Verb.HOIST);
         }
     }
 
-    private void order(int x, String label, boolean active, Verb verb) {
-        LookButton button = new LookButton(x, top + FOOT, BUTTON_WIDTH, 20, Kind.MAIN, label,
+    private void order(int x, int wide, String label, boolean active, Verb verb) {
+        LookButton button = new LookButton(x, top + FOOT, wide, 20, Kind.MAIN, label,
             () -> WaterlineNetwork.ask(new IsleAction(verb)));
         button.active = active;
         if (verb == Verb.HOIST) {
             button.setTooltip(Look.hint("Île libre : elle est à vous. Île tenue : le blocus commence."));
+        }
+        if (verb == Verb.MARKET) {
+            button.setTooltip(Look.hint("De quoi monter un marché, contre des doublons. On y vient acheter et vendre."));
         }
         addRenderableWidget(button);
     }

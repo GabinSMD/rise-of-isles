@@ -12,6 +12,7 @@ import fr.gabinsimond.waterline.mc.net.ChartAsk;
 import fr.gabinsimond.waterline.mc.net.ChartSheet;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -25,6 +26,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -336,6 +338,13 @@ public final class ChartScreen extends Screen {
             if (!isle.crew().isEmpty()) {
                 pennant(graphics, (int) Math.round(px), (int) Math.round(py), isle);
             }
+            if (isle.market()) {
+                graphics.pose().pushPose();
+                graphics.pose().translate(px - 14, py - 5, 0);
+                graphics.pose().scale(0.75f, 0.75f, 1);
+                graphics.renderItem(new ItemStack(PortRegistry.DOUBLOON.get()), 0, 0);
+                graphics.pose().popPose();
+            }
             // Sous l'île, sinon au-dessus, sinon sous son pavillon : un port occupe souvent une des places.
             double shore = Math.max(10, isle.radius() * 1.2 / ZOOMS[zoom]);
             plate(graphics, isle.name(), isle.crew(), px, isle.crew().isEmpty() ? Look.GOLD : isle.colour(),
@@ -535,9 +544,14 @@ public final class ChartScreen extends Screen {
             if (near(mouseX, mouseY, isle.x(), isle.z(), Math.max(10, isle.radius() / ZOOMS[zoom]))) {
                 Component held = isle.crew().isEmpty() ? line("Libre, à prendre", Look.SAIL)
                     : line("Tenue par " + isle.crew(), Look.SAIL);
-                return isle.contested()
-                    ? words(isle.name(), isle.x(), isle.z(), held, line("On se bat pour elle", Look.CORAL))
-                    : words(isle.name(), isle.x(), isle.z(), held);
+                List<Component> more = new ArrayList<>(List.of(held));
+                if (isle.market()) {
+                    more.add(line("Marché ouvert à tous", Look.GOLD));
+                }
+                if (isle.contested()) {
+                    more.add(line("On se bat pour elle", Look.CORAL));
+                }
+                return words(isle.name(), isle.x(), isle.z(), more.toArray(Component[]::new));
             }
         }
         for (ChartSheet.Stranger isle : unknown) {
