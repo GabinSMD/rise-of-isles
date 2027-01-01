@@ -70,7 +70,7 @@ def public(rcon, chart):
         dx, dz = x - place["x"], z - place["z"]
         far = math.hypot(dx, dz) or 1
         snap(rcon, f"phare-1-public-{n + 1}", x + 34 * dx / far + 14 * dz / far, y + 9, z + 34 * dz / far - 14 * dx / far, x, y + 1, z)
-        around = [rcon.quiet(f"data get block {x + a} {y + 25} {z + b} etoffe") for a, b in ((4, 0), (-4, 0), (0, 4), (0, -4))]
+        around = [rcon.quiet(f"data get block {x + a} {y + 12} {z + b} etoffe") for a, b in ((4, 0), (-4, 0), (0, 4), (0, -4))]
         check("l'étendard d'un phare public est gris", any("uni_gray" in one for one in around), around)
     return found
 
