@@ -50,7 +50,7 @@ class ChartTileTest {
     @Test
     void anUnknownLakeOrLagoonStaysHidden() {
         for (IsleKind kind : new IsleKind[] {IsleKind.ATOLL, IsleKind.CALDEIRA, IsleKind.VOLCAN}) {
-            Isle isle = world.isles(0, 0, 9000).stream().filter(one -> one.kind() == kind).findFirst().orElseThrow();
+            Isle isle = world.isles(0, 0, 30_000).stream().filter(one -> one.kind() == kind).findFirst().orElseThrow();
             int size = isle.radius() / 4;
             int[] middle = Chart.paint(world, size, isle.x() - size / 2, isle.z() - size / 2, size, one -> false);
             assertTrue(Arrays.stream(middle).allMatch(pixel -> pixel == Chart.BLANK), isle.title());

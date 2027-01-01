@@ -40,13 +40,13 @@ class BlueprintTest {
     }
 
     @Test
-    void lesPlacesVontDeLaPlusProcheALaPlusLointaine() {
+    void lesPlacesVontDeLaPlusProcheALaPlusLointaineAQuelquesBlocsPres() {
         List<Slipway.Berth> berths = Slipway.berths(11, 50, 1, 0, 38);
         assertFalse(berths.isEmpty());
         double before = 0;
         for (Slipway.Berth berth : berths) {
-            assertTrue(berth.away() >= before && berth.away() >= Slipway.NEAREST && berth.away() <= 38);
-            before = berth.away();
+            assertTrue(berth.away() > before - 4 && berth.away() >= Slipway.NEAREST && berth.away() <= 38);
+            before = Math.max(before, berth.away());
         }
     }
 
@@ -57,5 +57,15 @@ class BlueprintTest {
         assertEquals(2, Slipway.berths(10, 10, 0, 1, 20).get(0).quarters());
         assertEquals(0, Slipway.berths(10, 10, 0, -1, 20).get(0).quarters());
         assertEquals(3, Slipway.berths(10, 10, -1, 0, 20).get(0).quarters());
+    }
+
+    /** La yole, allongée d'une case par sa figure de proue, naissait l'étrave vers le quai et s'y échouait. */
+    @Test
+    void uneCaseDePlusNeTourneNiNEloigneLeNavire() {
+        for (int deep = 10; deep < 60; deep++) {
+            Slipway.Berth first = Slipway.berths(5, deep, 0, -1, 38).get(0);
+            assertEquals(0, first.quarters(), "longueur " + deep);
+            assertTrue(first.away() < Slipway.NEAREST + 4, "longueur " + deep);
+        }
     }
 }

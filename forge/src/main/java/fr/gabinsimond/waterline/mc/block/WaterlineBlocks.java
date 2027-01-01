@@ -1,7 +1,9 @@
 package fr.gabinsimond.waterline.mc.block;
 
 import fr.gabinsimond.waterline.mc.Waterline;
+import java.util.List;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
@@ -58,6 +60,11 @@ public final class WaterlineBlocks {
         register("rudder", () -> new RudderBlock(wood()));
     public static final RegistryObject<Block> ANCHOR =
         register("anchor", () -> new AnchorBlock(wood().strength(4.0f)));
+
+    /** Les figures de proue, de la plus petite à la plus grande. Modèles et recettes : scripts/sculpter_proues.py. */
+    public static final List<RegistryObject<Block>> FIGUREHEADS = Stream.of("goeland", "dauphin", "espadon", "hippocampe",
+            "sirene", "loup", "lion", "serpent", "victoire", "faucheur")
+        .map(name -> register("proue_" + name, () -> new FigureheadBlock(wood().noOcclusion().noCollission()))).toList();
 
     /** Sans onglet, un objet n'apparaît nulle part en créatif, pas même dans la recherche. */
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("waterline",

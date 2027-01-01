@@ -93,10 +93,10 @@ class RendezvousTest {
         }
     }
 
-    /** Les hauts-fonds où une épave montre son mât existent près de partout, dans les deux sortes de mondes. */
+    /** Les hauts-fonds où une épave montre son mât existent près de partout, dans toutes les sortes de mondes. */
     @Test
-    void lesDeuxSortesDeMondesOntDesHautsFonds() {
-        for (int nature : new int[] {Archipelago.BEFORE, Archipelago.WILD}) {
+    void tousLesMondesOntDesHautsFonds() {
+        for (int nature : new int[] {Archipelago.BEFORE, Archipelago.WILD, Archipelago.WIDE}) {
             for (long seed : new long[] {2017, 7, 99}) {
                 Archipelago world = new Archipelago(seed, nature);
                 Random dice = new Random(seed);

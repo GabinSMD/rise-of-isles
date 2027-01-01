@@ -13,6 +13,8 @@ public final class Rendezvous {
 
     /** Tirages, au plus : la plupart tombent à terre ou sur un fond qui ne convient pas. */
     private static final int TRIES = 1500;
+    /** Au-delà, la recherche couvre surtout de la haute mer. */
+    private static final double WIDE = 2500;
     /** De combien on élargit quand il n'y a rien à portée. */
     private static final double FURTHER = 1.7;
     /** On garde le plus juste de ceux-là. */
@@ -51,12 +53,14 @@ public final class Rendezvous {
      * @param sailors  la place de chaque joueur, {x, z}
      * @param nearest  personne n'est plus près que cela
      * @param farthest pour un joueur seul, pas plus loin que cela, sauf s'il n'y a rien à portée : au milieu d'une très
-     *                 grande île ou de la haute mer, il faut aller un peu plus loin
+     *                 grande île ou de la haute mer, il faut aller plus loin
      */
     public static Optional<Spot> between(List<double[]> sailors, double nearest, double farthest, Ground ground,
                                          RandomGenerator dice) {
         return within(sailors, nearest, farthest, ground, dice)
-            .or(() -> within(sailors, nearest, FURTHER * farthest, ground, dice));
+            .or(() -> within(sailors, nearest, FURTHER * farthest, ground, dice))
+            .or(() -> within(sailors, nearest, FURTHER * FURTHER * farthest, ground, dice))
+            .or(() -> within(sailors, nearest, FURTHER * FURTHER * FURTHER * farthest, ground, dice));
     }
 
     private static Optional<Spot> within(List<double[]> sailors, double nearest, double farthest, Ground ground,
@@ -70,7 +74,9 @@ public final class Rendezvous {
         Spot best = null;
         double least = Double.MAX_VALUE;
         int found = 0;
-        for (int i = 0; i < TRIES && found < CHOICE; i++) {
+        // Au large, les hauts-fonds sont rares : on y cherche quatre fois plus.
+        int tries = farthest > WIDE ? 4 * TRIES : TRIES;
+        for (int i = 0; i < tries && found < CHOICE; i++) {
             double angle = 2 * Math.PI * dice.nextDouble();
             double away = farthest * Math.sqrt(dice.nextDouble());
             Spot spot = new Spot((int) Math.round(x + away * Math.cos(angle)), (int) Math.round(z + away * Math.sin(angle)));

@@ -21,7 +21,8 @@ public final class Archipelago {
     public static final int WATER_TOP = SEA_LEVEL - 1;
 
     /** Ce que montre la carte, du centre au bord : les mers autour des deux premiers ports. */
-    public static final int WORLD_RADIUS = 3300;
+    private static final int WORLD_RADIUS = 3300;
+    private static final int WIDE_RADIUS = 8800;
 
     /** Eau libre entre deux îles, au plus étroit. */
     public static final int STRAIT = 220;
@@ -34,6 +35,12 @@ public final class Archipelago {
 
     /** Le même monde, où une île sur trois environ est plantée par un mod invité : voir {@link #guest}. */
     public static final int GUESTS = 2;
+
+    /** Comme {@link #WILD}, mais les îles sont plus loin les unes des autres : la mer laisse la place de se battre. */
+    public static final int WIDE = 3;
+
+    /** Le même monde, avec les îles d'un mod invité. */
+    public static final int WIDE_GUESTS = 4;
 
     /** Profondeur creusée devant les quais. Le navire d'essai cale trois blocs. */
     static final int PORT_DEPTH = 11;
@@ -104,10 +111,10 @@ public final class Archipelago {
 
     /** Un monde neuf. */
     public Archipelago(long seed) {
-        this(seed, WILD);
+        this(seed, WIDE);
     }
 
-    /** @param nature {@link #BEFORE}, {@link #WILD} ou {@link #GUESTS} : gardée avec la sauvegarde, elle ne change jamais */
+    /** @param nature {@link #BEFORE}, {@link #WILD}, {@link #GUESTS}, {@link #WIDE} ou {@link #WIDE_GUESTS} : gardée avec la sauvegarde, elle ne change jamais */
     public Archipelago(long seed, int nature) {
         this.seed = seed;
         this.nature = nature;
@@ -118,9 +125,9 @@ public final class Archipelago {
         plants = new Noise(seed, 5);
         caveA = new Noise(seed, 6);
         caveB = new Noise(seed, 7);
-        seas = new Seas(seed, this, nature >= WILD);
-        isles = seas.isles(0, 0, 0, 0, WORLD_RADIUS).stream()
-            .filter(isle -> Math.max(Math.abs(isle.x()), Math.abs(isle.z())) + isle.reach() < WORLD_RADIUS)
+        seas = new Seas(seed, this, nature >= WILD, nature >= WIDE);
+        isles = seas.isles(0, 0, 0, 0, chartRadius()).stream()
+            .filter(isle -> Math.max(Math.abs(isle.x()), Math.abs(isle.z())) + isle.reach() < chartRadius())
             .sorted(Comparator.comparingDouble(isle -> length(isle.x(), isle.z()))).toList();
     }
 
@@ -141,9 +148,19 @@ public final class Archipelago {
         start = site;
     }
 
+    /** Du centre de la carte à son bord, en blocs. La mer continue sans fin au-delà. */
+    public int chartRadius() {
+        return nature >= WIDE ? WIDE_RADIUS : WORLD_RADIUS;
+    }
+
     /** Les îles que montre la carte, de la plus proche du centre à la plus lointaine. */
     public List<Isle> isles() {
         return isles;
+    }
+
+    /** Vrai pour la nature d'un monde qui accueille les plantes d'un mod invité. */
+    public static boolean invites(int nature) {
+        return nature == GUESTS || nature == WIDE_GUESTS;
     }
 
     /**
@@ -151,7 +168,7 @@ public final class Archipelago {
      * premiers ports, ni les terres dont le mod n'a pas l'équivalent : mangroves, mesas et champignons.
      */
     public boolean guest(Isle isle) {
-        return nature >= GUESTS && switch (isle.flora()) {
+        return invites(nature) && switch (isle.flora()) {
             case MANGROVES, MESAS, MYCELIUM -> false;
             default -> Math.floorMod(Noise.mix(seed + isle.salt()), 5) < 2
                 && !isle.equals(seas.home(Harbour.BRAISE)) && !isle.equals(seas.home(Harbour.GALET));

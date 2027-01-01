@@ -76,7 +76,7 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 ### Le monde Rise of Isles
 
 À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
-Une mer sans fin et sans régularité : des archipels serrés, des îles seules au large, des îles espacées de deux à cinq
+Une mer sans fin et sans régularité : des archipels serrés, des îles seules au large, des îles espacées de cinq à dix
 minutes de voile, de 220 à 1 000 blocs de large. De loin en loin, une très grande île de deux kilomètres, avec sa
 chaîne de montagnes et ses fleuves. Chacune
 a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
@@ -226,6 +226,9 @@ tourne à la souris, la molette approche. Le charpentier de Port-Braise, le maî
   touche. On monte, on lève l'ancre, on prend la barre. Il faut l'emmener avant d'en commander un autre.
 
 Les prix se règlent, en pour cent, dans `serverconfig/waterline-chantier.toml`, dans le dossier du monde, serveur arrêté.
+
+Chacun porte sa figure de proue, du goéland de la yole à la Victoire ailée du galion. Sculptée dans le bois du navire, elle prend d'elle-même les couleurs de sa livrée. Toutes se taillent aussi à l'établi :
+des planches, deux pépites d'or et un objet propre à chacune. Un ornement : ni le poids ni la vitesse ne changent.
 
 ### Canon, pompe et naufrage
 
@@ -612,7 +615,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.57.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.60.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

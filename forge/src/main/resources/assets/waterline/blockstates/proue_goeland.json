@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "waterline:block/proue/goeland"
+    },
+    "facing=east": {
+      "model": "waterline:block/proue/goeland",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "waterline:block/proue/goeland",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "waterline:block/proue/goeland",
+      "y": 270
+    }
+  }
+}

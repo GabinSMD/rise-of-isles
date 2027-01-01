@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Essai de la nature des îles : arbres, rochers, criques et bêtes, sur un vrai serveur.
 
-    python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.55.0.jar [dossier] [--joueur]
+    python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.59.0.jar [dossier] [--joueur]
 
 Sans joueur : un monde neuf a nos arbres et ses hardes. Avec --joueur, un client les photographie d'île en île.
 MODS=dossier ajoute les mods de ce dossier, Biomes O' Plenty par exemple.
@@ -14,8 +14,8 @@ from essai_serveur import HOME, PLAYER, check
 
 SEED = os.environ.get("GRAINE", "2017")
 # Une île par climat : sa végétation, son relief, un point de ses terres.
-LANDS = (("jungle", 964, 2462), ("savane", 20, 3467), ("cerisiers", 1066, -1214), ("sapins", -2245, -2681),
-         ("desert", 1112, 3145), ("bocage", 1158, 38))
+LANDS = (("jungle", -5275, 2290), ("savane", 6353, 1436), ("cerisiers", 1654, 9038), ("sapins", -5961, -3228),
+         ("desert", -1400, 2322), ("bocage", 1399, 46))
 
 
 def count(rcon, what):
@@ -40,7 +40,7 @@ def lands(rcon):
     check("les îles sont habitées", beasts > 40, beasts)
     # MODS=dossier de mods : Biomes O' Plenty plante certaines îles, jamais les autres ; sans lui, aucune.
     invited = bool(os.environ.get("MODS"))
-    for name, x, z, expected in (("cerisiers", 1066, -1214, invited), ("jungle", 964, 2462, False),
+    for name, x, z, expected in (("cerisiers", 1654, 9038, invited), ("jungle", -5275, 2290, False),
                                  ("Port-Braise", 0, 0, False)):
         rcon.quiet(f"forceload add {x} {z}")
         time.sleep(3)
