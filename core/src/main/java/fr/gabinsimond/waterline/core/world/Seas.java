@@ -3,8 +3,10 @@ package fr.gabinsimond.waterline.core.world;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -69,6 +71,16 @@ final class Seas {
     /** En deçà, deux îles ne se ressemblent pas. */
     private static final int ALIKE = 1320;
 
+    /**
+     * Dans un monde aux mers larges, les îles à moins de tant de blocs du départ se partagent les végétations sans en
+     * répéter une : une heure de voile.
+     */
+    private static final double DEALT = 15_500;
+    /** Celles qu'aucune autre ne remplace, servies d'abord, aux îles les plus proches du départ. */
+    private static final Set<Flora> RARE = EnumSet.of(Flora.SAVANES, Flora.JUNGLES, Flora.MANGROVES, Flora.DESERTS, Flora.MESAS,
+        Flora.OMBRES, Flora.CERISAIES, Flora.ALPAGES, Flora.MARECAGES, Flora.MYCELIUM, Flora.LANDES, Flora.PINEDES,
+        Flora.GLACES);
+
     /** Comment les îles d'un groupe se tiennent. */
     private enum Gathering { EPARS, ARCHIPEL, SEULE }
 
@@ -88,7 +100,7 @@ final class Seas {
      */
     private static final double TURN = 20_000;
     /** Dans un monde aux mers larges, chaque climat a autant d'îles à montrer : il lui faut plus de place. */
-    private static final double WIDE_TURN = 30_000;
+    private static final double WIDE_TURN = 24_000;
     /** Le premier port est au milieu des mers tempérées. */
     private static final double HOME = 0.3125;
     /** Les limites des climats ondulent, sur cette distance et de cette force. */
@@ -125,6 +137,7 @@ final class Seas {
     private final int realm;
     private final ConcurrentHashMap<Long, Optional<Wish>> greats = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Face> settled = new ConcurrentHashMap<>();
+    private volatile Map<Long, Face> dealt;
     private final ConcurrentHashMap<Long, Boolean> absent = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Boolean> drowned = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Isle> isles = new ConcurrentHashMap<>();
@@ -570,12 +583,18 @@ final class Seas {
         }
         Face face = face(cx, cz);
         if (!isHome(cx, cz)) {
+            Face given = wide ? dealt().get(key(cx, cz)) : null;
+            if (given != null) {
+                return given;
+            }
             Set<Face> taken = new HashSet<>();
             long turn = random(cx, cz, 11).nextLong();
             Wish wish = wish(cx, cz);
             for (int dz = -4; dz <= 4; dz++) {
                 for (int dx = -4; dx <= 4; dx++) {
-                    if ((dx != 0 || dz != 0) && random(cx + dx, cz + dz, 11).nextLong() < turn && !drowned(cx + dx, cz + dz)) {
+                    boolean before = random(cx + dx, cz + dz, 11).nextLong() < turn
+                        || wide && dealt().containsKey(key(cx + dx, cz + dz));
+                    if ((dx != 0 || dz != 0) && before && !drowned(cx + dx, cz + dz)) {
                         Wish other = wish(cx + dx, cz + dz);
                         if (Archipelago.length(wish.x - other.x, wish.z - other.z) < (double) ALIKE * cell / CELL) {
                             taken.add(unlike(cx + dx, cz + dz));
@@ -594,6 +613,53 @@ final class Seas {
         }
         settled.put(key(cx, cz), face);
         return face;
+    }
+
+    /** Ce qui pousse sur les îles proches du départ : tous les climats y sont, le plus près possible. */
+    private Map<Long, Face> dealt() {
+        Map<Long, Face> known = dealt;
+        if (known == null) {
+            known = deal();
+            dealt = known;
+        }
+        return known;
+    }
+
+    private Map<Long, Face> deal() {
+        Isle one = home(Harbour.BRAISE);
+        Isle two = home(Harbour.GALET);
+        double x = (one.x() + two.x()) / 2.0;
+        double z = (one.z() + two.z()) / 2.0;
+        record Spot(int cx, int cz, double away) {}
+        List<Spot> spots = new ArrayList<>();
+        int around = (int) Math.ceil(DEALT / cell) + STRAY + 3;
+        for (int cz = -around; cz <= around; cz++) {
+            for (int cx = -around; cx <= around; cx++) {
+                Point place = place(cx, cz, PUSHES);
+                double away = Archipelago.length(place.x - x, place.z - z);
+                if (away <= DEALT && !isHome(cx, cz) && !drowned(cx, cz)) {
+                    spots.add(new Spot(cx, cz, away));
+                }
+            }
+        }
+        spots.sort(Comparator.comparingDouble(Spot::away));
+        List<Flora> left = new ArrayList<>(List.of(Flora.values()));
+        Collections.shuffle(left, new Random(Noise.mix(seed + 12)));
+        left.removeAll(List.of(one.flora(), two.flora()));
+        left.sort(Comparator.comparing(flora -> !RARE.contains(flora)));
+        Map<Long, Face> given = new HashMap<>();
+        for (Spot spot : spots) {
+            List<Face> choices = choices(spot.cx, spot.cz);
+            for (Flora flora : left) {
+                List<Face> some = choices.stream().filter(face -> face.flora == flora).toList();
+                if (!some.isEmpty()) {
+                    given.put(key(spot.cx, spot.cz), some.get(random(spot.cx, spot.cz, 13).nextInt(some.size())));
+                    left.remove(flora);
+                    break;
+                }
+            }
+        }
+        return given;
     }
 
     /**

@@ -78,7 +78,10 @@ ci-dessous sont des choix de Claude, réglables avant la première saison.
 - **De la mer pour se battre** : Gabin trouvait qu'une à trois minutes et demie entre deux îles laissait peu de place au combat,
   et a choisi « encore plus large ». Un cotre (4,3 blocs par seconde) met sept minutes jusqu'à l'île voisine une fois sur
   deux, deux à trois dans un archipel, neuf à onze au large. Les îles sont environ sept fois moins nombreuses, les climats
-  s'étirent sur 30 000 blocs, et la carte couvre 8 800 blocs autour du départ.
+  s'étirent sur 24 000 blocs, et la carte couvre 8 800 blocs autour du départ.
+- **Aucun paysage ne demande une journée de mer** : les îles proches du départ se partagent les végétations sans en répéter
+  une, les plus rares d'abord (`Seas.deal`). Une jungle, un désert, un marécage ou une mangrove est à une vingtaine de
+  minutes de voile le plus souvent, et toujours à moins d'une heure sur les soixante graines mesurées.
 
 | `nature` | Le monde |
 | --- | --- |

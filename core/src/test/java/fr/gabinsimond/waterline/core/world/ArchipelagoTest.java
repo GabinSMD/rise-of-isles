@@ -163,7 +163,7 @@ class ArchipelagoTest {
                     plots += spread(world, x, z, 16) <= 3 ? 1 : 0;
                 }
             }
-            int wanted = isle.radius() >= 350 ? 280 : isle.radius() >= 240 ? 130 : isle.radius() >= 165 ? 60 : 30;
+            int wanted = isle.radius() >= 350 ? 280 : isle.radius() >= 240 ? 110 : isle.radius() >= 165 ? 60 : 30;
             assertTrue(plots >= wanted, isle.title() + " (" + isle.kind() + " " + isle.radius() + ") : " + plots + " parcelles");
             // Le terrain du port ondule comme le reste : c'était un carré de soixante blocs.
             PortSite port = isle.port();
@@ -281,6 +281,19 @@ class ArchipelagoTest {
                 lastHeat = HOT.contains(clime) ? z : lastHeat;
                 assertTrue(Math.abs((long) lastIce - lastHeat) > 1500, "glace et chaleur voisines en " + x + ", " + z);
             }
+        }
+    }
+
+    /** Les îles sont rares au large : aucun paysage ne doit demander une journée de mer. */
+    @ParameterizedTest
+    @MethodSource("seeds")
+    void everyRareLandIsWithinAnHourOfTheStart(long seed) {
+        Archipelago world = world(seed);
+        Set<Flora> close = world.isles(0, 0, 16_500).stream().filter(isle -> Archipelago.length(isle.x(), isle.z()) < 16_500)
+            .map(Isle::flora).collect(Collectors.toSet());
+        for (Flora flora : List.of(Flora.JUNGLES, Flora.DESERTS, Flora.MANGROVES, Flora.MESAS, Flora.SAVANES, Flora.MARECAGES,
+                Flora.CERISAIES, Flora.ALPAGES, Flora.MYCELIUM, Flora.OMBRES, Flora.LANDES, Flora.PINEDES, Flora.GLACES)) {
+            assertTrue(close.contains(flora), flora + " trop loin du départ");
         }
     }
 

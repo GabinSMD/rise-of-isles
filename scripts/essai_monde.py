@@ -171,7 +171,7 @@ def roam(rcon, radius):
     found, rates = {}, []
     for name in FAR:
         started = time.time()
-        # Minecraft ne cherche qu'à 6 400 blocs, et un tour des climats en fait 30 000 : on cherche du nord au sud, puis plus loin.
+        # Minecraft ne cherche qu'à 6 400 blocs, et un tour des climats en fait 24 000 : on cherche du nord au sud, puis plus loin.
         for east, south in ((e, s) for e in range(4) for s in (0, -9000, 9000, -18000, 18000)):
             answer = rcon.quiet(f"execute positioned {radius + 1500 + 9000 * east} 64 {south} run locate biome minecraft:{name}")
             spot = re.search(r"\[(-?\d+), (-?\d+), (-?\d+)\]", answer)

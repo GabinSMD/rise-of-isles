@@ -14,8 +14,8 @@ from essai_serveur import HOME, PLAYER, check
 
 SEED = os.environ.get("GRAINE", "2017")
 # Une île par climat : sa végétation, son relief, un point de ses terres.
-LANDS = (("jungle", 3903, 3234), ("savane", 1654, 9038), ("cerisiers", 3139, -997), ("sapins", -8039, -4173),
-         ("desert", 3321, 8442), ("bocage", 1399, 46))
+LANDS = (("jungle", -5275, 2290), ("savane", 6353, 1436), ("cerisiers", 1654, 9038), ("sapins", -5961, -3228),
+         ("desert", -1400, 2322), ("bocage", 1399, 46))
 
 
 def count(rcon, what):
@@ -40,7 +40,7 @@ def lands(rcon):
     check("les îles sont habitées", beasts > 40, beasts)
     # MODS=dossier de mods : Biomes O' Plenty plante certaines îles, jamais les autres ; sans lui, aucune.
     invited = bool(os.environ.get("MODS"))
-    for name, x, z, expected in (("cerisiers", 3139, -997, invited), ("jungle", 3903, 3234, False),
+    for name, x, z, expected in (("cerisiers", 1654, 9038, invited), ("jungle", -5275, 2290, False),
                                  ("Port-Braise", 0, 0, False)):
         rcon.quiet(f"forceload add {x} {z}")
         time.sleep(3)
