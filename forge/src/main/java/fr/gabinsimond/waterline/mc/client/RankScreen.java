@@ -40,8 +40,9 @@ public final class RankScreen extends Screen {
     private static final int TOP = Tabs.BAR + 8;
     private static final int LIST_TOP = TOP + 46;
     private static final int ROW = 11;
-    /** La liste des pièces donne sa hauteur à l'écran. */
-    private static final int TALL = LIST_TOP - TOP + PIECES.size() * ROW + 6;
+    /** Les échelons visibles ; la molette montre les autres. */
+    private static final int ROWS = 11;
+    private static final int TALL = LIST_TOP - TOP + ROWS * ROW + 6;
     private static final int FOOT = TOP + TALL + 6;
     private static final int HEIGHT = FOOT + 20;
     private static final int BUTTON_WIDTH = SHOW_WIDTH;
@@ -50,6 +51,8 @@ public final class RankScreen extends Screen {
     /** La saison montrée, par sa place dans la liste. */
     private int leaf;
     private Reward chosen;
+    /** Le premier échelon visible. */
+    private int first;
     private int left;
     private int top;
     /** Le navire à l'essai, tant qu'on regarde une livrée. */
@@ -61,6 +64,23 @@ public final class RankScreen extends Screen {
         this.view = view;
         this.leaf = view.leaves().size() - 1;
         this.chosen = best();
+        reveal();
+    }
+
+    /** Amène la pièce choisie dans la liste. */
+    private void reveal() {
+        int at = PIECES.indexOf(chosen);
+        first = Math.max(at - ROWS + 1, Math.min(first, at));
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double turns) {
+        int to = Math.max(0, Math.min(PIECES.size() - ROWS, first - (int) Math.signum(turns)));
+        if (to != first) {
+            first = to;
+            rebuildWidgets();
+        }
+        return true;
     }
 
     public static void receive(RankView view) {
@@ -106,6 +126,10 @@ public final class RankScreen extends Screen {
         return last;
     }
 
+    private boolean taken() {
+        return page().taken().contains(chosen);
+    }
+
     private boolean worn() {
         return view.worn().contains(new Worn(season(), chosen));
     }
@@ -117,8 +141,8 @@ public final class RankScreen extends Screen {
         left = (width - WIDTH) / 2;
         top = (height - HEIGHT) / 2;
         Tabs.bar(left + WIDTH / 2, top, Tabs.RANK, this::addRenderableWidget);
-        for (Reward reward : PIECES) {
-            addRenderableWidget(new Rung(reward));
+        for (int row = 0; row < ROWS; row++) {
+            addRenderableWidget(new Rung(PIECES.get(first + row), row));
         }
         if (view.leaves().size() > 1) {
             turn(left + LIST_WIDTH - 41, "‹", -1);
@@ -127,12 +151,13 @@ public final class RankScreen extends Screen {
         LookButton act = new LookButton(left + SHOW_LEFT, top + FOOT, BUTTON_WIDTH, 20, Kind.MAIN,
             switch (chosen.kind()) {
                 case FLAG -> "Prendre";
+                case ITEM -> taken() ? "Déjà pris" : "Prendre";
                 case LIVERY -> worn() ? "Retirer" : "Habiller";
                 default -> worn() ? "Ranger" : "Porter";
             },
-            () -> WaterlineNetwork.ask(new RankAction(chosen.kind() == Reward.Kind.FLAG ? Verb.TAKE
+            () -> WaterlineNetwork.ask(new RankAction(chosen.kind() == Reward.Kind.FLAG || chosen.kind() == Reward.Kind.ITEM ? Verb.TAKE
                 : worn() ? Verb.STOW : Verb.WEAR, season(), chosen)));
-        act.active = owned(chosen);
+        act.active = owned(chosen) && !taken();
         addRenderableWidget(act);
         if (chosen.kind() == Reward.Kind.LIVERY) {
             addRenderableWidget(new LookButton(left + SHOW_LEFT + SHOW_WIDTH / 2 - 34, top + TOP + TALL - 21, 68, 15, Kind.QUIET,
@@ -144,6 +169,7 @@ public final class RankScreen extends Screen {
         LookButton button = new LookButton(x, top + TOP + 9, 15, 15, Kind.QUIET, label, () -> {
             leaf += step;
             chosen = best();
+            reveal();
             rebuildWidgets();
         });
         button.active = leaf + step >= 0 && leaf + step < view.leaves().size();
@@ -155,8 +181,8 @@ public final class RankScreen extends Screen {
 
         private final Reward reward;
 
-        Rung(Reward reward) {
-            super(left + 6, top + LIST_TOP + reward.ordinal() * ROW, LIST_WIDTH - 12, ROW,
+        Rung(Reward reward, int row) {
+            super(left + 6, top + LIST_TOP + row * ROW, LIST_WIDTH - 14, ROW,
                 Component.literal(name(reward) + " : " + reward.title()));
             this.reward = reward;
         }
@@ -211,6 +237,11 @@ public final class RankScreen extends Screen {
         Look.drawRight(graphics, Look.strong(page.experience() + (rank == next ? "" : " / " + next.needs())), right,
             top + TOP + 14, Look.GOLD);
         bar(graphics, page.experience(), rank, next);
+        int rail = left + LIST_WIDTH - 6;
+        int tall = ROWS * ROW;
+        graphics.fill(rail, top + LIST_TOP, rail + 2, top + LIST_TOP + tall, Palette.glass(0x20, Palette.SAIL));
+        graphics.fill(rail, top + LIST_TOP + tall * first / PIECES.size(), rail + 2,
+            top + LIST_TOP + tall * (first + ROWS) / PIECES.size(), Palette.glass(0x70, Palette.SAIL));
         String words = view.footer().isEmpty() ? advice(rank, next) : view.footer();
         Look.footer(graphics, words, left, top + FOOT, LIST_WIDTH, Palette.mist());
         super.render(graphics, mouseX, mouseY, partial);
@@ -264,6 +295,10 @@ public final class RankScreen extends Screen {
         if (!owned(chosen)) {
             int left = chosen.rank().map(Rank::needs).orElse(0) - page().experience();
             return "Encore " + left + " d'expérience. Variez : se répéter rapporte moins.";
+        }
+        if (chosen.kind() == Reward.Kind.ITEM) {
+            return taken() ? "Déjà remis. Cet objet se porte, s'échange, se vend, et se perd."
+                : "Un objet, remis une seule fois : il s'échange, se vend, et se perd.";
         }
         return rank == next ? "Plus rien au-dessus de vous." : "Contrats, commerce, trésors, combats : tout compte.";
     }

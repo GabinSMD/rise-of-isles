@@ -42,6 +42,7 @@ import fr.gabinsimond.waterline.mc.stow.StowRegistry;
 import fr.gabinsimond.waterline.mc.stow.StowSettings;
 import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
+import fr.gabinsimond.waterline.mc.trinket.TrinketRegistry;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -76,6 +77,7 @@ public final class Waterline {
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         NatureRegistry.register(bus);
+        TrinketRegistry.register(bus);
         StowRegistry.register(bus);
         PetRegistry.register(bus);
         WaterlineBlocks.register(bus);

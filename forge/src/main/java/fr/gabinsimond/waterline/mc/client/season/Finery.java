@@ -150,7 +150,9 @@ public final class Finery {
             piece("leftArm", model.leftArm, EquipmentSlot.CHEST, pose, buffers, light, player);
             EquipmentSlot legs = player.getItemBySlot(EquipmentSlot.LEGS).isEmpty() ? EquipmentSlot.FEET
                 : EquipmentSlot.LEGS;
-            piece("rightLeg", model.rightLeg, legs, pose, buffers, light, player);
+            if (model.rightLeg.visible || !player.getItemBySlot(legs).isEmpty()) { // une jambe de bois se montre
+                piece("rightLeg", model.rightLeg, legs, pose, buffers, light, player);
+            }
             piece("leftLeg", model.leftLeg, legs, pose, buffers, light, player);
         }
 

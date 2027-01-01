@@ -272,7 +272,7 @@ def screen(rcon):
     essai.sailor(rcon, "rang")
     time.sleep(2)
     for row, name in enumerate(essai_rang.ROWS):
-        essai.screen_click(155, 85 + 11 * row)
+        essai_rang.rung(row)
         essai.picture(f"pieces-12-ecran-{name}")
     key("Escape")
     key("e", 2)
@@ -337,7 +337,7 @@ def liveries(rcon):
     essai.sailor(rcon, "rang")
     time.sleep(2)
     for name in names:
-        essai.screen_click(155, 85 + 11 * essai_rang.ROWS.index(name))
+        essai_rang.rung(essai_rang.ROWS.index(name))
         time.sleep(1)
         essai.picture(f"livrees-1-ecran-{name}")
     beside()
