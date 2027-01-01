@@ -4,6 +4,7 @@ import fr.gabinsimond.waterline.core.conquest.Isle;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal.Note;
 import fr.gabinsimond.waterline.mc.isle.IsleJournal.Window;
+import fr.gabinsimond.waterline.mc.market.MarketStands;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import java.io.IOException;
 import java.util.ArrayList;
@@ -46,7 +47,8 @@ final class IsleRestorer {
             return 0;
         }
         notes.sort(Comparator.comparingInt(note -> note.pos().getY()));
-        notes.removeIf(note -> lasting(note.state()) || lasting(level.getBlockState(note.pos()))
+        notes.removeIf(note -> MarketStands.holds(level, note.pos())
+            || lasting(note.state()) || lasting(level.getBlockState(note.pos()))
             || level.getBlockState(note.pos()) == note.state()
                 && IsleJournal.contents(level, note.pos()).equals(note.data()));
         if (notes.isEmpty()) {
