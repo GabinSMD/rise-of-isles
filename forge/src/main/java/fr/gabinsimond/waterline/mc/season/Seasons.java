@@ -18,6 +18,7 @@ import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -65,15 +66,21 @@ public final class Seasons {
 
     /** Ce joueur et ses compagnons présents ont réussi ceci. Chacun gagne autant : on ne se dispute rien. */
     public static void share(ServerPlayer hero, Deed deed) {
-        award(hero, deed, deed.worth());
+        party(hero).forEach(one -> award(one, deed, deed.worth()));
+    }
+
+    /** Ce joueur, puis ceux de son équipage qui sont avec lui. */
+    public static List<ServerPlayer> party(ServerPlayer hero) {
         CrewLedger crews = CrewLedger.of(hero.server);
+        List<ServerPlayer> party = new ArrayList<>(List.of(hero));
         for (ServerPlayer mate : hero.serverLevel().players()) {
             if (mate != hero && !mate.isSpectator() && mate.distanceTo(hero) < TOGETHER
                     && crews.roster().of(mate.getUUID()).equals(crews.roster().of(hero.getUUID()))
                     && crews.roster().of(mate.getUUID()).isPresent()) {
-                award(mate, deed, deed.worth());
+                party.add(mate);
             }
         }
+        return party;
     }
 
     /** Une île prise, gagnée ou gardée : à tous ceux de l'équipage qui y étaient. */
@@ -279,16 +286,14 @@ public final class Seasons {
 
     @SubscribeEvent
     public static void onName(PlayerEvent.NameFormat event) {
-        if (event.getEntity() instanceof ServerPlayer player && SeasonSettings.TITLES.get()) {
+        if (event.getEntity() instanceof ServerPlayer player) {
             // Le jeu demande parfois un nom avant que le monde soit prêt.
             if (player.server.overworld() == null) {
                 return;
             }
             Rank rank = SeasonLedger.of(player.server).of(player.getUUID()).page(season(player.server)).best();
-            if (rank != Rank.MOUSSE) {
-                event.setDisplayname(event.getDisplayname().copy().append(Component.literal(", "
-                    + rank.title().toLowerCase(Locale.FRENCH)).withStyle(ChatFormatting.GRAY)));
-            }
+            event.setDisplayname(event.getDisplayname().copy().append(Reputation.after(player,
+                rank == Rank.MOUSSE || !SeasonSettings.TITLES.get() ? "" : rank.title().toLowerCase(Locale.FRENCH))));
         }
     }
 

@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.crew.Names;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.sea.Voyager;
 import fr.gabinsimond.waterline.mc.sea.Voyages;
 import fr.gabinsimond.waterline.mc.season.Seasons;
@@ -113,6 +114,11 @@ public final class Shipwrecks {
             }
             if (winner != null && (voyager == null || voyager.manned())) {
                 Seasons.share(winner, voyager == null ? Deed.NAVIRE : voyager.deed());
+                if (voyager == null) {
+                    Reputation.sank(winner, owner);
+                } else {
+                    Reputation.act(winner, voyager.act());
+                }
             }
         }
         Waterline.LOGGER.info("naufrage du navire {} : {}", ship.getId(), news);

@@ -23,6 +23,7 @@ import fr.gabinsimond.waterline.mc.nature.NatureRegistry;
 import fr.gabinsimond.waterline.mc.nature.NatureSettings;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.repute.ReputeSettings;
 import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
@@ -83,6 +84,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ReputeSettings.SPEC, "waterline-reputation.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MooringSettings.SPEC, "waterline-mouillage.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TavernSettings.SPEC, "waterline-taverne.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipyardSettings.SPEC, "waterline-chantier.toml");
