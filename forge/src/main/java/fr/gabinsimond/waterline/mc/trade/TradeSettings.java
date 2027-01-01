@@ -65,7 +65,7 @@ public final class TradeSettings {
         return (int) (ticks / MarketRules.MINUTE);
     }
 
-    static MarketRules rules() {
+    public static MarketRules rules() {
         Map<Commodity, Integer> prices = new EnumMap<>(Commodity.class);
         PRICES.forEach((commodity, price) -> prices.put(commodity, price.get()));
         return new MarketRules(prices, CROSSING.get() / 100.0, HALF_LIFE.get() * MarketRules.MINUTE,

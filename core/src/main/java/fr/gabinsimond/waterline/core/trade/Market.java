@@ -3,6 +3,7 @@ package fr.gabinsimond.waterline.core.trade;
 import fr.gabinsimond.waterline.core.port.Harbour;
 import java.util.Optional;
 import java.util.SplittableRandom;
+import java.util.function.LongFunction;
 
 /**
  * Les prix des deux ports à un instant donné.
@@ -75,17 +76,18 @@ public final class Market {
     /** Autour de 1 : des hauteurs tirées au sort à intervalle fixe, et une pente douce entre elles. */
     double course(Harbour port, Commodity commodity, long tick) {
         long lane = 1 + port.ordinal() * 64L + commodity.ordinal();
+        return wave(rules, step -> dice(seed, lane, step), tick);
+    }
+
+    /** @param dice les dés d'un pas donné, toujours les mêmes ; le pas −1 donne le départ */
+    static double wave(MarketRules rules, LongFunction<SplittableRandom> dice, long tick) {
         // Chaque cours a son propre départ : sans cela, tous tourneraient à la même minute.
-        long at = tick + dice(lane, -1).nextLong(rules.swingTime());
+        long at = tick + dice.apply(-1).nextLong(rules.swingTime());
         long step = Math.floorDiv(at, rules.swingTime());
         double part = (double) Math.floorMod(at, rules.swingTime()) / rules.swingTime();
         double ease = part * part * (3 - 2 * part);
-        double height = height(lane, step) * (1 - ease) + height(lane, step + 1) * ease;
+        double height = dice.apply(step).nextDouble(-1, 1) * (1 - ease) + dice.apply(step + 1).nextDouble(-1, 1) * ease;
         return 1 + rules.swing() * height;
-    }
-
-    private double height(long lane, long step) {
-        return dice(lane, step).nextDouble(-1, 1);
     }
 
     /** 1 si le cours monte dans les dix prochaines minutes, -1 s'il baisse, 0 s'il ne bouge guère. */
@@ -100,13 +102,13 @@ public final class Market {
             return Optional.empty();
         }
         long turn = Math.floorDiv(now, rules.newsTime());
-        SplittableRandom dice = dice(0, turn);
+        SplittableRandom dice = dice(seed, 0, turn);
         Commodity goods = Commodity.values()[dice.nextInt(Commodity.values().length)];
         Harbour port = dice.nextBoolean() ? goods.source() : goods.source().other();
         return Optional.of(new MarketNews(port, goods, (turn + 1) * rules.newsTime()));
     }
 
-    private SplittableRandom dice(long lane, long step) {
+    static SplittableRandom dice(long seed, long lane, long step) {
         // Deux tirages de suite brassent la graine : des pas voisins ne se ressemblent pas.
         return new SplittableRandom(new SplittableRandom(seed ^ lane * 0x9E3779B97F4A7C15L).nextLong()
             ^ step * 0xC2B2AE3D27D4EB4FL).split();

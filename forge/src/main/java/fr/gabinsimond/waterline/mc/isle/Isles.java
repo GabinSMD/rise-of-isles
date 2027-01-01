@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewBanner;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.FlagMastBlock.Flag;
+import fr.gabinsimond.waterline.mc.market.MarketStands;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.net.CrewView;
 import fr.gabinsimond.waterline.mc.net.CrownView;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -247,7 +249,9 @@ public final class Isles {
             changed(player.server, ledger, news);
             return Ports.yes(ledger.conquest().siegeOf(isle.id()).isPresent()
                 ? "Blocus commencé : gardez un navire dans ces eaux."
-                : "Votre pavillon flotte sur " + isle.name() + ".");
+                : "Votre pavillon flotte sur " + isle.name() + "."
+                    + (MarketStands.of(player.server).stand(isle.id()).isEmpty() ? " Pour y ouvrir un marché : /ile marche"
+                        : ""));
         });
     }
 
@@ -407,6 +411,11 @@ public final class Isles {
         return new Presence(online, ships, foot);
     }
 
+    /** Les navires qui mouillent dans les eaux d'une île. */
+    public static Predicate<LoadedServerShip> offshore(Isle isle) {
+        return ship -> inWaters(ship, isle);
+    }
+
     private static boolean inWaters(LoadedServerShip ship, Isle isle) {
         AABBdc hull = ship.getWorldAABB();
         return isle.watersHold((hull.minX() + hull.maxX()) / 2, (hull.minZ() + hull.maxZ()) / 2);
@@ -561,6 +570,21 @@ public final class Isles {
         return Flag.of(crew).argb();
     }
 
+    /** Le nom de cette couleur dans Minecraft : « red », « blue »… */
+    public static String dye(int crew) {
+        return crew <= 0 ? "light_gray" : Flag.of(crew).getSerializedName();
+    }
+
+    /** L'équipage qui tient cette île, ou zéro. */
+    public static int holder(MinecraftServer server, String isle) {
+        return IsleLedger.of(server).conquest().holdOf(isle).map(Hold::crew).orElse(0);
+    }
+
+    /** L'île où se trouve ce point. */
+    public static Optional<Isle> isleAt(ServerLevel level, BlockPos pos) {
+        return Optional.ofNullable(IsleLedger.of(level.getServer()).isleAt(level, pos));
+    }
+
     /** Les îles d'un équipage : celles qu'on lui dispute d'abord, puis celles qui rapportent. */
     public static List<CrewView.Holding> holdings(MinecraftServer server, int crew) {
         Conquest conquest = IsleLedger.of(server).conquest();
@@ -588,7 +612,7 @@ public final class Isles {
                 int radius = Math.max(40, (isle.waters() - Archipelago.STRAIT / 2) * 2 / 3);
                 return new ChartView.Land(isle.name(), isle.x(), isle.z(), radius,
                     crew == 0 ? "" : name(roster, crew), Flag.of(crew).argb(),
-                    conquest.siegeOf(isle.id()).isPresent());
+                    conquest.siegeOf(isle.id()).isPresent(), MarketStands.open(server, isle.id()));
             }).toList();
     }
 

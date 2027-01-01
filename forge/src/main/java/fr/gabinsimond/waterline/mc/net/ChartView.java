@@ -18,17 +18,19 @@ public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<
      * @param radius   jusqu'où va sa côte, à peu près
      * @param crew     qui la tient, ou vide
      * @param contested vrai pendant un blocus ou une bataille
+     * @param market   vrai si un marché y est ouvert
      */
-    public record Land(String name, int x, int z, int radius, String crew, int colour, boolean contested) {
+    public record Land(String name, int x, int z, int radius, String crew, int colour, boolean contested,
+                       boolean market) {
 
         void write(FriendlyByteBuf buf) {
             buf.writeUtf(name).writeVarInt(x).writeVarInt(z).writeVarInt(radius);
-            buf.writeUtf(crew).writeInt(colour).writeBoolean(contested);
+            buf.writeUtf(crew).writeInt(colour).writeBoolean(contested).writeBoolean(market);
         }
 
         static Land read(FriendlyByteBuf buf) {
             return new Land(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
-                buf.readUtf(), buf.readInt(), buf.readBoolean());
+                buf.readUtf(), buf.readInt(), buf.readBoolean(), buf.readBoolean());
         }
     }
 
