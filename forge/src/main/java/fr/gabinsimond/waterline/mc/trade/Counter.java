@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.mc.trade;
 
 import fr.gabinsimond.waterline.core.port.Harbour;
+import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.core.trade.Market;
@@ -10,6 +11,7 @@ import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.season.Seasons;
 import java.util.ArrayList;
 import java.util.List;
@@ -43,7 +45,7 @@ public final class Counter {
             return Ports.no("De 1 à " + BULK + " caisses à la fois.");
         }
         Exchange exchange = Exchange.of(player.server);
-        int cost = exchange.total(port, commodity, count);
+        int cost = asked(player, port, exchange.total(port, commodity, count));
         if (!Goods.charge(player, cost)) {
             return Ports.no("Il faut " + cost + " doublons, vous en avez " + Goods.purse(player) + ".");
         }
@@ -68,11 +70,12 @@ public final class Counter {
             return Ports.no("Aucune caisse de ce genre posée à bord d'un de vos navires à quai.");
         }
         Exchange exchange = Exchange.of(player.server);
-        int gain = exchange.total(port, commodity, crates.size());
+        int gain = paid(player, port, exchange.total(port, commodity, crates.size()));
         Goods.unload(player.serverLevel(), crates);
         exchange.trade(port, commodity, crates.size());
         Goods.pay(player, gain);
         Seasons.award(player, Deed.COMMERCE, Deed.sale(crates.size()));
+        Reputation.alone(player, Act.COMMERCE);
         Waterline.LOGGER.info("vente de {} {} à {} par {} : {} doublons", crates.size(),
             commodity.id(), port.id(), player.getScoreboardName(), gain);
         return Ports.yes(plural(crates.size(), commodity) + " : " + gain + " doublons.");
@@ -93,6 +96,16 @@ public final class Counter {
         Goods.give(player, supply.stack());
         return Ports.yes(supply.price() == 0 ? "Un canot, offert par le port."
             : supply.stack().getCount() + " × " + name + " : " + supply.price() + " doublons.");
+    }
+
+    /** Ce que ce port demande à ce joueur : moins à qui il estime. */
+    private static int asked(ServerPlayer player, Harbour port, int cost) {
+        return Math.max(1, (int) Math.ceil(cost * (100 - Reputation.favour(player, port)) / 100.0));
+    }
+
+    /** Ce que ce port lui paie : plus à qui il estime. */
+    private static int paid(ServerPlayer player, Harbour port, int gain) {
+        return gain * (100 + Reputation.favour(player, port)) / 100;
     }
 
     private static String plural(int count, Commodity commodity) {
@@ -125,19 +138,24 @@ public final class Counter {
         WaterlineNetwork.show(player, new CounterView(board, port.title(), port.other().title(), purse, rows, items,
             exchange.note(),
             !message.isEmpty() ? message : desk.relay() ? "Ici, on lit les cours et on s'équipe. On commerce dans les ports."
+                : Reputation.favour(player, port) > 0 ? "Votre nom vous vaut " + Reputation.favour(player, port) + " % ici."
                 : "Vendre : posez les caisses à bord, à quai.", open));
     }
 
     private static CounterView.Row row(ServerPlayer player, Ports.Desk desk, Commodity commodity, Exchange exchange,
                                        int purse) {
         Harbour port = desk.port();
-        int price = exchange.price(port, commodity);
         boolean sold = Market.sells(port, commodity);
+        int price = sold ? asked(player, port, exchange.price(port, commodity))
+            : paid(player, port, exchange.price(port, commodity));
+        int across = exchange.price(port.other(), commodity);
+        int elsewhere = sold ? paid(player, port.other(), across) : asked(player, port.other(), across);
         int aboard = sold || desk.relay() ? 0 : Goods.cargoAboard(player, desk.board(), commodity).size();
-        int total = exchange.total(port, commodity, sold ? BULK : aboard);
+        int whole = exchange.total(port, commodity, sold ? BULK : aboard);
+        int total = sold ? asked(player, port, whole) : paid(player, port, whole);
         boolean news = exchange.news().filter(one -> one.goods() == commodity).isPresent();
         return new CounterView.Row(commodity.ordinal(), commodity.title(),
-            Market.mood(exchange.glut(port, commodity)), price, total, exchange.price(port.other(), commodity),
+            Market.mood(exchange.glut(port, commodity)), price, total, elsewhere,
             exchange.trend(port, commodity), news, sold, aboard,
             sold ? !desk.relay() && purse >= price : aboard > 0, sold && !desk.relay() && purse >= total);
     }
