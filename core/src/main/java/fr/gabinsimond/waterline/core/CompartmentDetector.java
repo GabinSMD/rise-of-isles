@@ -10,9 +10,19 @@ public final class CompartmentDetector {
     private CompartmentDetector() {}
 
     public static List<Compartment> detect(HullGrid grid, int sealRadius) {
-        Classification c = VoxelClassifier.classify(grid, sealRadius);
+        return detect(grid, sealRadius, new int[0]);
+    }
+
+    /** @param wounds voir {@link VoxelClassifier#classify(HullGrid, int, int[])} */
+    public static List<Compartment> detect(HullGrid grid, int sealRadius, int[] wounds) {
+        Classification c = VoxelClassifier.classify(grid, sealRadius, wounds);
         VoxelClass[] classes = c.classes();
         boolean[] breachMask = c.breachMask();
+
+        boolean[] torn = new boolean[grid.volume()];
+        for (int cell : wounds) {
+            torn[cell] = true;
+        }
 
         boolean[] visited = new boolean[grid.volume()];
         List<Compartment> result = new ArrayList<>();
@@ -22,7 +32,7 @@ public final class CompartmentDetector {
                 continue;
             }
             List<Integer> members = component(grid, classes, visited, start, VoxelClass.INTERIOR);
-            result.add(build(grid, members, breachMask));
+            result.add(build(grid, members, breachMask, torn));
         }
         return result;
     }
@@ -52,7 +62,7 @@ public final class CompartmentDetector {
         return members;
     }
 
-    private static Compartment build(HullGrid grid, List<Integer> members, boolean[] breachMask) {
+    private static Compartment build(HullGrid grid, List<Integer> members, boolean[] breachMask, boolean[] torn) {
         int[] voxels = members.stream().mapToInt(Integer::intValue).toArray();
 
         double sx = 0;
@@ -76,11 +86,11 @@ public final class CompartmentDetector {
         }
         int n = voxels.length;
 
-        List<Breach> breaches = findBreaches(grid, voxels, breachMask);
+        List<Breach> breaches = findBreaches(grid, voxels, breachMask, torn);
         return new Compartment(voxels, sx / n, sy / n, sz / n, sumpX, sumpY, sumpZ, breaches);
     }
 
-    private static List<Breach> findBreaches(HullGrid grid, int[] voxels, boolean[] breachMask) {
+    private static List<Breach> findBreaches(HullGrid grid, int[] voxels, boolean[] breachMask, boolean[] torn) {
         boolean[] member = new boolean[grid.volume()];
         for (int i : voxels) {
             member[i] = true;
@@ -113,6 +123,7 @@ public final class CompartmentDetector {
             }
 
             int[] cells = group.stream().mapToInt(Integer::intValue).toArray();
+            boolean wound = false;
             double bx = 0;
             double by = 0;
             double bz = 0;
@@ -123,6 +134,7 @@ public final class CompartmentDetector {
                 int x = grid.xOf(j);
                 int y = grid.yOf(j);
                 int z = grid.zOf(j);
+                wound |= torn[j];
                 bx += x + 0.5;
                 by += y + 0.5;
                 bz += z + 0.5;
@@ -133,7 +145,7 @@ public final class CompartmentDetector {
                 }
             }
             int m = cells.length;
-            breaches.add(new Breach(cells, m, bx / m, by / m, bz / m, ax, ay, az));
+            breaches.add(new Breach(cells, m, bx / m, by / m, bz / m, ax, ay, az, wound));
         }
         return breaches;
     }

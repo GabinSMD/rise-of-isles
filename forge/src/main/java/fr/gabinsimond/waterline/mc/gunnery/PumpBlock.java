@@ -22,8 +22,8 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 /**
  * La pompe. Un clic droit est un coup de bras ; en gardant le bouton, on pompe sans arrêt.
  *
- * <p>Elle vide la cale qui est sous elle. Elle étale à peu près deux brèches : boucher reste la
- * vraie réponse, pomper donne le temps de le faire.
+ * <p>Elle vide la cale qui est sous elle. Dans une petite cale encore ouverte, elle ne fait que
+ * ralentir l'eau : boucher reste la vraie réponse, pomper donne le temps de le faire.
  */
 public class PumpBlock extends Block {
 
