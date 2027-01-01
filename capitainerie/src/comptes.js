@@ -1,5 +1,5 @@
 import { COOKIES, consommerJeton, fermer, ouvrir, session } from './connexion.js';
-import { capitaine, inscrire } from './public.js';
+import { capitaine, carnet, ficheEntiere, inscrire } from './public.js';
 import { Refus, corps, estNom, estUuid, laCouleur, lireCookie, porteur, poserCookie, teindre } from './outils.js';
 
 /** Échange un code contre son joueur. Le code sert une fois : la suppression le rend. */
@@ -53,13 +53,14 @@ export async function relierParPasse(base, { uuid, nom, passe: jeton }, maintena
 export const delierDiscord = (base, compte, maintenant) => base.prepare(
   'UPDATE discord SET uuid = NULL, a_revoir = ? WHERE compte = ?').bind(maintenant, compte).run();
 
-export async function parDiscord(base, compte) {
+export async function parDiscord(base, compte, lire = capitaine) {
   const ligne = await base.prepare('SELECT uuid FROM discord WHERE compte = ? AND uuid IS NOT NULL').bind(compte).first();
   if (!ligne) throw new Refus(404, "Ce compte Discord n'est pas relié.");
-  return capitaine(base, ligne.uuid);
+  return lire(base, ligne.uuid);
 }
 
-const relie = (base, compte) => parDiscord(base, compte).catch(e => {
+/** Sa fiche entière, part privée comprise : à ne rendre qu'à lui. */
+export const relie = (base, compte) => parDiscord(base, compte, ficheEntiere).catch(e => {
   if (e instanceof Refus && e.code === 404) return null;
   throw e;
 });
@@ -73,6 +74,15 @@ export async function couleur(requete, base, maintenant) {
   const compte = await session(base, porteur(requete), 'launcher', maintenant);
   if (!compte) throw new Refus(401, 'Connectez-vous avec Discord.');
   return teindre(base, compte.compte, await corps(requete));
+}
+
+/** GET /v1/moi/carnet : ce que sa page ajoute à sa fiche. */
+export async function monCarnet(requete, base, maintenant) {
+  const porte = porteur(requete);
+  const compte = await session(base, porte ?? lireCookie(requete, COOKIES.site), porte ? 'launcher' : 'site', maintenant);
+  if (!compte) throw new Refus(401, 'Connectez-vous avec Discord.');
+  const c = await relie(base, compte.compte);
+  return c ? carnet(base, c) : { marins: null, place: null, nouvelles: [] };
 }
 
 /** GET, POST et DELETE /v1/moi : le compte de qui appelle, par le cookie du site ou le jeton du launcher. */
