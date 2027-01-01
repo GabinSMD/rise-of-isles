@@ -38,6 +38,7 @@ import fr.gabinsimond.waterline.mc.shipyard.ShipyardSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
+import fr.gabinsimond.waterline.mc.trinket.TrinketRegistry;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -72,6 +73,7 @@ public final class Waterline {
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         NatureRegistry.register(bus);
+        TrinketRegistry.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
         WaterlineNetwork.register();

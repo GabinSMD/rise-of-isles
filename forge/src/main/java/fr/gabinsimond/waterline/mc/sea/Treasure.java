@@ -5,6 +5,7 @@ import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.sea.BurialSite;
 import fr.gabinsimond.waterline.core.season.Deed;
 import fr.gabinsimond.waterline.core.trade.Commodity;
+import fr.gabinsimond.waterline.core.trinket.Trinket;
 import fr.gabinsimond.waterline.core.world.Archipelago;
 import fr.gabinsimond.waterline.core.world.Isle;
 import fr.gabinsimond.waterline.core.world.Terrain;
@@ -19,6 +20,7 @@ import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.season.Seasons;
+import fr.gabinsimond.waterline.mc.trinket.TrinketRegistry;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -284,6 +286,7 @@ final class Treasure {
             }
             loot.addAll(powder(dice));
             loot.add(new ItemStack(Items.GOLD_INGOT, 1 + dice.nextInt(4)));
+            loot.add(new ItemStack(TrinketRegistry.item(Trinket.found(dice))));
             stow(chest, loot, dice);
         }
         BlockPos ground = pos.above(DEPTH);

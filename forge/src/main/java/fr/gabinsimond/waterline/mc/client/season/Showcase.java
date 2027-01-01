@@ -4,11 +4,17 @@ import com.mojang.blaze3d.platform.Lighting;
 import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Reward;
+import fr.gabinsimond.waterline.core.trinket.Trinket;
+import fr.gabinsimond.waterline.mc.client.trinket.TrinketClient;
+import fr.gabinsimond.waterline.mc.season.Gifts;
+import fr.gabinsimond.waterline.mc.trinket.TrinketItem;
+import java.util.Set;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Quaternionf;
 
 /** Une récompense de rang, montrée en vrai dans un rectangle d'écran : le pavillon, le singe, ou le joueur habillé. */
@@ -19,7 +25,20 @@ public final class Showcase {
     public static void draw(GuiGraphics graphics, int x, int y, int width, int height, Worn piece) {
         graphics.enableScissor(x, y, x + width, y + height);
         float time = Util.getMillis() / 50f % 72_000;
-        if (piece.reward().kind() == Reward.Kind.FLAG) {
+        if (piece.reward().kind() == Reward.Kind.ITEM) {
+            ItemStack stack = Gifts.stack(piece.season(), piece.reward(), "");
+            if (stack.getItem() instanceof TrinketItem one) {
+                boolean behind = one.trinket() == Trinket.LANTERNE;
+                TrinketClient.trying(Set.of(one.trinket()), () ->
+                    person(graphics, x + width / 2, y + height * 9 / 10, height * 2 / 5, behind ? 215 : 25, piece));
+            } else {
+                graphics.pose().pushPose();
+                graphics.pose().translate(x + width / 2f - 32, y + height / 2f - 32, 0);
+                graphics.pose().scale(4, 4, 4);
+                graphics.renderItem(stack, 0, 0);
+                graphics.pose().popPose();
+            }
+        } else if (piece.reward().kind() == Reward.Kind.FLAG) {
             float size = Math.min(width / 4.6f, height / 4.2f);
             still(graphics, x + width / 2f - 1.7f * size, y + height / 2f + 1.8f * size, size, 18,
                 () -> FlagRenderer.draw(Minecraft.getInstance().getEntityModels().bakeLayer(Sculpture.layer("hampe")),

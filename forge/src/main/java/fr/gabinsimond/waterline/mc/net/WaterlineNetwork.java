@@ -19,6 +19,7 @@ import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
 import fr.gabinsimond.waterline.mc.client.season.Breeze;
 import fr.gabinsimond.waterline.mc.client.season.Finery;
 import fr.gabinsimond.waterline.mc.client.season.Livery;
+import fr.gabinsimond.waterline.mc.client.trinket.TrinketClient;
 import fr.gabinsimond.waterline.mc.gunnery.CannonFiring;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import java.util.Optional;
@@ -35,7 +36,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "24";
+    private static final String PROTOCOL = "25";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -286,6 +287,12 @@ public final class WaterlineNetwork {
                     () -> () -> ReputeClient.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(31, TrinketView.class, TrinketView::write, TrinketView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> TrinketClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void show(ServerPlayer player, ReputeView view) {
@@ -298,6 +305,14 @@ public final class WaterlineNetwork {
 
     public static void showAround(ServerPlayer player, ReputeMark mark) {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), mark);
+    }
+
+    public static void show(ServerPlayer player, TrinketView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void showAround(ServerPlayer player, TrinketView view) {
+        CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), view);
     }
 
     public static void show(ServerPlayer player, StaffView view) {

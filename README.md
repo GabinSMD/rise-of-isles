@@ -40,7 +40,7 @@ par-dessus. Rien à installer ni à régler.
 
 - À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
   joueurs y sont.
-- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage**, le **rang** et le **renom**.
+- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage**, le **rang**, le **renom** et la **parure**.
   L'inventaire montre aussi la bourse.
 - Le menu pause propose quatre **couleurs** : noir goudron, bordeaux, rhum et vert profond. Le choix se voit
   aussitôt et reste sur l'ordinateur du joueur, sous `[affichage]` dans `config/waterline-client.toml`.
@@ -372,6 +372,13 @@ Le site classe les marins de la saison ; sur Discord, `/capitaine` donne le rang
 
 Vitesse et affichage se règlent dans `serverconfig/waterline-rang.toml`, dans le dossier du monde, serveur arrêté.
 
+### Les accessoires de pirate
+
+Cache-œil, crochet, jambe de bois, tricorne, lanterne… Douze **vrais objets** qui se portent dans l'onglet **Parure**
+(`/parure`) ou d'un clic droit. Ils se fabriquent, se trouvent dans un trésor, s'achètent au marché noir ou se gagnent au
+rang. De la décoration seulement, mais ils s'échangent, se vendent et tombent à la mort. Règles et choix :
+[`docs/superpowers/specs/2027-01-01-accessoires-de-pirate.md`](docs/superpowers/specs/2027-01-01-accessoires-de-pirate.md).
+
 ### Réputation
 
 Le rang dit combien on a navigué, la réputation dit comment. Piller un marchand ou couler un innocent mène vers **Forban**
@@ -436,7 +443,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/reputation`, `/barque`, `/ordres` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/reputation`, `/parure`, `/barque`, `/ordres` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -550,7 +557,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.52.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.53.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
