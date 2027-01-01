@@ -11,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import fr.gabinsimond.waterline.launcher.server.Member
+import fr.gabinsimond.waterline.launcher.server.Skin
 
 /** Où en est le compte Discord. */
 sealed interface Identity {
@@ -23,7 +24,10 @@ sealed interface Identity {
 
 /** Le compte Discord. Se connecter se fait dans le navigateur, jamais ici. */
 @Composable
-fun AccountScreen(identity: Identity, actions: Actions) {
+fun AccountScreen(identity: Identity, skin: Skin?, actions: Actions) {
+    (identity as? Identity.In)?.member?.let { member ->
+        member.capitaine?.let { return LogbookScreen(member.nom, it, skin, actions) }
+    }
     Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 104.dp, bottom = 40.dp)) {
         Title("Ton compte", 64)
         Spacer(Modifier.size(28.dp))
@@ -44,7 +48,7 @@ fun AccountScreen(identity: Identity, actions: Actions) {
             is Identity.In -> {
                 BasicText("Bienvenue, ${identity.member.nom}.", style = text(22, bold = true))
                 Spacer(Modifier.size(28.dp))
-                Minecraft(identity.member, actions.link)
+                Minecraft(actions.link)
                 Spacer(Modifier.weight(1f))
                 Link("Se déconnecter", actions.signOut)
             }
@@ -53,17 +57,11 @@ fun AccountScreen(identity: Identity, actions: Actions) {
 }
 
 @Composable
-private fun Minecraft(member: Member, onLink: () -> Unit) {
-    val captain = member.capitaine
-    if (captain != null) {
-        BasicText(captain.nom, style = text(24, Ink.Glow, bold = true))
-        BasicText(crewLine(captain.equipageNom, captain.role) ?: "Sans équipage", style = text(18, Ink.Mist))
-    } else {
-        BasicText("Ton Minecraft n'est pas relié", style = text(24, Ink.Glow, bold = true))
-        BasicText("Entre sur le serveur depuis ce launcher : il se relie tout seul.", style = text(18, Ink.Mist))
-        Spacer(Modifier.size(12.dp))
-        Link("J'ai un code /lier", onLink)
-    }
+private fun Minecraft(onLink: () -> Unit) {
+    BasicText("Ton Minecraft n'est pas relié", style = text(24, Ink.Glow, bold = true))
+    BasicText("Entre sur le serveur depuis ce launcher : il se relie tout seul.", style = text(18, Ink.Mist))
+    Spacer(Modifier.size(12.dp))
+    Link("J'ai un code /lier", onLink)
 }
 
 internal fun crewLine(crew: String?, role: String?): String? =

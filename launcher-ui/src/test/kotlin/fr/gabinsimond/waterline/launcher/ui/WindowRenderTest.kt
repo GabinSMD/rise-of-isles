@@ -63,6 +63,7 @@ class WindowRenderTest {
         COMPTE_ATTENTE(Game.UpToDate, identity = Identity.SigningIn, on = ACCOUNT),
         COMPTE_SEUL(Game.UpToDate, identity = Identity.In(Member("Anne")), on = ACCOUNT),
         COMPTE_RELIE(Game.UpToDate, identity = Identity.In(Member("Anne", Captain("Morvan", "Les Tenaces", "capitaine"))), on = ACCOUNT),
+        COMPTE_PLEIN(Game.UpToDate, identity = Identity.In(Member("Anne", LogbookTest.MORVAN)), on = ACCOUNT, slim = false, scale = 2f),
         DEBUT(Game.UpToDate, slim = false),
         CARREE(Game.UpToDate),
         REGLAGES(Game.UpToDate, on = SETTINGS),

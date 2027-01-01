@@ -59,7 +59,8 @@ interroger plus souvent.
 | Adresse | Rend |
 |---|---|
 | `GET /v1/etat` | serveur ouvert ou non, nombre de joueurs, annonce, maintenance |
-| `GET /v1/capitaines/{uuid ou pseudo}` | la fiche d'un joueur |
+| `GET /v1/capitaines/{uuid ou pseudo}` | la fiche d'un joueur, sans sa part `prive` |
+| `GET /v1/skins/{uuid}` | l'image du skin d'un joueur connu, prise chez Mojang et gardée une heure ; 404 sans skin |
 | `GET /v1/equipages` | `{ "equipages": […] }`, avec le nombre de membres |
 | `GET /v1/equipages/{id}` | un équipage ; `membres` y devient la liste de leurs fiches, et `iles` ses îles |
 | `GET /v1/iles` | `{ "iles": […] }`, avec qui les tient |
@@ -95,7 +96,13 @@ il a changé.
                     "equipage": "tenaces", "role": "capitaine", "renom": 120, "pavillon": "marchand",
                     // Le rang de saison. `suivant` est null pour une Légende ; `passees` : les saisons finies.
                     "rang": { "saison": 2, "titre": "Gabier", "experience": 320, "suivant": 650,
-                              "passees": [ { "saison": 1, "titre": "Légende", "roi": true } ] } } ],
+                              "passees": [ { "saison": 1, "titre": "Légende", "roi": true } ] },
+                    "renommee": "Corsaire",
+                    "exploits": [ { "id": "navire", "titre": "Navires coulés", "nombre": 3 } ],
+                    // Rendu au joueur seul, par /v1/moi. Temps et route avancent par pas de dix minutes.
+                    "prive": { "minutes": 130, "route": 12400, "navires": 2, "perdus": 1,
+                               "reputation": { "points": 24, "actes": [ { "titre": "…", "points": 10, "quand": 1798402292000 } ] },
+                               "familiers": [ { "nom": "Filou", "espece": "singe" } ] } } ],
   // Listes entières : ce qui n'y est plus a disparu.
   "equipages": [ { "id": "tenaces", "nom": "Les Tenaces", "pavillon": "marchand", "renom": 340,
                    "chef": "uuid", "membres": 4 } ],
@@ -237,6 +244,7 @@ base64url d'un secret à lui. Il reçoit `?billet=…`, valable une minute, et l
 | Adresse | Rend |
 |---|---|
 | `GET /v1/moi` | `{ "nom", "capitaine", "couleur" }` ; `capitaine` est null sans Minecraft relié, `couleur` tant qu'aucune n'est choisie |
+| `GET /v1/moi/carnet` | `{ "place", "marins", "nouvelles" }` : sa place dans la saison et les derniers événements à son nom |
 | `POST /v1/moi/couleur` `{ "couleur" }` | launcher seulement : `goudron`, `bordeaux`, `rhum` ou `vert` ; le site et le panel la prennent |
 | `POST /v1/moi` `{ "code" }` | relie le Minecraft de ce code, puis comme `GET` |
 | `POST /v1/moi/passe` | launcher seulement : `{ "passe" }`, valable deux heures et une fois, ou null si déjà relié |
@@ -292,6 +300,21 @@ confirmé l'achat**. L'identifiant Minecraft reste le même : inventaires, équi
 - **Étape 3** : `/whitelist add` et « inviter » ne trouveront pas un joueur jamais vérifié.
 - **Une preuve n'expire pas.** Un compte Minecraft revendu reste à l'ancien Discord jusqu'à ce que le nouveau
   propriétaire fasse la sienne.
+
+## L'espace du joueur
+
+`/compte` sur le site, l'écran du compte dans le launcher : mêmes chiffres, même personnage en trois dimensions.
+
+| Public, comme en jeu | Pour le joueur seul (`prive`) |
+|---|---|
+| Rang, nom de réputation, contrats, exploits | Temps en jeu, route à la voile, navires, naufrages, points et actes de réputation, familiers |
+
+- **Le jeu compte** (`core.tally`, `mc.tally`), depuis la version qui apporte ces champs : rien n'est repris d'avant.
+- **La route est celle du navire** sous les pieds du joueur, pas ses pas sur le pont.
+- **Mettre en ligne la capitainerie avant le mod** : l'ancienne rendrait `prive` public.
+- Le personnage est dessiné sans bibliothèque (`site/public/personnage.js`), comme dans le launcher. [skinview3d](https://github.com/bs-community/skinview3d)
+  (MIT) fait plus, mais charge three.js pour une seule image.
+- Le skin passe par la capitainerie : le navigateur du joueur n'appelle pas Mojang.
 
 ## L'équipe
 

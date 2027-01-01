@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.62.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.64.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -619,6 +619,12 @@ def harbour(rcon):
     if PLAYER:
         check("le joueur est à bord", [p["nom"] for p in server["joueurs"]] == ["Essai"])
         check("sa fiche suit ses contrats", Harbour.told("capitaines")[-1]["contratsHonores"] == 3)
+        card = Harbour.told("capitaines")[-1]
+        deeds = {one["id"]: one["nombre"] for one in card.get("exploits", [])}
+        check("ses exploits sont comptés et publics", sum(deeds.values()) >= 3 and "courrier" in deeds, card)
+        secret = card.get("prive", {})
+        check("son carnet privé est à part", {"minutes", "route", "navires", "perdus", "reputation", "familiers"}
+              <= secret.keys() and not {"minutes", "route", "familiers"} & card.keys(), card)
         check("son équipage est connu", [(c["nom"], c["membres"]) for c in Harbour.told("equipages")][-1:]
               == [("Les Embruns", 1)] and Harbour.told("capitaines")[-1].get("role") == "capitaine")
         check("sa fondation est racontée",

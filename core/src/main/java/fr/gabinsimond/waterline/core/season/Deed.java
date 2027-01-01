@@ -8,35 +8,42 @@ import fr.gabinsimond.waterline.core.port.ContractKind;
  */
 public enum Deed {
 
-    COURRIER("Courrier livré", 25),
-    CARGAISON("Cargaison livrée", 45),
-    EPAVE("Épave repêchée", 30),
+    COURRIER("Courrier livré", "Courriers livrés", 25),
+    CARGAISON("Cargaison livrée", "Cargaisons livrées", 45),
+    EPAVE("Épave repêchée", "Épaves repêchées", 30),
     /** Par vente ; voir {@link #sale(int)}. */
-    COMMERCE("Marchandises vendues", 40),
-    TRESOR("Trésor trouvé", 40),
-    PIRATE("Pirate vaincu", 60),
-    MONSTRE("Monstre marin vaincu", 90),
-    PRISE("Marchand pillé", 35),
-    RESCAPE("Naufragé secouru", 40),
-    COURSE("Course gagnée", 50),
+    COMMERCE("Marchandises vendues", "Ventes de marchandises", 40),
+    TRESOR("Trésor trouvé", "Trésors trouvés", 40),
+    PIRATE("Pirate vaincu", "Pirates vaincus", 60),
+    MONSTRE("Monstre marin vaincu", "Monstres marins vaincus", 90),
+    PRISE("Marchand pillé", "Marchands pillés", 35),
+    RESCAPE("Naufragé secouru", "Naufragés secourus", 40),
+    COURSE("Course gagnée", "Courses gagnées", 50),
     /** Un navire de joueur. Une fois par jour : deux amis ne se coulent pas des radeaux en boucle. */
-    NAVIRE("Navire coulé", 50),
-    ILE("Île prise", 30),
-    BATAILLE("Bataille gagnée", 120),
-    DEFENSE("Île défendue", 120);
+    NAVIRE("Navire coulé", "Navires coulés", 50),
+    ILE("Île prise", "Îles prises", 30),
+    BATAILLE("Bataille gagnée", "Batailles gagnées", 120),
+    DEFENSE("Île défendue", "Îles défendues", 120);
 
     private static final int PER_CRATE = 4;
 
     private final String title;
+    private final String many;
     private final int worth;
 
-    Deed(String title, int worth) {
+    Deed(String title, String many, int worth) {
         this.title = title;
+        this.many = many;
         this.worth = worth;
     }
 
     public String title() {
         return title;
+    }
+
+    /** Le même, accordé : « Navire coulé », « Navires coulés ». */
+    public String title(int count) {
+        return count > 1 ? many : title;
     }
 
     public int worth() {
