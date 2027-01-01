@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.gunnery.Shipwrecks;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -161,7 +162,7 @@ final class Stowage {
         if (master != null) {
             level.getServer().getPlayerList().getPlayers().stream()
                 .filter(one -> crews.roster().together(master, one.getUUID()))
-                .forEach(one -> one.sendSystemMessage(Component.literal(words).withStyle(style -> style.withColor(0xE0705A))));
+                .forEach(one -> one.sendSystemMessage(Component.literal(words).withStyle(ChatFormatting.RED)));
         }
     }
 
