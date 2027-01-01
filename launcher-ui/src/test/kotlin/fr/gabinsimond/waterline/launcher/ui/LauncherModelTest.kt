@@ -292,6 +292,41 @@ class LauncherModelTest {
     }
 
     @Test
+    fun `the last colour chosen wins, here or on the panel`(@TempDir dir: Path) = runBlocking {
+        var kept: String? = null
+        val harbour = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        harbour.createContext("/") { ex ->
+            if (ex.requestURI.path == "/v1/moi/couleur") {
+                kept = Regex("\"couleur\":\"(\\w+)\"").find(ex.requestBody.reader().readText())!!.groupValues[1]
+            }
+            val body = """{"nom":"Anne","couleur":${kept?.let { "\"$it\"" }}}""".toByteArray()
+            ex.sendResponseHeaders(200, body.size.toLong())
+            ex.responseBody.use { it.write(body) }
+        }
+        harbour.start()
+        read = { pack().copy(links = Links("http://127.0.0.1:${harbour.address.port}")) }
+        try {
+            val model = model(this, dir)
+            val game = dir.resolve("jeu")
+            Files.writeString(game.resolve("compte"), "j")
+            model.check(); settle()
+            Tint.write(game, Tint.RHUM)
+            model.lookAtAccount()
+            assertEquals("rhum", kept, "choisie en jeu, le compte l'apprend")
+            kept = "vert"
+            model.lookAtAccount()
+            assertEquals(Tint.VERT, Tint.read(game), "choisie au panel, le jeu la prend")
+            Tint.write(game, Tint.BORDEAUX)
+            model.lookAtAccount()
+            model.lookAtAccount()
+            assertEquals("bordeaux" to Tint.BORDEAUX, kept to Tint.read(game))
+        } finally {
+            harbour.stop(0)
+            Ink.tint = Tint.GOUDRON
+        }
+    }
+
+    @Test
     fun `marks the site pages and never leaves the site`() {
         val home = URI("https://site.fr/equipage")
         assertEquals("https://site.fr/equipage?dans=launcher&couleur=goudron", address(home, Tint.GOUDRON))

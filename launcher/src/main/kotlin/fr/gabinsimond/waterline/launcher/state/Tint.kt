@@ -14,6 +14,9 @@ enum class Tint(val label: String, val ground: Int, val patch: Int) {
     RHUM("Rhum", 0x2A190C, 0x8A5423),
     VERT("Vert profond", 0x101F19, 0x2F6B50);
 
+    /** Son nom pour le site et la capitainerie. */
+    val key get() = name.lowercase()
+
     companion object {
         private val CHOICE = Regex("""(?m)^[ \t]*couleur[ \t]*=[ \t]*"([^"\r\n]*)"""")
 
@@ -22,6 +25,8 @@ enum class Tint(val label: String, val ground: Int, val patch: Int) {
             val name = CHOICE.find(Files.readString(ScreenSettings.file(gameDir)))?.groupValues?.get(1)
             values().find { it.name.equals(name, ignoreCase = true) }
         }.getOrNull() ?: GOUDRON
+
+        fun of(key: String?): Tint? = values().find { it.key == key }
 
         fun write(gameDir: Path, tint: Tint) = ScreenSettings.put(gameDir, "couleur", "\"${tint.name}\"")
     }

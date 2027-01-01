@@ -1,5 +1,5 @@
 /** La capitainerie. Le contrat d'échange est dans docs/superpowers/specs/2026-12-27-capitainerie.md. */
-import { moi, monCarnet, passe, relierParPasse } from './comptes.js';
+import { couleur, moi, monCarnet, passe, relierParPasse } from './comptes.js';
 import { echangerBillet, entrer, revenir } from './connexion.js';
 import { interaction } from './discord/index.js';
 import { suivre } from './discord/suivi.js';
@@ -42,6 +42,7 @@ async function v1(requete, env, ctx, chemin, maintenant) {
     }
     case 'GET moi/carnet': return json(await monCarnet(requete, base, maintenant), 200, duSite(env));
     case 'POST moi/passe': return json(await passe(requete, base, maintenant));
+    case 'POST moi/couleur': return json(await couleur(requete, base, maintenant));
     case 'POST moi/partie': return json(await partie(requete, base, maintenant));
     case 'POST preuve': {
       const prouve = await prouver(base, await corps(requete), maintenant);

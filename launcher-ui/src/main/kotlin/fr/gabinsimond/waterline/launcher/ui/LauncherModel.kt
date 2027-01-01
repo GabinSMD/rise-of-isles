@@ -480,6 +480,29 @@ class LauncherModel(
             return // la capitainerie se tait : on garde ce qu'on savait
         }
         if (signIn == null) identity = seen
+        if (seen is Identity.In) agreeOnTint(account, Tint.of(seen.member.couleur))
+    }
+
+    /**
+     * La même couleur partout : le dernier choix gagne. [agreed] retient celle que les deux côtés avaient, ce qui dit
+     * lequel a changé depuis : ici ou en jeu, on l'envoie au compte ; au panel, on la prend.
+     */
+    private suspend fun agreeOnTint(account: Account, theirs: Tint?) {
+        val agreed = gameDir.resolve("waterline-couleur")
+        try {
+            io {
+                val before = runCatching { Tint.of(Files.readString(agreed).trim()) }.getOrNull()
+                val mine = Tint.read(gameDir)
+                val kept = if (theirs == null || before != null && mine != before) mine else theirs
+                if (kept != theirs) account.dye(kept)
+                // Le jeu ouvert garde la sienne, et la réécrirait par-dessus : ce sera pour son retour.
+                if (kept != mine) { if (isPlaying()) return@io else Tint.write(gameDir, kept) }
+                if (kept != before) Files.writeString(agreed, kept.key)
+            }
+        } catch (e: IOException) {
+            return // au prochain passage
+        }
+        lookAtTint()
     }
 
     /** Ouvre le navigateur et attend son retour. Un second appel abandonne le premier. */

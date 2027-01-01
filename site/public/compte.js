@@ -23,7 +23,7 @@ async function appel(methode, chemin = 'moi', corps) {
 async function moi() {
   try {
     const lu = await appel('GET');
-    memoire.ecrire(true);
+    memoire.ecrire(true); window.Commun.teindre(lu.couleur);
     $('entrer').textContent = lu.nom; $('entrer').href = PAGE;
     return lu;
   } catch (e) {
@@ -32,7 +32,7 @@ async function moi() {
     return null;
   }
 }
-async function sortir() { await appel('DELETE'); memoire.ecrire(false); }
+async function sortir() { await appel('DELETE'); memoire.ecrire(false); window.Commun.teindre(null); }
 
 // La connexion ramène toujours à l'accueil : il fait suivre, ou dit ce qui a manqué.
 const souci = $('souci');
