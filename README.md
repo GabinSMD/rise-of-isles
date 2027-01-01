@@ -590,7 +590,12 @@ Avec `-PmicrosoftClientId=…`, le numéro d'une application enregistrée chez M
 joueur se connecte une fois dans son navigateur, puis « Prendre la mer » ouvre le jeu sur le serveur.
 Il faut toujours un compte qui possède Minecraft : Java Edition.
 
-L'onglet **Réglages** change la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
+Dans l'onglet **Réglages**, **Image du jeu** a trois niveaux : Léger, Équilibré et Beau. À la première installation, le
+launcher prend Léger avec 8 Go de mémoire ou moins, ou quatre processeurs logiques ou moins. Il baisse alors les
+effets, demande 2 ou 3 Go au lieu de 4, et n'installe pas les mods marqués `"extra": true` dans le manifeste : n'y mettre que
+des mods d'ambiance, absents du serveur. Un joueur qui a déjà ses réglages les garde.
+
+L'onglet **Réglages** change aussi la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
 personnage de l'accueil est celui du joueur connecté, sinon du dernier qui a joué sur cette machine.
 
 Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».

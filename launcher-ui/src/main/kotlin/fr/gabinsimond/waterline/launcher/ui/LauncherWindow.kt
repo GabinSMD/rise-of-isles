@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import fr.gabinsimond.waterline.launcher.manifest.SitePage
 import fr.gabinsimond.waterline.launcher.server.Skin
+import fr.gabinsimond.waterline.launcher.state.Graphics
 import fr.gabinsimond.waterline.launcher.state.Settings
 import fr.gabinsimond.waterline.launcher.state.Tint
 
@@ -50,6 +51,7 @@ class Actions(
     val link: () -> Unit = {},
     val change: (Settings) -> Unit = {},
     val dye: (Tint) -> Unit = {},
+    val draw: (Graphics) -> Unit = {},
     val openFolder: (Folder) -> Unit = {},
     val repair: () -> Unit = {},
     val leaveMicrosoft: () -> Unit = {},
