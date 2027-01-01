@@ -51,12 +51,14 @@ public final class Rendezvous {
      * @param sailors  la place de chaque joueur, {x, z}
      * @param nearest  personne n'est plus près que cela
      * @param farthest pour un joueur seul, pas plus loin que cela, sauf s'il n'y a rien à portée : au milieu d'une très
-     *                 grande île ou de la haute mer, il faut aller un peu plus loin
+     *                 grande île ou de la haute mer, il faut aller plus loin
      */
     public static Optional<Spot> between(List<double[]> sailors, double nearest, double farthest, Ground ground,
                                          RandomGenerator dice) {
         return within(sailors, nearest, farthest, ground, dice)
-            .or(() -> within(sailors, nearest, FURTHER * farthest, ground, dice));
+            .or(() -> within(sailors, nearest, FURTHER * farthest, ground, dice))
+            .or(() -> within(sailors, nearest, FURTHER * FURTHER * farthest, ground, dice))
+            .or(() -> within(sailors, nearest, FURTHER * FURTHER * FURTHER * farthest, ground, dice));
     }
 
     private static Optional<Spot> within(List<double[]> sailors, double nearest, double farthest, Ground ground,
