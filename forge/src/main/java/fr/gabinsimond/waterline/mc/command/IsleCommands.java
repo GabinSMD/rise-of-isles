@@ -9,6 +9,7 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import fr.gabinsimond.waterline.mc.chart.Charts;
 import fr.gabinsimond.waterline.mc.isle.Isles;
+import fr.gabinsimond.waterline.mc.market.Markets;
 import fr.gabinsimond.waterline.mc.port.Ports;
 import fr.gabinsimond.waterline.mc.port.Ports.Outcome;
 import java.util.concurrent.CompletableFuture;
@@ -52,7 +53,17 @@ public final class IsleCommands {
             .then(Commands.literal("toucher")
                 .executes(ctx -> ContractCommands.run(ctx.getSource(), Isles::collect)))
             .then(Commands.literal("ravitailler")
-                .executes(ctx -> ContractCommands.run(ctx.getSource(), Isles::supply))));
+                .executes(ctx -> ContractCommands.run(ctx.getSource(), Isles::supply)))
+            .then(Commands.literal("marche")
+                .executes(ctx -> ContractCommands.run(ctx.getSource(), Markets::order))
+                .then(Commands.literal("demonter")
+                    .executes(ctx -> ContractCommands.run(ctx.getSource(), Markets::strike))))
+            .then(Commands.literal("marches")
+                .executes(ctx -> {
+                    Markets.bulletin(ctx.getSource().getPlayerOrException())
+                        .forEach(line -> ctx.getSource().sendSuccess(() -> line, false));
+                    return 1;
+                })));
         dispatcher.register(Commands.literal("naval")
             .requires(source -> source.hasPermission(2))
             .then(Commands.literal("restaurer")

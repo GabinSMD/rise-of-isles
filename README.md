@@ -186,6 +186,22 @@ montre le prix du moment dans les deux ports, et si le cours monte ou baisse.
 font la même chose que l'écran, devant le tableau. Prix, cours et nouvelles se règlent dans
 `serverconfig/waterline-commerce.toml`, dans le dossier du monde, serveur arrêté.
 
+### Le marché d'une île
+
+L'équipage qui tient une île y monte un marché : `/ile marche`, ou le bouton au pied du mât, 100 doublons. On clique le sol
+là où sera le comptoir ; il faut 13 blocs sur 7, à peu près plats. Un marché par île.
+
+- **Le marchand** vend deux marchandises et achète les quatre autres, à des prix propres à son île. Il prend aussi les
+  caisses à bord d'un navire mouillé dans ses eaux. De temps en temps, l'île a une envie et la paie 30 % de plus.
+- **Entre marins** : un clic sur un objet de son sac le met en vente ou en commande autant, au prix choisi. Tout est
+  payé d'avance ; ce qu'on gagne se retire dans n'importe quel marché.
+- **Les autres marchés** : leurs prix, leur cap et leur distance, dans la fenêtre ou avec `/ile marches`.
+- L'équipage de l'île touche 5 % sur les affaires des autres, 100 doublons par jour au plus.
+- Trêve à 12 blocs autour. Le marché reste debout quand l'île change de main, et ferme pendant une bataille.
+
+`/ile marche demonter` le range. Réglages : `serverconfig/waterline-marches.toml`, serveur arrêté. Règles et choix :
+`docs/superpowers/specs/2026-12-29-marches-des-iles.md`.
+
 ### Chantier naval
 
 Un marchand tient un étal près des quais, dans chaque port et sur l'île de départ. Il montre neuf navires en 3D : on les
@@ -516,6 +532,8 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 
 `scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
 
+`scripts/essai_marches.py` monte deux marchés et y commerce, avec deux équipages et deux vrais clients.
+
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
 `scripts/habiller_habitants.py` redessine leurs apparences.
 
@@ -598,6 +616,7 @@ n'est ouvert qu'à son équipe.
 | [Ports et contrats](docs/superpowers/specs/2026-12-27-ports-et-contrats.md) | Ce qui est fait, ce qui attend une décision |
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
+| [Un marché sur chaque île](docs/superpowers/specs/2026-12-29-marches-des-iles.md) | Marchand, échanges entre marins, part de l'équipage, trêve |
 | [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Neuf plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
