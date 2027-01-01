@@ -6,7 +6,9 @@ import essai_serveur as essai
 from essai_serveur import HOME, check
 
 # Les lignes de l'écran, dans l'ordre.
-ROWS = ("pavillon", "singe", "galonne", "sang", "flibustier", "manteau", "nuit", "legende", "or", "fantome", "roi")
+ROWS = ("pavillon", "anneau", "singe", "galonne", "sang", "lanterne", "flibustier", "pistolets", "manteau", "nuit",
+        "tricorne", "legende", "or", "fantome", "epaulette", "roi")
+SEEN = 11           # au-delà, la molette
 
 
 def log():
@@ -22,6 +24,15 @@ def screen(rcon, name):
     essai.sailor(rcon, "rang")
     time.sleep(2)
     essai.picture(name)
+
+
+def rung(row):
+    """Clique un échelon, après avoir fait défiler la liste jusqu'à lui."""
+    subprocess.run(["xdotool", "mousemove", "310", "240"], check=False)
+    for button in ("4",) * len(ROWS) + ("5",) * max(0, row - SEEN + 1):
+        subprocess.run(["xdotool", "click", button], check=False)
+    time.sleep(.5)
+    essai.screen_click(155, 85 + 11 * min(row, SEEN - 1))
 
 
 def flags(rcon):
@@ -68,10 +79,10 @@ def trial(rcon):
     screen(rcon, "rang-4-legende")
     # Chaque échelon, montré en grand : la fenêtre fait 427 sur 240 à cette échelle.
     for row, name in enumerate(ROWS):
-        essai.screen_click(155, 85 + 11 * row)
+        rung(row)
         time.sleep(.5)
         essai.picture(f"rang-5-{row}-{name}")
-    essai.screen_click(155, 85 + 11 * ROWS.index("flibustier"))
+    rung(ROWS.index("flibustier"))
     essai.screen_click(323, 223)
     time.sleep(2)
     essai.picture("rang-6-porte")

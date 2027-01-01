@@ -8,6 +8,7 @@ import fr.gabinsimond.waterline.mc.command.IsleCommands;
 import fr.gabinsimond.waterline.mc.command.NavalCommands;
 import fr.gabinsimond.waterline.mc.command.RankCommands;
 import fr.gabinsimond.waterline.mc.command.ReputeCommands;
+import fr.gabinsimond.waterline.mc.command.TrinketCommands;
 import fr.gabinsimond.waterline.mc.command.ShipyardCommands;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.season.Liveries;
@@ -190,6 +191,7 @@ public final class NavalTicker {
         IsleCommands.register(event.getDispatcher());
         RankCommands.register(event.getDispatcher());
         ReputeCommands.register(event.getDispatcher());
+        TrinketCommands.register(event.getDispatcher());
         ShipyardCommands.register(event.getDispatcher());
     }
 

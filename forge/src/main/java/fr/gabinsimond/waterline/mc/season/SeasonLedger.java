@@ -14,8 +14,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -62,6 +64,9 @@ final class SeasonLedger extends SavedData {
                 leaf.putInt("experience", page.experience());
                 leaf.putString("rank", page.best().name());
                 leaf.putBoolean("king", page.king());
+                ListTag taken = new ListTag();
+                page.taken().forEach(reward -> taken.add(StringTag.valueOf(reward.id())));
+                leaf.put("taken", taken);
                 pages.add(leaf);
             });
             one.put("pages", pages);
@@ -98,8 +103,9 @@ final class SeasonLedger extends SavedData {
                 // Un rang écrit par une autre version : celui de l'expérience suffit.
                 Rank rank = Arrays.stream(Rank.values()).filter(r -> r.name().equals(page.getString("rank")))
                     .findFirst().orElse(Rank.of(page.getInt("experience")));
-                career.restore(page.getInt("season"),
-                    new Page(page.getInt("experience"), rank, page.getBoolean("king")));
+                career.restore(page.getInt("season"), new Page(page.getInt("experience"), rank, page.getBoolean("king"),
+                    page.getList("taken", Tag.TAG_STRING).stream().flatMap(id -> Reward.byId(id.getAsString()).stream())
+                        .collect(Collectors.toSet())));
             }
             List<Memory> recent = new ArrayList<>();
             for (Tag leaf : one.getList("recent", Tag.TAG_COMPOUND)) {

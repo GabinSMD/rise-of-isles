@@ -4,8 +4,10 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
@@ -25,10 +27,17 @@ public final class Career {
     /** Après une nuit, tout est neuf. */
     private static final long FRESH = Duration.ofHours(20).toMillis();
 
-    /** @param best le plus haut rang atteint : changer les barèmes plus tard ne reprend rien à personne */
-    public record Page(int experience, Rank best, boolean king) {
+    /**
+     * @param best  le plus haut rang atteint : changer les barèmes plus tard ne reprend rien à personne
+     * @param taken les objets déjà remis : perdus, ils ne se redonnent pas
+     */
+    public record Page(int experience, Rank best, boolean king, Set<Reward> taken) {
 
-        static final Page BLANK = new Page(0, Rank.MOUSSE, false);
+        static final Page BLANK = new Page(0, Rank.MOUSSE, false, Set.of());
+
+        public Page {
+            taken = Set.copyOf(taken);
+        }
     }
 
     public record Memory(Deed deed, long at) {}
@@ -78,18 +87,31 @@ public final class Career {
         Page page = page(season);
         int total = (int) Math.min(1_000_000L, (long) page.experience() + experience);
         Rank rank = Rank.of(total);
-        pages.put(season, new Page(total, rank.compareTo(page.best()) > 0 ? rank : page.best(), page.king()));
+        pages.put(season, new Page(total, rank.compareTo(page.best()) > 0 ? rank : page.best(), page.king(),
+            page.taken()));
     }
 
     public void king(int season, boolean king) {
         Page page = page(season);
-        pages.put(season, new Page(page.experience(), page.best(), king));
+        pages.put(season, new Page(page.experience(), page.best(), king, page.taken()));
         worn.values().removeIf(one -> !owns(one.season(), one.reward()));
     }
 
     public boolean owns(int season, Reward reward) {
         Page page = page(season);
         return reward.earned(page.best(), page.king());
+    }
+
+    /** Remet un objet gagné. Faux s'il ne l'est pas, ou s'il a déjà été remis. */
+    public boolean take(int season, Reward reward) {
+        Page page = page(season);
+        if (reward.kind() != Reward.Kind.ITEM || !owns(season, reward) || page.taken().contains(reward)) {
+            return false;
+        }
+        Set<Reward> taken = new HashSet<>(page.taken());
+        taken.add(reward);
+        pages.put(season, new Page(page.experience(), page.best(), page.king(), taken));
+        return true;
     }
 
     // ------------------------------------------------------------------ porter

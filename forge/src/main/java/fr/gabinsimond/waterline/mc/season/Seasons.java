@@ -208,6 +208,9 @@ public final class Seasons {
     // ------------------------------------------------------------------ les pièces
 
     public static Outcome take(ServerPlayer player, int season, Reward reward) {
+        if (reward.kind() == Reward.Kind.ITEM) {
+            return hand(player, season, reward);
+        }
         if (reward.kind() != Reward.Kind.FLAG || !SeasonLedger.of(player.server).of(player.getUUID())
                 .owns(season, reward)) {
             return Ports.no("Vous n'avez pas gagné ce pavillon.");
@@ -219,6 +222,21 @@ public final class Seasons {
         }
         Goods.give(player, flag);
         return Ports.yes("À hisser où vous voulez. Perdu ? Redemandez-le.");
+    }
+
+    /** Un objet, remis une fois. Après, c'est au joueur d'y veiller. */
+    private static Outcome hand(ServerPlayer player, int season, Reward reward) {
+        SeasonLedger ledger = SeasonLedger.of(player.server);
+        Career career = ledger.of(player.getUUID());
+        if (!career.owns(season, reward)) {
+            return Ports.no("Vous n'avez pas gagné cet objet.");
+        }
+        if (!career.take(season, reward)) {
+            return Ports.no("Déjà remis : un objet ne se redonne pas.");
+        }
+        ledger.setDirty();
+        Goods.give(player, Gifts.stack(season, reward, player.getScoreboardName()));
+        return Ports.yes("Il est dans votre sac. Gardez-le bien : perdu, il ne se redonne pas.");
     }
 
     public static Outcome wear(ServerPlayer player, int season, Reward reward) {
