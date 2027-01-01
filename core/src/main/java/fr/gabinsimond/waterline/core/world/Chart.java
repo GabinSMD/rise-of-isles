@@ -16,9 +16,6 @@ public final class Chart {
 
     private Chart() {}
 
-    /** Côté de la carte, en blocs. La mer continue sans fin au-delà. */
-    public static final int SPAN = 2 * Archipelago.WORLD_RADIUS;
-
     /**
      * Dessine les mers autour des premiers ports, le nord en haut.
      *
@@ -26,7 +23,7 @@ public final class Chart {
      * @return les pixels 0xRRGGBB, ligne par ligne
      */
     public static int[] paint(Archipelago world, int size) {
-        return paint(world, size, -Archipelago.WORLD_RADIUS, -Archipelago.WORLD_RADIUS, SPAN);
+        return paint(world, size, -world.chartRadius(), -world.chartRadius(), 2 * world.chartRadius());
     }
 
     /** Dessine un carré du monde, depuis son coin nord-ouest. */
@@ -157,7 +154,7 @@ public final class Chart {
     /** Les îles, au format que lisent le site, le launcher et le panel. */
     public static String json(Archipelago world) {
         StringBuilder out = new StringBuilder("{\n  \"graine\": \"" + world.seed()
-            + "\",\n  \"rayon\": " + Archipelago.WORLD_RADIUS + ",\n  \"iles\": [");
+            + "\",\n  \"rayon\": " + world.chartRadius() + ",\n  \"iles\": [");
         String separator = "\n";
         for (Isle isle : world.isles()) {
             PortSite port = isle.port();

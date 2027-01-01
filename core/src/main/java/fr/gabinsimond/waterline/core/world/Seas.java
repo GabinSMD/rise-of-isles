@@ -24,12 +24,16 @@ final class Seas {
      * minutes à 3 blocs par seconde. Assez pour naviguer, pas assez pour s'ennuyer.
      */
     static final int CELL = 1200;
+    /** La même dans un monde aux mers larges. */
+    private static final int WIDE_CELL = 3200;
+    /** D'un des deux premiers ports à l'autre, dans ce monde-là : la première traversée reste courte. */
+    private static final int WIDE_HOME = 1350;
     /**
      * Chaque île tombe au hasard dans sa case ou un peu à côté, puis les trop proches se repoussent,
      * plusieurs fois de suite : vues de haut elles ne s'alignent plus, et l'écart reste régulier.
      */
     private static final double DRIFT = 0.55;
-    private static final double ELBOW = 0.95 * CELL;
+    private static final double ELBOW = 0.95;
     private static final double PUSH = 0.3;
     private static final int PUSHES = 8;
     /** Le plus loin qu'une île finisse du milieu de sa case, en cases. */
@@ -43,6 +47,8 @@ final class Seas {
      * les autres n'en bougent pas.
      */
     private static final int REALM = 7;
+    /** Dans un monde aux mers larges, ce carré a moins de cases mais couvre autant de mer. */
+    private static final int WIDE_REALM = 3;
     private static final int GREAT = 900;
     /** Plus petite, elle n'aurait plus rien d'extraordinaire. */
     static final int GREAT_LEAST = 780;
@@ -81,6 +87,8 @@ final class Seas {
      * jungle, toujours les climats d'entre les deux à traverser.
      */
     private static final double TURN = 20_000;
+    /** Dans un monde aux mers larges, chaque climat a autant d'îles à montrer : il lui faut plus de place. */
+    private static final double WIDE_TURN = 30_000;
     /** Le premier port est au milieu des mers tempérées. */
     private static final double HOME = 0.3125;
     /** Les limites des climats ondulent, sur cette distance et de cette force. */
@@ -112,6 +120,9 @@ final class Seas {
     private final List<ConcurrentHashMap<Long, Point>> places = new ArrayList<>();
     /** Vrai dans un monde qui a de très grandes îles. */
     private final boolean vast;
+    private final boolean wide;
+    private final int cell;
+    private final int realm;
     private final ConcurrentHashMap<Long, Optional<Wish>> greats = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Face> settled = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Boolean> absent = new ConcurrentHashMap<>();
@@ -119,8 +130,11 @@ final class Seas {
     private final ConcurrentHashMap<Long, Isle> isles = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Long, Optional<Archipelago.Islet>> islets = new ConcurrentHashMap<>();
 
-    Seas(long seed, Archipelago world, boolean vast) {
+    Seas(long seed, Archipelago world, boolean vast, boolean wide) {
         this.vast = vast;
+        this.wide = wide;
+        cell = wide ? WIDE_CELL : CELL;
+        realm = wide ? WIDE_REALM : REALM;
         this.seed = Noise.mix(seed ^ 0x57494C44L);
         this.world = world;
         climate = new Noise(seed, 8);
@@ -138,7 +152,7 @@ final class Seas {
 
     /** La chaleur en ce point, de −1 au milieu des glaces à 1 au milieu des déserts. */
     double warmth(double x, double z) {
-        double turn = z / TURN + HOME;
+        double turn = z / (wide ? WIDE_TURN : TURN) + HOME;
         return 4 * Math.abs(turn - Math.floor(turn + 0.5)) - 1 + SWAY * climate.fractal(x / WAVE, z / WAVE, 2);
     }
 
@@ -155,7 +169,7 @@ final class Seas {
 
     /** Le plus loin du centre d'une île qu'on soit encore dans ses eaux ou sur ses fonds. */
     int farthest() {
-        return vast ? Isle.reach(GREAT + 150) + CELL / 2 : CELL;
+        return vast ? Isle.reach(GREAT + 150) + CELL / 2 : cell;
     }
 
     private boolean isHome(int cx, int cz) {
@@ -166,7 +180,7 @@ final class Seas {
     /** Les îles dont le centre est à moins de {@code reach} blocs d'un rectangle. */
     List<Isle> isles(double west, double north, double east, double south, double reach) {
         List<Isle> found = new ArrayList<>();
-        int stray = vast ? STRAY + 1 : STRAY;
+        int stray = wide ? STRAY + 3 : vast ? STRAY + 1 : STRAY;
         for (int cz = near(north - reach) - stray; cz <= near(south + reach) + stray; cz++) {
             for (int cx = near(west - reach) - stray; cx <= near(east + reach) + stray; cx++) {
                 Point place = place(cx, cz, PUSHES);
@@ -191,8 +205,8 @@ final class Seas {
     }
 
     /** La case des îles où tombe un bloc : la première est centrée sur l'origine du monde. */
-    private static int near(double block) {
-        return (int) Math.floor(block / CELL + 0.5);
+    private int near(double block) {
+        return (int) Math.floor(block / cell + 0.5);
     }
 
     private static int cell(double block, int size) {
@@ -243,16 +257,18 @@ final class Seas {
         // Un archipel se resserre autour de son milieu, en chapelet plutôt qu'en rond, et laisse la mer libre autour de lui.
         double cos = StrictMath.cos(group.turn);
         double sin = StrictMath.sin(group.turn);
-        double along = 0.7 * ((thrown.x - group.x) * cos + (thrown.z - group.z) * sin);
-        double aside = 0.3 * ((thrown.z - group.z) * cos - (thrown.x - group.x) * sin);
+        double tight = wide ? 0.35 : 1;
+        double along = 0.7 * tight * ((thrown.x - group.x) * cos + (thrown.z - group.z) * sin);
+        double aside = 0.3 * tight * ((thrown.z - group.z) * cos - (thrown.x - group.x) * sin);
         return new Point(group.x + along * cos - aside * sin, group.z + along * sin + aside * cos);
     }
 
     private Point thrown(int cx, int cz) {
         Random random = random(cx, cz, 4);
         double drift = isHome(cx, cz) ? 0.04 : vast ? 0.75 : DRIFT;
-        return new Point((cx + drift * (2 * random.nextDouble() - 1)) * CELL,
-            (cz + drift * (2 * random.nextDouble() - 1)) * CELL);
+        double step = wide && isHome(cx, cz) ? WIDE_HOME : cell;
+        return new Point((cx + drift * (2 * random.nextDouble() - 1)) * step,
+            (cz + drift * (2 * random.nextDouble() - 1)) * step);
     }
 
     /** Le groupe d'une case : celui dont le milieu est le plus près. Rien autour des deux premiers ports, ni avant la 0.38.0. */
@@ -280,8 +296,8 @@ final class Seas {
         for (int gz = Math.floorDiv(cz, GROUP) - 2; gz <= Math.floorDiv(cz, GROUP) + 2; gz++) {
             for (int gx = Math.floorDiv(cx, GROUP) - 2; gx <= Math.floorDiv(cx, GROUP) + 2; gx++) {
                 Random random = random(gx, gz, 7);
-                double x = (gx + random.nextDouble()) * GROUP * CELL;
-                double z = (gz + random.nextDouble()) * GROUP * CELL;
+                double x = (gx + random.nextDouble()) * GROUP * cell;
+                double z = (gz + random.nextDouble()) * GROUP * cell;
                 double kind = random.nextDouble();
                 double away = Archipelago.length(px - x, pz - z);
                 if (away < nearest) {
@@ -338,12 +354,12 @@ final class Seas {
     private double elbow(int cx, int cz) {
         Group group = group(cx, cz);
         if (group == null) {
-            return ELBOW;
+            return ELBOW * cell;
         }
-        return CELL * switch (group.gathering) {
-            case ARCHIPEL -> 0.5 + 0.12 * random(cx, cz, 8).nextDouble();
-            case EPARS -> 0.5 + 0.5 * random(cx, cz, 8).nextDouble();
-            case SEULE -> 1.5;
+        return cell * switch (group.gathering) {
+            case ARCHIPEL -> (wide ? 0.29 : 0.5) + (wide ? 0.08 : 0.12) * random(cx, cz, 8).nextDouble();
+            case EPARS -> wide ? 0.6 + 0.35 * random(cx, cz, 8).nextDouble() : 0.5 + 0.5 * random(cx, cz, 8).nextDouble();
+            case SEULE -> wide ? 1.1 : 1.5;
         };
     }
 
@@ -360,8 +376,8 @@ final class Seas {
                 if ((dx != 0 || dz != 0) && !absent(cx + dx, cz + dz)) {
                     Point other = place(cx + dx, cz + dz, turn - 1);
                     double gap = Math.max(1, Archipelago.length(here.x - other.x, here.z - other.z));
-                    double elbow = isHome(cx + dx, cz + dz) ? 1.15 * ELBOW
-                        : vast ? (elbow(cx, cz) + elbow(cx + dx, cz + dz)) / 2 : ELBOW;
+                    double elbow = isHome(cx + dx, cz + dz) ? wide ? 0.7 * cell : 1.15 * ELBOW * cell
+                        : vast ? (elbow(cx, cz) + elbow(cx + dx, cz + dz)) / 2 : ELBOW * cell;
                     if (gap < elbow) {
                         x += PUSH * (elbow - gap) * (here.x - other.x) / gap;
                         z += PUSH * (elbow - gap) * (here.z - other.z) / gap;
@@ -377,7 +393,7 @@ final class Seas {
         Random random = random(cx, cz, 1);
         double size = random.nextDouble();
         // Les deux premières prennent plus que leur part : tout le monde y passe, et y bâtira.
-        int radius = isHome(cx, cz) ? 560 : size < 0.4 ? 200 + random.nextInt(50)
+        int radius = isHome(cx, cz) ? wide ? 340 : 560 : size < 0.4 ? 200 + random.nextInt(50)
             : size < 0.75 ? 240 + random.nextInt(90)
             : size < 0.94 ? 330 + random.nextInt(90)
             : 420 + random.nextInt(100);
@@ -437,13 +453,13 @@ final class Seas {
     /** La case de la très grande île d'un carré : n'importe laquelle, sinon elles s'aligneraient. */
     private int[] throne(int rx, int rz) {
         Random random = random(rx, rz, 6);
-        return new int[] {rx * REALM + random.nextInt(REALM), rz * REALM + random.nextInt(REALM)};
+        return new int[] {rx * realm + random.nextInt(realm), rz * realm + random.nextInt(realm)};
     }
 
     /** La très grande île de cette case, s'il y en a une. */
     private Optional<Wish> greatAt(int cx, int cz) {
-        int rx = Math.floorDiv(cx, REALM);
-        int rz = Math.floorDiv(cz, REALM);
+        int rx = Math.floorDiv(cx, realm);
+        int rz = Math.floorDiv(cz, realm);
         int[] cell = throne(rx, rz);
         return vast && cell[0] == cx && cell[1] == cz && !isHome(cx, cz) ? great(rx, rz) : Optional.empty();
     }
@@ -474,8 +490,8 @@ final class Seas {
             return true;
         }
         double reach = Isle.reach(radius);
-        for (int rz = Math.floorDiv(cz, REALM) - 1; rz <= Math.floorDiv(cz, REALM) + 1; rz++) {
-            for (int rx = Math.floorDiv(cx, REALM) - 1; rx <= Math.floorDiv(cx, REALM) + 1; rx++) {
+        for (int rz = Math.floorDiv(cz, realm) - 1; rz <= Math.floorDiv(cz, realm) + 1; rz++) {
+            for (int rx = Math.floorDiv(cx, realm) - 1; rx <= Math.floorDiv(cx, realm) + 1; rx++) {
                 Wish great = great(rx, rz).orElse(null);
                 if (great != null && Archipelago.length(wish.x - great.x, wish.z - great.z)
                         < great.reach() + Archipelago.STRAIT + reach) {
@@ -561,7 +577,7 @@ final class Seas {
                 for (int dx = -4; dx <= 4; dx++) {
                     if ((dx != 0 || dz != 0) && random(cx + dx, cz + dz, 11).nextLong() < turn && !drowned(cx + dx, cz + dz)) {
                         Wish other = wish(cx + dx, cz + dz);
-                        if (Archipelago.length(wish.x - other.x, wish.z - other.z) < ALIKE) {
+                        if (Archipelago.length(wish.x - other.x, wish.z - other.z) < (double) ALIKE * cell / CELL) {
                             taken.add(unlike(cx + dx, cz + dz));
                         }
                     }
@@ -640,7 +656,7 @@ final class Seas {
             double x = (cx + 0.5) * mesh();
             double z = (cz + 0.5) * mesh();
             Group group = group(x, z);
-            among = group.gathering == Gathering.ARCHIPEL && Archipelago.length(x - group.x, z - group.z) < 1500;
+            among = group.gathering == Gathering.ARCHIPEL && Archipelago.length(x - group.x, z - group.z) < (wide ? 2000 : 1500);
             odds = among ? 0.6 : 0.05;
         }
         if (random.nextDouble() >= odds) {

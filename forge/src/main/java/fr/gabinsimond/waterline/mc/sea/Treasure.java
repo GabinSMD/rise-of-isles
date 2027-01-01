@@ -92,9 +92,13 @@ final class Treasure {
         }
         Random dice = new Random(level.getRandom().nextLong());
         var conquest = IsleLedger.of(level.getServer()).conquest();
-        List<Isle> isles = new ArrayList<>(world.isles(x, z, SeaSettings.TREASURE_FARTHEST.get()).stream()
-            .filter(isle -> conquest.holdOf(isle.id()).isEmpty()
-                && Math.hypot(isle.x() - x, isle.z() - z) >= SeaSettings.TREASURE_NEAREST.get()).toList());
+        List<Isle> isles = new ArrayList<>();
+        // Au large d'une île seule, il faut chercher plus loin que prévu.
+        for (int wider = 1; wider <= 2 && isles.isEmpty(); wider++) {
+            isles.addAll(world.isles(x, z, wider * SeaSettings.TREASURE_FARTHEST.get()).stream()
+                .filter(isle -> conquest.holdOf(isle.id()).isEmpty()
+                    && Math.hypot(isle.x() - x, isle.z() - z) >= SeaSettings.TREASURE_NEAREST.get()).toList());
+        }
         Collections.shuffle(isles, dice);
         for (Isle isle : isles) {
             BurialSite.Spot spot = BurialSite.on(world, isle, dice).orElse(null);

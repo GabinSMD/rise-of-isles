@@ -317,7 +317,7 @@ class ArchipelagoTest {
     void aShipReachesEveryPort(long seed) {
         Archipelago world = world(seed);
         int cell = 10;
-        int half = Archipelago.WORLD_RADIUS / cell;
+        int half = world.chartRadius() / cell;
         int side = 2 * half + 1;
         boolean[] seen = new boolean[side * side];
         ArrayDeque<int[]> queue = new ArrayDeque<>();
@@ -436,6 +436,23 @@ class ArchipelagoTest {
         assertNotEquals(first.isles(), new Archipelago(2018).isles());
     }
 
+    /** Les mondes créés avant les mers larges gardent leurs îles, à la même place et sous le même nom. */
+    @Test
+    void wideningTheSeaMovesNoOlderWorld() {
+        assertEquals(6448906257244479569L, survey(new Archipelago(217, Archipelago.BEFORE)));
+        assertEquals(-4500166693216720207L, survey(new Archipelago(217, Archipelago.WILD)));
+        assertEquals(-4500166693216720207L, survey(new Archipelago(217, Archipelago.GUESTS)));
+        assertNotEquals(-4500166693216720207L, survey(new Archipelago(217, Archipelago.WIDE)));
+    }
+
+    private static long survey(Archipelago world) {
+        long sum = 0;
+        for (Isle isle : world.isles(0, 0, 9000)) {
+            sum = sum * 31 + isle.toString().hashCode();
+        }
+        return sum;
+    }
+
     /** Une saison retrouve ses îles : changer ce relevé, c'est déplacer les mondes déjà créés. */
     @Test
     void knownSeedStaysPut() {
@@ -521,8 +538,8 @@ class ArchipelagoTest {
         int[] pixels = Chart.paint(world, 330);
         assertEquals(330 * 330, pixels.length);
         Isle first = world.isle(Harbour.BRAISE);
-        int centre = pixels[(first.z() + Archipelago.WORLD_RADIUS) / 20 * 330
-            + (first.x() + Archipelago.WORLD_RADIUS) / 20];
+        int centre = pixels[(first.z() + world.chartRadius()) * 330 / (2 * world.chartRadius()) * 330
+            + (first.x() + world.chartRadius()) * 330 / (2 * world.chartRadius())];
         assertTrue((centre >> 8 & 255) > (centre & 255), "l'île de Port-Braise n'est pas dessinée");
         int[] sea = Chart.paint(world, 1, 600, 600, 1);
         assertTrue((sea[0] & 255) > (sea[0] >> 16 & 255), "entre quatre îles, la mer est bleue");
