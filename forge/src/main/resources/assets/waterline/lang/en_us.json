@@ -54,5 +54,11 @@
   "item.waterline.salade_du_gabier": "Topman's Salad",
   "item.waterline.punch_des_iles": "Island Punch",
   "entity.waterline.giant_tortoise": "Giant Tortoise",
-  "entity.waterline.humpback_whale": "Humpback Whale"
+  "entity.waterline.humpback_whale": "Humpback Whale",
+  "entity.waterline.familiar": "Familiar",
+  "item.waterline.sifflet": "Bosun's whistle",
+  "item.waterline.cage_vide": "Empty cage",
+  "item.waterline.cage_singe": "Caged monkey",
+  "item.waterline.cage_perroquet": "Caged parrot",
+  "item.waterline.cage_ermite": "Caged hermit crab"
 }

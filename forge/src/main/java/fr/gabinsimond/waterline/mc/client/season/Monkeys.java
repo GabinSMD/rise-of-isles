@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.season.Reward;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.client.pet.PetClient;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
 import fr.gabinsimond.waterline.mc.season.ShipMonkey;
 import java.util.HashMap;
@@ -26,7 +27,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /** Les singes de gabier : les faire apparaître près de leur maître, et les dessiner. */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT)
-final class Monkeys {
+public final class Monkeys {
 
     /** Loin de tout numéro que le serveur donne, pour ne jamais remplacer un être à lui. */
     private static final int NUMBERS = -1_700_000_000;
@@ -34,6 +35,11 @@ final class Monkeys {
     private static final Map<UUID, ShipMonkey> ALIVE = new HashMap<>();
 
     private Monkeys() {}
+
+    /** Vrai si ce joueur a choisi le singe de gabier. Qui a un vrai singe lui en met l'habit. */
+    public static boolean gabier(Player player) {
+        return Finery.of(player, Reward.Kind.FAMILIAR) == Reward.SINGE;
+    }
 
     @SubscribeEvent
     public static void onTick(TickEvent.ClientTickEvent event) {
@@ -43,13 +49,13 @@ final class Monkeys {
         }
         ALIVE.values().removeIf(monkey -> {
             Player master = monkey.level() == level ? monkey.master() : null;
-            if (master == null || Finery.of(master, Reward.Kind.FAMILIAR) != Reward.SINGE) {
+            if (master == null || !gabier(master) || PetClient.accompanied(master)) {
                 monkey.discard();
             }
             return monkey.isRemoved();
         });
         for (Player player : level.players()) {
-            if (Finery.of(player, Reward.Kind.FAMILIAR) == Reward.SINGE && !ALIVE.containsKey(player.getUUID())) {
+            if (gabier(player) && !PetClient.accompanied(player) && !ALIVE.containsKey(player.getUUID())) {
                 ShipMonkey monkey = new ShipMonkey(SeasonRegistry.MONKEY.get(), level);
                 monkey.setId(NUMBERS + player.getId());
                 monkey.follow(player);
@@ -71,7 +77,7 @@ final class Monkeys {
     }
 
     /** Le corps du singe et ses gestes. */
-    static final class Figure {
+    public static final class Figure {
 
         private final ModelPart root;
         private final ModelPart body;
@@ -80,7 +86,7 @@ final class Monkeys {
         private final ModelPart[] legs;
         private final ModelPart[] tail = new ModelPart[3];
 
-        Figure(ModelPart root) {
+        public Figure(ModelPart root) {
             this.root = root;
             body = root.getChild("corps");
             head = body.getChild("tete");
@@ -91,9 +97,17 @@ final class Monkeys {
             tail[2] = tail[1].getChild("queue_3");
         }
 
-        /** @param seated de zéro, sur ses pattes, à un, assis */
         void draw(PoseStack pose, MultiBufferSource buffers, int light, float age, float step, float pace,
                   float seated, float lookYaw, float lookPitch) {
+            draw("singe", pose, buffers, light, age, step, pace, seated, lookYaw, lookPitch);
+        }
+
+        /**
+         * @param skin   sa peau, parmi les modèles sculptés sur les mêmes os
+         * @param seated de zéro, sur ses pattes, à un, assis
+         */
+        public void draw(String skin, PoseStack pose, MultiBufferSource buffers, int light, float age, float step,
+                         float pace, float seated, float lookYaw, float lookPitch) {
             root.getAllParts().forEach(ModelPart::resetPose);
             float bound = Mth.cos(step * 0.9f) * pace;
             body.xRot = -0.8f * seated + 0.12f * bound;
@@ -112,7 +126,7 @@ final class Monkeys {
             tail[0].yRot = 0.22f * sway;
             tail[1].yRot = 0.28f * Mth.sin(age * 0.08f - 0.7f);
             tail[2].yRot = 0.35f * Mth.sin(age * 0.08f - 1.4f);
-            Sculpture.draw(root, "singe", pose, buffers, light);
+            Sculpture.draw(root, skin, pose, buffers, light);
         }
     }
 

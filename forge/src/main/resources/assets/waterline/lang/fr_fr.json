@@ -54,5 +54,11 @@
   "item.waterline.salade_du_gabier": "Salade du gabier",
   "item.waterline.punch_des_iles": "Punch des îles",
   "entity.waterline.giant_tortoise": "Tortue géante",
-  "entity.waterline.humpback_whale": "Baleine à bosse"
+  "entity.waterline.humpback_whale": "Baleine à bosse",
+  "entity.waterline.familiar": "Familier",
+  "item.waterline.sifflet": "Sifflet de bosco",
+  "item.waterline.cage_vide": "Cage vide",
+  "item.waterline.cage_singe": "Singe en cage",
+  "item.waterline.cage_perroquet": "Perroquet en cage",
+  "item.waterline.cage_ermite": "Bernard-l'ermite en cage"
 }
