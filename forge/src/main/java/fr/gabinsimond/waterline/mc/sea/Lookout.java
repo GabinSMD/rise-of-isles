@@ -1,6 +1,8 @@
 package fr.gabinsimond.waterline.mc.sea;
 
 import fr.gabinsimond.waterline.core.Compartment;
+import fr.gabinsimond.waterline.core.FloodModel;
+import fr.gabinsimond.waterline.core.Plane;
 import fr.gabinsimond.waterline.core.crew.Crew;
 import fr.gabinsimond.waterline.core.sea.Sighting;
 import fr.gabinsimond.waterline.core.sea.Sighting.Detail;
@@ -20,6 +22,7 @@ import fr.gabinsimond.waterline.mc.port.CrateBlockEntity;
 import fr.gabinsimond.waterline.mc.ship.HullModel;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.ship.ShipBlocks;
+import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import fr.gabinsimond.waterline.mc.staff.Watch;
 import java.util.ArrayList;
 import java.util.List;
@@ -229,8 +232,11 @@ public final class Lookout {
             flooded = 1; // éventré, il n'a plus de cale à mesurer
         }
         lines.add(new Line("Flottaison", trim.title(), trim == Trim.A_FLOT ? 1 : -1));
+        if (detail == Detail.CALE && !wreck && model != null) {
+            damage(lines, model, hull, trim);
+        }
         return new SightView(title, kind, mood, (int) Math.round(distance), lines, (int) Math.round(100 * flooded),
-            detail == Detail.CALE ? "" : "Plus près : sa cargaison.");
+            detail == Detail.CALE ? "" : "Plus près : sa cargaison et ses trous.");
     }
 
     private static double flooded(HullModel model, double[] water) {
@@ -244,6 +250,44 @@ public final class Lookout {
             }
         }
         return room == 0 ? 0 : Math.min(1, in / room);
+    }
+
+    /** Les trous ouverts, l'eau qu'ils font entrer, et le temps qu'il reste. Une coque saine n'en dit rien. */
+    private static void damage(List<Line> lines, HullModel model, NavalDamageAttachment hull, Trim trim) {
+        Plane sea = hull.seaPlane();
+        double[] water = hull.waterSnapshot();
+        List<Compartment> holds = model.compartments();
+        if (sea == null || water.length != holds.size()) {
+            return; // la coque vient de changer : au prochain coup d'œil
+        }
+        int holes = 0;
+        double in = 0;
+        double whole = 0;
+        double[] room = new double[water.length];
+        double[] rate = new double[water.length];
+        for (int i = 0; i < water.length; i++) {
+            Compartment hold = holds.get(i);
+            if (hold.volume() >= Shipwrecks.SMALLEST_HOLD) { // un recoin du gréement est toujours ouvert
+                holes += (int) hold.breaches().stream().filter(hole -> hole.torn()
+                    || sea.signedDistance(hole.centroidX(), hole.centroidY(), hole.centroidZ()) < 0).count();
+                room[i] = hold.volume();
+                // Ce que le naufrage lui-même fera dans la seconde, pompes du bord comprises.
+                rate[i] = FloodModel.tick(model.grid(), hold, sea, water[i], 1, ShipSettings.tuning().flood()) - water[i];
+                in += rate[i];
+                whole += room[i];
+            }
+        }
+        if (holes > 0) {
+            lines.add(new Line("Trous", String.valueOf(holes), -1));
+        }
+        long pace = whole == 0 ? 0 : Math.round(60 * 100 * in / whole);
+        if (pace != 0) {
+            lines.add(new Line(pace > 0 ? "L'eau monte" : "L'eau baisse", Math.abs(pace) + " %/min", pace > 0 ? -1 : 1));
+        }
+        double left = Sighting.founders(water, room, rate);
+        if (trim.compareTo(Trim.SOMBRE) < 0 && Double.isFinite(left)) {
+            lines.add(new Line("Sombre dans", Sighting.delay(left), -1));
+        }
     }
 
     private static void cargo(List<Line> lines, Hold hold, Detail detail) {

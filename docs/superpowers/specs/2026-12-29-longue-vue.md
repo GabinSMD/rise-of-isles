@@ -1,6 +1,6 @@
 # La longue-vue
 
-**Date** : 2026-12-29 · **Version** : 0.48.0
+**Date** : 2026-12-29 · **Version** : 0.53.0
 **But** : savoir à qui l'on a affaire avant de s'approcher. Choisir une proie, reconnaître un ami, fuir à temps.
 
 ## Ce qui existait déjà
@@ -25,6 +25,11 @@ Minecraft, sans rien ajouter à apprendre : on vise, la fiche vient.
 | Cales noyées | De 25 à 60 % |
 | Sombre | Au-delà, ou quand la mer passe par-dessus toutes les cales |
 | Épave | Le naufrage est annoncé |
+
+**Trous et vitesse de naufrage** (à moins de 64 blocs, à la demande de Gabin) : trous ouverts, part des cales que l'eau
+gagne en une minute, pompes du bord comprises, et temps avant « Sombre ». Une coque saine n'en dit rien. Le débit est celui
+que le naufrage appliquera vraiment (`FloodModel`), prolongé tel quel : réparer, pomper à la main ou recevoir un boulet
+change la réponse aussitôt. Mesuré sur un navire de neuf trous : annoncé 2 min 30, vrai 2 min 50.
 
 ## Technique
 

@@ -31,7 +31,8 @@ import org.valkyrienskies.mod.common.ValkyrienSkiesMod;
 import org.valkyrienskies.mod.common.entity.ShipMountingEntity;
 
 /**
- * Un marin d'un navire sans joueur : pirate, ou matelot de commerce qui ne se bat que si on le frappe.
+ * Un marin d'un navire sans joueur : pirate, ou matelot de commerce et soldat de la Marine, qui ne se battent que si on
+ * les frappe.
  *
  * <p>À son poste, il tient sur le siège de Valkyrien Skies, comme un joueur à la barre : ni le roulis ni un tronçon
  * qui se recharge ne le font tomber. Il le quitte pour se battre.
@@ -39,6 +40,9 @@ import org.valkyrienskies.mod.common.entity.ShipMountingEntity;
 public class Sailor extends PathfinderMob {
 
     static final int FACES = 2;
+    /** Après les pirates et les matelots : l'officier de la Marine royale, puis ses soldats. */
+    public static final int OFFICER = 2 * FACES;
+    public static final int SOLDIERS = 4;
 
     private static final EntityDataAccessor<Integer> FACE =
         SynchedEntityData.defineId(Sailor.class, EntityDataSerializers.INT);
@@ -62,12 +66,20 @@ public class Sailor extends PathfinderMob {
             .add(Attributes.ATTACK_DAMAGE, 2).add(Attributes.FOLLOW_RANGE, 20);
     }
 
-    /** @param ship le navire qu'il sert, ou zéro à terre */
-    void enlist(long ship, boolean pirate) {
+    /**
+     * @param ship  le navire qu'il sert, ou zéro à terre
+     * @param chief le premier à bord, à la barre
+     */
+    void enlist(long ship, Voyager.Kind kind, boolean chief) {
         this.ship = ship;
-        entityData.set(FACE, (pirate ? 0 : FACES) + random.nextInt(FACES));
-        if (pirate) {
-            setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(random.nextInt(3) == 0 ? Items.IRON_AXE : Items.IRON_SWORD));
+        entityData.set(FACE, switch (kind) {
+            case PIRATE -> random.nextInt(FACES);
+            case MARCHAND -> FACES + random.nextInt(FACES);
+            case MARINE -> chief ? OFFICER : OFFICER + 1 + random.nextInt(SOLDIERS);
+        });
+        if (kind != Voyager.Kind.MARCHAND) {
+            setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(
+                pirate() && random.nextInt(3) == 0 ? Items.IRON_AXE : Items.IRON_SWORD));
             setDropChance(EquipmentSlot.MAINHAND, 0);
         }
     }

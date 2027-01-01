@@ -28,10 +28,12 @@ import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.sea.SeaRegistry;
 import fr.gabinsimond.waterline.mc.sea.SeaSettings;
+import fr.gabinsimond.waterline.mc.sea.TrafficSettings;
 import fr.gabinsimond.waterline.mc.quest.QuestRegistry;
 import fr.gabinsimond.waterline.mc.season.RankReport;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
 import fr.gabinsimond.waterline.mc.season.SeasonSettings;
+import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import fr.gabinsimond.waterline.mc.shipyard.ShipyardSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
@@ -80,6 +82,7 @@ public final class Waterline {
         RankReport.register();
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ConquestSettings.SPEC);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeaSettings.SPEC, "waterline-mer.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TrafficSettings.SPEC, "waterline-trafic.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TradeSettings.SPEC, "waterline-commerce.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, WelcomeSettings.SPEC, "waterline-accueil.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, SeasonSettings.SPEC, "waterline-rang.toml");
@@ -88,6 +91,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TavernSettings.SPEC, "waterline-taverne.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipyardSettings.SPEC, "waterline-chantier.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, HandsSettings.SPEC, "waterline-marins.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipSettings.SPEC, "waterline-navires.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, NatureSettings.SPEC, "waterline-nature.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MarketSettings.SPEC, "waterline-marches.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->

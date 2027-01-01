@@ -4,6 +4,7 @@ import os, re, subprocess, time
 import essai_marins
 import essai_mer
 import essai_serveur as essai
+import essai_trafic
 from essai_mer import place, until
 from essai_serveur import check
 
@@ -88,7 +89,6 @@ def foundering(rcon, ship, hull):
     stand(rcon, ship, 45)
     reads(rcon, "avant le combat, il est à flot", ["À flot"])
     rcon("execute as @e[type=waterline:shipmate] run kill @s")  # personne pour reboucher
-    rcon(f"fill {x} {y + 1} {z + 5} {x} {y + 1} {z + 7} minecraft:air")
     states = []
 
     def follow():
@@ -96,11 +96,23 @@ def foundering(rcon, ship, hull):
         aim(rcon, ship, sum(float(v.replace(",", ".")) for v in (low, high)) / 2)
         states.append(told(rcon))
         return states[-1]
-    check("percé, il prend l'eau", until(lambda: "Prend l'eau" in follow(), 40, .5), states[-1])
+    check("coque saine, aucun trou", "Trous" not in follow(), states[-1])
+    for dz in (4, 7):
+        rcon(f"setblock {x} {y + 1} {z + dz} minecraft:air")
+    check("deux trous se comptent", until(lambda: re.search(r"Trous, value=2", follow()), 15, .5), states[-1])
+    for dz in range(3, 12, 2):
+        for dx in (0, 8):
+            rcon(f"setblock {x + dx} {y + 1} {z + dz} minecraft:air")
+    check("criblé, on lit à quelle vitesse il coule",
+          until(lambda: re.search(r"Trous, value=\d+.*L'eau monte, value=\d+ %/min.*Sombre dans, value=", follow()), 30, .5), states[-1])
+    started, left = time.time(), re.search(r"Sombre dans, value=([^,]+)", states[-1])
+    check("il prend l'eau", until(lambda: "Prend l'eau" in follow(), 40, .5), states[-1])
     essai.picture("vue-4-prend-l-eau")
+    check("et sombre", until(lambda: "Sombre, " in follow(), 200, .5), states[-1])
+    print(f"MESURE annoncé : {left and left.group(1)}, vrai : {time.time() - started:.0f} s")
     rcon(f"fill {x} {y + 1} {z + 2} {x} {y + 2} {z + 11} minecraft:air")
     rcon(f"fill {x + 8} {y + 1} {z + 2} {x + 8} {y + 2} {z + 11} minecraft:air")
-    check("puis il sombre", until(lambda: "Sombre" in follow(), 60, .5), states[-1])
+    check("éventré, il sombre encore", until(lambda: "Sombre, " in follow(), 60, .5), states[-1])
     essai.picture("vue-5-sombre")
     check("et finit en épave", until(lambda: "Épave" in follow(), 60, .5), states[-1])
     print("MESURE états lus :", list(dict.fromkeys(re.findall(r"Flottaison, value=([^,]+)", " ".join(states)))),
@@ -110,6 +122,15 @@ def foundering(rcon, ship, hull):
 def pirate(rcon):
     essai_mer.aboard(rcon)
     rcon("item replace entity Essai weapon.mainhand with minecraft:spyglass")
+    patrol = essai_trafic.bring(rcon, "marine")
+
+    def royal():
+        aim(rcon, patrol, 73)
+        return re.search(r"kind=Marine royale.*marins.*Canons, value=[1-9]", told(rcon))
+    eye(True)
+    check("une frégate royale se reconnaît", patrol and until(royal, 60, 0), told(rcon))
+    essai.picture("vue-8-marine")
+    eye(False)
     check("un pirate prend la mer", essai_mer.order(rcon, "pirate"))
     foe = essai_mer.voyagers(rcon)[-1]
     eye(True)

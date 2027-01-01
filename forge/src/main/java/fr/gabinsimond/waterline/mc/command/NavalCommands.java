@@ -152,6 +152,7 @@ public final class NavalCommands {
                     Stalls.remove(ctx.getSource().getLevel(), BlockPos.containing(ctx.getSource().getPosition()))))))
             .then(HandsCommands.trial())
             .then(HandsCommands.roll())
+            .then(TrialCommands.bench())
             .then(Commands.literal("ile")
                 .then(Commands.argument("id", StringArgumentType.word())
                     .then(Commands.argument("nom", StringArgumentType.greedyString())
@@ -713,7 +714,7 @@ public final class NavalCommands {
 
     // ------------------------------------------------------------------ recherche
 
-    private static LoadedServerShip byId(ServerLevel level, long id) {
+    static LoadedServerShip byId(ServerLevel level, long id) {
         for (LoadedServerShip ship : VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
             if (ship.getId() == id) {
                 return ship;

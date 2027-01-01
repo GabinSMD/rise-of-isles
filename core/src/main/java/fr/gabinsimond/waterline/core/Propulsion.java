@@ -9,9 +9,7 @@ package fr.gabinsimond.waterline.core;
  * liant taille et voilure produirait deux modèles en désaccord, et c'est toujours le mauvais qui
  * l'emporte.
  *
- * <p>Le couple de barre croît avec le carré de la vitesse, parce qu'un gouvernail ne mord que si
- * l'eau défile le long de sa pelle. On le calcule en {@code v·|v|} et non en {@code v²} pour que
- * la marche arrière fasse tourner dans l'autre sens, comme un vrai bateau.
+ * <p>La vitesse de pointe et la giration viennent de {@link HullSpeed}.
  */
 public final class Propulsion {
 
@@ -31,21 +29,19 @@ public final class Propulsion {
      * plafonnait à 0,4 m/s à 5 000 N/m², et à 1,8 m/s à 40 000. Le but est d'approcher 3 m/s. Ce
      * frein croît avec l'enfoncement : un navire qui prend l'eau ralentit.
      *
-     * <p>Reste provisoire : seul l'essai en jeu dira si une goélette correctement gréée a
-     * l'allure d'une goélette. Le nombre est ici, seul, pour que le régler ne demande qu'une
-     * ligne.
+     * <p>Porté à 130 000 le 29 décembre 2026 : c'est désormais {@link HullSpeed} qui décide de la vitesse de pointe. La
+     * toile n'a plus qu'à suffire, pour que chaque navire du chantier atteigne l'allure de sa coque.
      */
-    public static final double DEFAULT_THRUST_PER_M2 = 80_000.0;
+    public static final double DEFAULT_THRUST_PER_M2 = 130_000.0;
+
+    /** Avec quelle vigueur la barre ramène la giration à celle qu'on demande, en s⁻¹. */
+    private static final double RUDDER_GRIP = 3.0;
 
     /**
-     * Facteur du couple de barre, en N·m par radian et par (m/s)².
-     *
-     * <p>Réglé contre l'amortissement de {@link Hydrodynamics}, qui est ce que la barre doit
-     * vaincre : le navire d'essai gréé, barre à la butée et à 3 m/s, vire alors dans un rayon
-     * d'environ deux longueurs de coque. À 1 500, la valeur d'origine, ce rayon dépassait quatre
-     * kilomètres : la barre ne faisait rien. Provisoire elle aussi, jusqu'à l'essai en jeu.
+     * Ce que l'eau et le moteur physique reprennent à la giration, en s⁻¹. Mesuré sur les cinq navires le 29 décembre 2026 :
+     * de 7,5 pour le trois-mâts à 10,8 pour la pinasse, dont 2 viennent de {@link Hydrodynamics#ANGULAR_DAMPING}.
      */
-    public static final double DEFAULT_RUDDER_COEFFICIENT = 300_000.0;
+    static final double YAW_DAMPING = 9.5;
 
     /** Butée de barre : 45°. Au-delà, un gouvernail décroche au lieu de tourner. */
     public static final double MAX_RUDDER_ANGLE = Math.PI / 4;
@@ -57,12 +53,21 @@ public final class Propulsion {
     /**
      * Couple de lacet, positif vers tribord.
      *
-     * <p>Un navire sans erre n'obéit pas à la barre : c'est une conséquence de la formule, pas un
-     * cas particulier, et c'est ce qui donne son prix à l'élan.
+     * <p>La barre demande une giration, et l'eau la donne : le même geste vire autant quelle que soit la coque, à sa
+     * taille près. Barre au milieu, elle tient le cap.
+     *
+     * <p>Un navire sans erre n'obéit pas à la barre, et c'est ce qui donne son prix à l'élan.
+     *
+     * @param turn    giration à la butée et à pleine allure, voir {@link HullSpeed#turn}
+     * @param bite    voir {@link HullSpeed#bite}
+     * @param spin    giration du moment, en rad/s, positive vers tribord
+     * @param inertia moment d'inertie autour de la verticale, en kg·m²
      */
-    public static double rudderTorque(double rudderAngleRadians, double forwardSpeed,
-                                      double coefficient) {
+    public static double rudderTorque(double rudderAngleRadians, double forwardSpeed, double turn, double bite,
+                                      double spin, double inertia) {
         double angle = Math.max(-MAX_RUDDER_ANGLE, Math.min(MAX_RUDDER_ANGLE, rudderAngleRadians));
-        return coefficient * angle * forwardSpeed * Math.abs(forwardSpeed);
+        double wanted = turn * bite * angle / MAX_RUDDER_ANGLE * Math.signum(forwardSpeed);
+        // Le second terme rend d'avance ce que l'eau va prendre.
+        return inertia * (RUDDER_GRIP * bite * (wanted - spin) + YAW_DAMPING * wanted);
     }
 }

@@ -48,7 +48,7 @@ class SinkingScenarioTest {
         FloodConfig cfg = FloodConfig.defaults();
 
         double[] water = {0.0, 0.0};
-        for (int tick = 0; tick < 200; tick++) {
+        for (int tick = 0; tick < 4000; tick++) {
             water[0] = FloodModel.tick(grid, comps.get(0), sea, water[0], 0.05, cfg);
             water[1] = FloodModel.tick(grid, comps.get(1), sea, water[1], 0.05, cfg);
         }
@@ -74,7 +74,7 @@ class SinkingScenarioTest {
         deep.setSolid(0, 1, 2, false); // brèche basse
 
         Plane sea = Plane.horizontal(5.0);
-        FloodConfig cfg = FloodConfig.defaults();
+        FloodConfig cfg = new FloodConfig(0.6, 9.81, 0.15, 1e-3, 0);
 
         double shallowWater = FloodModel.tick(
             shallow, ordered(shallow).get(0), sea, 0.0, 1.0, cfg);

@@ -36,6 +36,9 @@ public final class Sighting {
         }
     }
 
+    /** Cette part des cales noyée, il sombre. */
+    private static final double SINKING = 0.6;
+
     /** L'état de la coque, du meilleur au pire. */
     public enum Trim {
         A_FLOT("À flot"),
@@ -59,13 +62,49 @@ public final class Sighting {
          * @param awash   vrai quand la mer passe par-dessus toutes les cales
          */
         public static Trim of(double flooded, boolean awash) {
-            return awash || flooded >= 0.6 ? SOMBRE : flooded >= 0.25 ? ALOURDI : flooded >= 0.03 ? PREND_L_EAU : A_FLOT;
+            return awash || flooded >= SINKING ? SOMBRE : flooded >= 0.25 ? ALOURDI : flooded >= 0.03 ? PREND_L_EAU : A_FLOT;
         }
     }
 
     /** Ce que la ligne de flottaison dit de la cale, sans pouvoir compter les caisses. */
     public static String burden(int crates) {
         return crates == 0 ? "vide" : crates <= 5 ? "légère" : crates <= 15 ? "bien garnie" : "pleine";
+    }
+
+    /** Au-delà, mieux vaut dire qu'il tient : d'ici là, tout aura changé. En secondes. */
+    private static final double FORESEEN = 900;
+
+    /**
+     * Dans combien de secondes il sombrera si rien ne change, ou l'infini s'il tient : une cale pleine ne prend plus
+     * d'eau, et une seule ne suffit pas toujours à l'emporter.
+     *
+     * @param water ce que chaque cale contient, en m³
+     * @param room  ce qu'elle peut contenir
+     * @param rate  ce qui y entre par seconde, négatif quand les pompes gagnent
+     */
+    public static double founders(double[] water, double[] room, double[] rate) {
+        double most = 0;
+        for (double one : room) {
+            most += one;
+        }
+        for (int second = 0; second <= FORESEEN; second++) {
+            double in = 0;
+            for (int i = 0; i < room.length; i++) {
+                in += Math.max(0, Math.min(room[i], water[i] + rate[i] * second));
+            }
+            if (most > 0 && in >= SINKING * most) {
+                return second;
+            }
+        }
+        return Double.POSITIVE_INFINITY;
+    }
+
+    /** « 1 min 40 », à dix secondes près : une longue-vue n'est pas une montre. */
+    public static String delay(double seconds) {
+        int tens = (int) Math.max(1, Math.round(seconds / 10));
+        int minutes = tens / 6;
+        int rest = tens % 6 * 10;
+        return minutes == 0 ? rest + " s" : rest == 0 ? minutes + " min" : minutes + " min " + rest;
     }
 
     /** Le côté où l'on va, « nord-est ». Le nord est −z, l'est est +x. */

@@ -3,6 +3,8 @@ package fr.gabinsimond.waterline.mc.ship;
 import fr.gabinsimond.waterline.core.HullGrid;
 import fr.gabinsimond.waterline.core.Watertightness;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.hands.Scars;
+import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -82,7 +84,9 @@ public final class HullScanner {
         if (grid.solidIndices().length == 0 || overflows(level, aabb)) {
             return null;
         }
-        return new HullSnapshot(grid, ship.getId(), waterY);
+        int[] wounds = Scars.of(level, ship.getId()).stream()
+            .mapToInt(pos -> grid.index(pos.getX(), pos.getY(), pos.getZ())).filter(cell -> cell >= 0).toArray();
+        return new HullSnapshot(grid, ship.getId(), waterY, wounds);
     }
 
     /** Vrai si un bloc de coque touche la boîte par l'extérieur. */
@@ -114,6 +118,9 @@ public final class HullScanner {
         BlockState state = ShipBlocks.at(level, pos);
         if (state.isAir()) {
             return false;
+        }
+        if (state.is(PortRegistry.CRATE.get())) {
+            return false; // de la cargaison : la cale garde sa place, et se remplit autour
         }
         if (state.isCollisionShapeFullBlock(level, pos)) {
             return true; // le cas de presque tous les blocs, et sa réponse est déjà en cache

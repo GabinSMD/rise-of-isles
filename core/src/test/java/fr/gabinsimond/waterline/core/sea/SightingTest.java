@@ -56,6 +56,27 @@ class SightingTest {
     }
 
     @Test
+    void tellsWhenAHoledShipWillFounder() {
+        assertEquals(60, Sighting.founders(new double[] {0}, new double[] {100}, new double[] {1}));
+        assertEquals(30, Sighting.founders(new double[] {30}, new double[] {100}, new double[] {1}));
+    }
+
+    @Test
+    void oneFloodedHoldInThreeDoesNotSinkHer() {
+        double[] rooms = {100, 100, 100};
+        assertEquals(Double.POSITIVE_INFINITY, Sighting.founders(new double[] {90, 0, 0}, rooms, new double[] {5, 0, 0}));
+        assertEquals(Double.POSITIVE_INFINITY, Sighting.founders(new double[] {50, 50, 50}, rooms, new double[] {-1, -1, -1}));
+        assertEquals(80, Sighting.founders(new double[] {0, 0, 0}, rooms, new double[] {5, 1, 0}));
+    }
+
+    @Test
+    void roundsTheDelayToTenSeconds() {
+        assertEquals("10 s", Sighting.delay(2));
+        assertEquals("1 min", Sighting.delay(58));
+        assertEquals("1 min 40", Sighting.delay(103));
+    }
+
+    @Test
     void theHoldIsOnlyGuessedFromAfar() {
         assertEquals("vide", Sighting.burden(0));
         assertEquals("légère", Sighting.burden(5));

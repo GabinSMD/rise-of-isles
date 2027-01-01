@@ -154,7 +154,7 @@ n'expire, et y renoncer ne coûte rien.
 | Contrat | À faire | Payé |
 |---|---|---|
 | **Courrier** | Porter 3 à 5 lettres à l'autre port, comme on veut | 20 doublons, plus 4 par 100 blocs |
-| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
+| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 200 kg | 40 à 50 doublons, plus 10 par 100 blocs |
 | **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
 
 `/contrat`, ouverte à tous, montre le contrat en cours, avec une boussole vers la prochaine caisse ou le port
@@ -247,7 +247,8 @@ travers, et vous donne de quoi tirer.
 - Un boulet casse les **navires**, et les bâtiments d'une île **pendant sa bataille**. Le sol, les quais
   et les navires à quai ne craignent rien, et on ne tire pas depuis un port.
 - L'eau arrête les boulets : on coule un navire en le touchant **à la flottaison**.
-- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt.
+- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt. Tant que la mer entre dans une petite
+  cale, elle ne fait que gagner du temps : il faut boucher.
 - Quand toutes ses cales sont sous l'eau, le navire est perdu. Le naufrage est annoncé à tous, avec le
   nom de qui l'a coulé, et l'épave n'a plus de maître : sa cargaison est à qui plonge la chercher.
 
@@ -317,6 +318,10 @@ Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**
 `/mer`, ouverte à tous, dit ce qui est en vue et ce que montre la carte au trésor qu'on tient. La carte des mers
 montre les pirates en rouge, les marchands en brun, et la croix des trésors.
 
+Même sans événement, la mer est vivante : des **marchands** vont de port en port, et des **frégates de la Marine
+royale** patrouillent. Elles attaquent les pirates et laissent les autres tranquilles. Qui attaque un marchand, ou voit sa
+tête mise à prix 100 doublons ou plus, est pris en chasse. Les forbans le sont toujours. `waterline-trafic.toml` règle leur nombre et leur humeur.
+
 Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
 `/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans
 `serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
@@ -338,9 +343,24 @@ Celle de Minecraft, vendue 8 doublons au comptoir. Visez un navire : sa fiche s'
 |---|---|
 | Jusqu'à 320 blocs | Pavillon ou nom, qui le mène, prime, cap et allure |
 | Moins de 130 | Marins à bord, canons, état de la coque et eau dans les cales, cale vide ou pleine |
-| Moins de 64 | Chaque marchandise, et le nombre de coffres. Jamais ce qu'ils contiennent |
+| Moins de 64 | Chaque marchandise, et le nombre de coffres, jamais ce qu'ils contiennent. Trous ouverts, vitesse à laquelle l'eau monte, et temps avant qu'il sombre |
 
 Une île entre les deux cache le navire. Pirates et marchands se lisent comme les navires des joueurs.
+
+### Vitesse et naufrage
+
+Rien à régler à bord : **un petit navire est vif, un grand est lent et solide**, d'après sa seule masse. Plus de voiles
+qu'il n'en faut n'y change rien. Une cale pleine de caisses coûte de 10 à 20 % de l'allure ; l'eau embarquée ralentit
+bien davantage.
+
+Une cale touchée se remplit peu à peu, si éventrée soit-elle, et les pompes du bord tiennent seules deux ou trois trous
+dans une grande cale : une bordée isolée ne coule personne. On a donc le temps d'enfoncer un tampon, de pomper, ou de
+fuir. Le navire sombre quand assez de cales sont noyées : des cloisons étanches le sauvent plus sûrement qu'une coque
+épaisse.
+
+Vitesse, virage, coût de la cargaison, débit des trous et temps de remplissage se règlent dans
+`serverconfig/waterline-navires.toml`, dans le dossier du monde, serveur arrêté. Pour mesurer un navire sans personne à
+bord, un opérateur a `/naval banc lancer|barre|caisses|trous`.
 
 ### Bêtes et plantes des îles
 
@@ -542,7 +562,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.50.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.53.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -652,6 +672,7 @@ n'est ouvert qu'à son équipe.
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
+| [Le trafic en mer](docs/superpowers/specs/2026-12-30-trafic-en-mer.md) | Marchands et Marine royale, qui est recherché, et pourquoi un navire loin de tous ne coûte rien |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
 | [Publication du manifeste](infra/manifest/README.md) | Estampiller, signer, publier |
@@ -672,7 +693,7 @@ Les proportions de quatre arbres viennent de
 [Regions Unexplored](https://github.com/Apollounknowndev/RegionsUnexplored), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-RegionsUnexplored.txt).
 
-Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates et marchands et l'habit de leurs
+Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates, marchands et royaux et l'habit de leurs
 marins viennent de
 [Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par

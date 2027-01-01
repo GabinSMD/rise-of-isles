@@ -1,11 +1,14 @@
 package fr.gabinsimond.waterline.mc.rig;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import fr.gabinsimond.waterline.core.Bow;
+import fr.gabinsimond.waterline.core.HullSpeed;
 import fr.gabinsimond.waterline.core.Propulsion;
 import fr.gabinsimond.waterline.core.Rig;
 import fr.gabinsimond.waterline.core.SailingReading;
 import fr.gabinsimond.waterline.core.sea.Wind;
+import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.PhysShip;
 import org.valkyrienskies.core.api.ships.ShipPhysicsListener;
@@ -22,6 +25,7 @@ import org.valkyrienskies.core.api.world.PhysLevel;
  * chargement ; le sauvegarder reviendrait à figer une voilure qui a peut-être brûlé pendant que
  * le monde était fermé.
  */
+@JsonIgnoreProperties("rudderSize") // des mondes d'avant la 0.51 l'ont écrit
 public final class RigAttachment implements ShipPhysicsListener {
 
     private static final double GRAVITY = 9.81;
@@ -51,8 +55,12 @@ public final class RigAttachment implements ShipPhysicsListener {
     /** Persisté : la barre reste où le timonier l'a laissée. */
     private volatile double rudderAngle;
 
-    /** Persisté : la taille du gouvernail, 1 pour un navire de joueur. */
-    private volatile double rudderSize = 1.0;
+    /** L'eau embarquée, en kg : elle pèse, mais elle n'est pas le navire. */
+    @JsonIgnore private volatile double bilge;
+
+    public void acceptBilge(double kilograms) {
+        this.bilge = kilograms;
+    }
 
     public void acceptRig(Rig newRig) {
         this.rig = newRig;
@@ -70,14 +78,6 @@ public final class RigAttachment implements ShipPhysicsListener {
     public void setRudderAngle(double radians) {
         this.rudderAngle = Math.max(-Propulsion.MAX_RUDDER_ANGLE,
             Math.min(Propulsion.MAX_RUDDER_ANGLE, radians));
-    }
-
-    public double getRudderSize() {
-        return rudderSize;
-    }
-
-    public void setRudderSize(double size) {
-        rudderSize = size;
     }
 
     public void limitSpeed(double metresPerSecond) {
@@ -133,10 +133,15 @@ public final class RigAttachment implements ShipPhysicsListener {
         Bow bow = current.bow();
         Vector3d forward = worldForward(physShip, bow);
         double speed = physShip.getVelocity().dot(forward);
-        double trim = Math.max(0.0, Math.min(1.0, speedLimit - speed));
         Weather sky = weather;
         double heading = Math.atan2(forward.x, -forward.z);
         double drive = sky.storm * sky.wind.drive(heading, sky.bonus);
+        double dry = physShip.getMass() - current.cargo() - bilge;
+        ShipSettings.Tuning tuning = ShipSettings.tuning();
+        // L'allure de la coque, chargée et noyée comme elle est, par ce vent et sous cette toile.
+        double top = HullSpeed.top(dry) * tuning.speed() * drive * current.spread()
+            * HullSpeed.laden(dry, current.cargo(), bilge, tuning.laden());
+        double trim = Math.min(HullSpeed.throttle(speed, top), Math.max(0.0, Math.min(1.0, speedLimit - speed)));
         double thrust = Propulsion.thrust(area, Propulsion.DEFAULT_THRUST_PER_M2) * drive * trim;
 
         if (thrust > 0.0) {
@@ -146,12 +151,13 @@ public final class RigAttachment implements ShipPhysicsListener {
         sailing = SailingReading.of(physShip.getVelocity().x(), physShip.getVelocity().z(),
             forward.x, forward.z, physShip.getOmega().y());
 
-        double torque = Propulsion.rudderTorque(
-            rudderAngle, speed, Propulsion.DEFAULT_RUDDER_COEFFICIENT * rudderSize);
+        // Le cœur compte positif vers tribord ; autour de +y, une rotation positive porte
+        // l'avant du nord vers l'ouest, donc sur bâbord. D'où les signes.
+        double torque = Propulsion.rudderTorque(rudderAngle, speed, HullSpeed.turn(dry) * tuning.turn(),
+            HullSpeed.bite(speed, HullSpeed.top(dry) * tuning.speed()), -physShip.getOmega().y(),
+            physShip.getMomentOfInertia().m11());
         if (torque != 0.0) {
-            // Le cœur compte positif vers tribord ; autour de +y, une rotation positive porte
-            // l'avant du nord vers l'ouest, donc sur bâbord. D'où le signe.
-            physShip.applyModelTorque(new Vector3d(0.0, -torque, 0.0));
+            physShip.applyInvariantTorque(new Vector3d(0.0, -torque, 0.0));
         }
 
         double haul = warp;
