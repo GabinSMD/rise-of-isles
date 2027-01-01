@@ -198,24 +198,31 @@ public final class Shipwright {
     // ------------------------------------------------------------------ à bord
 
     private static void load(ServerLevel level, Voyager.Kind kind, List<BlockPos> places, Random dice) {
-        if (kind == Voyager.Kind.PIRATE) {
+        if (kind != Voyager.Kind.MARCHAND) {
             places.stream().findFirst().ifPresent(pos -> {
                 level.setBlock(pos, Blocks.CHEST.defaultBlockState(), QUIET);
                 if (level.getBlockEntity(pos) instanceof ChestBlockEntity chest) {
-                    hoard(level, chest, pos, dice);
+                    hoard(level, chest, pos, dice, kind);
                 }
             });
             return;
         }
-        Commodity[] all = Commodity.values();
-        Commodity cargo = all[dice.nextInt(all.length)];
-        places.stream().limit(SeaSettings.CONVOY_CRATES.get()).forEach(pos -> crate(level, pos, cargo));
+        crates(level, places, SeaSettings.CONVOY_CRATES.get(), dice);
     }
 
-    private static void hoard(ServerLevel level, ChestBlockEntity chest, BlockPos pos, Random dice) {
-        List<ItemStack> loot = new ArrayList<>(Treasure.coins(SeaSettings.PIRATE_HOARD.get()));
+    /** Une cargaison d'une seule sorte. */
+    static void crates(ServerLevel level, List<BlockPos> places, int count, Random dice) {
+        Commodity[] all = Commodity.values();
+        Commodity cargo = all[dice.nextInt(all.length)];
+        places.stream().limit(count).forEach(pos -> crate(level, pos, cargo));
+    }
+
+    private static void hoard(ServerLevel level, ChestBlockEntity chest, BlockPos pos, Random dice, Voyager.Kind kind) {
+        boolean pirate = kind == Voyager.Kind.PIRATE;
+        List<ItemStack> loot = new ArrayList<>(Treasure.coins(
+            (pirate ? SeaSettings.PIRATE_HOARD : TrafficSettings.PATROL_HOARD).get()));
         loot.addAll(Treasure.powder(dice));
-        if (dice.nextInt(100) < SeaSettings.PIRATE_MAP.get()) {
+        if (pirate && dice.nextInt(100) < SeaSettings.PIRATE_MAP.get()) {
             Treasure.map(level, pos.getX(), pos.getZ()).ifPresent(loot::add);
         }
         Treasure.stow(chest, loot, dice);
@@ -238,7 +245,7 @@ public final class Shipwright {
             Sailor sailor = SeaRegistry.SAILOR.get().create(level);
             if (sailor != null) {
                 sailor.moveTo(x, Archipelago.SEA_LEVEL + 4, z, 0, 0); // son siège l'emmène aussitôt à sa place
-                sailor.enlist(launched.ship().getId(), kind == Voyager.Kind.PIRATE);
+                sailor.enlist(launched.ship().getId(), kind, aboard == 0);
                 level.addFreshEntity(sailor);
                 sailor.station(level, post);
                 aboard++;
@@ -248,15 +255,25 @@ public final class Shipwright {
     }
 
     /**
+     * Si loin qu'on voie, Valkyrien Skies fige les navires à une centaine de blocs du joueur le plus proche. Avec une vue
+     * de 16 tronçons, le pirate apparaissait à 181 blocs et n'en bougeait plus.
+     */
+    private static final int AWAKE = 92;
+
+    /** Plus loin d'un joueur, un navire existerait sans bouger : la physique veut aussi les tronçons d'à côté. */
+    static int sight(ServerLevel level) {
+        return Math.min(AWAKE, 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
+            level.getServer().getPlayerList().getSimulationDistance()) - 76);
+    }
+
+    /**
      * Un coin de mer où apparaître, le plus loin possible des yeux : devant le navire du joueur, sur les côtés sinon.
      *
      * @return {x, z}, ou vide si la mer est trop encombrée ici
      */
     static Optional<double[]> offing(ServerLevel level, Archipelago world, double x, double z, double ahead) {
         Random dice = new Random(level.getRandom().nextLong());
-        // Plus loin, le navire existerait mais ne bougerait pas : la physique veut aussi les tronçons d'à côté.
-        int sight = 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
-            level.getServer().getPlayerList().getSimulationDistance()) - 76;
+        int sight = sight(level);
         for (int far = Math.max(60, sight); far >= 60; far -= 8) {
             for (int tries = 0; tries < 8; tries++) {
                 double toward = ahead + Math.toRadians(140) * (dice.nextDouble() - 0.5);

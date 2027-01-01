@@ -71,6 +71,28 @@ public final class WaterPainter {
         return trace;
     }
 
+    /** Les cellules mouillées qu'un autre bloc occupe, après le dernier passage. */
+    private long[] taken = new long[0];
+
+    /** Combien de blocs d'eau pèsent sur le navire, d'une tonne chacun. */
+    public int painted() {
+        return remembered.length;
+    }
+
+    /** Dit à la coque le poids que ces blocs-là ne portent pas. */
+    public void unseen(NavalDamageAttachment hull) {
+        double x = 0;
+        double y = 0;
+        double z = 0;
+        for (long cell : taken) {
+            x += PaintPlan.unpackX(cell) + 0.5;
+            y += PaintPlan.unpackY(cell) + 0.5;
+            z += PaintPlan.unpackZ(cell) + 0.5;
+        }
+        int n = Math.max(1, taken.length);
+        hull.acceptUnseen(taken.length, x / n, y / n, z / n);
+    }
+
     public void paint(ServerLevel level, HullModel model, Plane sea, double[] water) {
         List<Compartment> comps = model.compartments();
         HullGrid grid = model.grid();
@@ -110,6 +132,7 @@ public final class WaterPainter {
             wanted.stream().mapToLong(Long::longValue).toArray(),
             have.stream().mapToLong(Long::longValue).toArray());
         if (plan.isEmpty()) {
+            taken = new long[0];
             remembered = have.stream().mapToLong(Long::longValue).toArray();
             trace = String.format("rien à faire (%d voulue(s), %d dans le monde)",
                 wanted.size(), have.size());
@@ -159,6 +182,7 @@ public final class WaterPainter {
             painting = false;
         }
 
+        taken = wanted.stream().filter(cell -> !now.contains(cell)).mapToLong(Long::longValue).toArray();
         remembered = now.stream().mapToLong(Long::longValue).toArray();
         trace = String.format("%d voulue(s), %d dans le monde, %d à poser, %d posée(s), "
                 + "%d à retirer%s",

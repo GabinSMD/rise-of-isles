@@ -1,6 +1,6 @@
 # Les coffres de bord
 
-**Date** : 2026-12-30 · **Version** : 0.51.0
+**Date** : 2026-12-30 · **Version** : 0.54.0
 **But** : poser à bord des rangements communs et personnels, selon la taille du navire et le rôle dans l'équipage.
 
 ## Ce qui existait déjà
@@ -58,7 +58,7 @@ de l'équipage ou par `/equipage nommer`. Seul, on est son propre capitaine. Le 
 - `mc.stow` : `Stowage` décide, `StowMenu` montre l'écran de coffre du jeu avec nos règles, `LockerLedger` garde les affaires des marins
   (`data/waterline_coffres.dat`).
 - Le coffre d'équipage est un vrai contenant : les marins engagés y prennent boulets, gargousses, planches et laine. Aucun entonnoir n'y accède.
-- Modèles et images : `scripts/modeler_coffres.py`. Réglages : `serverconfig/waterline-coffres.toml`. Protocole 25.
+- Modèles et images : `scripts/modeler_coffres.py`. Réglages : `serverconfig/waterline-coffres.toml`. Protocole 27.
 - Essai : `scripts/essai_monde.py <jar> <dossier> --joueur --coffres`, un serveur et deux vrais clients.
 
 Pas couvert : les coffres ordinaires de Minecraft, qui restent libres à bord, sans serrure ni limite.

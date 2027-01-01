@@ -40,8 +40,8 @@ par-dessus. Rien à installer ni à régler.
 
 - À l'accueil, **Prendre la mer** mène droit au serveur que le launcher a inscrit, et dit combien de
   joueurs y sont.
-- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage** et le **rang**. L'inventaire
-  montre aussi la bourse.
+- Le menu pause et l'inventaire ouvrent la **carte**, le **contrat**, la **couronne**, l'**équipage**, le **rang** et le **renom**.
+  L'inventaire montre aussi la bourse.
 - Le menu pause propose quatre **couleurs** : noir goudron, bordeaux, rhum et vert profond. Le choix se voit
   aussitôt et reste sur l'ordinateur du joueur, sous `[affichage]` dans `config/waterline-client.toml`.
 - La police de Minecraft reste dans son monde : pancartes et noms au-dessus des têtes.
@@ -154,7 +154,7 @@ n'expire, et y renoncer ne coûte rien.
 | Contrat | À faire | Payé |
 |---|---|---|
 | **Courrier** | Porter 3 à 5 lettres à l'autre port, comme on veut | 20 doublons, plus 4 par 100 blocs |
-| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 1,5 tonne | 40 à 50 doublons, plus 10 par 100 blocs |
+| **Cargaison** | Poser 6 à 10 caisses à bord et amener le navire à moins de 40 blocs du tableau, donc n'importe où le long du ponton d'en face. Chaque caisse pèse 200 kg | 40 à 50 doublons, plus 10 par 100 blocs |
 | **Épave** | Repêcher 4 caisses, entre 3 et 12 blocs de fond, repérables à leurs bulles, et les rapporter | 60 doublons |
 
 `/contrat`, ouverte à tous, montre le contrat en cours, avec une boussole vers la prochaine caisse ou le port
@@ -247,7 +247,8 @@ travers, et vous donne de quoi tirer.
 - Un boulet casse les **navires**, et les bâtiments d'une île **pendant sa bataille**. Le sol, les quais
   et les navires à quai ne craignent rien, et on ne tire pas depuis un port.
 - L'eau arrête les boulets : on coule un navire en le touchant **à la flottaison**.
-- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt.
+- La **pompe** vide la cale qui est sous elle. Garder le clic droit enfoncé pompe sans arrêt. Tant que la mer entre dans une petite
+  cale, elle ne fait que gagner du temps : il faut boucher.
 - Quand toutes ses cales sont sous l'eau, le navire est perdu. Le naufrage est annoncé à tous, avec le
   nom de qui l'a coulé, et l'épave n'a plus de maître : sa cargaison est à qui plonge la chercher.
 
@@ -317,6 +318,10 @@ Pour vaincre un navire : le **couler**, sa cargaison remonte et flotte ; ou l'**
 `/mer`, ouverte à tous, dit ce qui est en vue et ce que montre la carte au trésor qu'on tient. La carte des mers
 montre les pirates en rouge, les marchands en brun, et la croix des trésors.
 
+Même sans événement, la mer est vivante : des **marchands** vont de port en port, et des **frégates de la Marine
+royale** patrouillent. Elles attaquent les pirates et laissent les autres tranquilles. Qui attaque un marchand, ou voit sa
+tête mise à prix 100 doublons ou plus, est pris en chasse. Les forbans le sont toujours. `waterline-trafic.toml` règle leur nombre et leur humeur.
+
 Une voile déchirée se recoud d'un clic droit avec de la laine. Un opérateur lance un événement avec
 `/naval evenement`. Fréquence, chances, vitesses, prime, butin, durée : tout se règle dans
 `serverconfig/waterline-mer.toml`, dans le dossier du monde, serveur arrêté : en marche, Forge peut remettre le fichier
@@ -329,6 +334,33 @@ de côté ou de face, il ne freine jamais. À bord, un cadran le montre dans le 
 pavillons, les voiles, la pluie, et en traînées sur l'eau. Pendant une tempête, il souffle fort et saute d'un bord à
 l'autre. Le bonus se règle dans `serverconfig/waterline-mer.toml` ; chacun peut cacher le cadran ou les traînées dans
 `config/waterline-client.toml`. Un opérateur le tient avec `/naval vent <d'où il vient, en degrés> [force]`.
+
+### La longue-vue
+
+Celle de Minecraft, vendue 8 doublons au comptoir. Visez un navire : sa fiche s'affiche à côté de la lunette.
+
+| Distance | Ce qu'on lit |
+|---|---|
+| Jusqu'à 320 blocs | Pavillon ou nom, qui le mène, prime, cap et allure |
+| Moins de 130 | Marins à bord, canons, état de la coque et eau dans les cales, cale vide ou pleine |
+| Moins de 64 | Chaque marchandise, et le nombre de coffres, jamais ce qu'ils contiennent. Trous ouverts, vitesse à laquelle l'eau monte, et temps avant qu'il sombre |
+
+Une île entre les deux cache le navire. Pirates et marchands se lisent comme les navires des joueurs.
+
+### Vitesse et naufrage
+
+Rien à régler à bord : **un petit navire est vif, un grand est lent et solide**, d'après sa seule masse. Plus de voiles
+qu'il n'en faut n'y change rien. Une cale pleine de caisses coûte de 10 à 20 % de l'allure ; l'eau embarquée ralentit
+bien davantage.
+
+Une cale touchée se remplit peu à peu, si éventrée soit-elle, et les pompes du bord tiennent seules deux ou trois trous
+dans une grande cale : une bordée isolée ne coule personne. On a donc le temps d'enfoncer un tampon, de pomper, ou de
+fuir. Le navire sombre quand assez de cales sont noyées : des cloisons étanches le sauvent plus sûrement qu'une coque
+épaisse.
+
+Vitesse, virage, coût de la cargaison, débit des trous et temps de remplissage se règlent dans
+`serverconfig/waterline-navires.toml`, dans le dossier du monde, serveur arrêté. Pour mesurer un navire sans personne à
+bord, un opérateur a `/naval banc lancer|barre|caisses|trous`.
 
 ### Bêtes et plantes des îles
 
@@ -351,6 +383,16 @@ les pièces restent, portent son numéro et ne se regagnent plus. L'équipage du
 Le site classe les marins de la saison ; sur Discord, `/capitaine` donne le rang et la Gazette annonce les Légendes.
 
 Vitesse et affichage se règlent dans `serverconfig/waterline-rang.toml`, dans le dossier du monde, serveur arrêté.
+
+### Réputation
+
+Le rang dit combien on a navigué, la réputation dit comment. Piller un marchand ou couler un innocent mène vers **Forban**
+puis **Terreur des mers** ; vaincre des pirates et honorer ses contrats, vers **Corsaire** puis **Héros de la Marine**.
+Port-Braise fait de meilleurs prix aux premiers et leurs semblables les évitent ; Fort-Galet choie les seconds. Aucun port
+ne fait payer plus cher. Le nom se lit dans la discussion et au-dessus des têtes. `/reputation` montre tout, et la grâce
+s'achète à Fort-Galet.
+
+Points, prix et affichage se règlent dans `serverconfig/waterline-reputation.toml`, serveur arrêté.
 
 ### Équipages
 
@@ -423,7 +465,7 @@ et les commandes : l'écran des règles le dit aux joueurs.
 
 ### Commandes
 
-Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/barque`, `/ordres` et `/lier`.
+Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chantier`, `/equipage`, `/ile`, `/couronne`, `/mer`, `/guide`, `/rang`, `/reputation`, `/barque`, `/ordres` et `/lier`.
 `<id>` est le numéro donné à l'assemblage.
 
 | Commande | Effet |
@@ -451,6 +493,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval escorte dauphins\|baleine [joueur]` | Appelle des dauphins ou une baleine autour du navire en route d'un joueur |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
+| `/naval reputation <joueur> <points>` | Fixe la réputation, de -100 à 100 |
+| `/reputation`, `/reputation grace` | Montre la réputation, achète la grâce à Fort-Galet |
 | `/naval decouronner` | Reprend la saison qu'on vient de finir, pavillons compris, tant que la suivante n'a pas commencé |
 | `/naval testhull` | Petite coque sans voile, posée presque au fond |
 | `/naval debug [id]` | Gîte, vitesse, cap, voilure, eau dans chaque cale |
@@ -496,6 +540,7 @@ horizontalité, et la navigation à la voile.
 | **Îles et couronne** | 🚧 prise, blocus, bataille, entretien, saison, loi. Prise et couronnement réussis dans l'essai automatique ; une vraie bataille demande deux joueurs |
 | **Chantier naval** | 🚧 neuf navires à acheter, aperçu 3D. Achat, construction et navigation réussis dans l'essai automatique. Les prix restent à juger en jouant |
 | **Rang de saison** | 🚧 rang, pavillons, singe, tenue, manteau, livrées de navire. Réussi dans l'essai automatique. Le rythme reste à juger en jouant |
+| **Réputation** | 🚧 cinq noms, prix des ports, pirates, grâce. Réussie dans l'essai automatique. L'équilibre reste à juger en jouant |
 
 ## Cible technique
 
@@ -534,7 +579,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.49.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.53.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -551,6 +596,8 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 `scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
 
 `scripts/essai_marches.py` monte deux marchés et y commerce, avec deux équipages et deux vrais clients.
+
+`scripts/essai_reputation.py`, avec `--joueur`, essaie la réputation avec deux vrais clients : combat, prix des ports et grâce.
 
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
 `scripts/habiller_habitants.py` redessine leurs apparences.
@@ -594,7 +641,12 @@ Avec `-PmicrosoftClientId=…`, le numéro d'une application enregistrée chez M
 joueur se connecte une fois dans son navigateur, puis « Prendre la mer » ouvre le jeu sur le serveur.
 Il faut toujours un compte qui possède Minecraft : Java Edition.
 
-L'onglet **Réglages** change la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
+Dans l'onglet **Réglages**, **Image du jeu** a trois niveaux : Léger, Équilibré et Beau. À la première installation, le
+launcher prend Léger avec 8 Go de mémoire ou moins, ou quatre processeurs logiques ou moins. Il baisse alors les
+effets, demande 2 ou 3 Go au lieu de 4, et n'installe pas les mods marqués `"extra": true` dans le manifeste : n'y mettre que
+des mods d'ambiance, absents du serveur. Un joueur qui a déjà ses réglages les garde.
+
+L'onglet **Réglages** change aussi la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
 personnage de l'accueil est celui du joueur connecté, sinon du dernier qui a joué sur cette machine.
 
 Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».
@@ -639,11 +691,13 @@ n'est ouvert qu'à son équipe.
 | [Un marché sur chaque île](docs/superpowers/specs/2026-12-29-marches-des-iles.md) | Marchand, échanges entre marins, part de l'équipage, trêve |
 | [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Neuf plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
+| [La réputation](docs/superpowers/specs/2026-12-29-reputation.md) | Ce qui fait un forban ou un héros, et ce que la mer répond |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
 | [Les coffres de bord](docs/superpowers/specs/2026-12-30-coffres-de-bord.md) | Combien par navire, qui les ouvre, et ce qu'un naufrage emporte |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
+| [Le trafic en mer](docs/superpowers/specs/2026-12-30-trafic-en-mer.md) | Marchands et Marine royale, qui est recherché, et pourquoi un navire loin de tous ne coûte rien |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
 | [Publication du manifeste](infra/manifest/README.md) | Estampiller, signer, publier |
@@ -664,7 +718,7 @@ Les proportions de quatre arbres viennent de
 [Regions Unexplored](https://github.com/Apollounknowndev/RegionsUnexplored), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-RegionsUnexplored.txt).
 
-Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates et marchands et l'habit de leurs
+Les deux voiliers amarrés dans les ports, les épaves du Nid, les navires pirates, marchands et royaux et l'habit de leurs
 marins viennent de
 [Valkyrien Pirates](https://github.com/JSJBDEV/pirates), sous licence MIT :
 [texte](core/src/main/resources/META-INF/LICENSE-ValkyrienPirates.txt). Les bâtiments sont dessinés ici, par

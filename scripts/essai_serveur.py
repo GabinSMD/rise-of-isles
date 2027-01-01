@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.40.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.53.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -112,14 +112,62 @@ class Harbour(http.server.BaseHTTPRequestHandler):
         return [x for r in cls.reports for x in r.get(field, [])]
 
 
+# Version de Forge, empreinte publiée de son installeur, empreinte de ce qu'il installe (voir forge_digest).
+FORGE = ("1.20.1-47.4.2", "4d11ae75b8cac931684093622a205c4b1b94de5547203583c4eb0cd23216ad0f",
+         "1f94c847c9ecd98cc57a07082955c7de74d67157a75cc1b37b1a9aff3008eeba")
+# Où garder Forge d'un essai à l'autre : il télécharge des dizaines de bibliothèques, et une seule qui manque arrête tout.
+FORGE_STORE = pathlib.Path(os.environ["FORGE_EN_RESERVE"]) if os.environ.get("FORGE_EN_RESERVE") else None
+
+
+def forge_digest(home):
+    """L'empreinte de tous les fichiers installés, noms compris : rien ne manque, rien n'a changé, rien ne s'ajoute."""
+    whole = hashlib.sha256()
+    for file in sorted([home / "run.sh", *(f for f in (home / "libraries").rglob("*") if f.is_file())]):
+        if file.is_file():
+            whole.update(f"{file.relative_to(home).as_posix()} {hashlib.sha256(file.read_bytes()).hexdigest()}\n".encode())
+    return whole.hexdigest()
+
+
+def copy_forge(source, target):
+    target.mkdir(parents=True, exist_ok=True)
+    shutil.copytree(source / "libraries", target / "libraries", dirs_exist_ok=True)
+    shutil.copy(source / "run.sh", target)
+
+
+def install_forge():
+    version, installer_digest, digest = FORGE
+    wanted = f'{MANIFEST["minecraft"]["version"]}-{MANIFEST["minecraft"]["forge"]}'
+    if wanted != version:
+        sys.exit(f"le manifeste demande Forge {wanted} : mettre à jour FORGE et ses deux empreintes")
+    if FORGE_STORE and FORGE_STORE.is_dir():
+        if forge_digest(FORGE_STORE) == digest:
+            copy_forge(FORGE_STORE, HOME)
+            print("Forge vient de la réserve, empreinte vérifiée", flush=True)
+            return
+        print("la réserve de Forge n'a pas la bonne empreinte : on réinstalle", flush=True)
+        shutil.rmtree(FORGE_STORE)
+    installer = HOME / "installer.jar"
+    fetch(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{version}/forge-{version}-installer.jar",
+          installer, installer_digest)
+    for left in (3, 2, 1, 0):  # ce qui est déjà téléchargé reste acquis
+        done = subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, text=True,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if done.returncode == 0:
+            break
+        print("l'installation de Forge a échoué :", *done.stdout.splitlines()[-15:], sep="\n", flush=True)
+        if not left:
+            sys.exit("Forge ne s'installe pas")
+        time.sleep(20)
+    found = forge_digest(HOME)
+    if found != digest:
+        print(f"Forge installé, mais d'empreinte inattendue, donc pas gardé : {found}", flush=True)
+    elif FORGE_STORE:
+        copy_forge(HOME, FORGE_STORE)
+
+
 def install():
     (HOME / "mods").mkdir(parents=True, exist_ok=True)
-    mc, forge = MANIFEST["minecraft"]["version"], MANIFEST["minecraft"]["forge"]
-    installer = HOME / "installer.jar"
-    fetch(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{mc}-{forge}/"
-          f"forge-{mc}-{forge}-installer.jar", installer)
-    subprocess.run(["java", "-jar", str(installer), "--installServer"], cwd=HOME, check=True,
-                   stdout=subprocess.DEVNULL)
+    install_forge()
     for mod in MANIFEST["mods"]:
         if mod["id"] != "waterline":
             fetch(mod["url"], HOME / "mods" / mod["file"], mod["sha256"])
@@ -182,6 +230,11 @@ def number(pattern, text):
 
 def water(debug):
     return sum(float(v.replace(",", ".")) for v in re.findall(r"eau ([\d.,]+) m³", debug))
+
+
+def hold_water(debug):
+    """L'eau des deux vraies cales : le logement du gouvernail, ouvert, monte et descend avec la houle."""
+    return sum(float(v) for v in re.findall(r"— 7\d m³, eau ([\d.]+) m³", debug))
 
 
 def launch(rcon, x, z):
@@ -259,6 +312,10 @@ def flotation(rcon):
 
     mass = number(r"sur ([\d.,]+) kg", sailing)
     hole = re.search(r"brèche ouverte en \((-?\d+),(-?\d+),(-?\d+)\)", rcon(f"naval breach {ship}"))
+    # Les pompes du bord tiennent un trou seul : cinq de plus dans la muraille de la même cale.
+    x, y, z = sump(calm)
+    leak = f"fill {x - 1} {y} {z} {x - 1} {y} {z + 4} minecraft"
+    rcon(f"{leak}:air")
     time.sleep(15)
     heavy = rcon(f"naval debug {ship}")
     check("la cale percée se remplit", water(heavy) > 2, f"{water(heavy)} m³")
@@ -268,6 +325,7 @@ def flotation(rcon):
           f"{water(heavy)} m³ embarqués, gîte {number(r'gîte ([0-9.,]+)', heavy)}°")
     picture("3-percee")
 
+    rcon(f"{leak}:oak_planks")
     at = " ".join(hole.groups())
     rcon(f"setblock {at} minecraft:torch")
     time.sleep(2)
@@ -292,11 +350,14 @@ def steering(rcon):
     check("un clic droit tourne la barre", (number(r"· barre ([\d.,]+)°", turned) or 0) > 0)
     picture("4-gouvernail")
     hoist(rcon, turned)
-    time.sleep(12)
-    turning = rcon(f"naval debug {ship}")
-    heading = number(r"cap (\d+)°", turning)
+    for _ in range(12):  # au-delà, il touche déjà le bord du bassin
+        time.sleep(1)
+        turning = rcon.quiet(f"naval debug {ship}")
+        heading = number(r"cap (\d+)°", turning)
+        if "sur tribord" in turning and 20 < heading < 180:
+            break
     check("le navire vire sur tribord", "sur tribord" in turning and 5 < heading < 180,
-          f"cap {heading:.0f}° après 12 s, {speed(turning)} m/s")
+          f"cap {heading:.0f}°, {speed(turning)} m/s")
     picture("5-en-virage")
     refused = rcon(f"naval disassemble {ship}")
     print(f"MESURE désassemblage en virage : {refused}")
@@ -493,7 +554,7 @@ def ports(rcon):
     time.sleep(3)
     heavy = rcon(f"naval debug {ship}")
     gain = number(r"sur ([\d.,]+) kg", heavy) - number(r"sur ([\d.,]+) kg", light)
-    check("la cargaison pèse neuf tonnes", abs(gain - 9000) < 500, f"{gain:.0f} kg")
+    check("la cargaison pèse 200 kg par caisse", abs(gain - 1200) < 100, f"{gain:.0f} kg")
     sugar = counter(rcon, (x, y, z))
     rcon("tp Essai 300.5 120 -115.5 180 10")
     time.sleep(4)
@@ -727,10 +788,13 @@ def gunnery(rcon):
         pumping(rcon, ship, (x, y, z))
     # La coque de la cible va de 413 à 422. Des coups droits vers le bas, à travers le pont puis le fond
     # de ses deux cales. Au ras de la flottaison, un centimètre de tirant d'eau décidait du naufrage.
-    for x in (416.0, 419.0):
-        for side in (-8.5, -13.5):
-            rcon(f"naval fire {x} 124.5 {side} {x} 118.0 {side} 3")
-            time.sleep(1)
+    def pierce(shift):
+        for x in (416.0, 419.0):
+            for side in (-8.5, -13.5):
+                rcon(f"naval fire {x + shift} 124.5 {side} {x + shift} 118.0 {side} 3")
+                time.sleep(1)
+
+    pierce(0)
     time.sleep(10)
     hit = rcon(f"naval debug {target}")
     # Trop ouverte, une cale n'en est plus une : elle ne porte plus, au lieu de se remplir. La marge
@@ -739,7 +803,9 @@ def gunnery(rcon):
           water(hit) > 5 or number(r"gîte ([\d.,]+)", hit) > 10
           or number(r"marge ([+-]?\d+) N", hit) < -50_000, hit.splitlines()[0])
     sunk = ""
-    for _ in range(40):
+    for turn in range(90):  # une cale éventrée met au moins cent secondes à se remplir, et ses pompes la retiennent
+        if turn in (10, 20):  # comme au combat, les coups continuent de pleuvoir
+            pierce(turn / 10 - 3)
         time.sleep(4)
         sunk = "\n".join(l for l in (HOME / "console.log").read_text(errors="replace").splitlines()
                          if f"naufrage du navire {target}" in l)
@@ -758,16 +824,16 @@ def gunnery(rcon):
 def pumping(rcon, ship, sump_at):
     """Une brèche, une planche, puis la pompe, bouton gardé enfoncé."""
     x, y, z = sump_at
-    # Deux tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
-    hole = f"{x - 1} {y} {z + 8}"
-    rcon(f"setblock {hole} minecraft:air")
-    for _ in range(20):
+    # Huit tonnes d'eau de mer entrent par le flanc bâbord de la cale arrière.
+    leak = f"fill {x - 1} {y} {z + 6} {x - 1} {y} {z + 10} minecraft"
+    rcon(f"{leak}:air")
+    for _ in range(90):
         time.sleep(1)
-        if water(rcon.quiet(f"naval debug {ship}")) > 6:
+        if hold_water(rcon.quiet(f"naval debug {ship}")) > 8:
             break
-    rcon(f"setblock {hole} minecraft:oak_planks")
+    rcon(f"{leak}:oak_planks")
     time.sleep(2)
-    before = water(rcon(f"naval debug {ship}"))
+    before = hold_water(rcon(f"naval debug {ship}"))
     pump = (x + 5, y + 3, z + 6)
     check("une pompe sur le pont", "passed" in rcon("execute if block %d %d %d waterline:pump" % pump))
     rcon("tp Essai 402.5 122 -7.9 180 30")
@@ -777,8 +843,9 @@ def pumping(rcon, ship, sump_at):
     picture("16-pompe")
     subprocess.run(["xdotool", "mouseup", "3"], check=False)
     time.sleep(1)
-    after = water(rcon(f"naval debug {ship}"))
-    check("la pompe vide la cale", after < before - 3, f"{before} puis {after} m³")
+    after = hold_water(rcon(f"naval debug {ship}"))
+    # Les pompes du bord n'en sortent que quatre dans ce temps-là.
+    check("la pompe vide la cale", after < before - 5, f"{before} puis {after} m³")
 
 
 ISLES = {"le-croc": ("Le Croc", 503, 2), "la-faucille": ("La Faucille", 530, -60),
@@ -1209,10 +1276,10 @@ def awakening(rcon, restart):
     whole = launch(rcon, 0, 0)
     leaking = launch(rcon, 100, 0)
     hole = re.search(r"brèche ouverte en \((-?\d+),(-?\d+),(-?\d+)\)", rcon(f"naval breach {leaking}"))
-    time.sleep(10)
+    time.sleep(20)
     rcon(f"setblock {' '.join(hole.groups())} minecraft:oak_planks")
     time.sleep(3)
-    before = water(rcon(f"naval debug {leaking}"))
+    before = hold_water(rcon(f"naval debug {leaking}"))
     check("la cale a pris l'eau avant l'arrêt", before > 2, f"{before} m³")
     rcon = restart(lambda: check("la boîte est faussée", shrink_box(whole)))
     for ship, x in ((whole, 0), (leaking, 100)):
@@ -1222,7 +1289,7 @@ def awakening(rcon, restart):
         heel = number(r"gîte ([\d.,]+)", debug)
         check(f"le navire {ship} se réveille avec ses deux cales", debug.count("— 70 m³") == 2)
         check("il flotte droit", "force(s)" in debug and heel is not None and heel < 12, f"{heel}°")
-    after = water(rcon(f"naval debug {leaking}"))
+    after = hold_water(rcon(f"naval debug {leaking}"))
     check("il a gardé son eau", abs(after - before) < 0.5, f"{before} puis {after} m³")
     check("aucun naufrage", "naufrage" not in (HOME / "console.log").read_text(errors="replace"))
 
@@ -1234,6 +1301,10 @@ def main():
     clients = []
     server = None
     try:
+        if WAKE_ONLY:  # sans pompes du bord : elles videraient l'eau dont on veut voir si elle survit à l'arrêt
+            settings = HOME / "world/serverconfig/waterline-navires.toml"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text("[navires]\nsecondesPourViderUneCale = 0\n")
         server = start()
         rcon = Rcon()
         if WAKE_ONLY:

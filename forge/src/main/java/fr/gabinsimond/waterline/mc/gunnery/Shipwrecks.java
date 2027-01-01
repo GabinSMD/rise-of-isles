@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.crew.Names;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.link.HarbourLink;
 import fr.gabinsimond.waterline.mc.port.Goods;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.sea.Voyager;
 import fr.gabinsimond.waterline.mc.sea.Voyages;
 import fr.gabinsimond.waterline.mc.season.Seasons;
@@ -34,10 +35,13 @@ import org.valkyrienskies.core.api.ships.LoadedServerShip;
 public final class Shipwrecks {
 
     /** En dessous, c'est un recoin sous le gréement, pas une cale. */
-    private static final double SMALLEST_HOLD = 8.0;
+    public static final double SMALLEST_HOLD = 8.0;
 
-    /** Le pont est sous l'eau quand le plafond de toutes les cales est à cette profondeur. */
+    /** Le pont d'un navire noyé est sous l'eau quand le plafond de toutes les cales est à cette profondeur. */
     private static final double DEEP = 1.0;
+
+    /** Un navire chargé, cales sèches, flotte très bien avec ses cales sous la flottaison : il lui en faut bien plus. */
+    private static final double DEEP_WHEN_DRY = 5.0;
 
     /** Après dix minutes sans coup au but, un naufrage n'est plus une victoire de personne. */
     private static final long CREDIT_TICKS = 10 * 60 * 20;
@@ -80,7 +84,7 @@ public final class Shipwrecks {
     public static void check(ServerLevel level, LoadedServerShip ship,
                              NavalDamageAttachment hull) {
         CrewLedger ledger = CrewLedger.of(level.getServer());
-        if (ledger.isWreck(ship.getId()) || !sunk(hull.model(), hull.seaPlane())) {
+        if (ledger.isWreck(ship.getId()) || !sunk(hull.model(), hull.waterSnapshot(), hull.seaPlane())) {
             UNDER.remove(ship.getId());
             return;
         }
@@ -110,6 +114,11 @@ public final class Shipwrecks {
             }
             if (winner != null && (voyager == null || voyager.manned())) {
                 Seasons.share(winner, voyager == null ? Deed.NAVIRE : voyager.deed());
+                if (voyager == null) {
+                    Reputation.sank(winner, owner);
+                } else {
+                    Reputation.act(winner, voyager.act());
+                }
             }
         }
         Waterline.LOGGER.info("naufrage du navire {} : {}", ship.getId(), news);
@@ -118,11 +127,25 @@ public final class Shipwrecks {
         HarbourLink.tell("naufrage", news, told, told == null ? null : CrewReport.of(server, told));
     }
 
-    static boolean sunk(HullModel model, Plane sea) {
+    /** Vrai quand la mer passe par-dessus toutes ses cales : il plonge, et ne remontera sans doute pas. */
+    public static boolean awash(NavalDamageAttachment hull) {
+        return sunk(hull.model(), hull.waterSnapshot(), hull.seaPlane());
+    }
+
+    static boolean sunk(HullModel model, double[] water, Plane sea) {
         if (model == null || sea == null) {
             return false;
         }
         HullGrid grid = model.grid();
+        double room = 0;
+        double flooded = 0;
+        for (int i = 0; i < model.compartments().size(); i++) {
+            if (model.compartments().get(i).volume() >= SMALLEST_HOLD) {
+                room += model.compartments().get(i).volume();
+                flooded += i < water.length ? water[i] : 0;
+            }
+        }
+        double deep = flooded > room / 2 ? DEEP : DEEP_WHEN_DRY;
         boolean hasHold = false;
         for (Compartment hold : model.compartments()) {
             if (hold.volume() < SMALLEST_HOLD) {
@@ -131,7 +154,7 @@ public final class Shipwrecks {
             hasHold = true;
             for (int cell : hold.voxels()) {
                 if (sea.signedDistance(grid.xOf(cell) + 0.5, grid.yOf(cell) + 1.0,
-                        grid.zOf(cell) + 0.5) > -DEEP) {
+                        grid.zOf(cell) + 0.5) > -deep) {
                     return false;
                 }
             }

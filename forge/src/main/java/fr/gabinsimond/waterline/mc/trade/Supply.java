@@ -28,6 +28,7 @@ public enum Supply {
     GARGOUSSES(() -> GunneryRegistry.POWDER.get(), 8, 6),
     BOULETS(() -> GunneryRegistry.SHOT.get(), 8, 6),
     POMPE(() -> GunneryRegistry.PUMP.get(), 1, 10),
+    LONGUE_VUE(() -> Items.SPYGLASS, 1, 8),
     COFFRE_MARIN(() -> StowRegistry.LOCKER_ITEM.get(), 1, 6),
     COFFRE_EQUIPAGE(() -> StowRegistry.CREW_CHEST_ITEM.get(), 1, 12);
 
