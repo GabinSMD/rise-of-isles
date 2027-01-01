@@ -87,6 +87,15 @@ class ConquestTest {
     }
 
     @Test
+    void onlyTheTwoSidesOfASiegeAreAtWar() {
+        assertFalse(conquest.atWar(REDS, BLUES));
+        announced();
+        assertTrue(conquest.atWar(REDS, BLUES));
+        assertTrue(conquest.atWar(BLUES, REDS));
+        assertFalse(conquest.atWar(REDS, GREENS));
+    }
+
+    @Test
     void uneIleLibreSePrendEnHissantSonPavillon() {
         redsHold(1);
         assertEquals(REDS, conquest.holdOf("ile-1").orElseThrow().crew());

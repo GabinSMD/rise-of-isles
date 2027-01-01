@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.core.season.Deed;
 import net.minecraft.nbt.CompoundTag;
 
@@ -58,6 +59,11 @@ public final class Voyager {
     /** Ce que sa perte vaut au rang de saison. */
     public Deed deed() {
         return kind == Kind.PIRATE ? Deed.PIRATE : Deed.PRISE;
+    }
+
+    /** Ce que sa perte fait à la réputation du vainqueur. */
+    public Act act() {
+        return kind == Kind.PIRATE ? Act.PIRATE : Act.MARCHAND;
     }
 
     /** Vrai s'il avait encore des marins : vaincu puis coulé, il ne compte qu'une fois. */
