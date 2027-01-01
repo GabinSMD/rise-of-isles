@@ -1,0 +1,142 @@
+{
+  "parent": "waterline:block/proue/espadon",
+  "gui_light": "side",
+  "display": {
+    "gui": {
+      "rotation": [
+        20,
+        215,
+        0
+      ],
+      "translation": [
+        -2.74,
+        -0.3,
+        -4.27
+      ],
+      "scale": [
+        0.392,
+        0.392,
+        0.392
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0.0,
+        -1.74,
+        -4.78
+      ],
+      "scale": [
+        0.392,
+        0.392,
+        0.392
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "translation": [
+        -0.0,
+        1.96,
+        2.87
+      ],
+      "scale": [
+        0.235,
+        0.235,
+        0.235
+      ]
+    },
+    "head": {
+      "rotation": [
+        0,
+        180,
+        0
+      ],
+      "translation": [
+        0.0,
+        12.26,
+        -4.78
+      ],
+      "scale": [
+        0.392,
+        0.392,
+        0.392
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        10,
+        200,
+        0
+      ],
+      "translation": [
+        -1.14,
+        2.35,
+        -3.31
+      ],
+      "scale": [
+        0.274,
+        0.274,
+        0.274
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        10,
+        200,
+        0
+      ],
+      "translation": [
+        -1.14,
+        2.35,
+        -3.31
+      ],
+      "scale": [
+        0.274,
+        0.274,
+        0.274
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        215,
+        0
+      ],
+      "translation": [
+        -1.92,
+        1.78,
+        -2.74
+      ],
+      "scale": [
+        0.274,
+        0.274,
+        0.274
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        215,
+        0
+      ],
+      "translation": [
+        -1.92,
+        1.78,
+        -2.74
+      ],
+      "scale": [
+        0.274,
+        0.274,
+        0.274
+      ]
+    }
+  }
+}

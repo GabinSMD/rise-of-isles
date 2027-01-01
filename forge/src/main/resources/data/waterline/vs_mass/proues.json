@@ -1,0 +1,52 @@
+[
+  {
+    "block": "waterline:proue_goeland",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_dauphin",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_espadon",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_hippocampe",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_sirene",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_loup",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_lion",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_serpent",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_victoire",
+    "mass": 20.0,
+    "friction": 0.5
+  },
+  {
+    "block": "waterline:proue_faucheur",
+    "mass": 20.0,
+    "friction": 0.5
+  }
+]

@@ -174,7 +174,8 @@ def pirate(archive):
     cells = deepen(cells, 2, 4)
     careen(cells, "dark_oak_planks", 7, [(7, 1, z) for z in range(14, 22)], (14, 21), range(1, 7))
     rig(cells, True, 40)
-    return cells, marks, flag(cells, AXIS, 38, 22)
+    data = flag(cells, AXIS, 38, 22)
+    return prow(cells, "faucheur", (7, 11, 4)), marks, data
 
 
 def merchant(archive, layers=1, ballast=tuple((7, 1, z) for z in range(20, 30)), sails=16):
@@ -189,7 +190,7 @@ def merchant(archive, layers=1, ballast=tuple((7, 1, z) for z in range(20, 30)),
     for at, (kind, _) in list(cells.items()):
         if kind == "black_wool":
             cells[at] = "blue_wool", {}  # ses flammes étaient noires : on l'aurait pris pour l'autre
-    return cells, marks, {}
+    return prow(cells, "sirene", (7, 6 + layers, 9), [(7, 6 + layers, 10)]), marks, {}
 
 
 # ---------------------------------------------------------------------- à vendre
@@ -203,6 +204,28 @@ def anchor(cells, floor, axis, near, room=0):
                 cells[x, floor + 1, z] = "waterline:anchor", {}
                 return cells
     raise ValueError("nulle place pour l'ancre")
+
+
+def prow(cells, figure, at, knee=()):
+    """
+    La figure de proue, un bloc devant l'étrave, tournée vers le large. « knee » : la guibre, les planches qui la
+    portent quand la coque s'arrête trop tôt. Si elle sort du plan, tout le navire recule d'une case.
+    """
+    for spot in knee:
+        cells[spot] = "dark_oak_planks", {}
+    x, y, z = at
+    if at in cells or not cells.get((x, y, z + 1), ("",))[0].endswith(("planks", "stairs", "slab", "wood", "copper")):
+        raise ValueError(f"{figure} : rien pour la porter en {at}, ou la place est prise")
+    cells[at] = f"waterline:proue_{figure}", {"facing": "north"}
+    return {(x, y, z + 1): cell for (x, y, z), cell in cells.items()} if z < 0 else cells
+
+
+def shove(cells, near, top, up, ahead):
+    """Pousse au bout du beaupré la petite voile qui pendait devant l'étrave : la figure de proue prend sa place."""
+    sprit = [at for at, (kind, props) in cells.items() if at[2] <= near and at[1] <= top
+             and (kind == "waterline:sail" or kind in ("waterline:mast", "waterline:yard") and props["axis"] == "x")]
+    for (x, y, z), cell in [(at, cells.pop(at)) for at in sprit]:
+        cells[x, y + up, z - ahead] = cell
 
 
 def pinnace(archive):
@@ -235,7 +258,7 @@ def pinnace(archive):
             if (x, 5, z) not in cells and low < high:
                 cells[x, 5, z] = "spruce_trapdoor", {"facing": "east" if x == low else "west", "half": "bottom",
                                                      "open": "true", "powered": "false"}
-    return anchor(cells, 4, 4, 3)
+    return prow(anchor(cells, 4, 4, 3), "dauphin", (4, 5, -1))
 
 
 def cutter(archive):
@@ -245,7 +268,7 @@ def cutter(archive):
     cells = deepen(cells, 2, 3)
     careen(cells, "spruce_planks", 7, [(5, 1, z) for z in range(24, 32)], (24, 33), range(2, 7))
     rig(cells, False, 30, 5, gaff=True)
-    return anchor(cells, 7, 5, 14)
+    return prow(anchor(cells, 7, 5, 14), "hippocampe", (5, 6, 16))
 
 
 def trader(archive):
@@ -262,7 +285,8 @@ def threemaster(archive):
     cells = deepen(cells, 3, 2)
     careen(cells, "spruce_planks", 7, [(9, 1, z) for z in range(20, 36)], (19, 26, 33), range(2, 7))
     rig(cells, False, 60, 9)
-    return anchor(cells, 7, 9, 10)
+    shove(cells, 5, 12, 2, 3)
+    return prow(anchor(cells, 7, 9, 10), "serpent", (9, 9, 6), [(9, 9, 7)])
 
 
 def sloop(archive):
@@ -280,7 +304,7 @@ def sloop(archive):
     square(cells, 6, masts[0], 8, 22, 3, 11)
     square(cells, 6, masts[1], 8, 27, 4, 12)
     cells = trim(cells)
-    return anchor(cells, 7, 6, 2, 2)
+    return prow(anchor(cells, 7, 6, 2, 2), "espadon", (6, 7, -1))
 
 
 def corvette(archive):
@@ -292,7 +316,7 @@ def corvette(archive):
     careen(cells, "spruce_planks", 10, [(x, 1, z) for x in (6, 7, 8) for z in range(20, 28)], (20, 29), range(1, 10))
     rig(cells, False, 40, 7, gaff=True)
     cells[7, 11, 30] = cells.pop((7, 11, 31))  # un pas en avant : le timonier était coincé contre la cabine
-    return anchor(cells, 10, 7, 14, 2)
+    return prow(anchor(cells, 10, 7, 14, 2), "loup", (7, 9, 12))
 
 
 def frigate(archive):
@@ -303,7 +327,8 @@ def frigate(archive):
     cells = deepen(cells, 3, 3)
     careen(cells, "spruce_planks", 9, [(9, 1, z) for z in range(24, 46)], (22, 30, 38, 46), range(2, 9))
     rig(cells, False, 70, 9)
-    return anchor(cells, 10, 9, 14, 2)
+    shove(cells, 9, 17, 2, 2)
+    return prow(anchor(cells, 10, 9, 14, 2), "lion", (9, 9, 11), [(9, 9, 12), (9, 9, 13)])
 
 
 def galleon(archive):
@@ -329,7 +354,7 @@ def galleon(archive):
            range(2, 9))
     mend(cells, 11)
     rig(cells, False, 116, 11)
-    return anchor(cells, 12, 11, 15, 2)
+    return prow(anchor(cells, 12, 11, 15, 2), "victoire", (11, 12, 0))
 
 
 def square(cells, axis, mast, foot, head, half, low):
@@ -433,7 +458,7 @@ def yawl(_):
         for x, facing in ((2 - halves[z], "east"), (2 + halves[z], "west")):
             cells[x, 4, z] = "spruce_trapdoor", {"facing": facing, "half": "bottom", "open": "true", "powered": "false"}
     cells[2, 4, 1] = "waterline:anchor", {}
-    return cells
+    return prow(cells, "goeland", (2, 3, -1))
 
 
 def posts(cells, at, layers):

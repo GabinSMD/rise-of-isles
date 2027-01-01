@@ -1,0 +1,12 @@
+{
+  "loader": "forge:obj",
+  "model": "waterline:models/block/proue/victoire.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "ambientocclusion": false,
+  "render_type": "minecraft:solid",
+  "textures": {
+    "figure": "waterline:block/proue/victoire",
+    "particle": "minecraft:block/spruce_planks"
+  }
+}
