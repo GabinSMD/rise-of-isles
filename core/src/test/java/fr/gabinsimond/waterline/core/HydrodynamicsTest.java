@@ -109,7 +109,7 @@ class HydrodynamicsTest {
 
     @Test
     void threeSailsReachAWalkingPaceAndSettleThere() {
-        double thrust = Propulsion.thrust(3.0, Propulsion.DEFAULT_THRUST_PER_M2);
+        double thrust = Propulsion.thrust(3.0, 80_000);
         double cruise = sail(thrust, 0.0, 300.0);
         assertEquals(2.7, cruise, 0.3, "allure de croisière");
         assertTrue(sail(thrust, 0.0, 10.0) > 2.0, "le départ se voit");

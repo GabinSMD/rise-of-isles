@@ -2,6 +2,8 @@ package fr.gabinsimond.waterline.mc.hands;
 
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.block.WaterlineBlocks;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -34,6 +36,12 @@ public final class Scars {
         if (back != null) {
             HandsLedger.of(level.getServer()).wound(ship.getId(), pos, back);
         }
+    }
+
+    /** Là où un coup a arraché un bloc de muraille ou de pont à ce navire. Ce qui est rebouché peut y figurer encore. */
+    public static List<BlockPos> of(ServerLevel level, long ship) {
+        return HandsLedger.of(level.getServer()).woundsOf(ship).entrySet().stream()
+            .filter(hole -> !hole.getValue().is(WaterlineBlocks.SAIL.get())).map(Map.Entry::getKey).toList();
     }
 
     /** Ce qu'on remettra : le même bois, la même toile, ou des planches à la place d'une autre muraille. */

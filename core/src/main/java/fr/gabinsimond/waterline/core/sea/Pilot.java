@@ -33,6 +33,15 @@ public final class Pilot {
     /** Combien de secondes d'avance prend la barre sur la rotation du navire. */
     private static final double ANTICIPATION = 2.5;
 
+    /**
+     * Pour tourner autour d'une proie, il faut viser plus près qu'elle : la barre ne braque qu'avec un écart au cap. Sans
+     * cette avance, le pirate censé tenir 38 blocs tournait à 56, d'où ses boulets ne perçaient plus rien.
+     */
+    private static final double LEAD = Math.toRadians(20);
+
+    /** La part de son allure que garde un chasseur autour d'une proie arrêtée : plus vite, il tournerait trop large. */
+    private static final double CIRCLING = 0.7;
+
     private Pilot() {}
 
     public static double wrap(double angle) {
@@ -128,6 +137,11 @@ public final class Pilot {
         }
         double side = wrap(heading - bearing) >= 0 ? 1 : -1;
         double open = Math.toRadians(50) * Math.max(-1, Math.min(1, (away - range) / (0.6 * range)));
-        return wrap(bearing + side * (Math.PI / 2 - open));
+        return wrap(bearing + side * (Math.PI / 2 - open - LEAD));
+    }
+
+    /** L'allure du chasseur : la sienne pour rattraper, celle de la proie et un peu plus une fois à portée. */
+    public static double pace(double away, double range, double cruise, double prey) {
+        return away > 1.8 * range ? cruise : Math.min(cruise, Math.hypot(CIRCLING * cruise, prey));
     }
 }

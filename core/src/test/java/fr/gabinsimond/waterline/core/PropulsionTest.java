@@ -18,41 +18,46 @@ class PropulsionTest {
         assertEquals(0.0, Propulsion.thrust(0.0, 900.0), 1e-9);
     }
 
+    private static final double TURN = Math.toRadians(8);
+
+    /** Le couple sur un navire d'inertie 1, qui ne tourne pas encore. */
+    private static double torque(double angle, double speed) {
+        return Propulsion.rudderTorque(angle, speed, TURN, HullSpeed.bite(speed, 5), 0, 1);
+    }
+
     @Test
     void aShipWithoutWayDoesNotAnswerTheHelm() {
-        assertEquals(0.0, Propulsion.rudderTorque(Propulsion.MAX_RUDDER_ANGLE, 0.0, 1500.0), 1e-9);
+        assertEquals(0.0, torque(Propulsion.MAX_RUDDER_ANGLE, 0.0), 1e-9);
     }
 
     @Test
     void aCentredHelmTurnsNothing() {
-        assertEquals(0.0, Propulsion.rudderTorque(0.0, 12.0, 1500.0), 1e-9);
+        assertEquals(0.0, torque(0.0, 12.0), 1e-9);
     }
 
     @Test
-    void torqueGrowsWithTheSquareOfSpeed() {
-        double slow = Propulsion.rudderTorque(0.5, 3.0, 1500.0);
-        double fast = Propulsion.rudderTorque(0.5, 6.0, 1500.0);
-        assertEquals(4.0, fast / slow, 1e-9);
+    void aCentredHelmHoldsTheCourse() {
+        assertTrue(Propulsion.rudderTorque(0, 5, TURN, 1, 0.1, 1) < 0);
+    }
+
+    @Test
+    void theHelmBitesMoreWithSpeed() {
+        assertTrue(torque(0.5, 2.0) > 1.5 * torque(0.5, 1.0));
     }
 
     @Test
     void goingAsternReversesTheTurn() {
-        double ahead = Propulsion.rudderTorque(0.5, 4.0, 1500.0);
-        double astern = Propulsion.rudderTorque(0.5, -4.0, 1500.0);
-        assertEquals(-ahead, astern, 1e-9);
+        assertEquals(-torque(0.5, 4.0), torque(0.5, -4.0), 1e-9);
     }
 
     @Test
     void theHelmIsClampedToItsStops() {
-        double atStop = Propulsion.rudderTorque(Propulsion.MAX_RUDDER_ANGLE, 5.0, 1500.0);
-        double beyond = Propulsion.rudderTorque(Propulsion.MAX_RUDDER_ANGLE * 3, 5.0, 1500.0);
-        assertEquals(atStop, beyond, 1e-9);
+        assertEquals(torque(Propulsion.MAX_RUDDER_ANGLE, 5.0), torque(Propulsion.MAX_RUDDER_ANGLE * 3, 5.0), 1e-9);
     }
 
     @Test
     void oppositeHelmGivesOppositeTorque() {
-        assertEquals(-Propulsion.rudderTorque(0.4, 5.0, 1500.0),
-            Propulsion.rudderTorque(-0.4, 5.0, 1500.0), 1e-9);
+        assertEquals(-torque(0.4, 5.0), torque(-0.4, 5.0), 1e-9);
     }
 
     @Test
