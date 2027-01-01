@@ -144,6 +144,7 @@ def robbed(rcon, deck):
     """Passé à l'ennemi, il doit forcer la serrure, et rester devant."""
     essai.rival(rcon, "equipage quitter")
     time.sleep(1)
+    rcon.quiet("clear Rival")
     rcon("gamemode survival Rival")
     deck.face("Rival", 2, 3, .5)
     subprocess.run(["xdotool", "mousedown", "1", "sleep", "6", "mouseup", "1"], check=False)
