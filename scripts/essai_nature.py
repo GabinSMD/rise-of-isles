@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Essai de la nature des îles : arbres, rochers, criques et bêtes, sur un vrai serveur.
 
-    python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.64.0.jar [dossier] [--joueur]
+    python3 scripts/essai_nature.py forge/build/libs/waterline-forge-0.65.0.jar [dossier] [--joueur]
 
 Sans joueur : un monde neuf a nos arbres et ses hardes. Avec --joueur, un client les photographie d'île en île.
 MODS=dossier ajoute les mods de ce dossier, Biomes O' Plenty par exemple.
