@@ -19,6 +19,7 @@ import java.time.Duration
 import java.util.Base64
 import java.util.UUID
 import fr.gabinsimond.waterline.launcher.microsoft.Session
+import fr.gabinsimond.waterline.launcher.state.Tint
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
@@ -26,9 +27,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** `GET /v1/moi`. `capitaine` est vide tant qu'aucun compte Minecraft n'est relié. */
+/** `GET /v1/moi`. `capitaine` est vide tant qu'aucun compte Minecraft n'est relié, `couleur` tant qu'aucune n'est choisie. */
 @Serializable
-data class Member(val nom: String, val capitaine: Captain? = null)
+data class Member(val nom: String, val capitaine: Captain? = null, val couleur: String? = null)
 
 @Serializable
 data class Captain(val nom: String, val equipageNom: String? = null, val role: String? = null)
@@ -68,6 +69,13 @@ class Account(private val harbour: String, private val file: Path) {
             return null
         }
         return response.read(Member.serializer())
+    }
+
+    /** La couleur des écrans, pour que le site et le panel la prennent. */
+    fun dye(tint: Tint) {
+        val token = token() ?: return
+        val response = call("POST", "/v1/moi/couleur", token, buildJsonObject { put("couleur", tint.key) }.toString())
+        if (response.statusCode() != 200) throw IOException("capitainerie : réponse ${response.statusCode()}")
     }
 
     /**

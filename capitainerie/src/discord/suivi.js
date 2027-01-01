@@ -1,6 +1,6 @@
 /** Ce que le bot fait de lui-même, après chaque rapport du jeu : la gazette et les rôles. */
 import { discord } from './api.js';
-import { nouvelle, sanction } from './cartes.js';
+import { brut, nouvelle, sanction } from './cartes.js';
 import { veiller } from './equipe.js';
 import { mettreAJour } from './installer.js';
 
@@ -16,20 +16,62 @@ export async function presents(base, n) {
   return results;
 }
 
+const DEPUIS_2015 = 1_420_070_400_000;
+const lettres = m => (m.components ?? []).flatMap(c => c.components ?? []).map(c => c.content ?? '').join('\n');
+
+/** Une annonce d'avant que son numéro soit gardé : celle du bot qui dit la même chose, la plus proche de son heure. */
+async function retrouver(env, reglage, a) {
+  const ecart = m => Math.abs(Number(BigInt(m.id) >> 22n) + DEPUIS_2015 - a.quand);
+  const lus = await discord(env, 'GET', `/channels/${reglage.salons.annonces}/messages?limit=100`);
+  return lus.filter(m => lettres(m).startsWith(`## Annonce\n${brut(a.texte)}\n`) || lettres(m) === `## Annonce\n${brut(a.texte)}`)
+    .sort((x, y) => ecart(x) - ecart(y))[0]?.id;
+}
+
+async function decrocher(env, reglage, id) {
+  try {
+    await discord(env, 'DELETE', `/channels/${reglage.salons.annonces}/messages/${id}`);
+  } catch (x) { if (x.code !== 404) throw x; } // déjà supprimée à la main
+}
+
+/** Supprimée pendant qu'elle partait : elle repart aussitôt. */
+async function retenir(env, reglage, n, id) {
+  const gardee = await env.BASE.prepare('UPDATE evenements SET message = ? WHERE n = ? AND effacer = 0 RETURNING n').bind(id, n).first();
+  if (!gardee) await decrocher(env, reglage, id);
+}
+
+/** Les annonces supprimées au panel quittent Discord. Une panne : on recommence au rapport suivant. */
+async function menage(env, reglage, curseur) {
+  const { results } = await env.BASE.prepare(
+    "SELECT n, quand, texte, message FROM evenements WHERE genre = 'annonce' AND effacer = 1 ORDER BY n LIMIT 5").all();
+  for (const a of results) {
+    try {
+      const id = a.message ?? (a.n <= curseur.n ? await retrouver(env, reglage, a) : null);
+      if (id) await decrocher(env, reglage, id);
+    } catch (x) {
+      if (x.passager !== false) return;
+      await env.BASE.prepare("UPDATE etat SET valeur = json_set(valeur, '$.souci', ?) WHERE cle = 'gazette'").bind(x.message).run();
+    }
+    await env.BASE.batch([
+      env.BASE.prepare("UPDATE evenements SET texte = '', message = NULL, rendezvous = NULL, effacer = 2 WHERE n = ?").bind(a.n),
+      env.BASE.prepare('DELETE FROM presences WHERE evenement = ?').bind(a.n)]);
+  }
+}
+
 async function gazette(env, reglage, curseur, maintenant) {
   const base = env.BASE;
   // Un salon accepte cinq messages d'affilée : la suite part au rapport suivant.
   const { results } = await base.prepare(
-    'SELECT n, genre, texte, rendezvous FROM evenements WHERE n > ? ORDER BY n LIMIT 5').bind(curseur.n).all();
+    'SELECT n, genre, texte, rendezvous FROM evenements WHERE n > ? AND effacer = 0 ORDER BY n LIMIT 5').bind(curseur.n).all();
   let { n, souci } = curseur;
   for (const e of results) {
     if (!TUS.includes(e.genre)) {
       const salon = e.genre === 'annonce' || e.rendezvous ? 'annonces' : 'gazette';
       try {
         // Le nonce évite un doublon si deux rapports se chevauchent.
-        await discord(env, 'POST', `/channels/${reglage.salons[salon]}/messages`, {
+        const { id } = await discord(env, 'POST', `/channels/${reglage.salons[salon]}/messages`, {
           ...nouvelle(reglage.origine, e, await presents(base, e.n), maintenant),
           nonce: `gazette-${e.n}`, enforce_nonce: true });
+        if (e.genre === 'annonce' && id) await retenir(env, reglage, e.n, id);
         souci = null;
       } catch (x) {
         souci = x.message;
@@ -107,6 +149,7 @@ export async function suivre(env, maintenant) {
   if (!reglage?.serveur || !curseur) return;
   if (await mettreAJour(env, reglage, maintenant)) reglage = (await reglages(env.BASE)).discord;
   await gazette(env, reglage, curseur, maintenant);
+  await menage(env, reglage, curseur);
   await dossier(env, reglage, maintenant);
   await roles(env, reglage);
   await veiller(env, maintenant);

@@ -61,7 +61,7 @@ const COMMANDES = {
 
 /** « J'en suis » : un second appui se désinscrit. La carte se redessine avec le compte à jour. */
 async function inscrire(base, origine, n, compte, maintenant) {
-  const e = await base.prepare('SELECT n, genre, texte, rendezvous FROM evenements WHERE n = ?').bind(n).first();
+  const e = await base.prepare('SELECT n, genre, texte, rendezvous FROM evenements WHERE n = ? AND effacer = 0').bind(n).first();
   if (!e) throw new Refus(404, "Ce rendez-vous n'existe plus.");
   if (e.rendezvous > maintenant) {
     const parti = await base.prepare('DELETE FROM presences WHERE evenement = ? AND compte = ? RETURNING 1')

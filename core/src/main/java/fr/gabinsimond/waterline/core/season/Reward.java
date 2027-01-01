@@ -10,26 +10,34 @@ import java.util.Optional;
 public enum Reward {
 
     PAVILLON("pavillon", "Grand pavillon", Kind.FLAG, Rank.MATELOT),
+    ANNEAU_D_OR("anneau-d-or", "Anneau d'or", Kind.ITEM, Rank.MATELOT),
     SINGE("singe", "Singe de gabier", Kind.FAMILIAR, Rank.GABIER),
     PAVILLON_GALONNE("pavillon-galonne", "Pavillon galonné", Kind.FLAG, Rank.BOSCO),
     LIVREE_SANG("livree-sang", "Livrée sang et or", Kind.LIVERY, Rank.BOSCO),
+    LANTERNE("lanterne", "Lanterne de ceinture", Kind.ITEM, Rank.BOSCO),
     FLIBUSTIER("flibustier", "Tenue de flibustier", Kind.OUTFIT, Rank.LIEUTENANT),
+    PISTOLETS("pistolets", "Paire de pistolets", Kind.ITEM, Rank.LIEUTENANT),
     MANTEAU("manteau", "Manteau de capitaine", Kind.COAT, Rank.CAPITAINE),
     LIVREE_NUIT("livree-nuit", "Livrée nuit d'encre", Kind.LIVERY, Rank.CAPITAINE),
+    TRICORNE("tricorne", "Vieux tricorne", Kind.ITEM, Rank.CAPITAINE),
     PAVILLON_LEGENDE("pavillon-legende", "Pavillon de légende", Kind.FLAG, Rank.LEGENDE),
     PERROQUET_OR("perroquet-or", "Perroquet d'or", Kind.FAMILIAR, Rank.LEGENDE),
     LIVREE_FANTOME("livree-fantome", "Livrée fantôme", Kind.LIVERY, Rank.LEGENDE),
+    EPAULETTE("epaulette", "Épaulette d'officier", Kind.ITEM, Rank.LEGENDE),
     /** À l'équipage du roi, quel que soit le rang de chacun. */
     PAVILLON_ROI("pavillon-roi", "Pavillon du roi", Kind.FLAG, null),
     /** Aucun rang ne le donne : il se gagne au bout d'une histoire, et ne porte pas de saison. */
     PAVILLON_SANS_NOM("pavillon-sans-nom", "Pavillon sans nom", Kind.FLAG, null);
 
-    /** Un pavillon se hisse, une livrée habille un navire. Le reste se porte, une pièce de chaque sorte à la fois. */
-    public enum Kind { FLAG, FAMILIAR, OUTFIT, COAT, LIVERY;
+    /**
+     * Un pavillon se hisse, une livrée habille un navire. Un objet se remet une seule fois par saison : il s'échange,
+     * se vend et se perd. Le reste se porte, une pièce de chaque sorte à la fois, et ne se perd jamais.
+     */
+    public enum Kind { FLAG, FAMILIAR, OUTFIT, COAT, LIVERY, ITEM;
 
         /** Vrai pour ce que le joueur a sur lui. */
         public boolean worn() {
-            return this != FLAG && this != LIVERY;
+            return this != FLAG && this != LIVERY && this != ITEM;
         }
     }
 

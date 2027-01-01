@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
+import fr.gabinsimond.waterline.core.trinket.Trinket;
 import fr.gabinsimond.waterline.mc.Waterline;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -13,6 +14,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.geom.PartPose;
@@ -31,7 +35,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * Nos modèles, sculptés par {@code scripts/modeler_recompenses.py} et {@code habiller_habitants.py}, et lus au format
+ * Nos modèles, sculptés par {@code scripts/modeler_recompenses.py}, {@code modeler_accessoires.py} et
+ * {@code habiller_habitants.py}, et lus au format
  * de Blockbench. Le jeu les dessine ensuite comme les siens : rien à ajouter au modpack.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
@@ -40,11 +45,15 @@ public final class Sculpture {
     private static final List<String> NAMES = List.of("singe", "flibustier", "manteau", "hampe", "coiffes",
         "familier_singe_0", "familier_perroquet_0", "familier_ermite_0");
 
+    private static final Set<String> TRINKETS = Stream.of(Trinket.values()).map(Trinket::id)
+        .collect(Collectors.toSet());
+
     private Sculpture() {}
 
     @SubscribeEvent
     public static void models(EntityRenderersEvent.RegisterLayerDefinitions event) {
         NAMES.forEach(name -> event.registerLayerDefinition(layer(name), () -> read(name)));
+        TRINKETS.forEach(name -> event.registerLayerDefinition(layer(name), () -> read(name)));
     }
 
     public static ModelLayerLocation layer(String name) {
@@ -52,7 +61,8 @@ public final class Sculpture {
     }
 
     public static ResourceLocation texture(String name) {
-        String shelf = name.startsWith("coiffes") ? "habitant/" : name.startsWith("familier") ? "familier/" : "recompense/";
+        String shelf = name.startsWith("coiffes") ? "habitant/" : name.startsWith("familier") ? "familier/"
+            : TRINKETS.contains(name) ? "accessoire/" : "recompense/";
         return new ResourceLocation(Waterline.MOD_ID, "textures/entity/" + shelf + name + ".png");
     }
 

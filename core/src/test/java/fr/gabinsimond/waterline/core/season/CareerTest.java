@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import fr.gabinsimond.waterline.core.port.ContractKind;
 import java.util.Arrays;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class CareerTest {
@@ -97,7 +98,7 @@ class CareerTest {
 
     @Test
     void theBestRankOutlivesANewScale() {
-        career.restore(1, new Career.Page(5, Rank.BOSCO, false));
+        career.restore(1, new Career.Page(5, Rank.BOSCO, false, Set.of()));
         assertTrue(career.owns(1, Reward.PAVILLON_GALONNE));
         career.add(1, 1);
         assertEquals(Rank.BOSCO, career.page(1).best());
@@ -111,6 +112,21 @@ class CareerTest {
         assertEquals(4, Deed.sale(1));
         assertEquals(Deed.COMMERCE.worth(), Deed.sale(500));
         assertEquals(0, career.earn(1, Deed.COMMERCE, 0, 1));
+    }
+
+    @Test
+    void anItemIsHandedOnceEachSeason() {
+        assertFalse(career.take(1, Reward.TRICORNE), "pas encore gagné");
+        career.add(1, 5000);
+        assertTrue(career.take(1, Reward.TRICORNE));
+        assertFalse(career.take(1, Reward.TRICORNE), "perdu, il ne se redonne pas");
+        career.add(1, 10);
+        career.king(1, true);
+        assertFalse(career.take(1, Reward.TRICORNE), "gagner encore n'efface pas ce qui fut remis");
+        assertFalse(career.take(1, Reward.MANTEAU), "un manteau se porte, il ne se remet pas");
+        assertFalse(career.wear(1, Reward.TRICORNE));
+        career.add(2, 5000);
+        assertTrue(career.take(2, Reward.TRICORNE), "une autre saison en donne un autre");
     }
 
     @Test
