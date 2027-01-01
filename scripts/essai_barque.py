@@ -83,7 +83,8 @@ def numbers(rcon, of, field):
     return [float(v) for v in re.findall(r"-?\d+\.?\d*(?=[df])", rcon.quiet(f"data get entity {of} {field}").partition("data:")[2])]
 
 
-BARQUE = "@e[type=waterline:barque,limit=1,sort=nearest]"
+# Celles qui attendent aux pontons ne comptent pas.
+BARQUE = "@e[type=waterline:barque,nbt=!{attend:1b},limit=1,sort=nearest]"
 
 
 def widen():
@@ -163,7 +164,7 @@ def mooring(rcon, west, north):
         click()
     time.sleep(1)
     check("une seule barque par navire", len(re.findall("entity data", rcon.quiet(
-        "execute as @e[type=waterline:barque] run data get entity @s Pos"))) == 1)
+        "execute as @e[type=waterline:barque,nbt=!{attend:1b}] run data get entity @s Pos"))) == 1)
     key("shift", .3)
     check("vide le long du bord, elle est hissée", until(lambda: not afloat(rcon), 10, 1))
     return ship
