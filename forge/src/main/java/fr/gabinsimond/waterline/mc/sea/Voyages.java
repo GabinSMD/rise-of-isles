@@ -263,7 +263,7 @@ public final class Voyages {
 
     /** Devant le port d'une île lointaine : un marchand a toujours l'air d'aller quelque part. */
     private static double[] destination(Archipelago world, ServerPlayer player, long seed) {
-        List<Isle> isles = world.isles(player.getX(), player.getZ(), 4000).stream()
+        List<Isle> isles = world.isles(player.getX(), player.getZ(), 7000).stream()
             .filter(isle -> Math.hypot(isle.x() - player.getX(), isle.z() - player.getZ()) > 1500).toList();
         if (isles.isEmpty()) {
             return new double[] {player.getX() + 3000, player.getZ()};

@@ -67,6 +67,18 @@ public record StartSite(int x, int z, int radius) {
                 }
             }
         }
+        // Entre deux sondes, une pointe de terre peut encore mordre sur le bord.
+        int around = radius * 2;
+        for (int step = 0; step < around; step++) {
+            double angle = 2 * Math.PI * step / around;
+            for (int in = 0; in < PROBE; in += 5) {
+                int px = (int) Math.round(x + (radius - in) * StrictMath.cos(angle));
+                int pz = (int) Math.round(z + (radius - in) * StrictMath.sin(angle));
+                if (world.at(px, pz).depth() <= 0) {
+                    return false;
+                }
+            }
+        }
         return true;
     }
 }

@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.58.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--proues] [--familiers] [--longue-vue] [--coffres] [--equilibre]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.59.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--proues] [--familiers] [--longue-vue] [--coffres] [--equilibre]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -196,8 +196,12 @@ def roam(rcon, radius):
     found, rates = {}, []
     for name in FAR:
         started = time.time()
-        answer = rcon(f"execute positioned {radius + 1500} 64 0 run locate biome minecraft:{name}")
-        spot = re.search(r"\[(-?\d+), (-?\d+), (-?\d+)\]", answer)
+        # Minecraft ne cherche qu'à 6 400 blocs, et un tour des climats en fait 24 000 : on cherche du nord au sud, puis plus loin.
+        for east, south in ((e, s) for e in range(4) for s in (0, -9000, 9000, -18000, 18000)):
+            answer = rcon.quiet(f"execute positioned {radius + 1500 + 9000 * east} 64 {south} run locate biome minecraft:{name}")
+            spot = re.search(r"\[(-?\d+), (-?\d+), (-?\d+)\]", answer)
+            if spot:
+                break
         check(f"au large : {name}", bool(spot), answer)
         if spot:
             x, z = int(spot.group(1)), int(spot.group(3))
