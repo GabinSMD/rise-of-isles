@@ -101,11 +101,10 @@ public final class Voyages {
     /** Sans personne à cette distance, un navire qui n'a plus rien à faire s'efface. */
     private static final double UNSEEN = 190;
 
-    /** Quatre fois plus lourds que le navire d'essai, il leur faut un gouvernail à leur mesure. */
-    private static final double RUDDER = 17;
-
-    /** La frégate est deux fois plus lourde que le pirate, et doit pouvoir faire demi-tour sur lui. */
-    private static final double GREAT_RUDDER = 34;
+    /** Les navires qu'on peut prendre en mer : leur plan, et où l'eau leur arrive. */
+    public static final Map<String, Integer> PRIZES = Map.of(
+        Voyager.Kind.PIRATE.file, Voyager.Kind.PIRATE.waterline, Voyager.Kind.MARCHAND.file, Voyager.Kind.MARCHAND.waterline,
+        Voyager.Kind.MARINE.file, Voyager.Kind.MARINE.waterline);
 
     private static final List<String> PIRATES = List.of("La Murène", "Le Sans-Quartier", "La Veuve Noire",
         "Le Requin borgne", "La Male-Mort", "Le Pendu", "La Gorgone", "Le Dernier Soupir");
@@ -123,6 +122,8 @@ public final class Voyages {
 
     /** Ce qui se recalcule après un redémarrage. */
     private static final class Watch {
+        /** Allure du moment, en m/s. */
+        double pace;
         final Map<BlockPos, Long> guns = new HashMap<>();
         long surveyed = -1000; // pas Long.MIN_VALUE : la soustraction déborderait
         /** Quand la proie a été vue pour la dernière fois. Zéro : jamais. */
@@ -365,8 +366,6 @@ public final class Voyages {
             LoadedServerShip ship = loaded(level, one.ship).orElse(null);
             if (ship != null) {
                 ship.getOrPutAttachment(KeelAttachment.class, KeelAttachment::new);
-                ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new)
-                    .setRudderSize(one.kind == Voyager.Kind.MARINE ? GREAT_RUDDER : RUDDER);
             }
             if (ship == null || !one.sails()) {
                 one.foe = 0;
@@ -442,10 +441,11 @@ public final class Voyages {
         double speed = SeaSettings.CONVOY_SPEED.get() / 10.0;
         RigAttachment rigging = ship.getOrPutAttachment(RigAttachment.class, RigAttachment::new);
         if (one.kind == Voyager.Kind.PIRATE) {
-            speed = SeaSettings.PIRATE_SPEED.get() / 10.0;
+            watch.pace = SeaSettings.PIRATE_SPEED.get() / 10.0;
             wanted = hunt(level, one, watch, ship, heading);
+            speed = watch.pace;
         } else if (one.kind == Voyager.Kind.MARINE && pursue(level, one, watch, ship, heading).isPresent()) {
-            speed = TrafficSettings.PATROL_CHASE.get() / 10.0;
+            speed = watch.pace;
             wanted = watch.course;
         } else if (Galleon.steer(level, one, at).isPresent()) {
             double[] way = Galleon.steer(level, one, at).orElseThrow();
@@ -559,8 +559,11 @@ public final class Voyages {
         if (pirate != null || now - watch.hunted >= TrafficSettings.SUMMONS.get() * 20L) {
             broadside(level, one, watch, ship, quarry);
         }
-        watch.course = Pilot.chase(heading, Pilot.bearing(there.x() - at.x(), there.z() - at.z()),
-            Math.hypot(there.x() - at.x(), there.z() - at.z()), SeaSettings.PIRATE_RANGE.get());
+        double away = Math.hypot(there.x() - at.x(), there.z() - at.z());
+        watch.pace = Pilot.pace(away, SeaSettings.PIRATE_RANGE.get(), TrafficSettings.PATROL_CHASE.get() / 10.0,
+            Math.hypot(quarry.getVelocity().x(), quarry.getVelocity().z()));
+        watch.course = Pilot.chase(heading, Pilot.bearing(there.x() - at.x(), there.z() - at.z()), away,
+            SeaSettings.PIRATE_RANGE.get());
         return Optional.of(quarry);
     }
 
@@ -610,6 +613,8 @@ public final class Voyages {
         Vector3dc there = prey.getTransform().getPositionInWorld();
         double away = Math.hypot(there.x() - at.x(), there.z() - at.z());
         broadside(level, one, watch, ship, prey);
+        watch.pace = Pilot.pace(away, SeaSettings.PIRATE_RANGE.get(), watch.pace,
+            Math.hypot(prey.getVelocity().x(), prey.getVelocity().z()));
         return Pilot.chase(heading, Pilot.bearing(there.x() - at.x(), there.z() - at.z()), away,
             SeaSettings.PIRATE_RANGE.get());
     }
@@ -658,7 +663,6 @@ public final class Voyages {
         int served = one.crew == 0 ? 0 : (int) Math.ceil(6.0 * one.hands / one.crew);
         double speed = CannonFiring.PIECE.muzzleVelocity(SeaSettings.PIRATE_CHARGES.get());
         Vec3 drift = Vectors.core(ship.getVelocity());
-        Vec3 target = Vectors.core(aim(level, prey));
         Vec3 up = Vectors.direction(ship.getTransform().getShipToWorld(), Vec3.UP);
         int rank = 0;
         for (Map.Entry<BlockPos, Long> gun : new ArrayList<>(watch.guns.entrySet())) {
@@ -672,6 +676,7 @@ public final class Voyages {
             BlockPos pos = gun.getKey();
             Vec3 muzzle = Vectors.point(toWorld, new Vec3(pos.getX() + 0.5, pos.getY() + 0.75, pos.getZ() + 0.5))
                 .plus(axis.scale(CannonFiring.MUZZLE));
+            Vec3 target = CannonFiring.waterline(level, prey, 2);
             Gunlayer.lay(muzzle, axis, up, speed, target, Vectors.core(prey.getVelocity()).minus(drift))
                 .ifPresent(shot -> {
                     if (!watch.fired) {
@@ -684,13 +689,6 @@ public final class Voyages {
                     watch.guns.put(pos, now + SeaSettings.PIRATE_RELOAD.get() * 20L + level.getRandom().nextInt(60));
                 });
         }
-    }
-
-    /** À la flottaison, au milieu de la coque : de quoi faire peur, trouer, parfois démâter. */
-    private static Vector3d aim(ServerLevel level, LoadedServerShip prey) {
-        var box = prey.getWorldAABB();
-        return new Vector3d((box.minX() + box.maxX()) / 2, level.getSeaLevel() - 0.3 + 2 * level.getRandom().nextDouble(),
-            (box.minZ() + box.maxZ()) / 2);
     }
 
     /** Les blocs à contenu d'un navire. Par tronçon : lire chaque bloc coûterait cent fois plus. */

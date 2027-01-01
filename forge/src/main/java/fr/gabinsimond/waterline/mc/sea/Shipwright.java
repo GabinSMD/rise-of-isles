@@ -254,10 +254,16 @@ public final class Shipwright {
         return aboard;
     }
 
+    /**
+     * Si loin qu'on voie, Valkyrien Skies fige les navires à une centaine de blocs du joueur le plus proche. Avec une vue
+     * de 16 tronçons, le pirate apparaissait à 181 blocs et n'en bougeait plus.
+     */
+    private static final int AWAKE = 92;
+
     /** Plus loin d'un joueur, un navire existerait sans bouger : la physique veut aussi les tronçons d'à côté. */
     static int sight(ServerLevel level) {
-        return 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
-            level.getServer().getPlayerList().getSimulationDistance()) - 76;
+        return Math.min(AWAKE, 16 * Math.min(level.getServer().getPlayerList().getViewDistance(),
+            level.getServer().getPlayerList().getSimulationDistance()) - 76);
     }
 
     /**

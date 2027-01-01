@@ -226,10 +226,7 @@ final class GunWork {
         if (!facesFoe(pos)) {
             return Optional.empty();
         }
-        var box = foe.getWorldAABB();
-        // À la flottaison, comme un joueur qui veut couler.
-        Vec3 target = new Vec3((box.minX() + box.maxX()) / 2, crew.level.getSeaLevel() - 0.3
-            + 1.5 * crew.level.getRandom().nextDouble(), (box.minZ() + box.maxZ()) / 2);
+        Vec3 target = CannonFiring.waterline(crew.level, foe, 1.5);
         return Gunlayer.lay(muzzle(pos), axis(pos), Vectors.direction(crew.ship.getTransform().getShipToWorld(), Vec3.UP),
             CannonFiring.PIECE.muzzleVelocity(Math.max(1, gun(pos).cycle().charges())), target,
             Vectors.core(foe.getVelocity()).minus(Vectors.core(crew.ship.getVelocity())));

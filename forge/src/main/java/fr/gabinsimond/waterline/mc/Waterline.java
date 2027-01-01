@@ -33,6 +33,7 @@ import fr.gabinsimond.waterline.mc.quest.QuestRegistry;
 import fr.gabinsimond.waterline.mc.season.RankReport;
 import fr.gabinsimond.waterline.mc.season.SeasonRegistry;
 import fr.gabinsimond.waterline.mc.season.SeasonSettings;
+import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import fr.gabinsimond.waterline.mc.shipyard.ShipyardSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
 import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
@@ -90,6 +91,7 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, TavernSettings.SPEC, "waterline-taverne.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipyardSettings.SPEC, "waterline-chantier.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, HandsSettings.SPEC, "waterline-marins.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ShipSettings.SPEC, "waterline-navires.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, NatureSettings.SPEC, "waterline-nature.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MarketSettings.SPEC, "waterline-marches.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->

@@ -1,6 +1,6 @@
 # Le trafic en mer
 
-**Date** : 2026-12-30 · **Version** : 0.51.0
+**Date** : 2026-12-30 · **Version** : 0.52.0
 
 ## Ce qu'on obtient
 
