@@ -45,7 +45,9 @@ final class Figurehead extends BakedModelWrapper<BakedModel> {
 
     /** Les bois peints par sculpter_proues.py, et leur couleur sur une carte. Le premier n'a pas de suffixe. */
     private enum Wood {
-        SAPIN(0x815631), CHENE_NOIR(0x664C33), CHENE(0x8F7748), BOULEAU(0xF7E9A3);
+        SAPIN(0x815631), CHENE_NOIR(0x664C33), CHENE(0x8F7748), BOULEAU(0xF7E9A3),
+        /** Le bois biscornu du navire fantôme : la figure est celle de la livrée fantôme. */
+        LIVREE_FANTOME(0x398382);
 
         private final int colour;
 

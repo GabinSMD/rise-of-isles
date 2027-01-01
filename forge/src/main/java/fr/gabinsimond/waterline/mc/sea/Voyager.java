@@ -10,7 +10,9 @@ public final class Voyager {
     enum Kind {
         PIRATE("pirate", 7),
         MARCHAND("marchand", 6),
-        MARINE("marine", 6);
+        MARINE("marine", 6),
+        /** Le marchand, doré sur les bords : voir {@link Galleon}. */
+        GALION("galion", 6);
 
         final String file;
         /** Où l'eau lui arrive, en blocs depuis la quille. */
@@ -66,6 +68,7 @@ public final class Voyager {
             case PIRATE -> "le pirate « ";
             case MARCHAND -> "le marchand « ";
             case MARINE -> "la frégate royale « ";
+            case GALION -> "le galion « ";
         } + name + " »";
     }
 
@@ -79,6 +82,7 @@ public final class Voyager {
             case PIRATE -> "Pirate";
             case MARCHAND -> "Marchand";
             case MARINE -> "Marine royale";
+            case GALION -> "Galion d'or";
         };
     }
 
@@ -101,8 +105,8 @@ public final class Voyager {
     public Act act() {
         return switch (kind) {
             case PIRATE -> Act.PIRATE;
-            case MARCHAND -> Act.MARCHAND;
             case MARINE -> Act.MARINE;
+            default -> Act.MARCHAND;
         };
     }
 

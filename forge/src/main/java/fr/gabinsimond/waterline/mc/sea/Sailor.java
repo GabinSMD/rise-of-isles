@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.sea;
 
+import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.hands.Shipmate;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import net.minecraft.core.BlockPos;
@@ -75,6 +76,7 @@ public class Sailor extends PathfinderMob {
         entityData.set(FACE, switch (kind) {
             case PIRATE -> random.nextInt(FACES);
             case MARCHAND -> FACES + random.nextInt(FACES);
+            case GALION -> OFFICER + 1 + random.nextInt(SOLDIERS); // l'or du roi voyage sous la garde du roi
             case MARINE -> chief ? OFFICER : OFFICER + 1 + random.nextInt(SOLDIERS);
         });
         if (kind != Voyager.Kind.MARCHAND) {
@@ -82,6 +84,11 @@ public class Sailor extends PathfinderMob {
                 pirate() && random.nextInt(3) == 0 ? Items.IRON_AXE : Items.IRON_SWORD));
             setDropChance(EquipmentSlot.MAINHAND, 0);
         }
+    }
+
+    /** Le navire qu'il sert, ou zéro. */
+    long ship() {
+        return ship;
     }
 
     public int face() {
@@ -161,6 +168,8 @@ public class Sailor extends PathfinderMob {
     @Override
     public void remove(RemovalReason reason) {
         if (reason.shouldDestroy() && !isRemoved() && ship != 0 && level() instanceof ServerLevel level) {
+            Waterline.LOGGER.info("mer : le navire {} perd un marin ({}, en {})", ship, reason == RemovalReason.KILLED
+                && getLastDamageSource() != null ? getLastDamageSource().getMsgId() : reason, blockPosition());
             Voyages.lost(level, ship, getKillCredit());
         }
         super.remove(reason);
@@ -177,6 +186,12 @@ public class Sailor extends PathfinderMob {
     @Override
     public boolean removeWhenFarAway(double distance) {
         return false;
+    }
+
+    /** Dans l'entrepont, sous la ligne d'eau, le jeu le croit dans la mer : à son poste, il ne se noie pas. */
+    @Override
+    public boolean canBreatheUnderwater() {
+        return isPassenger();
     }
 
     /** Aucun canot, aucun wagonnet ne l'emmène : il n'a de place que la sienne. */

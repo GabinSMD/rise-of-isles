@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.56.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--proues] [--longue-vue] [--coffres] [--equilibre]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.56.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--proues] [--longue-vue] [--coffres] [--equilibre]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -14,6 +14,7 @@ Avec --carte à la place, il ouvre la carte des mers, la déplace, la zoome, et 
 Avec --mer à la place, un pirate l'attaque, un convoi passe, la tempête se lève et une carte mène à un trésor.
 Avec --trafic à la place, des marchands passent, la Marine le secourt d'un pirate, puis le chasse à son tour.
 Avec --vent à la place, il tient la barre par tous les vents, puis dans la tempête.
+Avec --appels à la place, il cherche l'épave au trésor et la cargaison abandonnée, annoncées à tous.
 Avec --marins à la place, il engage des marins, qui mènent son navire, le défendent et le réparent.
 Avec --kraken à la place, le kraken attaque son navire, et il en vient à bout.
 Avec --monstres à la place, il affronte le serpent, les noyés et le grand crabe, et parle à la sirène.
@@ -30,6 +31,7 @@ Avec --coffres à la place, deux marins posent leurs coffres à bord, et l'un fo
 import http.server, json, math, os, re, signal, subprocess, sys, threading, time
 
 import essai_accueil
+import essai_appels
 import essai_chantier
 import essai_coffres
 import essai_equilibre
@@ -52,6 +54,10 @@ CROSSING = "--traversee" in sys.argv
 CHART = "--carte" in sys.argv
 EVENTS = "--mer" in sys.argv
 WIND = "--vent" in sys.argv
+CALLS = "--appels" in sys.argv
+RACE = "--course" in sys.argv
+GHOST = "--fantome" in sys.argv
+GALLEON = "--galion" in sys.argv or "--galion-canon" in sys.argv
 YARD = "--chantier" in sys.argv
 PANEL = "--panel" in sys.argv
 SPYGLASS = "--longue-vue" in sys.argv
@@ -636,6 +642,8 @@ def crown_in_towns(rcon, towns):
 
 def main():
     essai.install()
+    if CALLS or RACE or GHOST or GALLEON:
+        essai_appels.settings(slow="--galion-canon" in sys.argv)
     properties = HOME / "server.properties"
     properties.write_text(properties.read_text()
                           .replace("level-type=minecraft\\:flat", f"level-type=waterline\\:archipel\nlevel-seed={SEED}")
@@ -710,6 +718,18 @@ def main():
         elif WIND:
             client = essai.join(rcon)
             essai_vent.trial(rcon)
+        elif CALLS:
+            client = essai.join(rcon)
+            essai_appels.trial(rcon)
+        elif GALLEON:
+            client = essai.join(rcon)
+            (essai_appels.sink if "--galion-canon" in sys.argv else essai_appels.gold)(rcon)
+        elif GHOST:
+            client = essai.join(rcon)
+            essai_appels.night(rcon)
+        elif RACE:
+            client = essai.join(rcon)
+            essai_appels.peaceful(rcon, Pilot, bearing)
         elif YARD:
             client = essai.join(rcon)
             essai_chantier.trial(rcon)
@@ -733,7 +753,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or TRAFFIC or WIND or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA or PROWS or SPYGLASS or CHESTS):
+        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or TRAFFIC or WIND or CALLS or RACE or GHOST or GALLEON or KRAKEN or HANDS or PIECES or YARD or WELCOME or PANEL or FAUNA or PROWS or SPYGLASS or CHESTS):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)
