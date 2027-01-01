@@ -733,8 +733,12 @@ def gunnery(rcon):
         picture("15b-recharge-assis")
         click("1")
         check("puis elle tire de nouveau", "FOUL" in rcon(f"data get block {gun} etape"))
-        time.sleep(3)
-        leaking = water(rcon(f"naval debug {target}"))
+        # Les pompes du bord retiennent deux trous, et la houle les découvre : on guette l'eau au lieu de la mesurer une fois.
+        for _ in range(30):
+            time.sleep(1)
+            leaking = water(rcon.quiet(f"naval debug {target}"))
+            if leaking > dry + 0.3:
+                break
         check("deux coups à bout portant font entrer l'eau", leaking > dry + 0.3, f"{dry} puis {leaking} m³")
         rcon("ride Essai dismount")
         pumping(rcon, ship, (x, y, z))
@@ -748,7 +752,12 @@ def gunnery(rcon):
 
     pierce(0)
     time.sleep(10)
-    hit = rcon(f"naval debug {target}")
+    # Une cale met au moins cent secondes à se remplir : cinq tonnes n'y sont pas toujours en dix.
+    for _ in range(20):
+        hit = rcon.quiet(f"naval debug {target}")
+        if water(hit) > 5:
+            break
+        time.sleep(1)
     # Trop ouverte, une cale n'en est plus une : elle ne porte plus, au lieu de se remplir. La marge
     # change de signe à chaque vague : une forte gîte dit la même chose sans dépendre de l'instant.
     check("la cible prend l'eau, se couche ou ne porte plus",
