@@ -24,7 +24,7 @@ serveur, par `scripts/modeler_recompenses.py`, `scripts/coudre_pavillons.py` et 
 |---|---|---|
 | Mousse | 0 | |
 | Matelot | 100 | Grand pavillon |
-| Gabier | 300 | Singe de gabier |
+| Gabier | 300 | Singe de gabier, singe en cage |
 | Bosco | 650 | Pavillon galonné, livrée sang et or |
 | Lieutenant | 1200 | Tenue de flibustier |
 | Capitaine | 2000 | Manteau de capitaine, livrée nuit d'encre |

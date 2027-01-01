@@ -297,7 +297,7 @@ public final class RankScreen extends Screen {
             return "Encore " + left + " d'expérience. Variez : se répéter rapporte moins.";
         }
         if (chosen.kind() == Reward.Kind.ITEM) {
-            return taken() ? "Déjà remis. Cet objet se porte, s'échange, se vend, et se perd."
+            return taken() ? "Déjà remis. Cet objet s'échange, se vend, et se perd."
                 : "Un objet, remis une seule fois : il s'échange, se vend, et se perd.";
         }
         return rank == next ? "Plus rien au-dessus de vous." : "Contrats, commerce, trésors, combats : tout compte.";
