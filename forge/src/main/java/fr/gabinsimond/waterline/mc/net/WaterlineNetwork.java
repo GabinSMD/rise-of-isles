@@ -7,6 +7,7 @@ import fr.gabinsimond.waterline.mc.client.CounterScreen;
 import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.client.GuideClient;
+import fr.gabinsimond.waterline.mc.client.LockClient;
 import fr.gabinsimond.waterline.mc.client.RankScreen;
 import fr.gabinsimond.waterline.mc.client.ShipyardScreen;
 import fr.gabinsimond.waterline.mc.client.StaffScreen;
@@ -272,6 +273,12 @@ public final class WaterlineNetwork {
                     () -> () -> Breeze.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(35, LockView.class, LockView::write, LockView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> LockClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
     public static void show(ServerPlayer player, StaffView view) {
@@ -283,6 +290,10 @@ public final class WaterlineNetwork {
     }
 
     public static void show(ServerPlayer player, WindView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, LockView view) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 

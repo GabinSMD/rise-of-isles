@@ -41,7 +41,7 @@ de l'équipage ou par `/equipage nommer`. Seul, on est son propre capitaine. Le 
 
 ## Pillé, pris ou coulé
 
-- **Le coffre d'équipage est un butin.** Un étranger en mer force la serrure : dix secondes devant, et l'équipage est prévenu. Le coffre
+- **Le coffre d'équipage est un butin.** Un étranger en mer force la serrure : dix secondes devant, et l'équipage est prévenu. Une carte sous le viseur, au style du cadran du vent, montre où il en est. Le coffre
   reste ensuite ouvert à tous cinq minutes. Navire pris : il est au nouvel équipage. Coulé : il est à qui plonge le chercher. Un boulet
   qui le touche répand ce qu'il contient.
 - **Le coffre de marin ne se pille pas.** Ses affaires sont gardées par le monde, pas par le bloc. Navire pris ou coulé, on les retrouve

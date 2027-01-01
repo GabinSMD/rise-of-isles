@@ -93,6 +93,7 @@ def crewed(rcon, deck):
     time.sleep(1.5)
     essai.picture("coffres-3-roles")
     key("Escape")
+    deck.face("Essai", 2, 8)  # sa tête boucherait la vue de l'autre
     to("Rival")
     rcon.quiet("setblock {} {} {} minecraft:air".format(*deck.spot(4, 2)))
     check("un matelot ne pose pas de coffre d'équipage", not placed(deck, "Rival", "crew_chest", 4, 2))
@@ -107,6 +108,7 @@ def placed(deck, who, block, x, z):
         if deck.holds(x, z, f"waterline:{block}"):
             return True
         time.sleep(.5)
+    essai.picture(f"coffres-refus-{who}-{x}-{z}")
     return False
 
 
@@ -155,8 +157,11 @@ def robbed(rcon, deck):
     check("la serrure tient encore", deck.holds(2, 3, "waterline:crew_chest[open=false]"))
     said = (essai.ROOT / "forge/run/logs/latest.log").read_text(errors="replace")
     check("le capitaine est prévenu", "On force un coffre" in said)
-    for _ in range(10):  # il se tient devant, même si le navire bouge
+    for _ in range(12):  # il se tient devant, même si le navire bouge
         deck.face("Rival", 2, 3, .5)
+        if deck.holds(2, 3, "waterline:crew_chest[open=true]"):
+            break
+    essai.picture("coffres-7-cede")
     check("elle cède après dix secondes", deck.holds(2, 3, "waterline:crew_chest[open=true]"))
     deck.use("Rival", 2, 3)
     slot(6, 0)

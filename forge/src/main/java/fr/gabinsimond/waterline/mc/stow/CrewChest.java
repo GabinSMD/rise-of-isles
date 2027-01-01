@@ -2,6 +2,8 @@ package fr.gabinsimond.waterline.mc.stow;
 
 import fr.gabinsimond.waterline.core.stow.Lock;
 import fr.gabinsimond.waterline.mc.Waterline;
+import fr.gabinsimond.waterline.mc.net.LockView;
+import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -56,6 +58,7 @@ final class CrewChest extends StowEntity implements WorldlyContainer {
         }
         if (verdict.stranger()) {
             if (lock.attack(player.getUUID(), level.getGameTime())) {
+                WaterlineNetwork.show(player, new LockView(LockView.Stage.FORCING, 0, StowSettings.FORCING.get() * 20));
                 Waterline.LOGGER.info("coffres : {} force un coffre d'équipage en {}", player.getScoreboardName(),
                     worldPosition.toShortString());
                 Stowage.alarm((ServerLevel) level, worldPosition, "On force un coffre à bord de votre navire !");
@@ -75,20 +78,20 @@ final class CrewChest extends StowEntity implements WorldlyContainer {
         if (thief == null || !thief.isAlive() || thief.level() != level || !reaches(thief)) {
             lock.release();
             if (thief != null) {
-                thief.displayClientMessage(Component.literal("Vous lâchez la serrure."), true);
+                WaterlineNetwork.show(thief, new LockView(LockView.Stage.DROPPED, 0, 0));
             }
             return;
         }
         long now = level.getGameTime();
-        double progress = lock.progress(now, StowSettings.FORCING.get() * 20);
+        int needed = StowSettings.FORCING.get() * 20;
+        double progress = lock.progress(now, needed);
         if (progress >= 1) {
-            lock.burst(now, StowSettings.GAPING.get() * 20);
+            int gaping = StowSettings.GAPING.get() * 20;
+            lock.burst(now, gaping);
             server.playSound(null, worldPosition, SoundEvents.ITEM_BREAK, SoundSource.BLOCKS, 1, 0.7f);
-            thief.displayClientMessage(Component.literal("La serrure cède : le coffre est ouvert à tous."), true);
+            WaterlineNetwork.show(thief, new LockView(LockView.Stage.BURST, 1, gaping));
         } else if (now % 10 == 0) {
-            int done = (int) (progress * 10);
-            thief.displayClientMessage(Component.literal("Serrure " + "■".repeat(done) + "□".repeat(10 - done)
-                + " restez devant"), true);
+            WaterlineNetwork.show(thief, new LockView(LockView.Stage.FORCING, (float) progress, needed));
             server.playSound(null, worldPosition, SoundEvents.CHAIN_HIT, SoundSource.BLOCKS, 1, 0.8f);
         }
     }
