@@ -85,12 +85,6 @@ def crew(rcon, chart, taken):
     time.sleep(1)
     check("sans tenir l'île, pas de phare", "n'est pas à votre équipage" in told(rcon, "ile phare"))
     told(rcon, "ile hisser")
-    rcon.quiet(f"execute anchored eyes run tp Essai {mx}.5 {my} {mz - 1}.5 facing {mx}.5 {my}.6 {mz}.5")
-    time.sleep(1)
-    essai.click()
-    time.sleep(2)
-    essai.picture("phare-0-mat")
-    key("Escape")
     rcon.quiet("clear Essai")
     check("sans doublons, pas de phare", "coûte 150 doublons" in told(rcon, "ile phare"))
     rcon.quiet("give Essai waterline:doubloon 200")
@@ -126,7 +120,7 @@ def crew(rcon, chart, taken):
     rcon.quiet("time set midnight")
     snap(rcon, "phare-3-nuit", x + 24, my + 13, z - 26, x, my + 12, z, 4)
     rcon.quiet("time set noon")
-    return isle, x, my, z
+    return isle, x, my, z, (mx, my, mz)
 
 
 def hull(rcon, x, z):
@@ -215,14 +209,22 @@ def strike(rcon, x, y, z):
 
 
 def trial(rcon, chart, others):
+    """PHARES=carte ne joue que les navires signalés, sans les phares publics des îles ni le rival."""
     rcon("time set noon")
     rcon("gamerule doDaylightCycle false")
     rcon("gamerule doWeatherCycle false")
     started = time.time()
-    found = public(rcon, chart)
-    isle, x, y, z = crew(rcon, chart, found)
+    short = os.environ.get("PHARES") == "carte"
+    found = [] if short else public(rcon, chart)
+    isle, x, y, z, mast = crew(rcon, chart, found)
     seen_by_all(rcon, chart)
     seen_by_crew(rcon, isle, x, z)
-    not_by_others(rcon, others)
+    if not short:
+        not_by_others(rcon, others)
     strike(rcon, x, y, z)
+    rcon.quiet("tp Essai {}.5 {} {}.5".format(mast[0], mast[1], mast[2] - 2))
+    time.sleep(1)
+    told(rcon, "couronne")
+    time.sleep(3)
+    essai.picture("phare-7-mat")
     print(f"MESURE essai des phares : {time.time() - started:.0f} s")
