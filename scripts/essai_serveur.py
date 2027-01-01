@@ -740,10 +740,13 @@ def gunnery(rcon):
         pumping(rcon, ship, (x, y, z))
     # La coque de la cible va de 413 à 422. Des coups droits vers le bas, à travers le pont puis le fond
     # de ses deux cales. Au ras de la flottaison, un centimètre de tirant d'eau décidait du naufrage.
-    for x in (416.0, 419.0):
-        for side in (-8.5, -13.5):
-            rcon(f"naval fire {x} 124.5 {side} {x} 118.0 {side} 3")
-            time.sleep(1)
+    def pierce(shift):
+        for x in (416.0, 419.0):
+            for side in (-8.5, -13.5):
+                rcon(f"naval fire {x + shift} 124.5 {side} {x + shift} 118.0 {side} 3")
+                time.sleep(1)
+
+    pierce(0)
     time.sleep(10)
     hit = rcon(f"naval debug {target}")
     # Trop ouverte, une cale n'en est plus une : elle ne porte plus, au lieu de se remplir. La marge
@@ -752,7 +755,9 @@ def gunnery(rcon):
           water(hit) > 5 or number(r"gîte ([\d.,]+)", hit) > 10
           or number(r"marge ([+-]?\d+) N", hit) < -50_000, hit.splitlines()[0])
     sunk = ""
-    for _ in range(90):  # une cale éventrée met au moins cent secondes à se remplir, et ses pompes la retiennent
+    for turn in range(90):  # une cale éventrée met au moins cent secondes à se remplir, et ses pompes la retiennent
+        if turn in (10, 20):  # comme au combat, les coups continuent de pleuvoir
+            pierce(turn / 10 - 3)
         time.sleep(4)
         sunk = "\n".join(l for l in (HOME / "console.log").read_text(errors="replace").splitlines()
                          if f"naufrage du navire {target}" in l)
