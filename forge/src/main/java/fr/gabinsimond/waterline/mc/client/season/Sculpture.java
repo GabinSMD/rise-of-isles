@@ -42,7 +42,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class Sculpture {
 
-    private static final List<String> NAMES = List.of("singe", "flibustier", "manteau", "hampe", "coiffes");
+    private static final List<String> NAMES = List.of("singe", "flibustier", "manteau", "hampe", "coiffes",
+        "familier_singe_0", "familier_perroquet_0", "familier_ermite_0");
 
     private static final Set<String> TRINKETS = Stream.of(Trinket.values()).map(Trinket::id)
         .collect(Collectors.toSet());
@@ -60,13 +61,17 @@ public final class Sculpture {
     }
 
     public static ResourceLocation texture(String name) {
-        String shelf = name.startsWith("coiffes") ? "habitant/" : TRINKETS.contains(name) ? "accessoire/" : "recompense/";
+        String shelf = name.startsWith("coiffes") ? "habitant/" : name.startsWith("familier") ? "familier/"
+            : TRINKETS.contains(name) ? "accessoire/" : "recompense/";
         return new ResourceLocation(Waterline.MOD_ID, "textures/entity/" + shelf + name + ".png");
     }
 
     /** L'étoffe et le bois d'abord, puis le métal, sur la même forme. */
     public static void draw(ModelPart part, String name, PoseStack pose, MultiBufferSource buffers, int light) {
         for (String sheet : new String[] {name, name + "_metal"}) {
+            if (sheet.startsWith("familier_singe") && sheet.endsWith("_metal")) {
+                continue; // il ne porte rien
+            }
             part.render(pose, buffers.getBuffer(RenderType.entityCutoutNoCull(texture(sheet))), light,
                 OverlayTexture.NO_OVERLAY);
         }

@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.56.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--accessoires] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--longue-vue] [--coffres] [--equilibre]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.57.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--accessoires] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--familiers] [--longue-vue] [--coffres] [--equilibre]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -23,6 +23,7 @@ Avec --accessoires à la place, il équipe les accessoires de pirate dans leur o
 Avec --chantier à la place, il achète des plans de navires, les fait construire et prend la mer avec chacun.
 Avec --equilibre à la place, on mesure la vitesse, le virage et le naufrage de chaque navire.
 Avec --faune à la place, il croise les bêtes de passage, cueille, vend et cuisine ; MODS=<dossier> ajoute Alex's Mobs.
+Avec --familiers à la place, il apprivoise un singe qui ramasse et chaparde, un perroquet et un bernard-l'ermite.
 Avec --accueil à la place, un nouveau venu accepte les règles, puis suit le guide jusqu'à sa première paie.
 Avec --panel à la place, l'équipe amène, bannit, gracie et expulse un second joueur, puis lance un événement en mer.
 Avec --longue-vue à la place, il lit un navire à la longue-vue, de loin puis de près, à flot puis en train de couler.
@@ -35,6 +36,7 @@ import essai_appels
 import essai_chantier
 import essai_coffres
 import essai_equilibre
+import essai_familiers
 import essai_faune
 import essai_longue_vue
 import essai_marins
@@ -68,6 +70,7 @@ TRINKETS = "--accessoires" in sys.argv
 KRAKEN = "--kraken" in sys.argv
 FAUNA = "--faune" in sys.argv
 CHESTS = "--coffres" in sys.argv
+PETS = "--familiers" in sys.argv
 MONSTERS = next((arg.partition("=")[2] or ",".join(essai_monstres.PARTS)
                  for arg in sys.argv if arg.startswith("--monstres")), None)
 BALANCE = next((arg.partition("=")[2] or ",".join(essai_equilibre.PARTS)
@@ -654,6 +657,8 @@ def main():
     if PLAYER:
         threading.Thread(target=http.server.ThreadingHTTPServer(("127.0.0.1", 8788), essai.Harbour).serve_forever,
                          daemon=True).start()
+    if PETS:
+        essai_familiers.settings()
     client = None
     others = []
     log = open(HOME / "console.log", "w")
@@ -709,6 +714,12 @@ def main():
             chart = read_chart()
             client = essai.join(rcon)
             essai_faune.trial(rcon, chart["iles"])
+        elif PETS:
+            chart = read_chart()
+            if set(essai_familiers.PARTS) & {"vol", "perroquet", "poses"}:
+                others.append(essai.join(rcon, "Rival"))
+            client = essai.join(rcon)
+            essai_familiers.trial(rcon, chart["iles"])
         elif EVENTS:
             client = essai.join(rcon)
             essai_mer.trial(rcon)
@@ -753,7 +764,7 @@ def main():
             essai_accueil.trial(rcon)
         else:
             found = trial(rcon)
-        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or TRAFFIC or WIND or CALLS or RACE or GHOST or GALLEON or KRAKEN or HANDS or PIECES or TRINKETS or YARD or WELCOME or PANEL or FAUNA or SPYGLASS or CHESTS):
+        if PLAYER and not (BALANCE or CONQUEST or CROSSING or CHART or EVENTS or TRAFFIC or WIND or CALLS or RACE or GHOST or GALLEON or KRAKEN or HANDS or PIECES or TRINKETS or YARD or WELCOME or PANEL or FAUNA or PETS or SPYGLASS or CHESTS):
             # Le joueur vient après : chercher un climat au loin fige le serveur, et il serait déconnecté.
             client = essai.join(rcon)
             sail(rcon, *found)

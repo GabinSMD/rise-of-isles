@@ -50,6 +50,8 @@ public final class TalkScreen extends Screen {
     private static final Set<VanillaGuiOverlay> KEPT = Set.of(VanillaGuiOverlay.VIGNETTE, VanillaGuiOverlay.PORTAL,
         VanillaGuiOverlay.FROSTBITE, VanillaGuiOverlay.HELMET, VanillaGuiOverlay.BOSS_EVENT_PROGRESS);
 
+    private static boolean posing;
+
     private TalkView view;
     private String name = "";
     private String trade = "";
@@ -98,6 +100,11 @@ public final class TalkScreen extends Screen {
     /** Vrai pour celui à qui l'on parle : son nom est déjà écrit dans la fenêtre. */
     static boolean facing(Entity one) {
         return Minecraft.getInstance().screen instanceof TalkScreen screen && screen.view.who() == one.getId();
+    }
+
+    /** Vrai pendant qu'on dessine le portrait, et non le monde. */
+    public static boolean posing() {
+        return posing;
     }
 
     /** Vrai tant qu'il n'a pas fini sa phrase. */
@@ -245,8 +252,11 @@ public final class TalkScreen extends Screen {
         one.setXRot(0);
         one.xRotO = 0;
         graphics.enableScissor(x, y, x + PORTRAIT, y + high);
-        InventoryScreen.renderEntityInInventory(graphics, x + PORTRAIT / 2, y + 122, 57,
+        posing = true;
+        boolean small = one.getBbHeight() < 1; // une petite bête : en entier, les pattes au bas du cadre
+        InventoryScreen.renderEntityInInventory(graphics, x + PORTRAIT / 2, small ? y + high - 8 : y + 122, small ? 50 : 57,
             new Quaternionf().rotateZ((float) Math.PI), null, one);
+        posing = false;
         graphics.disableScissor();
         one.yBodyRot = body;
         one.yBodyRotO = bodyOld;
