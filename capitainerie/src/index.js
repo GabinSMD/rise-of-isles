@@ -62,7 +62,7 @@ async function v1(requete, env, ctx, chemin, maintenant) {
   const image = chemin[0] === 'skins' && chemin.length === 2;
   const lu = image ? null : await lecture(base, chemin, apres, maintenant);
   if (lu === undefined) throw new Refus(404, 'Adresse inconnue.');
-  const reponse = image ? await skin(base, chemin[1], OUVERT) : json(lu, 200, { ...OUVERT, 'cache-control': 'public, max-age=10' });
+  const reponse = image ? await skin(chemin[1], OUVERT) : json(lu, 200, { ...OUVERT, 'cache-control': 'public, max-age=10' });
   if (cache) ctx.waitUntil(cache.put(cle, reponse.clone()));
   return reponse;
 }
