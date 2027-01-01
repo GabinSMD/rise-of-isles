@@ -77,6 +77,12 @@ public final class Lane {
         return best;
     }
 
+    /** De combien on est à tribord de la route, en face du point le plus proche ; négatif à bâbord. */
+    public double aside(double x, double z) {
+        Mark here = at(nearest(x, z), 0);
+        return (x - here.x()) * Math.cos(here.heading()) + (z - here.z()) * Math.sin(here.heading());
+    }
+
     /** Les points de la route, pour la sauvegarde. */
     public List<double[]> points() {
         return java.util.stream.IntStream.range(0, xs.length).mapToObj(i -> new double[] {xs[i], zs[i]}).toList();

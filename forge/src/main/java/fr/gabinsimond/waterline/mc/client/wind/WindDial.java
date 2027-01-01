@@ -38,10 +38,10 @@ public final class WindDial {
     private static final ResourceLocation SHEET = new ResourceLocation(Waterline.MOD_ID, "textures/gui/vent.png");
     private static final int SHEET_SIZE = 64;
 
-    private static final int WIDTH = 138;
-    private static final int TALL = 45;
-    private static final int RING = 37;
-    private static final int WORDS = 46;
+    public static final int WIDTH = 138;
+    public static final int TALL = 45;
+    public static final int RING = 37;
+    public static final int WORDS = 46;
 
     /** Une rangée d'effets de potion, dans le même coin. */
     private static final int EFFECTS = 26;
@@ -89,6 +89,21 @@ public final class WindDial {
         String below = Breeze.storm() > 0.3 ? "Tempête" : wind.title();
         Look.draw(graphics, Look.text(helped ? below + ", on file" : below), x + WORDS, y + 24,
             Breeze.storm() > 0.3 ? Look.CORAL : Palette.mist());
+    }
+
+    /** Où poser la carte suivante de ce coin : sous le vent s'il se montre, sinon à sa place. */
+    public static int under(LocalPlayer player) {
+        boolean shown = ClientSettings.WIND.get() && ship(player.clientLevel, Breeze.told()) != null;
+        return 4 + below(player) + (shown ? TALL + 3 : 0);
+    }
+
+    /** Le même cadran pour une autre carte : une flèche au bord, qui montre le dehors au lieu de taper vers le milieu. */
+    public static void pointer(GuiGraphics graphics, int x, int y, float way, int colour) {
+        RenderSystem.enableBlend();
+        float middle = 4 + RING / 2f;
+        piece(graphics, x + middle, y + middle, 0, 0, 0, 0, RING, RING, Look.SAIL);
+        piece(graphics, x + middle, y + middle, way, -12.5f - (float) Math.abs(Math.sin(Util.getMillis() / 250.0)), 52, 0, 9, 9, colour);
+        graphics.setColor(1, 1, 1, 1);
     }
 
     /** Les effets de potion occupent ce coin, les bons au-dessus des mauvais. */

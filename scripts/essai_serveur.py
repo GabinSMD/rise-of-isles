@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.50.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.62.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -779,10 +779,25 @@ def gunnery(rcon):
         while gametime(rcon) <= ready:
             time.sleep(1)
         picture("15b-recharge-assis")
+        # Au même pointage, le second boulet passait parfois par le trou du premier sans rien ouvrir de plus.
+        # Plus bas, il se perd dans l'eau : on vise la même hauteur, un bloc à côté.
+        yaw = lambda: number(r"\[(-?[\d.]+)f,", rcon("data get entity Essai Rotation"))
+        before = yaw()
+        for _ in range(8):
+            subprocess.run(["xdotool", "mousemove_relative", "--", "-13", "0"], check=False)
+            time.sleep(0.5)
+            turned = (before - yaw()) % 360
+            if 5 <= turned < 180:
+                break
+        check("le canonnier tourne sa pièce d'un bloc", 5 <= turned < 9, f"{turned:.1f}°")
         click("1")
         check("puis elle tire de nouveau", "FOUL" in rcon(f"data get block {gun} etape"))
-        time.sleep(3)
-        leaking = water(rcon(f"naval debug {target}"))
+        # Les pompes du bord retiennent deux trous, et la houle les découvre : on guette l'eau au lieu de la mesurer une fois.
+        for _ in range(30):
+            time.sleep(1)
+            leaking = water(rcon.quiet(f"naval debug {target}"))
+            if leaking > dry + 0.3:
+                break
         check("deux coups à bout portant font entrer l'eau", leaking > dry + 0.3, f"{dry} puis {leaking} m³")
         rcon("ride Essai dismount")
         pumping(rcon, ship, (x, y, z))
@@ -796,7 +811,12 @@ def gunnery(rcon):
 
     pierce(0)
     time.sleep(10)
-    hit = rcon(f"naval debug {target}")
+    # Une cale met au moins cent secondes à se remplir : cinq tonnes n'y sont pas toujours en dix.
+    for _ in range(20):
+        hit = rcon.quiet(f"naval debug {target}")
+        if water(hit) > 5:
+            break
+        time.sleep(1)
     # Trop ouverte, une cale n'en est plus une : elle ne porte plus, au lieu de se remplir. La marge
     # change de signe à chaque vague : une forte gîte dit la même chose sans dépendre de l'instant.
     check("la cible prend l'eau, se couche ou ne porte plus",

@@ -15,28 +15,14 @@ enum class Tint(val label: String, val ground: Int, val patch: Int) {
     VERT("Vert profond", 0x101F19, 0x2F6B50);
 
     companion object {
-        private const val FILE = "config/waterline-client.toml"
-        private val SECTION = Regex("""(?m)^[ \t]*\[affichage][ \t]*$""")
-        private val CHOICE = Regex("""(?m)^([ \t]*couleur[ \t]*=[ \t]*)"([^"\r\n]*)"""")
+        private val CHOICE = Regex("""(?m)^[ \t]*couleur[ \t]*=[ \t]*"([^"\r\n]*)"""")
 
         /** La couleur de départ tant que le joueur n'a rien choisi. */
         fun read(gameDir: Path): Tint = runCatching {
-            val name = CHOICE.find(Files.readString(gameDir.resolve(FILE)))?.groupValues?.get(2)
+            val name = CHOICE.find(Files.readString(ScreenSettings.file(gameDir)))?.groupValues?.get(1)
             values().find { it.name.equals(name, ignoreCase = true) }
         }.getOrNull() ?: GOUDRON
 
-        /** Ne change que cette ligne : le reste du fichier est au jeu, qui complète ce qui manque. */
-        fun write(gameDir: Path, tint: Tint) {
-            val file = gameDir.resolve(FILE)
-            val before = if (Files.exists(file)) Files.readString(file) else ""
-            val line = "couleur = \"${tint.name}\""
-            val after = when {
-                CHOICE.containsMatchIn(before) -> CHOICE.replaceFirst(before, "$1\"${tint.name}\"")
-                SECTION.containsMatchIn(before) -> SECTION.replaceFirst(before, "[affichage]\n\t$line")
-                else -> before + (if (before.isEmpty() || before.endsWith("\n")) "" else "\n") + "[affichage]\n\t$line\n"
-            }
-            Files.createDirectories(file.parent)
-            Files.writeString(file, after)
-        }
+        fun write(gameDir: Path, tint: Tint) = ScreenSettings.put(gameDir, "couleur", "\"${tint.name}\"")
     }
 }

@@ -24,6 +24,8 @@ import fr.gabinsimond.waterline.mc.mooring.MooringSettings;
 import fr.gabinsimond.waterline.mc.nature.NatureRegistry;
 import fr.gabinsimond.waterline.mc.nature.NatureSettings;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
+import fr.gabinsimond.waterline.mc.pet.PetRegistry;
+import fr.gabinsimond.waterline.mc.pet.PetSettings;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
 import fr.gabinsimond.waterline.mc.repute.ReputeSettings;
 import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
@@ -38,6 +40,8 @@ import fr.gabinsimond.waterline.mc.season.SeasonSettings;
 import fr.gabinsimond.waterline.mc.ship.ShipSettings;
 import fr.gabinsimond.waterline.mc.shipyard.ShipyardSettings;
 import fr.gabinsimond.waterline.mc.ship.NavalDamageAttachment;
+import fr.gabinsimond.waterline.mc.stow.StowRegistry;
+import fr.gabinsimond.waterline.mc.stow.StowSettings;
 import fr.gabinsimond.waterline.mc.tavern.TavernSettings;
 import fr.gabinsimond.waterline.mc.trade.TradeSettings;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
@@ -75,6 +79,8 @@ public final class Waterline {
         MooringRegistry.register(bus);
         SeasonRegistry.register(bus);
         NatureRegistry.register(bus);
+        StowRegistry.register(bus);
+        PetRegistry.register(bus);
         WaterlineBlocks.register(bus);
         ArchipelWorld.register(bus);
         WaterlineNetwork.register();
@@ -98,6 +104,8 @@ public final class Waterline {
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, NatureSettings.SPEC, "waterline-nature.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, MarketSettings.SPEC, "waterline-marches.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, LightSettings.SPEC, "waterline-phares.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, StowSettings.SPEC, "waterline-coffres.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, PetSettings.SPEC, "waterline-familiers.toml");
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () ->
             ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientSettings.SPEC));
         bus.addListener(Waterline::setup);

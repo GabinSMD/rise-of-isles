@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "waterline:block/proue/serpent"
+    },
+    "facing=east": {
+      "model": "waterline:block/proue/serpent",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "waterline:block/proue/serpent",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "waterline:block/proue/serpent",
+      "y": 270
+    }
+  }
+}

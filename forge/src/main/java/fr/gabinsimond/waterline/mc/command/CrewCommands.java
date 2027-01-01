@@ -36,6 +36,10 @@ public final class CrewCommands {
                         Crews.join(player, StringArgumentType.getString(ctx, "nom"))))))
             .then(Commands.literal("quitter")
                 .executes(ctx -> ContractCommands.run(ctx.getSource(), Crews::leave)))
+            .then(Commands.literal("nommer")
+                .then(Commands.argument("nom", StringArgumentType.word())
+                    .executes(ctx -> ContractCommands.run(ctx.getSource(), player ->
+                        Crews.appoint(player, StringArgumentType.getString(ctx, "nom"))))))
             .then(Commands.literal("debarquer")
                 .then(Commands.argument("nom", StringArgumentType.word())
                     .executes(ctx -> ContractCommands.run(ctx.getSource(), player ->

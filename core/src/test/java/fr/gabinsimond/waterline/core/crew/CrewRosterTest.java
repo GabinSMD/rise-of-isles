@@ -54,6 +54,40 @@ class CrewRosterTest {
     }
 
     @Test
+    void the_captain_names_a_mate_and_takes_it_back() {
+        crewOfTwo();
+        assertEquals(Role.CAPITAINE, roster.roleOf(ANNE));
+        assertEquals(Role.MATELOT, roster.roleOf(JACK));
+        assertEquals(Role.CAPITAINE, roster.roleOf(MARY), "seul, on est son propre capitaine");
+        assertTrue(roster.appoint(JACK, JACK).isPresent());
+        assertTrue(roster.appoint(ANNE, ANNE).isPresent());
+        assertTrue(roster.appoint(ANNE, MARY).isPresent());
+        assertTrue(roster.appoint(ANNE, JACK).isEmpty());
+        assertEquals(Role.QUARTIER_MAITRE, roster.roleOf(JACK));
+        roster.invite(ANNE, MARY);
+        roster.join(MARY, "Les Embruns");
+        assertEquals(Role.QUARTIER_MAITRE, roster.roleOf(JACK), "une arrivée ne change pas les rôles");
+        assertTrue(roster.appoint(ANNE, JACK).isEmpty());
+        assertEquals(Role.MATELOT, roster.roleOf(JACK));
+    }
+
+    @Test
+    void mates_are_few_and_lose_the_title_when_they_take_over() {
+        crewOfTwo();
+        UUID[] more = {MARY, new UUID(0, 4)};
+        for (UUID one : more) {
+            roster.invite(ANNE, one);
+            roster.join(one, "Les Embruns");
+        }
+        assertTrue(roster.appoint(ANNE, JACK).isEmpty());
+        assertTrue(roster.appoint(ANNE, MARY).isEmpty());
+        assertTrue(roster.appoint(ANNE, more[1]).isPresent());
+        roster.leave(ANNE);
+        assertEquals(Role.CAPITAINE, roster.roleOf(JACK));
+        assertEquals(List.of(MARY), roster.of(JACK).orElseThrow().mates());
+    }
+
+    @Test
     void the_eldest_takes_over_and_the_last_one_dissolves() {
         crewOfTwo();
         roster.leave(ANNE);

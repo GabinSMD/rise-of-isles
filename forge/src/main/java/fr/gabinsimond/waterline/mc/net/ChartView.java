@@ -11,11 +11,11 @@ import net.minecraft.network.FriendlyByteBuf;
  * @param open  vrai pour ouvrir l'écran s'il ne l'est pas
  */
 public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<Vessel> ships, List<Sight> sights,
-                        List<Light> lights, List<Report> reports, boolean open) {
+                        List<Light> lights, List<Report> reports, List<Zone> zones, boolean open) {
 
     /** Une carte où rien n'est posé. */
     public static final ChartView BLANK =
-        new ChartView(false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), false);
+        new ChartView(false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), false);
 
     /**
      * Une île découverte.
@@ -130,6 +130,24 @@ public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<
         }
     }
 
+    /**
+     * Un appel lancé à tous : le cercle où chercher.
+     *
+     * @param radius  zéro quand l'endroit exact est connu
+     * @param minutes ce qui reste avant qu'il n'y ait plus rien
+     */
+    public record Zone(String name, String clue, int x, int z, int radius, int minutes) {
+
+        void write(FriendlyByteBuf buf) {
+            buf.writeUtf(name).writeUtf(clue).writeVarInt(x).writeVarInt(z).writeVarInt(radius).writeVarInt(minutes);
+        }
+
+        static Zone read(FriendlyByteBuf buf) {
+            return new Zone(buf.readUtf(), buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(),
+                buf.readVarInt());
+        }
+    }
+
     void write(FriendlyByteBuf buf) {
         buf.writeBoolean(drawn);
         buf.writeCollection(isles, (out, isle) -> isle.write(out));
@@ -138,12 +156,13 @@ public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<
         buf.writeCollection(sights, (out, sight) -> sight.write(out));
         buf.writeCollection(lights, (out, light) -> light.write(out));
         buf.writeCollection(reports, (out, report) -> report.write(out));
+        buf.writeCollection(zones, (out, zone) -> zone.write(out));
         buf.writeBoolean(open);
     }
 
     static ChartView read(FriendlyByteBuf buf) {
         return new ChartView(buf.readBoolean(), buf.readList(Land::read), buf.readList(Port::read),
             buf.readList(Vessel::read), buf.readList(Sight::read), buf.readList(Light::read),
-            buf.readList(Report::read), buf.readBoolean());
+            buf.readList(Report::read), buf.readList(Zone::read), buf.readBoolean());
     }
 }

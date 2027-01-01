@@ -7,15 +7,18 @@ import fr.gabinsimond.waterline.mc.client.CounterScreen;
 import fr.gabinsimond.waterline.mc.client.CrewScreen;
 import fr.gabinsimond.waterline.mc.client.CrownScreen;
 import fr.gabinsimond.waterline.mc.client.GuideClient;
+import fr.gabinsimond.waterline.mc.client.LockClient;
 import fr.gabinsimond.waterline.mc.client.RankScreen;
 import fr.gabinsimond.waterline.mc.client.ReputeClient;
 import fr.gabinsimond.waterline.mc.client.ReputeScreen;
 import fr.gabinsimond.waterline.mc.client.ShipyardScreen;
 import fr.gabinsimond.waterline.mc.client.StaffScreen;
+import fr.gabinsimond.waterline.mc.client.SpyglassClient;
 import fr.gabinsimond.waterline.mc.client.TalkScreen;
 import fr.gabinsimond.waterline.mc.client.WelcomeScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartScreen;
 import fr.gabinsimond.waterline.mc.client.chart.ChartTable;
+import fr.gabinsimond.waterline.mc.client.pet.CryCard;
 import fr.gabinsimond.waterline.mc.client.season.Breeze;
 import fr.gabinsimond.waterline.mc.client.season.Finery;
 import fr.gabinsimond.waterline.mc.client.season.Livery;
@@ -35,7 +38,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class WaterlineNetwork {
 
     /** À changer dès qu'un message change de forme : client et serveur doivent être d'accord. */
-    private static final String PROTOCOL = "26";
+    private static final String PROTOCOL = "32";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
         new ResourceLocation(Waterline.MOD_ID, "main"), () -> PROTOCOL,
@@ -268,16 +271,34 @@ public final class WaterlineNetwork {
                 });
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(40, SightView.class, SightView::write, SightView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> SpyglassClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(28, WindView.class, WindView::write, WindView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> Breeze.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(35, LockView.class, LockView::write, LockView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> LockClient.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(29, ReputeView.class, ReputeView::write, ReputeView::read,
             (view, context) -> {
                 context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
                     () -> () -> ReputeScreen.receive(view)));
+                context.get().setPacketHandled(true);
+            }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(45, CryView.class, CryView::write, CryView::read,
+            (view, context) -> {
+                context.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                    () -> () -> CryCard.receive(view)));
                 context.get().setPacketHandled(true);
             }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(30, ReputeMark.class, ReputeMark::write, ReputeMark::read,
@@ -300,6 +321,10 @@ public final class WaterlineNetwork {
         CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> player), mark);
     }
 
+    public static void show(ServerPlayer player, SightView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
     public static void show(ServerPlayer player, StaffView view) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
@@ -308,7 +333,15 @@ public final class WaterlineNetwork {
         CHANNEL.sendToServer(action);
     }
 
+    public static void show(ServerPlayer player, CryView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
     public static void show(ServerPlayer player, WindView view) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
+    }
+
+    public static void show(ServerPlayer player, LockView view) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), view);
     }
 

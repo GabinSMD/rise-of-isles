@@ -228,7 +228,7 @@ public final class Shipwright {
         Treasure.stow(chest, loot, dice);
     }
 
-    private static void crate(ServerLevel level, BlockPos pos, Commodity cargo) {
+    static void crate(ServerLevel level, BlockPos pos, Commodity cargo) {
         level.setBlock(pos, PortRegistry.CRATE.get().defaultBlockState(), QUIET);
         BlockEntity holder = level.getBlockEntity(pos);
         CompoundTag label = BlockItem.getBlockEntityData(Goods.cargo(cargo, 1));

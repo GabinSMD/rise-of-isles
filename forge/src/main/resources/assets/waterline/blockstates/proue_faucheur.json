@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "waterline:block/proue/faucheur"
+    },
+    "facing=east": {
+      "model": "waterline:block/proue/faucheur",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "waterline:block/proue/faucheur",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "waterline:block/proue/faucheur",
+      "y": 270
+    }
+  }
+}

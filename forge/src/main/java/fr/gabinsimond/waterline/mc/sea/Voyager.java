@@ -10,7 +10,9 @@ public final class Voyager {
     enum Kind {
         PIRATE("pirate", 7),
         MARCHAND("marchand", 6),
-        MARINE("marine", 6);
+        MARINE("marine", 6),
+        /** Le marchand, doré sur les bords : voir {@link Galleon}. */
+        GALION("galion", 6);
 
         final String file;
         /** Où l'eau lui arrive, en blocs depuis la quille. */
@@ -66,7 +68,27 @@ public final class Voyager {
             case PIRATE -> "le pirate « ";
             case MARCHAND -> "le marchand « ";
             case MARINE -> "la frégate royale « ";
+            case GALION -> "le galion « ";
         } + name + " »";
+    }
+
+    public String name() {
+        return name;
+    }
+
+    /** Ce qu'il est, tel qu'on le lit de loin. */
+    public String trade() {
+        return switch (kind) {
+            case PIRATE -> "Pirate";
+            case MARCHAND -> "Marchand";
+            case MARINE -> "Marine royale";
+            case GALION -> "Galion d'or";
+        };
+    }
+
+    /** Combien de marins lui restent. */
+    public int hands() {
+        return hands;
     }
 
     /** Ce que vaut sa perte, en doublons. Couler un marchand ne rapporte que ce qu'on repêche. */
@@ -83,8 +105,8 @@ public final class Voyager {
     public Act act() {
         return switch (kind) {
             case PIRATE -> Act.PIRATE;
-            case MARCHAND -> Act.MARCHAND;
             case MARINE -> Act.MARINE;
+            default -> Act.MARCHAND;
         };
     }
 

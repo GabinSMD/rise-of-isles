@@ -17,6 +17,8 @@ public enum Deed {
     PIRATE("Pirate vaincu", 60),
     MONSTRE("Monstre marin vaincu", 90),
     PRISE("Marchand pillé", 35),
+    RESCAPE("Naufragé secouru", 40),
+    COURSE("Course gagnée", 50),
     /** Un navire de joueur. Une fois par jour : deux amis ne se coulent pas des radeaux en boucle. */
     NAVIRE("Navire coulé", 50),
     ILE("Île prise", 30),

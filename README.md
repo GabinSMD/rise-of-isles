@@ -76,7 +76,7 @@ Pour désassembler, le navire doit être droit et tourné face au nord, à l'est
 ### Le monde Rise of Isles
 
 À la création du monde, choisir le type **Rise of Isles** (onglet Monde), et la graine qu'on veut.
-Une mer sans fin et sans régularité : des archipels serrés, des îles seules au large, des îles espacées de deux à cinq
+Une mer sans fin et sans régularité : des archipels serrés, des îles seules au large, des îles espacées de cinq à dix
 minutes de voile, de 220 à 1 000 blocs de large. De loin en loin, une très grande île de deux kilomètres, avec sa
 chaîne de montagnes et ses fleuves. Chacune
 a son relief, sa végétation et son nom, tirés de la graine : volcan, montagne enneigée, plaine fleurie,
@@ -242,6 +242,9 @@ tourne à la souris, la molette approche. Le charpentier de Port-Braise, le maî
 
 Les prix se règlent, en pour cent, dans `serverconfig/waterline-chantier.toml`, dans le dossier du monde, serveur arrêté.
 
+Chacun porte sa figure de proue, du goéland de la yole à la Victoire ailée du galion. Sculptée dans le bois du navire, elle prend d'elle-même les couleurs de sa livrée. Toutes se taillent aussi à l'établi :
+des planches, deux pépites d'or et un objet propre à chacune. Un ornement : ni le poids ni la vitesse ne changent.
+
 ### Canon, pompe et naufrage
 
 Pour essayer tout de suite : `/naval testhull canons` lance un navire armé, une cible par son
@@ -319,6 +322,22 @@ quai, à terre, ni autour des ports.
 | **Serpent de mer** | Rare. Il tourne autour du navire, bondit par-dessus le pont, puis se dresse par le travers et crache. Le navire n'y perd rien | 50 doublons à chacun de ceux qui l'ont blessé, des caisses et une carte au trésor |
 | **Équipage noyé** | La nuit ou dans la tempête. Des noyés montent par les flancs, puis leur capitaine, une ancre à la main. Au jour, ils s'effacent | 45 doublons à chacun, des caisses et une carte au trésor |
 
+Et toutes les 20 à 35 minutes, un **appel** est lancé **à tout le serveur** :
+
+| Appel | Ce qui attend là | Ce qu'on y gagne |
+|---|---|---|
+| **Épave au trésor** | Un navire éventré sur un haut-fond : un mât et des lambeaux de voile dépassent de l'eau. Trois coffres, des noyés à chaque ouverture | 90 doublons, des caisses, de la poudre, de l'or et une carte au trésor |
+| **Cargaison abandonnée** | Un navire marchand qui dérive, sans personne | Huit caisses, ou le navire entier pour qui prend la barre |
+| **Naufragé** | Un homme seul sur un radeau : sa fumée se voit de loin. Personne à combattre | Au premier qui lui parle, à son choix : 50 doublons, ou la carte de son magot |
+| **Grande foire** | Un port, montré sur la carte, paie une marchandise deux fois son prix pendant 25 minutes | Le prix baisse à chaque caisse vendue, par qui que ce soit : les premiers font la meilleure affaire |
+| **Course en mer** | D'une bouée verte à une bouée rouge, 700 blocs. Le chronomètre de chaque navire part quand il quitte la première | 80 doublons au plus rapide, à partager à bord, et 15 à chaque joueur qui finit. On recommence tant qu'on veut |
+| **Vaisseau fantôme** | À la tombée de la nuit seulement. Un navire bleu dans la brume, un équipage de noyés, puis leur capitaine. Au jour, il disparaît | 60 doublons à chacun de ceux qui se sont battus, des caisses, une carte au trésor, et le navire à prendre |
+| **Galion chargé d'or** | Il traverse l'archipel, escorté par une frégate de la Marine. La carte montre où il va et, dès qu'on l'a vu, où il est. Au bout de sa route, il est au port | 70 doublons à chacun de ceux qui l'ont attaqué, six caisses, le navire à prendre, et la Marine aux trousses |
+
+La carte des mers montre un **cercle d'or** où chercher. Il se resserre deux fois, et l'endroit exact est donné à tous
+dès que quelqu'un a trouvé. Après un coffre, un équipage attend une minute avant d'en ouvrir un autre ; les autres
+équipages, non. Seul, on a donc tout ; à plusieurs, il faut tenir la place.
+
 Sur les plages courent des **crabes de rivage**. Un coffre enterré sur quatre est gardé par le **grand crabe** au lieu
 de pirates : quand il lève les pinces ou disparaît sous le sable, sortir du cercle ; quand il se ferme, attendre. Au
 large, une **sirène** chante parfois : contre 25 doublons, un clic droit, elle donne une carte au trésor.
@@ -350,6 +369,18 @@ pavillons, les voiles, la pluie, et en traînées sur l'eau. Pendant une tempêt
 l'autre. Le bonus se règle dans `serverconfig/waterline-mer.toml` ; chacun peut cacher le cadran ou les traînées dans
 `config/waterline-client.toml`. Un opérateur le tient avec `/naval vent <d'où il vient, en degrés> [force]`.
 
+### La longue-vue
+
+Celle de Minecraft, vendue 8 doublons au comptoir. Visez un navire : sa fiche s'affiche à côté de la lunette.
+
+| Distance | Ce qu'on lit |
+|---|---|
+| Jusqu'à 320 blocs | Pavillon ou nom, qui le mène, prime, cap et allure |
+| Moins de 130 | Marins à bord, canons, état de la coque et eau dans les cales, cale vide ou pleine |
+| Moins de 64 | Chaque marchandise, et le nombre de coffres, jamais ce qu'ils contiennent. Trous ouverts, vitesse à laquelle l'eau monte, et temps avant qu'il sombre |
+
+Une île entre les deux cache le navire. Pirates et marchands se lisent comme les navires des joueurs.
+
 ### Vitesse et naufrage
 
 Rien à régler à bord : **un petit navire est vif, un grand est lent et solide**, d'après sa seule masse. Plus de voiles
@@ -375,6 +406,15 @@ Ananas, piment, tabac, indigo et cochléaire poussent à l'état sauvage. Mûre,
 repousse. Le marchand d'un port achète la récolte par lots de 8, ou l'on en fait un ragoût, une salade ou un punch.
 Les comptes se règlent dans `serverconfig/waterline-nature.toml`.
 Le détail : `docs/superpowers/specs/2026-12-29-faune-et-flore.md`.
+
+### Familiers
+
+Un singe, un perroquet ou un bernard-l'ermite s'apprivoise avec un ananas, un piment ou une morue crue. Le singe rapporte
+ce qui traîne et fait les poches sur ordre, le perroquet annonce ennemis et voiles, le bernard-l'ermite fouille les plages.
+Le **sifflet** donne les ordres, la **cage** garde ou prête l'animal. Jamais de vol dans un port ni dans un coffre.
+
+Réglages : `serverconfig/waterline-familiers.toml`, serveur arrêté. Règles et limites :
+[Les familiers](docs/superpowers/specs/2027-01-01-familiers.md).
 
 ### Rang de saison
 
@@ -405,9 +445,26 @@ invite, rejoint et débarque ; les mêmes gestes se tapent (`/equipage fonder <n
 aussi depuis la pause et l'inventaire. Huit marins au plus. Le
 nom s'affiche devant celui du joueur, et deux membres d'un même bord ne se blessent pas.
 
+Le capitaine nomme jusqu'à deux **quartiers-maîtres**, d'un clic sur le rôle d'un marin ou par `/equipage nommer <joueur>`.
+
 Assembler un navire ou **prendre sa barre** (clic droit) en fait le vôtre. À quai, personne d'autre que
 votre équipage ne peut y toucher, et le quai lui-même ne se démonte pas. Au large, tout est permis. Un
 opérateur n'est jamais arrêté par ces protections.
+
+### Les coffres de bord
+
+Deux coffres se posent à bord, et nulle part ailleurs. On les fabrique, ou on les achète au comptoir.
+
+| Coffre | Recette | Au comptoir | Pour qui |
+|---|---|---|---|
+| **Coffre d'équipage** | un coffre entre 2 lingots de fer, sur 3 planches | 12 doublons | Tout l'équipage, 54 places |
+| **Coffre de marin** | un coffre et 1 lingot de fer | 6 doublons | Vous seul : 27 places au capitaine, 18 au quartier-maître, 9 au matelot |
+
+Plus le navire est grand, plus il en porte : d'un coffre d'équipage sur une yole à huit sur un galion. Le capitaine et ses
+quartiers-maîtres posent ceux de l'équipage. Un étranger peut en **forcer la serrure** en dix secondes, et l'équipage est prévenu.
+
+Navire pris ou coulé, le coffre d'équipage est perdu. Vos affaires à vous, non : posez un coffre de marin sur le navire suivant, elles y
+sont. Tout se règle dans `serverconfig/waterline-coffres.toml`, dans le dossier du monde.
 
 ### Des marins à engager
 
@@ -475,7 +532,8 @@ Réservées aux opérateurs, sauf `/signaler`, `/contrat`, `/comptoir`, `/chanti
 | `/naval restaurer [assaut\|defaire] [île]` | Seul : dit où en est l'île. `assaut` : annule le dernier assaut, blocs et pavillon. `defaire` : annule le dernier retour en arrière. Sans nom, l'île où l'on est |
 | `/naval restaurer minutes <n> [île]` | Remet les blocs comme il y a `n` minutes, à cinq minutes près, sans changer qui tient l'île |
 | `/naval evenement pirate\|convoi\|tempete\|tresor\|kraken\|serpent\|noyes [joueur]` | Lance un événement de mer autour d'un joueur |
-| `/naval evenement calme` | Arrête la tempête et renvoie les monstres |
+| `/naval evenement epave\|cargaison\|rescape\|foire\|course\|fantome\|galion` | Lance un appel à tout le serveur |
+| `/naval evenement calme` | Arrête la tempête, renvoie les monstres et oublie l'appel en cours |
 | `/naval escorte dauphins\|baleine [joueur]` | Appelle des dauphins ou une baleine autour du navire en route d'un joueur |
 | `/naval couronner` | Finit la saison maintenant. **Libère toutes les îles** |
 | `/naval experience <joueur> <points>` | Donne de l'expérience de saison |
@@ -565,7 +623,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.52.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.62.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde
@@ -597,7 +655,14 @@ mâts, chenaux, carte et temps de génération.
 Avec `--joueur --conquete`, un vrai client prend six îles de ce monde, les ravitaille par mer, puis
 porte la couronne après un redémarrage.
 Avec `--joueur --mer`, il combat et prend un pirate, pille un convoi, essuie une tempête et déterre un trésor.
+Avec `--joueur --appels`, il cherche l'épave au trésor, ouvre ses coffres, puis monte sur le navire abandonné.
+Avec `--joueur --course`, il secourt le naufragé, lit les prix de la foire et court d'une bouée à l'autre.
+Avec `--joueur --fantome`, il réveille le vaisseau fantôme et abat son capitaine.
+Avec `--joueur --galion`, il rejoint le galion et sa frégate, s'en prend à eux et touche sa part.
+Avec `--joueur --galion-canon`, il le coule, puis essuie le feu de sa frégate.
 Avec `--joueur --kraken`, le kraken attaque son navire, et il en vient à bout au sabre, à l'arc et au canon.
+
+Avec `--joueur --coffres`, deux marins posent leurs coffres à bord, puis l'un force celui de l'autre.
 
 Avec `--joueur --monstres`, il affronte le serpent, l'équipage noyé et le grand crabe, puis parle à la sirène.
 `--monstres=crabe,sirene` n'en joue que deux.
@@ -626,7 +691,12 @@ Avec `-PmicrosoftClientId=…`, le numéro d'une application enregistrée chez M
 joueur se connecte une fois dans son navigateur, puis « Prendre la mer » ouvre le jeu sur le serveur.
 Il faut toujours un compte qui possède Minecraft : Java Edition.
 
-L'onglet **Réglages** change la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
+Dans l'onglet **Réglages**, **Image du jeu** a trois niveaux : Léger, Équilibré et Beau. À la première installation, le
+launcher prend Léger avec 8 Go de mémoire ou moins, ou quatre processeurs logiques ou moins. Il baisse alors les
+effets, demande 2 ou 3 Go au lieu de 4, et n'installe pas les mods marqués `"extra": true` dans le manifeste : n'y mettre que
+des mods d'ambiance, absents du serveur. Un joueur qui a déjà ses réglages les garde.
+
+L'onglet **Réglages** change aussi la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
 personnage de l'accueil est celui du joueur connecté, sinon du dernier qui a joué sur cette machine.
 
 Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».
@@ -675,8 +745,10 @@ n'est ouvert qu'à son équipe.
 | [La réputation](docs/superpowers/specs/2026-12-29-reputation.md) | Ce qui fait un forban ou un héros, et ce que la mer répond |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |
 | [Des marins à engager](docs/superpowers/specs/2026-12-29-equipage-de-marins.md) | Métiers, solde, ordres et comportement des marins engagés |
+| [Les coffres de bord](docs/superpowers/specs/2026-12-30-coffres-de-bord.md) | Combien par navire, qui les ouvre, et ce qu'un naufrage emporte |
 | [Des ports vivants](docs/superpowers/specs/2026-12-28-ports-vivants.md) | Les deux villes, leurs habitants, l'arrivée et la montée à bord |
 | [Des ports de pirates](docs/superpowers/specs/2026-12-28-ports-de-pirates.md) | L'allure des deux villes, leurs modèles, et comment les rebâtir |
+| [Les familiers](docs/superpowers/specs/2027-01-01-familiers.md) | Ce que font singe, perroquet et bernard-l'ermite, et les limites du vol |
 | [Le trafic en mer](docs/superpowers/specs/2026-12-30-trafic-en-mer.md) | Marchands et Marine royale, qui est recherché, et pourquoi un navire loin de tous ne coûte rien |
 | [Capitainerie](docs/superpowers/specs/2026-12-27-capitainerie.md) | Le contrat d'échange entre le jeu, le site, le launcher, Discord et le panel |
 | [Première inondation validée](docs/validation/2026-08-09-premiere-inondation.md) | Relevés en jeu, chiffres, pièges rencontrés |
