@@ -7,6 +7,7 @@ import fr.gabinsimond.waterline.core.sea.SeaEvent;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.world.ArchipelWorld;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -62,12 +63,22 @@ public final class SeaEvents {
             }
             int left = WAITS.computeIfAbsent(ship.getId(), id -> pause(level)) - 1;
             if (left <= 0) {
-                left = SeaEvent.draw(SeaSettings.odds(), new Random(level.getRandom().nextLong()))
+                left = SeaEvent.draw(odds(level, ship.getId()), new Random(level.getRandom().nextLong()))
                     .filter(drawn -> !crowded(ledger, drawn) && happen(drawn, player)).isPresent()
                     ? pause(level) : RETRY;
             }
             WAITS.put(ship.getId(), left);
         }
+    }
+
+    /** Ce que des pirates laissent passer, un convoi le croise : un forban ne s'ennuie pas pour autant. */
+    private static Map<SeaEvent, Integer> odds(ServerLevel level, long ship) {
+        Map<SeaEvent, Integer> odds = SeaSettings.odds();
+        int pirates = odds.getOrDefault(SeaEvent.PIRATE, 0);
+        int left = Reputation.aboard(level, ship).pirates(pirates);
+        odds.put(SeaEvent.PIRATE, left);
+        odds.merge(SeaEvent.CONVOI, pirates - left, Integer::sum);
+        return odds;
     }
 
     private static int pause(ServerLevel level) {

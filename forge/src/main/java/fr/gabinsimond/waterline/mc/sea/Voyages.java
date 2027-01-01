@@ -21,6 +21,7 @@ import fr.gabinsimond.waterline.mc.port.CrateBlockEntity;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.HavenGuard;
 import fr.gabinsimond.waterline.mc.port.PortLedger;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.rig.KeelAttachment;
 import fr.gabinsimond.waterline.mc.rig.RigAttachment;
 import fr.gabinsimond.waterline.mc.season.Seasons;
@@ -519,6 +520,7 @@ public final class Voyages {
                 deck.getTransform().getPositionInWorld())).orElse(null);
         if (credited instanceof ServerPlayer player) {
             Seasons.share(player, one.deed());
+            Reputation.act(player, one.act());
             int bounty = one.bounty();
             if (bounty > 0) {
                 Goods.pay(player, bounty);
