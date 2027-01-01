@@ -28,6 +28,7 @@ import fr.gabinsimond.waterline.launcher.server.SignInFailed
 import fr.gabinsimond.waterline.launcher.server.Skin
 import fr.gabinsimond.waterline.launcher.server.Skins
 import fr.gabinsimond.waterline.launcher.server.writePrivately
+import fr.gabinsimond.waterline.launcher.state.Graphics
 import fr.gabinsimond.waterline.launcher.state.Settings
 import fr.gabinsimond.waterline.launcher.state.Tint
 import java.io.IOException
@@ -93,6 +94,8 @@ data class Options(
     val direct: Boolean = false,
     val microsoft: String? = null,
     val versions: String = "",
+    /** Le niveau d'image qui va à cet ordinateur. */
+    val suited: Graphics = Graphics.EQUILIBRE,
 )
 
 /**
@@ -113,6 +116,7 @@ class LauncherModel(
     private val skins: Skins? = null,
     private val machineMemory: Int = 8,
     private val engine: Engine? = direct,
+    private val suited: Graphics = Graphics.EQUILIBRE,
     private val browse: (URI) -> Unit,
 ) {
     var game: Game by mutableStateOf(Game.Checking)
@@ -140,9 +144,11 @@ class LauncherModel(
     val options: Options
         get() {
             val most = Settings.mostMemory(machineMemory)
+            val whole = pack?.java?.args?.memoryGigabytes() ?: 4
+            val asked = if (settings.graphics == Graphics.LEGER) minOf(whole, Graphics.memory(machineMemory)) else whole
             return Options(
-                settings, (pack?.java?.args?.memoryGigabytes() ?: 4).coerceAtMost(most), most, direct != null, microsoft,
-                "Launcher ${LauncherVersion.CURRENT}" + (pack?.let { ", pack ${it.pack.version}" } ?: ""))
+                settings, asked.coerceAtMost(most), most, direct != null, microsoft,
+                "Launcher ${LauncherVersion.CURRENT}" + (pack?.let { ", pack ${it.pack.version}" } ?: ""), suited)
         }
 
     private var job: Job? = null
@@ -163,12 +169,17 @@ class LauncherModel(
     fun isPlaying(): Boolean = official.isPlaying() || running?.isAlive == true
 
     private fun play() = work {
+        // Première fois sur cet ordinateur : autant commencer par ce qui lui va, et ne pas télécharger le reste.
+        if (settings.graphics == null && !io { Graphics.isSet(gameDir) }) {
+            change(settings.copy(graphics = suited))
+            io { runCatching { suited.write(gameDir) } }
+        }
         // Le launcher a pu rester ouvert pendant qu'un pack sortait. Si le serveur ne répond
         // plus, celui qu'on connaît déjà suffit pour partir.
         val manifest = try {
             refreshPack()
         } catch (e: DownloadException) {
-            pack ?: throw e
+            pack?.let { mine(it) } ?: throw e
         }
 
         // Tant que le pack ne le demande pas, le serveur ne connaît que Mojang : on prépare seulement la preuve.
@@ -230,7 +241,7 @@ class LauncherModel(
             ServerList.ensure(gameDir, SERVER_NAME, "${manifest.server.host}:${manifest.server.port}")
             leavePass(manifest)
             leaveProof(manifest, proof)
-            engine.start(manifest, session, settings, house)
+            engine.start(manifest, session, settings.copy(memory = memory(manifest)), house)
         }
         running = process
         game = Game.Playing
@@ -275,7 +286,7 @@ class LauncherModel(
             official.writeProfile(
                 GameProfile(
                     SERVER_NAME, version, gameDir, manifest.java.args, profileIcon,
-                    settings.memory?.let { "${it}G" }))
+                    memory(manifest)?.let { "${it}G" }))
             leavePass(manifest)
             leaveProof(manifest, proof)
             official.open()
@@ -283,10 +294,20 @@ class LauncherModel(
         game = if (manifest.server.houseAccounts) Game.Proving else Game.HandedOver
     }
 
+    /** Le pack de ce joueur-ci. */
+    private fun mine(whole: PackManifest) = whole.with(extras = settings.graphics?.extras ?: true)
+
+    /**
+     * Ce qu'il faut imposer. `null` : rien, le pack et le lanceur officiel gardent leur valeur. Après un choix d'image on
+     * impose toujours : revenu de Léger, le joueur resterait sinon avec la petite mémoire inscrite avant.
+     */
+    private fun memory(manifest: PackManifest): Int? = settings.memory
+        ?: options.advised.takeIf { settings.graphics != null || it < (manifest.java.args.memoryGigabytes() ?: 0) }
+
     private suspend fun refreshPack(): PackManifest {
         step = Step.PACK
         if (pack == null) game = Game.Checking
-        return io { readPack() }.also { pack = it }
+        return mine(io { readPack() }.also { pack = it })
     }
 
     private suspend fun freshness(manifest: PackManifest): Game = io {
@@ -375,6 +396,15 @@ class LauncherModel(
     fun dye(tint: Tint) {
         Ink.tint = tint
         scope.launch { io { runCatching { Tint.write(gameDir, tint) } } }
+    }
+
+    /** Pose ce niveau dans le jeu. Les mods qui vont avec suivent à la prochaine mise à jour, donc au prochain départ. */
+    fun draw(chosen: Graphics) {
+        change(settings.copy(graphics = chosen))
+        scope.launch {
+            io { runCatching { chosen.write(gameDir) } }
+            if (game == Game.UpToDate || game == Game.UpdateReady) pack?.let { game = freshness(mine(it)) }
+        }
     }
 
     fun change(chosen: Settings) {

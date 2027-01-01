@@ -14,11 +14,13 @@ data class Settings(
     val joinServer: Boolean = true,
     /** Ranger la fenêtre dès que le jeu s'ouvre. */
     val hideWhilePlaying: Boolean = true,
+    /** `null` : jamais choisi, ses réglages du jeu restent ce qu'ils sont. */
+    val graphics: Graphics? = null,
 ) {
     companion object {
 
         const val LEAST_MEMORY = 2
-        private val json = Json { ignoreUnknownKeys = true; prettyPrint = true; encodeDefaults = true }
+        private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true; prettyPrint = true; encodeDefaults = true }
 
         /** Le système et le reste gardent toujours la moitié de la machine. */
         fun mostMemory(machine: Int): Int = (machine / 2).coerceIn(LEAST_MEMORY + 1, 16)
