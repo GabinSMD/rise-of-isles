@@ -1,6 +1,7 @@
 """Les appels lancés à tout le serveur, joués par un vrai client. Lancé par essai_monde.py --appels."""
 import math, re, subprocess, time
 
+import essai_longue_vue
 import essai_mer
 import essai_serveur as essai
 from essai_mer import log, order, until
@@ -374,6 +375,14 @@ def gold(rcon):
     at = essai_mer.place(rcon, ship)
     rcon(f"tp Essai {at[0] + 50} 80 {at[1]}")
     check("on l'a vu, tous le savent", until(lambda: "en vue. L'endroit exact" in log(), 10, 1))
+    rcon("item replace entity Essai weapon.mainhand with minecraft:spyglass")
+    essai_longue_vue.stand(rcon, ship, 45)
+    seen = until(lambda: essai_longue_vue.aim(rcon, ship) or re.search(
+        r"title=[^,]+, kind=Galion d'or.*Équipage, value=6 marins", essai_longue_vue.told(rcon)), 10, .5)
+    check("la longue-vue le nomme et compte ses gardes", seen, essai_longue_vue.told(rcon))
+    essai.picture("galion-7-longue-vue")
+    essai_longue_vue.eye(False)
+    rcon("item replace entity Essai weapon.mainhand with minecraft:air")
     rcon("gamemode spectator Essai")
     first = essai_mer.place(rcon, ship)
     for i in range(4):
