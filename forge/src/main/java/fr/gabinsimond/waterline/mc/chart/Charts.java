@@ -117,7 +117,7 @@ public final class Charts {
         Conquest conquest = IsleLedger.of(server).conquest();
         double x = (column + 0.5) * ChartTile.BLOCKS;
         double z = (row + 0.5) * ChartTile.BLOCKS;
-        if (!charted(player, conquest, x, z)) {
+        if (!charted(player, world, conquest, x, z)) {
             WaterlineNetwork.show(player, new ChartSheet(column, row, new byte[0], List.of()));
             return;
         }
@@ -174,8 +174,8 @@ public final class Charts {
             ChartTile.draw(world, tile.column, tile.row, isle -> tile.known.contains(isle.id())), strangers);
     }
 
-    private static boolean charted(ServerPlayer player, Conquest conquest, double x, double z) {
-        return Math.max(Math.abs(x), Math.abs(z)) < Archipelago.WORLD_RADIUS + ChartTile.BLOCKS
+    private static boolean charted(ServerPlayer player, Archipelago world, Conquest conquest, double x, double z) {
+        return Math.max(Math.abs(x), Math.abs(z)) < world.chartRadius() + ChartTile.BLOCKS
             || at(player).filter(here -> Math.hypot(here.x - x, here.z - z) < SIGHT).isPresent()
             || conquest.isles().stream()
                 .anyMatch(isle -> Math.hypot(isle.x() - x, isle.z() - z) < isle.waters() + AROUND);
