@@ -222,8 +222,8 @@ def shelled(rcon, fleet):
     perish(rcon, "une bordée", harbour(rcon, fleet, trials[:1], 0), 300, act)
 
 
-def duel(rcon, plan="cotre", guns=3):
-    """Le vrai pirate, son pilote et ses canonniers, contre un navire arrêté qui rend coup pour coup."""
+def duel(rcon, plan="cotre", guns=int(os.environ.get("RIPOSTE", "3"))):
+    """Le vrai pirate, son pilote et ses canonniers, contre un navire arrêté qui rend coup pour coup. RIPOSTE=0 : il subit."""
     mine = Ship(rcon, plan, 2, 0)
     mine.furl()
     rcon.quiet("gamemode creative Essai")
