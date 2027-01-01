@@ -52,7 +52,7 @@ import kotlin.random.Random
 private val Round = RoundedCornerShape(24.dp)
 
 @Composable
-private fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+internal fun Card(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
     Column(modifier.fillMaxWidth().background(Ink.Glass, Round).padding(horizontal = 20.dp, vertical = 16.dp)) { content() }
 
 /** Une place sur la carte, de 0 à 1. */

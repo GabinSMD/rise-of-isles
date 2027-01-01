@@ -1,5 +1,5 @@
 /** La capitainerie. Le contrat d'échange est dans docs/superpowers/specs/2026-12-27-capitainerie.md. */
-import { couleur, moi, passe, relierParPasse } from './comptes.js';
+import { couleur, moi, monCarnet, passe, relierParPasse } from './comptes.js';
 import { echangerBillet, entrer, revenir } from './connexion.js';
 import { interaction } from './discord/index.js';
 import { suivre } from './discord/suivi.js';
@@ -8,6 +8,7 @@ import { partie, prouver, yggdrasil } from './maison.js';
 import { Refus, corps, exiger, json } from './outils.js';
 import { panel } from './panel.js';
 import { lecture } from './public.js';
+import { skin } from './skins.js';
 import { machine, veiller } from './veille.js';
 
 const OUVERT = { 'access-control-allow-origin': '*' };
@@ -39,6 +40,7 @@ async function v1(requete, env, ctx, chemin, maintenant) {
       ctx.waitUntil(suivre(env, maintenant)); // son rang arrive sur Discord
       return json(relie);
     }
+    case 'GET moi/carnet': return json(await monCarnet(requete, base, maintenant), 200, duSite(env));
     case 'POST moi/passe': return json(await passe(requete, base, maintenant));
     case 'POST moi/couleur': return json(await couleur(requete, base, maintenant));
     case 'POST moi/partie': return json(await partie(requete, base, maintenant));
@@ -64,9 +66,10 @@ async function v1(requete, env, ctx, chemin, maintenant) {
   const cache = globalThis.caches?.default;
   const garde = await cache?.match(cle);
   if (garde) return garde;
-  const lu = await lecture(base, chemin, apres, maintenant);
+  const image = chemin[0] === 'skins' && chemin.length === 2;
+  const lu = image ? null : await lecture(base, chemin, apres, maintenant);
   if (lu === undefined) throw new Refus(404, 'Adresse inconnue.');
-  const reponse = json(lu, 200, { ...OUVERT, 'cache-control': 'public, max-age=10' });
+  const reponse = image ? await skin(base, chemin[1], OUVERT) : json(lu, 200, { ...OUVERT, 'cache-control': 'public, max-age=10' });
   if (cache) ctx.waitUntil(cache.put(cle, reponse.clone()));
   return reponse;
 }

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mon compte, Rise of Isles</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#151311">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/grenze-gotisch-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="espace">
+<a class="evitement" href="#contenu">Aller au contenu</a>
+
+<header class="tete">
+  <a class="marque" href="./">Rise of Isles</a>
+  <nav class="onglets" aria-label="Pages"><a href="./">Le jeu</a><a href="equipage">Équipages</a></nav>
+  <a class="entrer" id="entrer" href="https://capitainerie.gabin-simond.fr/entrer?pour=site">Se connecter</a>
+</header>
+
+<main id="contenu" aria-busy="true">
+  <section class="proue">
+    <div class="cadre" id="proue">
+      <div id="portrait" hidden></div>
+      <div>
+        <h1 id="titre">Mon compte</h1>
+        <p class="chapeau" id="sous" role="status">On ouvre votre journal de bord.</p>
+        <div id="grade" hidden>
+          <p class="grade"><b id="rang"></b><span id="reste"></span></p>
+          <div class="jauge" id="progres" role="progressbar" aria-labelledby="rang" aria-describedby="reste"><i></i></div>
+        </div>
+        <p class="actions"><a class="bouton" id="action" hidden></a><button type="button" id="pause" aria-pressed="false" hidden>Pause</button></p>
+        <noscript><p>Cette page a besoin de JavaScript.</p></noscript>
+      </div>
+    </div>
+  </section>
+
+  <section id="lien" hidden>
+    <div class="cadre">
+      <form class="carte" id="lier">
+        <h2>Reliez votre Minecraft</h2>
+        <p>En jeu, tapez <b>/lier</b>, puis donnez votre code ici.</p>
+        <label for="code">Votre code</label>
+        <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" minlength="8" maxlength="20" required>
+        <p class="refus" id="refus" role="alert" hidden></p>
+        <button class="bouton">Relier</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="carnet" hidden>
+    <div class="cadre">
+      <dl class="faits" id="faits"></dl>
+      <div class="bord">
+        <div class="carte" id="bloc-exploits">
+          <h2>Vos exploits</h2>
+          <ul class="lignes" id="exploits"></ul>
+        </div>
+        <div class="carte" id="bloc-renom" hidden>
+          <h2>Votre réputation</h2>
+          <p class="renom" id="renom"></p>
+          <div class="balance" id="balance" aria-hidden="true"><i></i></div>
+          <p class="bouts" aria-hidden="true"><span>Terreur</span><span>Marin libre</span><span>Héros</span></p>
+          <ul class="lignes" id="actes"></ul>
+        </div>
+        <div class="carte" id="bloc-contrat" hidden>
+          <h2>Contrat en cours</h2>
+          <p id="contrat"></p>
+          <div class="jauge" id="livraison" role="progressbar" aria-labelledby="contrat"><i></i></div>
+        </div>
+        <div class="carte" id="bloc-familiers" hidden>
+          <h2>Vos familiers</h2>
+          <ul class="lignes" id="familiers"></ul>
+        </div>
+        <div class="carte" id="bloc-saisons" hidden>
+          <h2>Vos saisons passées</h2>
+          <ul class="lignes" id="saisons"></ul>
+        </div>
+        <div class="carte" id="bloc-nouvelles" hidden>
+          <h2>On parle de vous</h2>
+          <ul class="lignes" id="nouvelles"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="reglages" hidden>
+    <div class="cadre">
+      <p><b>Connecté avec Discord&nbsp;: <span id="nom"></span></b></p>
+      <p class="note">On garde votre pseudo, votre identifiant Discord, le lien avec votre Minecraft et la couleur de vos écrans. Votre rang, votre renommée et vos exploits sont publics. Le reste n’est visible que de vous.</p>
+      <p><button type="button" class="bouton second" id="sortir">Se déconnecter</button></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="cadre">
+    <p class="marque">Rise of Isles</p>
+    <div>
+      <p>Serveur non officiel, ni approuvé par Mojang ou Microsoft, ni associé à eux.</p>
+      <p lang="en">NOT AN OFFICIAL MINECRAFT SERVICE. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.</p>
+      <p>Écrire à Gabin Simond&nbsp;: <a href="https://gabin-simond.fr">gabin-simond.fr</a></p>
+      <p>Hébergé par Cloudflare, sans mesure d’audience. Un seul cookie, si vous vous connectez. <a href="https://gabin-simond.fr/mentions-legales.html">Mentions légales</a></p>
+    </div>
+  </div>
+</footer>
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script src="personnage.js"></script>
+<script src="espace.js"></script>
+</body>
+</html>

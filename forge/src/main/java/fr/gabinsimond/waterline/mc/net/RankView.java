@@ -3,6 +3,8 @@ package fr.gabinsimond.waterline.mc.net;
 import fr.gabinsimond.waterline.core.season.Career.Page;
 import fr.gabinsimond.waterline.core.season.Career.Worn;
 import fr.gabinsimond.waterline.core.season.Rank;
+import fr.gabinsimond.waterline.core.season.Reward;
+import java.util.HashSet;
 import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 
@@ -20,11 +22,13 @@ public record RankView(int season, List<Leaf> leaves, List<Worn> worn, String fo
         void write(FriendlyByteBuf buf) {
             buf.writeVarInt(season).writeVarInt(page.experience());
             buf.writeEnum(page.best()).writeBoolean(page.king());
+            buf.writeCollection(page.taken(), FriendlyByteBuf::writeEnum);
         }
 
         static Leaf read(FriendlyByteBuf buf) {
             return new Leaf(buf.readVarInt(),
-                new Page(buf.readVarInt(), buf.readEnum(Rank.class), buf.readBoolean()));
+                new Page(buf.readVarInt(), buf.readEnum(Rank.class), buf.readBoolean(),
+                    buf.readCollection(HashSet::new, in -> in.readEnum(Reward.class))));
         }
     }
 

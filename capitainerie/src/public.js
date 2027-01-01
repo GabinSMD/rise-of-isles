@@ -24,7 +24,12 @@ export async function etat(base, maintenant) {
 export const equipages = async base => (await lire(base, 'equipages'))?.valeur ?? [];
 export const iles = async base => (await lire(base, 'iles'))?.valeur ?? [];
 
-export async function capitaine(base, qui) {
+/** Une fiche telle que tous peuvent la lire : `prive` n'est que pour son joueur, voir `relie`. */
+export const publique = ({ prive, ...fiche }) => fiche;
+
+export const capitaine = async (base, qui) => publique(await ficheEntiere(base, qui));
+
+export async function ficheEntiere(base, qui) {
   const ligne = estUuid(qui)
     ? await base.prepare('SELECT fiche FROM capitaines WHERE uuid = ?').bind(qui).first()
     // Un pseudo peut changer de mains : le dernier vu l'emporte.
@@ -48,7 +53,7 @@ export async function equipage(base, id) {
   if (!trouve) throw new Refus(404, "Cet équipage n'existe pas.");
   const { results } = await base.prepare(
     'SELECT fiche FROM capitaines WHERE equipage = ? ORDER BY nom LIMIT 200').bind(id).all();
-  return { ...trouve, membres: results.map(l => JSON.parse(l.fiche)),
+  return { ...trouve, membres: results.map(l => publique(JSON.parse(l.fiche))),
     iles: (await iles(base)).filter(i => i.equipage === id) };
 }
 
@@ -63,6 +68,20 @@ export async function marins(base) {
   return { saison: lus[0]?.rang.saison ?? null, marins: lus.map(({ uuid, nom, equipage, rang }) => ({
     uuid, nom, titre: rang.titre, experience: rang.experience, equipage: equipage ?? null,
     equipageNom: nomme[equipage] ?? null })) };
+}
+
+/** Au-delà, on ne remonte pas chercher : le journal n'a pas d'index par joueur. */
+const MEMOIRE = 5000;
+
+/** Ce que seul son compte montre : sa place dans la saison, et ce qu'on a raconté de lui. */
+export async function carnet(base, { uuid, rang }) {
+  const [place, nouvelles] = await base.batch([
+    base.prepare(`SELECT count(*) AS marins, 1 + coalesce(sum(fiche ->> '$.rang.experience' > ?2), 0) AS place FROM capitaines
+      WHERE fiche ->> '$.rang.saison' = ?1 AND fiche ->> '$.rang.experience' > 0`).bind(rang?.saison ?? -1, rang?.experience ?? 0),
+    base.prepare(`SELECT quand, genre, texte FROM evenements
+      WHERE joueur = ?1 AND n > (SELECT coalesce(max(n), 0) FROM evenements) - ?2 ORDER BY n DESC LIMIT 6`).bind(uuid, MEMOIRE),
+  ]);
+  return { ...(rang?.experience > 0 ? place.results[0] : { marins: null, place: null }), nouvelles: nouvelles.results };
 }
 
 /** Les annonces du panel n'y sont pas : `etat` les donne déjà, et elles se retirent. */

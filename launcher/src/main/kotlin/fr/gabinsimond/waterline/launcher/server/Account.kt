@@ -32,7 +32,31 @@ import kotlinx.serialization.json.put
 data class Member(val nom: String, val capitaine: Captain? = null, val couleur: String? = null)
 
 @Serializable
-data class Captain(val nom: String, val equipageNom: String? = null, val role: String? = null)
+data class Captain(
+    val nom: String, val equipageNom: String? = null, val role: String? = null,
+    val contratsHonores: Int? = null, val rang: Rank? = null,
+    val renommee: String? = null, val exploits: List<Deed> = emptyList(), val prive: Secret? = null,
+)
+
+/** Le rang de la saison. [suivant] est vide pour qui est arrivé en haut. */
+@Serializable
+data class Rank(val saison: Int, val titre: String, val experience: Int, val suivant: Int? = null)
+
+@Serializable
+data class Deed(val titre: String, val nombre: Int)
+
+/** Ce que la capitainerie ne rend qu'au joueur lui-même. Un champ absent ne s'affiche pas. */
+@Serializable
+data class Secret(
+    val minutes: Long? = null, val route: Long? = null, val navires: Int? = null, val perdus: Int? = null,
+    val reputation: Repute? = null,
+)
+
+@Serializable
+data class Repute(val points: Int, val actes: List<Act> = emptyList())
+
+@Serializable
+data class Act(val titre: String, val points: Int)
 
 /** Ce qu'il faut pour jouer avec le compte maison. Voir « Le compte maison », dans la spec de la capitainerie. */
 sealed interface HousePass {
