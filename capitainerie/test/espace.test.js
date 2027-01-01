@@ -56,29 +56,17 @@ test('le carnet dit sa place et ses nouvelles, au seul joueur connecté', async 
   assert.deepEqual([carnet.place, carnet.marins, carnet.nouvelles.map(n => n.texte)], [2, 2, ['Morvan a coulé Lia.']]);
 });
 
-test('un skin ne vient que de Mojang, et seulement pour un joueur connu', async t => {
-  let image = 'http://textures.minecraft.net/texture/' + 'ab'.repeat(20);
-  const vus = [];
+test('un skin ne vient que des images de Mojang, et jamais de leurs profils', async t => {
+  const empreinte = 'ab'.repeat(20), vus = [];
+  let code = 200;
   mock.method(console, 'error', () => {});
   t.after(() => mock.restoreAll());
-  mock.method(globalThis, 'fetch', async url => {
-    vus.push(String(url));
-    if (String(url).startsWith('https://sessionserver.mojang.com/')) {
-      if (image === null) return new Response('', { status: 429 });
-      return Response.json({ properties: [{ name: 'textures', value: btoa(JSON.stringify({ textures: { SKIN: { url: image } } })) }] });
-    }
-    return new Response(new Uint8Array([1, 2, 3]));
-  });
-  assert.equal((await demander(`/v1/skins/${MORVAN}`)).status, 404);
-  assert.equal(vus.length, 0, 'un inconnu ne fait appeler personne');
-  await raconter();
-  const r = await demander(`/v1/skins/${MORVAN}`);
+  mock.method(globalThis, 'fetch', async url => { vus.push(String(url)); return new Response(new Uint8Array([1, 2, 3]), { status: code }); });
+  const r = await demander(`/v1/skins/${empreinte}`);
   assert.deepEqual([r.status, r.headers.get('content-type'), r.headers.get('access-control-allow-origin')], [200, 'image/png', '*']);
-  assert.equal(vus[1], 'https://textures.minecraft.net/texture/' + 'ab'.repeat(20));
-  image = 'https://pirate.test/texture/' + 'ab'.repeat(20);
-  assert.equal((await demander(`/v1/skins/${MORVAN}`)).status, 404);
-  assert.ok(!vus.some(u => u.includes('pirate')));
-  image = null;
-  const panne = await demander(`/v1/skins/${MORVAN}`);
+  for (const faux of [MORVAN, 'AB'.repeat(20), '..%2Fautre', 'https:%2F%2Fpirate.test']) assert.equal((await demander(`/v1/skins/${faux}`)).status, 404, faux);
+  assert.deepEqual(vus, [`https://textures.minecraft.net/texture/${empreinte}`]);
+  code = 403;
+  const panne = await demander(`/v1/skins/${empreinte}`);
   assert.deepEqual([panne.status, panne.headers.get('cache-control')], [404, 'public, max-age=60']);
 });

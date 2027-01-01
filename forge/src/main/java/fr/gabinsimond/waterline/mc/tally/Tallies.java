@@ -77,6 +77,13 @@ public final class Tallies {
     }
 
     @SubscribeEvent
+    public static void onLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            TallyLedger.of(player.server).wear(player.getUUID(), SkinPrint.of(player.getGameProfile()));
+        }
+    }
+
+    @SubscribeEvent
     public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         MARKS.remove(event.getEntity().getUUID());
         if (event.getEntity() instanceof ServerPlayer player) {
@@ -94,6 +101,7 @@ public final class Tallies {
     private static void fill(MinecraftServer server, UUID player, JsonObject card) {
         JsonObject secret = HarbourLink.secret(card);
         secret.addProperty("navires", CrewLedger.of(server).shipsOf(player));
+        TallyLedger.of(server).skin(player).ifPresent(skin -> card.addProperty("skin", skin));
         TallyLedger.of(server).peek(player).ifPresent(tally -> {
             card.add("exploits", deeds(tally));
             secret.addProperty("minutes", tally.toldMinutes());
