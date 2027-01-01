@@ -25,6 +25,7 @@ un fichier JSON dont tout est facultatif :
                "gens" [{"ou": [x, y, z], "nom": "…", "metier": "farmer", "dit": ["…"], "accueil": true}, …] : recopiés
                dans l'index de l'île. « accueil » marque celui qui reçoit les nouveaux venus.
                « commerce » vaut « taverne » (avis de recherche) ou « marche-noir » (receleur).
+               « rayon » dit à combien de blocs de sa place il se promène : 7 d'ordinaire, 2 s'il commerce ou accueille.
     "creux"    [[x1, z1, x2, z2, y], …] : des caves à garder plus bas que le socle ordinaire.
 
 Bibliothèque standard seulement. Le serveur se télécharge chez Mojang, et demande d'accepter son contrat (EULA).

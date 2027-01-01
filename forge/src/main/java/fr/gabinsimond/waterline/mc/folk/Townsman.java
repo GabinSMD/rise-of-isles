@@ -2,6 +2,7 @@ package fr.gabinsimond.waterline.mc.folk;
 
 import fr.gabinsimond.waterline.core.folk.Attire;
 import fr.gabinsimond.waterline.core.folk.Garb;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -42,8 +43,33 @@ public class Townsman extends Villager implements Speaker {
     /** Côté client : le dernier tick où l'on avait sa fenêtre ouverte. */
     private int spokenAt = -100;
 
+    /** Celui qui flâne : où est sa place, et jusqu'où il s'en éloigne. Zéro pour un habitant qui vit en villageois. */
+    private final Stroll stroll = new Stroll(this);
+
     public Townsman(EntityType<? extends Townsman> type, Level level) {
         super(type, level);
+    }
+
+    /** Il se promène autour de sa place, sans métier, ni lit, ni cloche à aller voir. */
+    public void stroll(BlockPos home, int leash) {
+        setNoAi(false);
+        stroll.around(home, leash);
+    }
+
+    public boolean strolls() {
+        return stroll.on();
+    }
+
+    /** Sans personne pour le voir, un flâneur ne coûte pas plus qu'une statue. */
+    @Override
+    public boolean isEffectiveAi() {
+        return super.isEffectiveAi() && !(stroll != null && stroll.dozes());
+    }
+
+    /** Il ne saute pas d'un quai qu'il ne saurait pas remonter. */
+    @Override
+    public int getMaxFallDistance() {
+        return stroll.on() ? 1 : super.getMaxFallDistance();
     }
 
     @Override
@@ -109,7 +135,12 @@ public class Townsman extends Villager implements Speaker {
 
     @Override
     protected void customServerAiStep() {
-        super.customServerAiStep();
+        // Penser comme un villageois coûte cher, et l'île de départ a près de deux cents habitants.
+        if (!stroll.on()) {
+            super.customServerAiStep();
+        } else if (partner == null) {
+            stroll.tick();
+        }
         if (partner == null) {
             return;
         }
@@ -126,6 +157,9 @@ public class Townsman extends Villager implements Speaker {
     @Override
     public void tick() {
         super.tick();
+        if (!level().isClientSide && stroll.on()) {
+            stroll.watch();
+        }
         if (!level().isClientSide || !isNoAi()) {
             return;
         }
@@ -183,11 +217,13 @@ public class Townsman extends Villager implements Speaker {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putString(KEPT, entityData.get(LOOK));
+        stroll.save(tag);
     }
 
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         entityData.set(LOOK, tag.getString(KEPT));
+        stroll.load(tag);
     }
 }

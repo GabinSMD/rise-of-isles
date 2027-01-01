@@ -100,17 +100,21 @@ class Player:
         at = home[-1]
         x, y, z = self.isle.world(self.isle.beside(at))
         X, Y, Z = self.isle.world(at)
-        one = f"@e[type=waterline:townsman,tag=waterline_ilien,x={X},y={Y},z={Z},distance=..2,sort=nearest,limit=1]"
+        one = (f'@e[type=waterline:townsman,tag=waterline_ilien,name="{who}",x={X},y={Y},z={Z},distance=..14,'
+               f"sort=nearest,limit=1]")
         go(self.rcon, x, y + .1, z)
         for _ in range(40):
             time.sleep(.5)
             if "passed" in self.rcon.quiet(f"execute if entity {one}"):
                 break
+        self.rcon.quiet(f"data merge entity {one} {{NoAI:1b}}")  # il flâne : qu'il attende, à sa place
+        self.rcon.quiet(f"tp {one} {X} {Y} {Z}")
         time.sleep(1.2)
         self.rcon.quiet(f"execute as Essai at Essai anchored eyes facing entity {one} eyes run tp Essai ~ ~ ~ ~ ~")
         time.sleep(.8)
         essai.click()
         time.sleep(1)
+        self.rcon.quiet(f"data merge entity {one} {{NoAI:0b}}")
 
     def visit(self, who):
         """Quelqu'un qui vit dans un port : on ne sait pas dans lequel, on va voir."""

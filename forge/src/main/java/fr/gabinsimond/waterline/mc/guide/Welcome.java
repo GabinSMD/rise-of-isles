@@ -7,6 +7,7 @@ import fr.gabinsimond.waterline.core.port.Harbour;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.guide.WelcomeLedger.Entry;
 import fr.gabinsimond.waterline.mc.guide.WelcomeLedger.Guide;
+import fr.gabinsimond.waterline.mc.mooring.Ferryman;
 import fr.gabinsimond.waterline.mc.net.ContractView.Target;
 import fr.gabinsimond.waterline.mc.net.StepView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
@@ -52,6 +53,12 @@ public final class Welcome {
 
     /** Ce que chacun a sous les yeux, pour n'envoyer que ce qui change. */
     private static final Map<ServerPlayer, StepView> SHOWN = new WeakHashMap<>();
+
+    /** Ceux à qui l'on montre le chemin d'une barque, et depuis quel tick. */
+    private static final Map<ServerPlayer, Integer> SEEKING = new WeakHashMap<>();
+
+    /** On cesse de montrer le ponton après ce temps, en ticks. */
+    private static final int SEEK = 20 * 60 * 5;
 
     private Welcome() {}
 
@@ -144,6 +151,32 @@ public final class Welcome {
         follow(player);
     }
 
+    /** Il a demandé où prendre une barque : la flèche l'y mène, quoi que dise le guide. */
+    public static void seek(ServerPlayer player) {
+        if (Ferryman.nearest(player).isPresent()) {
+            SEEKING.put(player, player.tickCount);
+            follow(player);
+        }
+    }
+
+    private static Optional<Target> pier(ServerPlayer player) {
+        return Ferryman.nearest(player).map(at -> new Target("Ponton des barques", at.getX(), at.getZ()));
+    }
+
+    /** Vide dès qu'il est à bord, loin de l'île, ou qu'il a eu le temps d'y aller. */
+    private static Optional<StepView> sought(ServerPlayer player) {
+        Integer since = SEEKING.get(player);
+        Optional<Target> pier = since == null || player.getVehicle() instanceof Boat || player.tickCount - since > SEEK
+            || player.tickCount < since ? Optional.empty() : pier(player);
+        if (pier.isEmpty()) {
+            SEEKING.remove(player);
+        }
+        return pier.map(at -> new StepView("Prendre une barque", 1, 0, AFLOAT, Optional.of(at)));
+    }
+
+    private static final Component AFLOAT = Component.literal("Une barque libre attend au ponton. Montez dedans : ")
+        .append(Component.keybind("key.use")).append(".");
+
     private static StepView view(ServerPlayer player, FirstStep step) {
         Optional<Target> board = board(player);
         if (board.isEmpty()) {
@@ -167,8 +200,8 @@ public final class Welcome {
             }
             case CONTRAT -> card(step, Component.literal(
                 "Au tableau, prenez le Courrier : il voyage en canot."), board);
-            case CANOT -> card(step, Component.literal(
-                "Au même tableau, bouton Comptoir : le canot est offert."), board);
+            case CANOT -> pier(player).map(at -> card(step, AFLOAT, Optional.of(at))).orElseGet(() ->
+                card(step, Component.literal("Au même tableau, bouton Comptoir : le canot est offert."), board));
             case CARTE -> card(step, Component.literal("Ouvrez la carte avec ")
                 .append(Component.keybind("key.waterline.chart")).append(" et repérez l'autre port."),
                 Optional.empty());
@@ -196,7 +229,7 @@ public final class Welcome {
             }
         }
         if (!due(player)) { // une histoire commencée passe devant : elle finit par mener au même tableau
-            view = Quests.reminder(player).orElse(view);
+            view = sought(player).or(() -> Quests.reminder(player)).orElse(view);
         }
         if (!view.equals(SHOWN.getOrDefault(player, StepView.NOTHING))) {
             SHOWN.put(player, view);
@@ -261,7 +294,7 @@ public final class Welcome {
             case PARLER -> "Te voilà réveillé, moussaillon. Le tableau est juste là : prends le courrier, "
                 + Dweller.MAITRE_DU_PORT.name(Harbour.BRAISE) + " l'attend à " + Harbour.BRAISE.title() + ".";
             case CONTRAT -> "Le tableau, à côté de moi. Prends le courrier, rien ne presse.";
-            case CANOT -> "Au même tableau, le comptoir t'offre un canot.";
+            case CANOT -> "Une barque attend au ponton, elle est à qui la prend. Suis la flèche.";
             case CARTE -> "Regarde la carte avant de ramer. La mer ne prévient pas.";
             case LIVRER -> Ports.errand(player);
         });
