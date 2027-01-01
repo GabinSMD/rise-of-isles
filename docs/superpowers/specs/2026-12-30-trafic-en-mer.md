@@ -1,6 +1,6 @@
 # Le trafic en mer
 
-**Date** : 2026-12-30 · **Version** : 0.49.0
+**Date** : 2026-12-30 · **Version** : 0.51.0
 
 ## Ce qu'on obtient
 
@@ -14,7 +14,8 @@ La mer n'est plus vide quand il y a peu de joueurs. Des **marchands** vont de po
 | Recherché | Elle prend en chasse, somme d'affaler, puis tire |
 
 On est recherché quinze minutes après avoir attaqué un marchand ou une frégate, ou tant que sa tête est mise à prix pour
-100 doublons ou plus à la taverne. Un navire coulé par la Marine solde l'attaque, pas la prime de la taverne.
+100 doublons ou plus à la taverne, ou tant qu'on porte le nom de forban ou de terreur des mers. Un navire coulé par la Marine solde l'attaque, ni la prime ni la réputation. Vaincre
+une frégate coûte 18 points de réputation.
 
 ## Les choix qui comptent
 
@@ -24,7 +25,7 @@ On est recherché quinze minutes après avoir attaqué un marchand ou une fréga
 - **Quatre navires construits au plus**, réglable : c'est eux qui coûtent.
 - **Un navire perdu manque vraiment** : un autre prend la mer après quinze minutes.
 - **Une seule frégate par navire recherché.** À deux, elles ne laissaient aucune chance.
-- **Un seul endroit dit qui est recherché** : `Watchlist.wanted`. La réputation s'y branchera.
+- **Un seul endroit dit qui est recherché** : `Watchlist.wanted`. L'attaque, la prime et la réputation s'y rejoignent.
 
 ## Réglages
 
@@ -41,7 +42,7 @@ navires sans joueur. Le pavillon et les couleurs sont à nous.
 ## Essais
 
 - `LaneTest`, sans Minecraft : les routes contournent les îles et relient les ports, sur trois graines.
-- `scripts/essai_monde.py … --joueur --trafic` : les passages, le secours, la chasse et la charge.
-  `TRAFIC=voir,secours,chasse,charge` choisit les parties.
+- `scripts/essai_monde.py … --joueur --trafic` : les passages, le secours, la chasse, la réputation et la charge.
+  `TRAFIC=voir,secours,chasse,nom,charge` choisit les parties.
 
 Pas essayé : plusieurs joueurs, le modpack complet, l'île de départ.

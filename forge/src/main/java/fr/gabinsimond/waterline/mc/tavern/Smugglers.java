@@ -1,10 +1,12 @@
 package fr.gabinsimond.waterline.mc.tavern;
 
+import fr.gabinsimond.waterline.core.repute.Act;
 import fr.gabinsimond.waterline.core.tavern.BlackMarket;
 import fr.gabinsimond.waterline.core.trade.Commodity;
 import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.port.Goods;
 import fr.gabinsimond.waterline.mc.port.PortRegistry;
+import fr.gabinsimond.waterline.mc.repute.Reputation;
 import fr.gabinsimond.waterline.mc.trade.Exchange;
 import java.util.List;
 import java.util.Map;
@@ -130,6 +132,7 @@ public final class Smugglers {
             int gain = taken * worth(player, goods);
             ledger.fence(night, player.getUUID(), taken);
             Goods.pay(player, gain);
+            Reputation.alone(player, Act.RECEL);
             Tavern.tell(player, taken + (taken > 1 ? " caisses " : " caisse ") + goods.of() + " : " + gain
                 + " doublons, et on ne s'est jamais vus.");
             Waterline.LOGGER.info("marché noir : {} recèle {} {}, {} doublons", player.getScoreboardName(), taken,

@@ -1,6 +1,6 @@
 """Le trafic de tous les jours : marchands, patrouilles de la Marine royale. Lancé par essai_monde.py --trafic.
 
-Une ou plusieurs parties seulement : TRAFIC=voir,secours,chasse,charge."""
+Une ou plusieurs parties seulement : TRAFIC=voir,secours,chasse,nom,charge."""
 import math, os, re, time
 
 import essai_mer
@@ -9,7 +9,7 @@ from essai_mer import log, place, until, voyagers
 from essai_serveur import check
 
 hull = None
-PARTS = os.environ.get("TRAFIC", "voir,secours,chasse,charge").split(",")
+PARTS = os.environ.get("TRAFIC", "voir,secours,chasse,nom,charge").split(",")
 
 
 def passages(rcon):
@@ -134,6 +134,19 @@ def hunt(rcon):
     essai.picture("trafic-chasse")
 
 
+def name(rcon):
+    """Un forban est chassé sans avoir rien fait de neuf."""
+    wreck_all(rcon)
+    ours = aboard(rcon)
+    rcon("naval reputation Essai 0")
+    frigate = bring(rcon, "marine")
+    time.sleep(8)
+    check("elle laisse passer un marin libre", f"(navire {frigate}) chasse" not in log())
+    rcon("naval reputation Essai -40")
+    check("elle chasse un forban", until(lambda: f"(navire {frigate}) chasse le navire {ours}" in log(), 30))
+    rcon("naval reputation Essai 0")
+
+
 def load(rcon):
     wreck_all(rcon)
     time.sleep(20)
@@ -163,5 +176,7 @@ def trial(rcon):
         rescue(rcon)
     if "chasse" in PARTS:
         hunt(rcon)
+    if "nom" in PARTS:
+        name(rcon)
     if "charge" in PARTS:
         load(rcon)
