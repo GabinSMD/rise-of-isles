@@ -1223,7 +1223,7 @@ def awakening(rcon, restart):
     whole = launch(rcon, 0, 0)
     leaking = launch(rcon, 100, 0)
     hole = re.search(r"brèche ouverte en \((-?\d+),(-?\d+),(-?\d+)\)", rcon(f"naval breach {leaking}"))
-    time.sleep(10)
+    time.sleep(20)
     rcon(f"setblock {' '.join(hole.groups())} minecraft:oak_planks")
     time.sleep(3)
     before = water(rcon(f"naval debug {leaking}"))
@@ -1248,6 +1248,10 @@ def main():
     clients = []
     server = None
     try:
+        if WAKE_ONLY:  # sans pompes du bord : elles videraient l'eau dont on veut voir si elle survit à l'arrêt
+            settings = HOME / "world/serverconfig/waterline-navires.toml"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text("[navires]\nsecondesPourViderUneCale = 0\n")
         server = start()
         rcon = Rcon()
         if WAKE_ONLY:
