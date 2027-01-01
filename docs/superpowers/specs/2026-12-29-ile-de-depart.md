@@ -16,7 +16,7 @@ L'île appartient à ses auteurs et n'est pas publiée. Ce dépôt ne contient q
 - **Un relais** : son tableau donne des contrats, son comptoir équipe et montre les cours. On livre et on commerce
   dans les vrais ports, sinon la traversée ne servirait à rien. Son courrier part pour Port-Braise.
 - **La stèle des rois**, à côté du tableau, comme dans les ports.
-- **Ses habitants**, qui flânent autour de leur place (0.56.0). Ils ne pensent pas comme des villageois : quelques pas,
+- **Ses habitants**, qui flânent autour de leur place (0.59.0). Ils ne pensent pas comme des villageois : quelques pas,
   une pause, un regard au passant. Sans joueur à moins de 44 blocs, ils dorment debout et ne coûtent rien.
   `rayon`, dans l'index, règle jusqu'où chacun s'éloigne : 7 blocs d'ordinaire, 2 pour qui tient un étal ou accueille.
   On s'arrête de marcher quand un joueur s'approche ou parle.
