@@ -189,7 +189,9 @@ final class Galleon implements Affair {
         }
         // La frégate règle son allure pour rester à sa place, sans jamais couper la route du galion.
         double late = call.along + LEAD - call.lane.nearest(at.x(), at.z());
-        Lane.Mark goal = call.lane.at(call.lane.nearest(at.x(), at.z()) + AHEAD, ABEAM);
+        // Bâtie à bâbord faute de place, elle y reste : rejoindre tribord la jetterait sur le galion.
+        Lane.Mark goal = call.lane.at(call.lane.nearest(at.x(), at.z()) + AHEAD,
+            call.lane.aside(at.x(), at.z()) < 0 ? -ABEAM : ABEAM);
         double pace = Math.max(0.5, Math.min(TrafficSettings.PATROL_CHASE.get() / 10.0, speed() + late / 20));
         return Optional.of(new double[] {Pilot.bearing(goal.x() - at.x(), goal.z() - at.z()), pace});
     }
