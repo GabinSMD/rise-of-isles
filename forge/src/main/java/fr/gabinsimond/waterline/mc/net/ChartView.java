@@ -4,13 +4,18 @@ import java.util.List;
 import net.minecraft.network.FriendlyByteBuf;
 
 /**
- * Ce que la carte en jeu pose sur la mer. Jamais la place d'un autre joueur, ni celle de son navire.
+ * Ce que la carte en jeu pose sur la mer. Jamais la place d'un autre joueur ; celle de
+ * son navire, seulement telle qu'un phare l'a vue, et avec du retard.
  *
  * @param drawn vrai si ce monde a une carte : sans elle, on ne montre que les îles et les ports fondés
  * @param open  vrai pour ouvrir l'écran s'il ne l'est pas
  */
 public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<Vessel> ships, List<Sight> sights,
-                        boolean open) {
+                        List<Light> lights, List<Report> reports, boolean open) {
+
+    /** Une carte où rien n'est posé. */
+    public static final ChartView BLANK =
+        new ChartView(false, List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), false);
 
     /**
      * Une île découverte.
@@ -77,17 +82,68 @@ public record ChartView(boolean drawn, List<Land> isles, List<Port> ports, List<
         }
     }
 
+    /**
+     * Un phare.
+     *
+     * @param title « le phare du Croc »
+     * @param range jusqu'où il voit un grand navire, ou zéro s'il est éteint
+     * @param open  vrai si tout le monde le consulte
+     * @param tells vrai si ce joueur lit ce qu'il voit
+     * @param crew  l'équipage à qui il est, ou vide
+     * @param port  vrai pour celui d'un port, que l'ancre du port montre déjà
+     */
+    public record Light(String title, int x, int z, int range, boolean open, boolean tells, String crew, int colour,
+                        boolean port) {
+
+        void write(FriendlyByteBuf buf) {
+            buf.writeUtf(title).writeVarInt(x).writeVarInt(z).writeVarInt(range).writeBoolean(open).writeBoolean(tells);
+            buf.writeUtf(crew).writeInt(colour).writeBoolean(port);
+        }
+
+        static Light read(FriendlyByteBuf buf) {
+            return new Light(buf.readUtf(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readBoolean(),
+                buf.readBoolean(), buf.readUtf(), buf.readInt(), buf.readBoolean());
+        }
+    }
+
+    /**
+     * Où un phare a vu passer un navire.
+     *
+     * @param what  « Grand navire », « Pirate »…
+     * @param flag  son équipage, ou vide si le phare ne l'a pas reconnu
+     * @param ours  vrai pour un navire de son propre équipage
+     * @param age   depuis combien de secondes
+     * @param fade  l'âge, en secondes, où ce signe s'efface
+     * @param light le phare qui l'a vu
+     */
+    public record Report(String what, String flag, int colour, boolean ours, int x, int z, int heading, int age, int fade,
+                         String light) {
+
+        void write(FriendlyByteBuf buf) {
+            buf.writeUtf(what).writeUtf(flag).writeInt(colour).writeBoolean(ours);
+            buf.writeVarInt(x).writeVarInt(z).writeVarInt(heading).writeVarInt(age).writeVarInt(fade).writeUtf(light);
+        }
+
+        static Report read(FriendlyByteBuf buf) {
+            return new Report(buf.readUtf(), buf.readUtf(), buf.readInt(), buf.readBoolean(), buf.readVarInt(),
+                buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readUtf());
+        }
+    }
+
     void write(FriendlyByteBuf buf) {
         buf.writeBoolean(drawn);
         buf.writeCollection(isles, (out, isle) -> isle.write(out));
         buf.writeCollection(ports, (out, port) -> port.write(out));
         buf.writeCollection(ships, (out, ship) -> ship.write(out));
         buf.writeCollection(sights, (out, sight) -> sight.write(out));
+        buf.writeCollection(lights, (out, light) -> light.write(out));
+        buf.writeCollection(reports, (out, report) -> report.write(out));
         buf.writeBoolean(open);
     }
 
     static ChartView read(FriendlyByteBuf buf) {
         return new ChartView(buf.readBoolean(), buf.readList(Land::read), buf.readList(Port::read),
-            buf.readList(Vessel::read), buf.readList(Sight::read), buf.readBoolean());
+            buf.readList(Vessel::read), buf.readList(Sight::read), buf.readList(Light::read),
+            buf.readList(Report::read), buf.readBoolean());
     }
 }

@@ -220,6 +220,23 @@ public final class Isles {
         return crowns.isEmpty() ? 0 : crowns.get(crowns.size() - 1).id();
     }
 
+    // ------------------------------------------------------------------ bâtir
+
+    /** L'île de son équipage où se tient ce joueur, ou la raison pour laquelle il n'y bâtira rien. */
+    public record Ground(Isle isle, int crew, String refusal) {}
+
+    /** @param what « Un marché », « Un phare » */
+    public static Ground ground(ServerPlayer player, String what) {
+        Isle isle = isleAt(player.serverLevel(), player.blockPosition()).orElse(null);
+        int crew = crewOf(player).map(Crew::id).orElse(0);
+        String refusal = isle == null ? what + " se bâtit sur une île."
+            : crew == 0 || holder(player.server, isle.id()) != crew
+                ? "Cette île n'est pas à votre équipage : hissez d'abord votre pavillon au mât."
+            : IsleLedger.of(player.server).conquest().siegeOf(isle.id()).isPresent()
+                ? "Pas pendant un siège." : null;
+        return new Ground(isle, crew, refusal);
+    }
+
     // ------------------------------------------------------------------ au pied du mât
 
     /** L'île dont le mât est à portée du joueur. */

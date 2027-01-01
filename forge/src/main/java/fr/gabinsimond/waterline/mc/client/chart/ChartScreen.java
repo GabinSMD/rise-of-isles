@@ -1,5 +1,6 @@
 package fr.gabinsimond.waterline.mc.client.chart;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
 import fr.gabinsimond.waterline.core.port.WreckSite;
 import fr.gabinsimond.waterline.core.world.ChartTile;
@@ -52,7 +53,7 @@ public final class ChartScreen extends Screen {
     private static final int TILES_EVERY = 5;
 
     /** D'une ouverture à l'autre, on retrouve la carte comme on l'a laissée. */
-    private static ChartView view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
+    private static ChartView view = ChartView.BLANK;
     private static int zoom = USUAL;
 
     private int left;
@@ -85,7 +86,7 @@ public final class ChartScreen extends Screen {
     }
 
     static void forget() {
-        view = new ChartView(false, List.of(), List.of(), List.of(), List.of(), false);
+        view = ChartView.BLANK;
         zoom = USUAL;
     }
 
@@ -263,6 +264,7 @@ public final class ChartScreen extends Screen {
         graphics.enableScissor(left, top, right, bottom);
         sea(graphics);
         lines(graphics);
+        reaches(graphics);
         marks(graphics);
         rose(graphics);
         graphics.disableScissor();
@@ -310,6 +312,47 @@ public final class ChartScreen extends Screen {
         }
     }
 
+    /** Jusqu'où voit chaque phare : un cercle de points, d'or s'il parle à ce joueur, de corail s'il l'espionne. */
+    private void reaches(GuiGraphics graphics) {
+        for (ChartView.Light light : view.lights()) {
+            double radius = light.range() / ZOOMS[zoom];
+            int dots = (int) Math.min(400, radius * 2 * Math.PI / 7);
+            for (int dot = 0; dot < dots; dot++) {
+                double angle = dot * 2 * Math.PI / dots;
+                int px = (int) Math.round(screenX(light.x()) + Math.cos(angle) * radius);
+                int py = (int) Math.round(screenY(light.z()) + Math.sin(angle) * radius);
+                if (overMap(px, py)) {
+                    graphics.fill(px, py, px + 2, py + 1, light.tells() ? 0x90F6D48A : 0x90E0664A);
+                }
+            }
+        }
+    }
+
+    /** Un navire tel qu'un phare l'a vu : il pâlit avec le temps, et dit depuis combien de temps. */
+    private void passed(GuiGraphics graphics, ChartView.Report seen) {
+        double px = screenX(seen.x());
+        double py = screenY(seen.z());
+        float left = Mth.clamp(1.15f - (float) seen.age() / Math.max(1, seen.fade()), 0.3f, 1);
+        int argb = seen.flag().isEmpty() ? 0xFF9DB6CC : seen.colour();
+        RenderSystem.enableBlend();
+        graphics.setColor((argb >> 16 & 255) / 255f, (argb >> 8 & 255) / 255f, (argb & 255) / 255f, left);
+        turned(graphics, px, py, seen.heading(), 16, 0, 11, 19);
+        graphics.setColor(1, 1, 1, 1);
+        Component age = Look.text(since(seen.age()));
+        int wide = font.width(age) + 6;
+        int x = (int) Math.round(px) - wide / 2;
+        int under = (int) Math.round(py) + 11;
+        // Sous le navire, ou au-dessus si un nom y est déjà.
+        int y = plates.stream().anyMatch(plate -> plate.overlaps(new ScreenRectangle(x, under, wide, 12))) ? under - 34 : under;
+        plates.add(new ScreenRectangle(x, y, wide, 12));
+        Look.tag(graphics, x, y, wide, 12);
+        Look.drawCentered(graphics, age, x + wide / 2, y + 2, Look.SAIL);
+    }
+
+    private static String since(int seconds) {
+        return seconds < 60 ? seconds + " s" : seconds / 60 + " min";
+    }
+
     private void marks(GuiGraphics graphics) {
         plates.clear();
         plates.add(new ScreenRectangle(right - 80, bottom - 68, 80, 68)); // la rose et l'échelle
@@ -347,6 +390,16 @@ public final class ChartScreen extends Screen {
             plate(graphics, isle.name(), isle.crew(), px, isle.crew().isEmpty() ? Look.GOLD : isle.colour(),
                 py + shore, py - shore - (isle.crew().isEmpty() ? 14 : 24), py + 6);
         }
+        for (ChartView.Light light : view.lights()) {
+            if (!light.port()) {
+                float fire = light.range() > 0 ? 1 : 0.45f;
+                graphics.setColor(fire, fire, fire, 1);
+                graphics.blit(SHEET, (int) Math.round(screenX(light.x())) - 4, (int) Math.round(screenY(light.z())) - 12,
+                    0, 18, 9, 14, 128, 64);
+                graphics.setColor(1, 1, 1, 1);
+            }
+        }
+        view.reports().forEach(seen -> passed(graphics, seen));
         for (ChartView.Vessel ship : view.ships()) {
             turned(graphics, screenX(ship.x()), screenY(ship.z()), Math.max(0, ship.heading()), 16, 0, 11, 19);
         }
@@ -448,7 +501,7 @@ public final class ChartScreen extends Screen {
 
     private void footer(GuiGraphics graphics) {
         String words = unrolling ? "On déroule la carte…"
-            : "Glisser : se déplacer. Molette : zoom. « ? » : une terre à découvrir.";
+            : "Molette : zoom. « ? » : terre à découvrir. Cercle : ce que voit un phare.";
         Look.draw(graphics, Look.text(Look.clip(words, right - left - 6)), left + 3, bottom + 8, Palette.mist());
     }
 
@@ -465,6 +518,29 @@ public final class ChartScreen extends Screen {
                 return words(sight.name(), sight.x(), sight.z(), sight.treasure()
                     ? line("Creusez sous la croix de terre", Look.SAIL)
                     : sight.hostile() ? line("Pirate", Look.CORAL) : line("Marchand", Look.SAIL));
+            }
+        }
+        for (ChartView.Report seen : view.reports()) {
+            if (near(mouseX, mouseY, seen.x(), seen.z(), 9)) {
+                List<Component> more = new ArrayList<>();
+                more.add(line(seen.flag().isEmpty() ? "Pavillon non reconnu" : "Pavillon : " + seen.flag(), Look.SAIL));
+                more.add(line("Il était là il y a " + since(seen.age()), Look.CORAL));
+                more.add(line("Vu par " + seen.light(), Look.SAIL));
+                if (seen.ours()) {
+                    more.add(line("C'est un des vôtres : les autres le voient aussi", Look.SAIL));
+                }
+                return words(seen.what(), seen.x(), seen.z(), more.toArray(Component[]::new));
+            }
+        }
+        for (ChartView.Light light : view.lights()) {
+            if (!light.port() && Math.abs(mouseX - screenX(light.x())) <= 5
+                    && Math.abs(mouseY - screenY(light.z()) + 5) <= 8) {
+                return words(Character.toUpperCase(light.title().charAt(0)) + light.title().substring(1), light.x(), light.z(),
+                    line(light.open() ? "Public : tout le monde lit ce qu'il voit"
+                        : light.crew().isEmpty() ? "Éteint : l'île est libre"
+                        : light.tells() ? "À votre équipage" : "À " + light.crew(), Look.SAIL),
+                    line(light.range() > 0 ? "Voit un grand navire à " + light.range() + " blocs" : "Éteint pour l'instant",
+                        light.tells() ? Look.SAIL : Look.CORAL));
             }
         }
         for (ChartView.Port port : view.ports()) {

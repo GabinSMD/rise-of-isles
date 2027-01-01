@@ -203,6 +203,21 @@ là où sera le comptoir ; il faut 13 blocs sur 7, à peu près plats. Un march�
 `/ile marche demonter` le range. Réglages : `serverconfig/waterline-marches.toml`, serveur arrêté. Règles et choix :
 `docs/superpowers/specs/2026-12-29-marches-des-iles.md`.
 
+### Les phares
+
+La carte (touche N) montre les navires que les phares ont vus passer, **avec deux minutes de retard** : on sait où un
+navire était, pas où il est. Le signe pâlit, puis s'efface six minutes plus tard.
+
+- **Phares publics** : un par port, et un sur une île sauvage sur quatre. Tout le monde lit ce qu'ils voient.
+- **Phare d'équipage** : `/ile phare`, ou le bouton au pied du mât, 150 doublons. Lui seul lit ce qu'il voit. Un par île,
+  trois allumés à la fois.
+- **Passer discrètement** : un petit navire, la moitié de la toile rentrée, ou une tempête. Le cercle de points, sur la
+  carte, dit jusqu'où un phare voit un grand navire.
+- Celui qu'un phare voit en est prévenu aussitôt.
+
+`/ile phares` donne la liste en mots, `/ile phare demonter` range le sien. Réglages :
+`serverconfig/waterline-phares.toml`. Règles et choix : `docs/superpowers/specs/2027-01-01-phares.md`.
+
 ### Chantier naval
 
 Un marchand tient un étal près des quais, dans chaque port et sur l'île de départ. Il montre neuf navires en 3D : on les
@@ -533,6 +548,7 @@ un paquet de données à poser dans `world/datapacks/`, jamais dans le dépôt n
 
 `scripts/essai_taverne.py` essaie les avis de recherche et le marché noir avec deux vrais clients, sans les fichiers de l'île.
 
+`scripts/essai_monde.py … --joueur --phares` fait signaler deux navires, et vérifie qui l'apprend et quand.
 `scripts/essai_marches.py` monte deux marchés et y commerce, avec deux équipages et deux vrais clients.
 
 `scripts/essai_habitants.py`, avec `--joueur`, essaie l'allure des habitants et la fenêtre de discussion dans un monde plat.
@@ -618,6 +634,7 @@ n'est ouvert qu'à son équipe.
 | [Conquête](docs/superpowers/specs/2026-12-27-conquete.md) | Du comptoir à la couronne, en trois étapes |
 | [La fin d'une saison](docs/superpowers/specs/2026-12-29-saison-et-couronne.md) | Dernier soir, couronnement, trêve, stèle et palmarès |
 | [Un marché sur chaque île](docs/superpowers/specs/2026-12-29-marches-des-iles.md) | Marchand, échanges entre marins, part de l'équipage, trêve |
+| [Les phares](docs/superpowers/specs/2027-01-01-phares.md) | Qui voit passer quoi, avec quel retard, et comment y échapper |
 | [Le chantier naval](docs/superpowers/specs/2026-12-29-chantier-naval.md) | Neuf plans à acheter, leurs prix, et où le navire attend |
 | [Le rang de saison](docs/superpowers/specs/2026-12-29-rang-de-saison.md) | Ce qui rapporte, ce que donne chaque rang, et pourquoi rien n'aide au combat |
 | [La rade et la barque](docs/superpowers/specs/2026-12-29-rade-et-barque.md) | Où les navires mouillent, comment on gagne l'île de départ |

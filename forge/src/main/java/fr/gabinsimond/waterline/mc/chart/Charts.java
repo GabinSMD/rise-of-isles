@@ -11,6 +11,7 @@ import fr.gabinsimond.waterline.mc.Waterline;
 import fr.gabinsimond.waterline.mc.crew.CrewLedger;
 import fr.gabinsimond.waterline.mc.isle.Isles;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
+import fr.gabinsimond.waterline.mc.lookout.Lookouts;
 import fr.gabinsimond.waterline.mc.net.ChartSheet;
 import fr.gabinsimond.waterline.mc.net.ChartView;
 import fr.gabinsimond.waterline.mc.net.WaterlineNetwork;
@@ -46,7 +47,8 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 
 /**
  * La carte en jeu, côté serveur. Il dessine les carreaux et choisit ce qui s'y voit : le joueur ne reçoit
- * ni la graine du monde, ni le nom d'une île que personne n'a découverte, ni la place des autres.
+ * ni la graine du monde, ni le nom d'une île que personne n'a découverte, ni la place des autres. Des phares, il apprend
+ * seulement où ils étaient.
  */
 @Mod.EventBusSubscriber(modid = Waterline.MOD_ID)
 public final class Charts {
@@ -210,7 +212,7 @@ public final class Charts {
             ports.add(new ChartView.Port(Ports.RELAY, place.pos().getX(), place.pos().getZ())));
         WaterlineNetwork.show(player, new ChartView(ArchipelWorld.of(server).isPresent(),
             Isles.onChart(server, at(player).orElse(Vec3.ZERO), MOST_ISLES), ports, ships(player),
-            SeaEvents.sights(player), open));
+            SeaEvents.sights(player), Lookouts.lights(player), Lookouts.reports(player), open));
     }
 
     /**

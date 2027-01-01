@@ -165,6 +165,17 @@ public final class SeaEvents {
         return sights;
     }
 
+    /** Les navires que leurs marins mènent encore, et ce qu'on en dit de loin. */
+    public static Map<LoadedServerShip, String> sailing(ServerLevel level) {
+        Map<LoadedServerShip, String> all = new HashMap<>();
+        for (Voyager one : SeaLedger.of(level.getServer()).voyagers()) {
+            if (one.sails() && !one.sunk) {
+                Voyages.loaded(level, one.ship).ifPresent(ship -> all.put(ship, one.pirate() ? "Pirate" : "Marchand"));
+            }
+        }
+        return all;
+    }
+
     /** {@code /mer} : ce qu'on voit à l'horizon, et ce que dit la carte qu'on tient. */
     private static int look(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();

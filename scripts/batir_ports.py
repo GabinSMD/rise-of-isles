@@ -4,7 +4,7 @@
     python3 scripts/batir_ports.py [pirates-1.20.1-1.9.3-forge.jar]
 
 Écrit des structures Minecraft dans data/waterline/structures/port, l'étal du charpentier dans
-structures/etal et le marché des îles dans structures/ile. Bibliothèque standard seulement, et
+structures/etal, le marché et le phare des îles dans structures/ile. Bibliothèque standard seulement, et
 aucun tirage qui change : relancer le script redonne les mêmes pièces.
 
 Port-Braise est dessiné dans ports/braise.py, Fort-Galet dans ports/galet.py. Les deux navires et les épaves
@@ -13,7 +13,7 @@ jar, tiré de https://modrinth.com/mod/valkyrien-pirates, ils restent tels qu'il
 """
 import sys, zipfile
 
-from ports import braise, corps, etal, fort, marche, navires, posada, repaire, sirene, villa
+from ports import braise, corps, etal, fort, marche, navires, phare, posada, repaire, sirene, villa
 
 
 def towns():
@@ -45,6 +45,7 @@ def main():
     for place in etal.COLOURS:
         etal.stall(place).save(place, "etal")
     marche.market().save("marche", "ile")
+    phare.lighthouse().save("phare", "ile")
     if len(sys.argv) > 1:
         with zipfile.ZipFile(sys.argv[1]) as archive:
             for name, (source, waterline, hull) in navires.SHIPS.items():
