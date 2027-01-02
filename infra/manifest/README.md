@@ -84,6 +84,35 @@ Facultatif. Tant que ce champ manque, la fenêtre n'appelle rien et n'a que l'on
 **N'y mettre qu'une adresse déjà en ligne**, en `https`. Ajouter un onglet ne demande pas de nouveau
 launcher : il suffit d'incrémenter `pack.version` et de signer.
 
+## Publier une nouvelle version du launcher
+
+Le launcher cherche la dernière version à chaque ouverture, la télécharge et s'ouvre avec. Il suffit de
+l'annoncer dans le même manifeste, sous la même signature :
+
+```json
+"launcher": {
+  "version": "0.9.0",
+  "files": {
+    "macos-x64": { "url": "https://pack.example.org/files/launcher-0.9.0-macos-x64.jar", "sha256": "…", "size": 0 },
+    "windows-x64": { "url": "https://pack.example.org/files/launcher-0.9.0-windows-x64.jar", "sha256": "…", "size": 0 }
+  }
+}
+```
+
+1. Incrémenter `LauncherVersion.CURRENT`, puis construire chaque cible **avec l'adresse du pack** :
+   `./gradlew :launcher-ui:jarUnique -Pcible=macos-x64 -PpackUrl=…`. Sans elle, la version posée ne saurait plus
+   chercher la suivante.
+2. Ranger les jars dans le lot sous le nom que donne leur `url`, puis estampiller, signer et publier, les jars avant le
+   manifeste. `stamp` inscrit empreintes et tailles ; sans jar dans le lot, il garde celles d'avant. Inutile
+   d'incrémenter `pack.version` si le pack ne change pas.
+3. Garder ce bloc dans les packs suivants : sans lui, plus personne n'est mis à jour.
+
+**Ne change pas ainsi** : l'application elle-même (`lancer.swift`, l'icône, le Java embarqué sous Windows). Il
+faut alors réinstaller. Ni l'application ni l'installeur ne sont modifiés sur la machine du joueur : la nouvelle
+version est posée dans le dossier du jeu, sous `launcher/version`. Une version qui ne s'ouvre pas deux fois de suite
+est écartée, et l'application d'origine prend le relais jusqu'à la suivante. On ne revient pas à un numéro plus
+petit : pour retirer une version, publier l'ancien code sous un numéro plus grand.
+
 ## Passer le serveur aux comptes maison
 
 **Pas avant l'étape 3** (« Le compte maison », dans la spec de la capitainerie) : tant que le serveur interroge

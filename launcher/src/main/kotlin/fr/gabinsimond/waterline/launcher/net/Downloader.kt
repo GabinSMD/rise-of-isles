@@ -1,6 +1,7 @@
 package fr.gabinsimond.waterline.launcher.net
 
 import fr.gabinsimond.waterline.launcher.verify.Digest
+import java.io.ByteArrayOutputStream
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -36,16 +37,27 @@ class Downloader(
         .build(),
 ) {
 
-    fun fetch(url: String): ByteArray {
-        val response = try {
-            client.send(request(url), HttpResponse.BodyHandlers.ofByteArray())
-        } catch (e: Exception) {
-            throw DownloadException("échec de $url : ${e.message}")
+    /** @param progress reçoit le nombre d'octets déjà arrivés */
+    fun fetch(url: String, progress: (Long) -> Unit = {}): ByteArray = try {
+        val response = client.send(request(url), HttpResponse.BodyHandlers.ofInputStream())
+        response.body().use { body ->
+            if (response.statusCode() !in 200..299) {
+                throw DownloadException("$url a répondu ${response.statusCode()}")
+            }
+            val received = ByteArrayOutputStream()
+            val buffer = ByteArray(BUFFER)
+            while (true) {
+                val read = body.read(buffer)
+                if (read < 0) break
+                received.write(buffer, 0, read)
+                progress(received.size().toLong())
+            }
+            received.toByteArray()
         }
-        if (response.statusCode() !in 200..299) {
-            throw DownloadException("$url a répondu ${response.statusCode()}")
-        }
-        return response.body()
+    } catch (e: DownloadException) {
+        throw e
+    } catch (e: Exception) {
+        throw DownloadException("échec de $url : ${e.message}")
     }
 
     fun download(
@@ -53,12 +65,13 @@ class Downloader(
         target: Path,
         expectedSha1: String? = null,
         expectedSha256: String? = null,
+        progress: (Long) -> Unit = {},
     ) {
         if (conforms(target, expectedSha1, expectedSha256)) {
             return
         }
 
-        val bytes = fetch(url)
+        val bytes = fetch(url, progress)
         check(bytes, url, expectedSha1, expectedSha256)
 
         val parent = target.parent
@@ -108,4 +121,8 @@ class Downloader(
         .timeout(Duration.ofMinutes(10))
         .GET()
         .build()
+
+    private companion object {
+        const val BUFFER = 64 * 1024
+    }
 }

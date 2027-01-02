@@ -23,8 +23,8 @@ data class LauncherVersion(
     override fun toString(): String = "$major.$minor.$patch"
 
     companion object {
-        /** Version de ce binaire. À incrémenter en même temps que `launcher-ui/build.gradle`. */
-        val CURRENT = LauncherVersion(0, 7, 0)
+        /** Version de ce binaire. À incrémenter en même temps que `launcher-ui/macos/Info.plist`. */
+        val CURRENT = LauncherVersion(0, 8, 0)
 
         fun parse(text: String): LauncherVersion {
             val parts = text.split('.')

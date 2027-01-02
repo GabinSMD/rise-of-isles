@@ -582,7 +582,7 @@ horizontalité, et la navigation à la voile.
 | **3 — `bilge_water`** | ✅ 13 tests. Blocs d'eau réels dans la cale, peinture différentielle |
 | **Launcher L1 — cœur pur** | ✅ 65 tests. Manifeste signé, réconciliation, ligne de commande |
 | **Launcher L2 — installation** | ✅ 61 tests. Produit un `.minecraft` complet et jouable |
-| **Launcher L3 — fenêtre** | 🚧 installe, met à jour et ouvre le jeu. La session Microsoft attend l'accord de Mojang ; d'ici là, le lanceur Minecraft prend le relais. Installeur Windows fait, `.dmg` et `.deb` à faire |
+| **Launcher L3 — fenêtre** | 🚧 installe, met à jour et ouvre le jeu. La session Microsoft attend l'accord de Mojang ; d'ici là, le lanceur Minecraft prend le relais. Il se met à jour seul. Installeur Windows fait, `.dmg` et `.deb` à faire |
 | **4 — Navigation** | 🚧 11 tâches sur 12. Voilure, barre, gouvernail, ancre. **Essai en jeu à faire**, avec `/naval testhull rigged` |
 | **5 — Artillerie** | 🚧 cœur pur : 69 tests. Pièce, cycle, pointage, balistique, pénétration. **En jeu** : canon, pompe et naufrage, essayés par un vrai client. Un seul calibre |
 | 6 — contre-jeu | à venir |
@@ -706,6 +706,10 @@ des mods d'ambiance, absents du serveur. Un joueur qui a déjà ses réglages le
 
 L'onglet **Réglages** change aussi la mémoire du jeu, ouvre les captures d'écran et répare l'installation. Le
 personnage de l'accueil est celui du joueur connecté, sinon du dernier qui a joué sur cette machine.
+
+À l'ouverture, le launcher cherche sa dernière version et se met à jour seul, avant d'afficher sa fenêtre.
+[Comment en publier une](infra/manifest/README.md#publier-une-nouvelle-version-du-launcher).
+`python3 launcher-ui/essayer_maj.py <jar> <captures>` l'essaie en entier, sur une machine jetable.
 
 Sur Mac, `launcher-ui/macos/construire.sh <jar> <dossier>` range ce jar dans « Rise of Isles.app ».
 C'est elle qu'il faut ouvrir pour le vocal : macOS accorde le micro à l'application dont descend le

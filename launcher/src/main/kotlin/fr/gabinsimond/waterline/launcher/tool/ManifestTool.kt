@@ -24,7 +24,7 @@ object ManifestTool {
 
     /**
      * Recalcule `sha256` et `size` de chaque mod à partir du fichier de même nom trouvé dans
-     * [filesDir], et rend le manifeste réécrit. Tout le reste est conservé.
+     * [filesDir], de même pour le launcher s'il y est, et rend le manifeste réécrit. Tout le reste est conservé.
      */
     fun stamp(manifestJson: String, filesDir: Path): String {
         val manifest = ManifestReader.read(manifestJson.toByteArray())
@@ -37,7 +37,19 @@ object ManifestTool {
             mod.copy(sha256 = Digest.sha256(path), size = Files.size(path))
         }
 
-        return json.encodeToString(PackManifest.serializer(), manifest.copy(mods = stamped))
+        // Un pack sort plus souvent qu'un launcher : sans nouveau jar dans le lot, l'annonce reste la même.
+        val launcher = manifest.launcher?.let { release ->
+            release.copy(files = release.files.mapValues { (_, file) ->
+                val path = filesDir.resolve(file.url.substringAfterLast('/'))
+                if (Files.isRegularFile(path)) {
+                    file.copy(sha256 = Digest.sha256(path), size = Files.size(path))
+                } else {
+                    file
+                }
+            })
+        }
+
+        return json.encodeToString(PackManifest.serializer(), manifest.copy(mods = stamped, launcher = launcher))
     }
 
     @JvmStatic

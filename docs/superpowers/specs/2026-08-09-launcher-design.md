@@ -149,7 +149,18 @@ juste, il est d'avoir rendu l'erreur peu coûteuse.
 transparent. L'accueil porte des cartes : îles et qui les tient, prochain rendez-vous, contrat en cours, dernière
 capture d'écran. Chacune vient de la capitainerie ou du dossier du joueur, et disparaît quand elle n'a rien à dire.
 
-Restent de L3 : l'installeur par système et la mise à jour du launcher.
+Reste de L3 : l'installeur Mac et Linux.
+
+### Mise à jour du 02/01/2027 : le launcher se met à jour seul
+
+- **Avant la fenêtre**, `Start.kt` demande le manifeste, cinq secondes au plus. Une version plus récente est téléchargée,
+  vérifiée, puis ouverte à la place de celle-ci. « Plus tard », un serveur muet ou une coupure ouvrent ce qu'on a.
+- **Dans le même programme**, par un chargeur de classes à part : le micro sous macOS et la fenêtre sous Windows tiennent
+  au programme de départ, qui n'est jamais modifié.
+- **Une seule signature**, celle du manifeste, revérifiée à chaque ouverture.
+- **Écartés** : [update4j](https://github.com/update4j/update4j) et [Getdown](https://github.com/threerings/getdown), libres
+  tous deux. Ils apportent leur propre format, leurs clés et leur programme de départ, pour un téléchargement vérifié que
+  le launcher sait déjà faire.
 
 ### Mise à jour du 28/12/2026 : le compte maison, étape 2 sur 3
 

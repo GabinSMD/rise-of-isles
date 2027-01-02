@@ -29,7 +29,7 @@ data class Problem(
                 is PackRefused.NotAuthentic ->
                     "Pack refusé" to "Sa signature est fausse. Rien n'a été installé."
                 is PackRefused.LauncherTooOld ->
-                    "Launcher trop ancien" to "Il vous faut la version ${error.required}."
+                    "Launcher trop ancien" to "Fermez-le puis rouvrez-le : il se met à jour seul."
                 is DiskFull ->
                     "Disque plein" to "Libérez ${error.missingBytes / 1_000_000 + 1} Mo."
                 is SignInRefused -> error.title to error.remedy

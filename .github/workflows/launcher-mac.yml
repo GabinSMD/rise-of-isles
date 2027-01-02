@@ -52,11 +52,14 @@ jobs:
       - name: Ouvrir
         run: launcher-ui/macos/essayer.sh "sortie/Rise of Isles.app" "$RUNNER_TEMP/captures"
 
+      - name: Se mettre à jour seul
+        run: python3 launcher-ui/essayer_maj.py launcher-ui/build/libs/rise-of-isles-launcher-${{ matrix.cible }}.jar "$RUNNER_TEMP/captures"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: launcher-${{ matrix.cible }}
           path: |
-            ${{ runner.temp }}/captures/*.png
+            ${{ runner.temp }}/captures/*
             ~/Library/Logs/DiagnosticReports/*.ips
             ~/Library/Logs/rise-of-isles-launcher.log
