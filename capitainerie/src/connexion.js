@@ -101,7 +101,7 @@ export const consommerJeton = async (base, jeton, usage, maintenant) => base.pre
 
 /** Le launcher échange son billet, passé par le navigateur, contre une session. Une seule fois. */
 export async function echangerBillet(base, { billet, secret }, maintenant) {
-  const perdu = () => new Refus(404, 'Connexion périmée. Recommence.');
+  const perdu = () => new Refus(404, 'Connexion périmée. Recommencez.');
   if (typeof billet !== 'string' || typeof secret !== 'string') throw perdu();
   const b = await consommerJeton(base, billet, 'billet', maintenant);
   if (!b || !(await pareil(b.defi, await defier(secret)))) throw perdu();

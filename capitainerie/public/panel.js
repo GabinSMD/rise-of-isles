@@ -288,7 +288,7 @@ $('brancher').onclick = async () => {
     if (invitation) $('inviter').href = invitation;
     $('a-declarer').hidden = !retour;
     if (retour) { $('retour').textContent = retour; $('portail').href = portail; }
-    dire(invitation ? 'Invite le bot, puis appuie encore sur Brancher.' : `Discord branché sur ${branche}.`, true);
+    dire(invitation ? 'Invitez le bot, puis appuyez encore sur Brancher.' : `Discord branché sur ${branche}.`, true);
     await rafraichir();
   } catch (e) { dire(e.message); }
   $('brancher').disabled = false;
@@ -317,7 +317,7 @@ async function chercher() {
         c.contrat ? `en cours : ${c.contrat.titre}` : null].filter(Boolean).join(' · ') || 'Pas encore de contrat'))),
     nom ? 'Aucun joueur connu à ce nom.' : 'Aucun joueur vu pour l’instant.');
     lister('dossier', dossier, d => h('li', {}, h('span', {}, h('b', {}, d.nom), `, ${FAITS[d.genre]}${jusqua(d)}`,
-      d.raison ? ` : ${d.raison}` : '', trace(d))), nom ? 'Rien au dossier. Écris le pseudo en entier.' : 'Aucune sanction pour l’instant.');
+      d.raison ? ` : ${d.raison}` : '', trace(d))), nom ? 'Rien au dossier. Écrivez le pseudo en entier.' : 'Aucune sanction pour l’instant.');
   } catch (e) { dire(e.message); }
 }
 
@@ -407,11 +407,11 @@ $('cle-secours').onsubmit = async e => {
 $('sortir').onclick = async () => { try { await appel('DELETE', 'session'); montrer(false); } catch (e) { dire(e.message); } };
 
 const SOUCIS = {
-  role: "Ton compte Discord n'a pas de rôle dans l'équipe.",
-  double: 'Active la double authentification sur Discord, puis reconnecte-toi.',
-  annule: 'Connexion annulée.', perdu: "La connexion n'a pas abouti. Recommence.",
-  panne: 'Discord ne répond pas. Ta clé de secours marche toujours.',
-  absent: "Discord n'est pas encore branché. Entre avec ta clé de secours.",
+  role: "Votre compte Discord n'a pas de rôle dans l'équipe.",
+  double: 'Activez la double authentification sur Discord, puis reconnectez-vous.',
+  annule: 'Connexion annulée.', perdu: "La connexion n'a pas abouti. Recommencez.",
+  panne: 'Discord ne répond pas. Votre clé de secours marche toujours.',
+  absent: "Discord n'est pas encore branché. Entrez avec votre clé de secours.",
 };
 const souci = SOUCIS[location.hash.replace('#souci=', '')];
 if (location.hash) history.replaceState(null, '', '/');
