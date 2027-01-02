@@ -9,7 +9,6 @@ import java.net.URLClassLoader
 import java.net.http.HttpClient
 import java.nio.file.Path
 import java.time.Duration
-import java.util.concurrent.ExecutionException
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -75,8 +74,8 @@ private fun fetch(update: LauncherUpdate, manifest: String, splash: Splash): New
         }
         if (done == null) return null
     }
-} catch (e: ExecutionException) {
-    System.err.println("mise à jour du launcher remise à plus tard : ${e.cause}")
+} catch (e: Exception) {
+    System.err.println("mise à jour du launcher remise à plus tard : ${e.cause ?: e}")
     null
 }
 
