@@ -8,8 +8,8 @@
     <key>CFBundleExecutable</key><string>lancer</string>
     <key>CFBundleIconFile</key><string>icone</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.5</string>
-    <key>CFBundleVersion</key><string>4</string>
+    <key>CFBundleShortVersionString</key><string>0.7</string>
+    <key>CFBundleVersion</key><string>5</string>
     <key>LSMinimumSystemVersion</key><string>12.0</string>
     <key>NSHighResolutionCapable</key><true/>
     <!-- La fenêtre et son icône du Dock viennent de Java : ce programme-ci ne montre rien. -->
