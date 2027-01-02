@@ -24,7 +24,7 @@ data class LauncherVersion(
 
     companion object {
         /** Version de ce binaire. À incrémenter en même temps que `launcher-ui/build.gradle`. */
-        val CURRENT = LauncherVersion(0, 6, 0)
+        val CURRENT = LauncherVersion(0, 7, 0)
 
         fun parse(text: String): LauncherVersion {
             val parts = text.split('.')
