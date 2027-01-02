@@ -45,10 +45,14 @@ public final class Barque extends Boat {
     private static final int HOIST = 60;
 
     private static final String SHIP = "navire";
+    private static final String WAITING = "attend";
 
     /** Le navire dont elle est la barque, ou zéro si on l'a prêtée. */
     private long ship;
     private int idle;
+
+    /** Vrai pour celle qui attend au ponton, à qui la veut : elle ne disparaît pas tant que personne n'y monte. */
+    private boolean waiting;
 
     /** Sans demander à descendre pendant ce temps, on a relâché la touche, en ticks. */
     private static final int RELEASED = 10;
@@ -62,6 +66,16 @@ public final class Barque extends Boat {
 
     public long ship() {
         return ship;
+    }
+
+    boolean waiting() {
+        return waiting;
+    }
+
+    void await() {
+        waiting = true;
+        setCustomName(Component.literal("Barque libre"));
+        setCustomNameVisible(true);
     }
 
     void belongTo(long owner) {
@@ -79,6 +93,11 @@ public final class Barque extends Boat {
         }
         if (!level().isClientSide && level() instanceof ServerLevel server) {
             idle = isVehicle() ? 0 : idle + 1;
+            if (waiting && isVehicle()) {
+                waiting = false;
+                setCustomName(null);
+                setCustomNameVisible(false);
+            }
             if (tickCount % 10 == 0 && Barques.done(server, this, idle)) {
                 discard();
             }
@@ -172,6 +191,12 @@ public final class Barque extends Boat {
         resetFallDistance();
     }
 
+    /** Celle qui attend se prend aussi par la proue ou la poupe : sa boîte, elle, n'a que la place du rameur. */
+    @Override
+    public float getPickRadius() {
+        return hasCustomName() && !isVehicle() ? 0.9f : super.getPickRadius();
+    }
+
     @Override
     public AABB getBoundingBoxForCulling() {
         return getBoundingBox().inflate(2.2, 1.5, 2.2);
@@ -181,11 +206,13 @@ public final class Barque extends Boat {
     protected void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putLong(SHIP, ship);
+        tag.putBoolean(WAITING, waiting);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         ship = tag.getLong(SHIP);
+        waiting = tag.getBoolean(WAITING);
     }
 }

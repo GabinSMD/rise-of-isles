@@ -40,7 +40,8 @@ Au sol, il laisse ce qu'un joueur a jeté exprès, et laisse dix secondes d'avan
 - **L'animal n'est pas enregistré dans le monde.** Un registre (`PetLedger`) dit qui a quoi ; l'animal est refait près
   de son maître à la connexion, après une mort ou un voyage. On ne le perd donc pas, et il ne se dédouble pas.
 - **Il ne meurt pas** tant qu'il a un maître : un coup le fait lâcher et bouder.
-- **Tout se gagne en jouant.** Rien de la boutique ne donne un familier.
+- **Tout se gagne en jouant.** Rien de la boutique ne donne un familier. Le rang Gabier remet un singe en cage, une fois par
+  saison : le même que dans la jungle, donc sans avantage.
 
 ## Réglages
 

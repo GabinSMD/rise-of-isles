@@ -122,6 +122,11 @@ class Piece:
         self.set(x, y, z, f"{colour}_bed[facing={facing},part=foot]")
         self.set(x + dx, y, z + dz, f"{colour}_bed[facing={facing},part=head]")
 
+    def flag(self, x, y, z, cloth):
+        """Un grand pavillon qui flotte au vent, avec sa hampe. « cloth » : une étoffe de coudre_pavillons.py."""
+        self.set(x, y, z, "waterline:great_flag")
+        self.data[x, y, z] = {"id": "waterline:great_flag", "etoffe": cloth}
+
     def dweller(self, x, y, z, role):
         """Un habitant naît ici : le jeu remplace ce repère par quelqu'un."""
         self.set(x, y, z, "structure_block[mode=data]")

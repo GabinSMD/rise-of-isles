@@ -39,7 +39,7 @@ fun SettingsScreen(options: Options, game: Game, actions: Actions) {
             }
             BasicText(
                 when {
-                    game == Game.Playing -> "Ferme le jeu pour la changer."
+                    game == Game.Playing -> "Fermez le jeu pour la changer."
                     settings.graphics == null -> "Conseillé ici : ${options.suited.label}"
                     settings.graphics == Graphics.LEGER -> "Pour les petits ordinateurs : on voit moins loin."
                     settings.graphics == options.suited -> "Conseillé pour cet ordinateur"
@@ -73,7 +73,7 @@ fun SettingsScreen(options: Options, game: Game, actions: Actions) {
                 if (game == Game.Playing) "Pendant la partie, elle se change dans le menu pause." else "${Ink.tint.label}, ici et en jeu",
                 style = text(16, Ink.Mist))
         }
-        Line("Tes fichiers") {
+        Line("Vos fichiers") {
             for (folder in Folder.values()) SmallButton(folder.label) { actions.openFolder(folder) }
         }
         Line("Le jeu va mal ?") {
@@ -82,7 +82,7 @@ fun SettingsScreen(options: Options, game: Game, actions: Actions) {
                 when (game) {
                     is Game.Working -> if (game.total > 1) "${game.label} : ${game.done} sur ${game.total}" else game.label
                     is Game.Blocked -> game.problem.title
-                    else -> "Tes mondes et tes réglages restent."
+                    else -> "Vos mondes et vos réglages restent."
                 }, style = text(16, Ink.Mist))
         }
         Spacer(Modifier.weight(1f))

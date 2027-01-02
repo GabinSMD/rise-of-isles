@@ -254,9 +254,9 @@ public final class StaffScreen extends Screen {
     private void gestures(StaffView.Card card) {
         boolean here = card.online();
         boolean me = card.id().equals(minecraft.player.getUUID());
-        gesture(0, 0, "Aller", here && !me, "Te téléporte près de lui", () -> about(Verb.GO));
-        gesture(1, 0, "Amener", here && !me && !view.watching(), "Le téléporte près de toi", () -> about(Verb.BRING));
-        gesture(2, 0, "Observer", here && !me, "Te rend invisible près de lui. « Revenir » te ramène", () -> {
+        gesture(0, 0, "Aller", here && !me, "Vous téléporte près de lui", () -> about(Verb.GO));
+        gesture(1, 0, "Amener", here && !me && !view.watching(), "Le téléporte près de vous", () -> about(Verb.BRING));
+        gesture(2, 0, "Observer", here && !me, "Vous rend invisible près de lui. « Revenir » vous ramène", () -> {
             about(Verb.WATCH);
             onClose();
         });
@@ -381,7 +381,7 @@ public final class StaffScreen extends Screen {
         button(x + 72, 74, room - 72, 15, Kind.QUIET, near, () -> {
             near = names.isEmpty() ? near : names.get((names.indexOf(near) + 1) % names.size());
             rebuildWidgets();
-        }).setTooltip(Look.hint("Clique pour changer de joueur. Il doit être au large"));
+        }).setTooltip(Look.hint("Cliquez pour changer de joueur. Il doit être au large"));
         SeaEvent[] events = SeaEvent.values();
         for (int i = 0; i <= events.length; i++) {
             int size = (room - 6) / 3;
@@ -515,13 +515,13 @@ public final class StaffScreen extends Screen {
 
     private String help() {
         if (view.watching()) {
-            return "Tu observes. Personne ne te voit.";
+            return "Vous observez. Personne ne vous voit.";
         }
         if (sentence != null) {
             return "Inscrit à son dossier et au registre.";
         }
         return switch (view.tab()) {
-            case PLAYERS -> "Un absent : écris son pseudo entier, puis Entrée.";
+            case PLAYERS -> "Un absent : écrivez son pseudo entier, puis Entrée.";
             case REPORTS -> "Réglé ici, réglé aussi sur le site.";
             case SERVER -> "Chaque bouton s'inscrit au registre.";
             case DIALS -> "Changé tout de suite. Maj + clic : de 5 en 5.";
@@ -562,8 +562,8 @@ public final class StaffScreen extends Screen {
         int y = top + TOP;
         int room = CARD_WIDTH - 20;
         if (view.card().isEmpty()) {
-            Look.title(graphics, view.sailors().size() > 1 ? view.sailors().size() + " en mer" : "Tu es seul en mer", x, y + 12);
-            Look.wrap(graphics, Look.text("Choisis un joueur pour voir sa fiche."), x, y + 30, room, 3, Palette.mist());
+            Look.title(graphics, view.sailors().size() > 1 ? view.sailors().size() + " en mer" : "Vous êtes seul en mer", x, y + 12);
+            Look.wrap(graphics, Look.text("Choisissez un joueur pour voir sa fiche."), x, y + 30, room, 3, Palette.mist());
             return;
         }
         StaffView.Card card = view.card().get();

@@ -29,19 +29,19 @@ fun AccountScreen(identity: Identity, skin: Skin?, actions: Actions) {
         member.capitaine?.let { return LogbookScreen(member.nom, it, skin, actions) }
     }
     Column(Modifier.fillMaxSize().padding(start = 56.dp, end = 56.dp, top = 104.dp, bottom = 40.dp)) {
-        Title("Ton compte", 64)
+        Title("Votre compte", 64)
         Spacer(Modifier.size(28.dp))
         when (identity) {
             Identity.Unknown -> BasicText("Un instant…", style = text(20))
             is Identity.Out -> {
-                BasicText("Avec ton compte Discord, le même que sur le site.", style = text(20))
+                BasicText("Avec votre compte Discord, le même que sur le site.", style = text(20))
                 Spacer(Modifier.size(24.dp))
                 BigButton("Se connecter", true, Modifier.width(330.dp), actions.signIn)
                 Spacer(Modifier.size(18.dp))
                 identity.trouble?.let { BasicText(it, style = text(18, Ink.Coral, bold = true)) }
             }
             Identity.SigningIn -> {
-                BasicText("Ton navigateur est ouvert. Accepte la connexion, puis reviens ici.", style = text(20))
+                BasicText("Votre navigateur est ouvert. Acceptez la connexion, puis revenez ici.", style = text(20))
                 Spacer(Modifier.size(8.dp))
                 Link("La page n'est pas venue ? Rouvrir", actions.signIn)
             }
@@ -58,8 +58,8 @@ fun AccountScreen(identity: Identity, skin: Skin?, actions: Actions) {
 
 @Composable
 private fun Minecraft(onLink: () -> Unit) {
-    BasicText("Ton Minecraft n'est pas relié", style = text(24, Ink.Glow, bold = true))
-    BasicText("Entre sur le serveur depuis ce launcher : il se relie tout seul.", style = text(18, Ink.Mist))
+    BasicText("Votre Minecraft n'est pas relié", style = text(24, Ink.Glow, bold = true))
+    BasicText("Entrez sur le serveur depuis ce launcher : il se relie tout seul.", style = text(18, Ink.Mist))
     Spacer(Modifier.size(12.dp))
     Link("J'ai un code /lier", onLink)
 }

@@ -6,7 +6,7 @@ import essai_serveur as essai
 from essai_serveur import HOME, check
 
 # Les lignes de l'écran, dans l'ordre.
-ROWS = ("pavillon", "anneau", "singe", "galonne", "sang", "lanterne", "flibustier", "pistolets", "manteau", "nuit",
+ROWS = ("pavillon", "anneau", "singe", "singe-en-cage", "galonne", "sang", "lanterne", "flibustier", "pistolets", "manteau", "nuit",
         "tricorne", "legende", "or", "fantome", "epaulette", "roi")
 SEEN = 11           # au-delà, la molette
 
@@ -72,6 +72,26 @@ def trial(rcon):
 
     rcon("naval experience Essai 3200")
     check("une Légende est annoncée à tous", "Essai est une Légende de la saison 1" in log())
+    # Le singe en cage : remis une seule fois, et la cage s'ouvre sur un vrai familier.
+    cage = lambda: essai.held(rcon, "waterline:cage_singe")
+    essai.sailor(rcon, "rang prendre singe-en-cage")
+    check("le singe en cage est remis", cage() == 1, cage())
+    check("une seule fois par saison", "Déjà remis" in essai.sailor(rcon, "rang prendre singe-en-cage") and cage() == 1)
+    given = essai.sailor(rcon, "data get entity Essai Inventory")
+    check("la cage porte le nom de qui l'a gagnée", "Saison 1 · Essai" in given, given[:300])
+    rcon("gamemode survival Essai")  # en créatif, un objet employé reste en main
+    key("2", .5)
+    rcon("tp Essai 0.5 120 0.5 0 -20")
+    time.sleep(1)
+    essai.click()
+    time.sleep(1)
+    check("la cage s'ouvre sur un vrai singe", "passed" in rcon("execute if entity @e[type=waterline:familiar]")
+          and cage() == 0 and essai.held(rcon, "waterline:cage_vide") == 1)
+    essai.sailor(rcon, "familier renvoyer")
+    rcon("clear Essai waterline:cage_vide")
+    rcon("clear Essai waterline:sifflet")
+    rcon("gamemode creative Essai")
+    key("1", .5)
     for flag in ("pavillon-galonne", "pavillon-legende"):
         essai.sailor(rcon, f"rang prendre {flag}")
     check("trois pavillons sur soi", flags(rcon) == 3, flags(rcon))

@@ -103,7 +103,7 @@ if (!calme.matches) {
     raconter();
     if (nav.coule && !attente && Y + (nav.y - 24) * s > T.h) {
       attente = 1;
-      setTimeout(() => { nav.neuf(); attente = 0; glisse = calme.matches ? 0 : -(X / s + 30); dire('Un navire neuf. À toi.'); }, 900);
+      setTimeout(() => { nav.neuf(); attente = 0; glisse = calme.matches ? 0 : -(X / s + 30); dire('Un navire neuf. À vous.'); }, 900);
     }
     if (glisse < 0) { glisse += Math.max(.6, -glisse * 1.6) * dt; if (glisse > -.05) glisse = 0; }
     dessin(); effets(T.g, dt);
@@ -111,7 +111,7 @@ if (!calme.matches) {
   function trouer(x, y) {
     if (nav.coule || glisse < -1) return;
     const r = nav.percer(x, y);
-    if (r) dire(r.noyee ? 'Voie d’eau. La cale se remplit.' : 'Au-dessus de l’eau, rien n’entre. Vise plus bas.');
+    if (r) dire(r.noyee ? 'Voie d’eau. La cale se remplit.' : 'Au-dessus de l’eau, rien n’entre. Visez plus bas.');
     return r;
   }
   c.addEventListener('pointerdown', e => {
@@ -212,7 +212,7 @@ if (!calme.matches) {
     ILES[n].q = VOUS; prises.push({ n, t }); terres();
     const k = tenues(VOUS);
     if (k < 5) dit.textContent = `${nombre(k)}. ${k < 4 ? 'Facile à ravitailler.' : 'Une de plus, et les autres s’inquiètent.'}`;
-    else if (k === 5) dit.textContent = 'Cinq îles : la couronne est à toi. Les autres équipages s’allient.';
+    else if (k === 5) dit.textContent = 'Cinq îles : la couronne est à vous. Les autres équipages s’allient.';
     else riposte(k);
     dessin();
   }
@@ -227,7 +227,7 @@ if (!calme.matches) {
       visees.forEach((n, i) => { ILES[n].q = 1 + (tour + i) % 3; });
       visees.forEach(n => prises.push({ n, t })); visees = []; attente = 0; terres(); bouton.removeAttribute('aria-disabled');
       const roi = [1, 2, 3].every(q => tenues(q) < tenues(VOUS));
-      dit.textContent = `${perdues > 1 ? 'Deux îles perdues' : 'Une île perdue'}. ${roi ? 'Tu règnes encore, mais chacun attend son tour.' : 'La couronne t’échappe.'}`;
+      dit.textContent = `${perdues > 1 ? 'Deux îles perdues' : 'Une île perdue'}. ${roi ? 'Vous régnez encore, mais chacun attend son tour.' : 'La couronne vous échappe.'}`;
       dessin();
     }, 1600);
   }

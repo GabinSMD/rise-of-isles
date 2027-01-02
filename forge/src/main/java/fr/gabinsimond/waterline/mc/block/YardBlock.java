@@ -51,7 +51,7 @@ public class YardBlock extends RotatedPillarBlock {
             return InteractionResult.CONSUME;
         }
         player.displayClientMessage(Component.literal(
-            (hoist ? "Toile hissée — " : "Toile affalée — ") + touched + " pan(s)"), true);
+            (hoist ? "Toile hissée : " : "Toile affalée : ") + touched + (touched > 1 ? " pans." : " pan.")), true);
         return InteractionResult.CONSUME;
     }
 

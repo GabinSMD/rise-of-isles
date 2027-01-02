@@ -184,7 +184,7 @@ class LauncherModel(
 
         // Tant que le pack ne le demande pas, le serveur ne connaît que Mojang : on prépare seulement la preuve.
         step = Step.LAUNCH
-        if (account != null) game = Game.Working("On vérifie ton compte", 0, 0)
+        if (account != null) game = Game.Working("On vérifie votre compte", 0, 0)
         val house = io { house(manifest) }
         if (house is HousePass.Ready && manifest.server.houseAccounts && engine != null) {
             return@work playGame(engine, manifest, house.session, settings, manifest.links.harbour)
@@ -208,7 +208,7 @@ class LauncherModel(
     private suspend fun playDirectly(direct: DirectPlay, manifest: PackManifest, proof: String?) {
         // D'abord le compte : inutile de télécharger un jeu que l'on ne pourra pas ouvrir.
         step = Step.SIGN_IN
-        game = Game.Working("On vérifie ton compte", 0, 0)
+        game = Game.Working("On vérifie votre compte", 0, 0)
         val session = io { direct.session() } ?: run {
             game = Game.SigningIn
             io { direct.signIn(browse) } ?: run {
@@ -521,7 +521,7 @@ class LauncherModel(
             } catch (e: SignInFailed) {
                 Identity.Out(e.message)
             } catch (e: IOException) {
-                Identity.Out("La connexion n'a pas abouti. Recommence.")
+                Identity.Out("La connexion n'a pas abouti. Recommencez.")
             }
             if (signIn === mine) {
                 signIn = null

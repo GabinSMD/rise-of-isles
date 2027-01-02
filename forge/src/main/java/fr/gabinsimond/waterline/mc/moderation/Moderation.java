@@ -60,7 +60,7 @@ public final class Moderation {
     public static Outcome mute(MinecraftServer server, String name, String duration, String reason, String by) {
         long length = Duration.parse(duration);
         if (length == Duration.INVALID) {
-            return new Outcome(false, "Durée illisible. Écris 30m, 2h, 7j ou toujours.");
+            return new Outcome(false, "Durée illisible. Écrivez 30m, 2h, 7j ou toujours.");
         }
         GameProfile target = find(server, name);
         if (target == null) {
@@ -92,7 +92,7 @@ public final class Moderation {
         }
         Entry entry = Entry.of("parole", target.getId(), target.getName(), by, "", 0, "");
         book.write(entry);
-        tell(server, target.getId(), Component.literal("Tu peux de nouveau parler.").withStyle(ChatFormatting.GREEN));
+        tell(server, target.getId(), Component.literal("Vous pouvez de nouveau parler.").withStyle(ChatFormatting.GREEN));
         return done(server, entry, target.getName() + " peut de nouveau parler.");
     }
 
@@ -120,10 +120,10 @@ public final class Moderation {
     static Outcome report(ServerPlayer from, String name, String reason) {
         GameProfile target = SEEN.get(name.toLowerCase());
         if (target == null) {
-            return new Outcome(false, "Personne de ce nom n'est passé récemment. Vérifie le pseudo.");
+            return new Outcome(false, "Personne de ce nom n'est passé récemment. Vérifiez le pseudo.");
         }
         if (target.getId().equals(from.getUUID())) {
-            return new Outcome(false, "Tu ne peux pas te signaler toi-même.");
+            return new Outcome(false, "Vous ne pouvez pas vous signaler vous-même.");
         }
         ServerPlayer player = from.server.getPlayerList().getPlayer(target.getId());
         // La place du signalé s'il est là, sinon celle du témoin : c'est là qu'il faut aller voir.
@@ -143,7 +143,7 @@ public final class Moderation {
         }
         String said = clean(reason);
         player.connection.disconnect(Component.literal(
-            said.isEmpty() ? "Tu as été débarqué." : "Tu as été débarqué : " + said));
+            said.isEmpty() ? "Vous avez été débarqué." : "Vous avez été débarqué : " + said));
         return removal(server, "expulser", player.getGameProfile(), said, by, " est débarqué.");
     }
 
@@ -162,7 +162,7 @@ public final class Moderation {
         ServerPlayer player = server.getPlayerList().getPlayer(target.getId());
         if (player != null) {
             player.connection.disconnect(Component.literal(
-                said.isEmpty() ? "Tu as été banni." : "Tu as été banni : " + said));
+                said.isEmpty() ? "Vous avez été banni." : "Vous avez été banni : " + said));
         }
         return removal(server, "bannir", target, said, by, " est banni.");
     }
@@ -280,7 +280,7 @@ public final class Moderation {
 
     private static Component silenced(Entry entry) {
         long left = entry.until() - System.currentTimeMillis();
-        return Component.literal("Tu es muet" + (entry.until() == 0 ? "" : " encore " + Duration.say(left))
+        return Component.literal("Vous êtes muet" + (entry.until() == 0 ? "" : " encore " + Duration.say(left))
             + (entry.reason().isEmpty() ? "." : " : " + entry.reason())).withStyle(ChatFormatting.RED);
     }
 

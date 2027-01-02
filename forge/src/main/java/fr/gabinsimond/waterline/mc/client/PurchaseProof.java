@@ -111,7 +111,7 @@ final class PurchaseProof {
             if (answer.statusCode() == 200) {
                 Waterline.LOGGER.info("compte Minecraft vérifié par la capitainerie");
                 return new String[] {"Compte vérifié", "Bienvenue à bord, " + said.get("nom").getAsString()
-                    + ". Si le serveur te refuse, ferme le jeu et relance-le depuis le launcher."};
+                    + ". Si le serveur vous refuse, fermez le jeu et relancez-le depuis le launcher."};
             }
             Waterline.LOGGER.warn("preuve d'achat refusée ({})", answer.statusCode());
             return new String[] {"Compte non vérifié", said.get("erreur").getAsString()};
@@ -120,7 +120,7 @@ final class PurchaseProof {
         } catch (AuthenticationException | IOException | RuntimeException e) {
             Waterline.LOGGER.warn("preuve d'achat non envoyée ({})", e.toString());
         }
-        return new String[] {"Compte non vérifié", "Relance le jeu depuis le launcher."};
+        return new String[] {"Compte non vérifié", "Relancez le jeu depuis le launcher."};
     }
 
     /** La demande écrite par le launcher, ou {@code null} si le fichier est abîmé. */

@@ -13,6 +13,7 @@ import fr.gabinsimond.waterline.mc.folk.Talk;
 import fr.gabinsimond.waterline.mc.folk.Townsman;
 import fr.gabinsimond.waterline.mc.guide.Welcome;
 import fr.gabinsimond.waterline.mc.isle.IsleLedger;
+import fr.gabinsimond.waterline.mc.mooring.Ferryman;
 import fr.gabinsimond.waterline.mc.net.ContractView.Target;
 import fr.gabinsimond.waterline.mc.net.StepView;
 import fr.gabinsimond.waterline.mc.port.Goods;
@@ -528,6 +529,13 @@ public final class Quests {
         for (int i = 0; i < stage.goals().size() && (stage.kind() == Kind.CHASSER || stage.kind() == Kind.ALLER); i++) {
             if (log(player).left(tale.quest(), i) > 0) {
                 places.add(stage.kind() == Kind.CHASSER ? scene.preys().get(i).place() : scene.places().get(i));
+            }
+        }
+        if (scene.rowed() && !(player.getVehicle() instanceof Boat)) { // par l'eau : le ponton d'abord, s'il n'est pas déjà rendu
+            Ferryman.nearest(player).ifPresent(at -> places.removeIf(place ->
+                place.at().distToCenterSqr(player.position()) > at.distToCenterSqr(player.position())));
+            if (places.isEmpty()) {
+                return Ferryman.nearest(player).map(at -> new Target("Ponton des barques", at.getX(), at.getZ()));
             }
         }
         return places.stream().min(Comparator.comparingDouble(place -> place.at().distToCenterSqr(player.position())))

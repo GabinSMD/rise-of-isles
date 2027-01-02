@@ -7,15 +7,15 @@ import { reglages } from './suivi.js';
 /** À augmenter dès que l'installation crée autre chose : elle se refait alors seule, au rapport suivant du jeu. */
 const POSE = 2;
 
-const nom = { type: 3, name: 'nom', description: 'Pseudo Minecraft. Sans rien : toi', max_length: 16 };
+const nom = { type: 3, name: 'nom', description: 'Pseudo Minecraft. Sans rien : vous', max_length: 16 };
 const COMMANDES = [
-  { name: 'lier', description: 'Relier ton compte Minecraft',
+  { name: 'lier', description: 'Relier votre compte Minecraft',
     options: [{ type: 3, name: 'code', description: 'Le code reçu en tapant /lier en jeu', required: true, max_length: 20 }] },
-  { name: 'delier', description: 'Détacher ton compte Minecraft' },
+  { name: 'delier', description: 'Détacher votre compte Minecraft' },
   { name: 'serveur', description: 'Le serveur est-il ouvert ?' },
   { name: 'capitaine', description: "La fiche d'un joueur", options: [nom] },
   { name: 'equipage', description: "Les membres et les îles d'un équipage",
-    options: [{ type: 3, name: 'nom', description: 'Sans rien : le tien', autocomplete: true, max_length: 64 }] },
+    options: [{ type: 3, name: 'nom', description: 'Sans rien : le vôtre', autocomplete: true, max_length: 64 }] },
   { name: 'iles', description: 'Qui tient quoi, et qui mène' },
 ];
 
@@ -78,7 +78,7 @@ export async function installer(env, origine, maintenant) {
 
   const serveurs = await discord(env, 'GET', '/users/@me/guilds');
   const chez = serveurs.find(s => s.id === ancien.serveur) ?? (serveurs.length === 1 ? serveurs[0] : null);
-  if (!chez && serveurs.length) throw new Refus(409, 'Le bot est sur plusieurs serveurs Discord. Garde-le sur un seul.');
+  if (!chez && serveurs.length) throw new Refus(409, 'Le bot est sur plusieurs serveurs Discord. Gardez-le sur un seul.');
   if (!chez) {
     return { invitation: `https://discord.com/oauth2/authorize?client_id=${app.id}&scope=bot+applications.commands&permissions=${DROITS}` };
   }

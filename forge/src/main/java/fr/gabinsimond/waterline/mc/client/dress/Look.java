@@ -5,7 +5,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractSignEditScreen;
+import net.minecraft.client.gui.screens.inventory.BookEditScreen;
+import net.minecraft.client.gui.screens.inventory.BookViewScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
@@ -25,6 +28,7 @@ public final class Look {
     public static final int BARK = Palette.BARK;
     public static final int GREEN = Palette.GREEN;
     public static final int CORAL = Palette.CORAL;
+    public static final int SEA = Palette.SEA;
 
     static final int GLOW = Palette.GLOW;
     static final int VEIL = Palette.glass(0x24, SAIL);
@@ -73,6 +77,24 @@ public final class Look {
             new ResourceLocation(Waterline.MOD_ID, family + "_" + scale())));
     }
 
+    /** Un titre au milieu de l'écran de jeu, une ou deux fois plus grand, toujours dessiné au pixel près. */
+    private static MutableComponent banner(String text, int times) {
+        return Component.literal(text).withStyle(Style.EMPTY.withFont(
+            new ResourceLocation(Waterline.MOD_ID, "head_" + Math.min(SCALES, scale() * times))));
+    }
+
+    static int bannerWidth(String text, int times) {
+        return font().width(banner(text, times)) * times;
+    }
+
+    static void banner(GuiGraphics graphics, String text, int middle, int y, int times, int colour) {
+        graphics.pose().pushPose();
+        graphics.pose().translate(middle - bannerWidth(text, times) / 2f, y, 0);
+        graphics.pose().scale(times, times, 1);
+        draw(graphics, banner(text, times), 0, -HEAD_RISE, colour);
+        graphics.pose().popPose();
+    }
+
     private static int scale() {
         return Mth.clamp((int) Minecraft.getInstance().getWindow().getGuiScale(), 1, SCALES);
     }
@@ -99,6 +121,13 @@ public final class Look {
             return asked;
         }
         return PLAIN[scale()];
+    }
+
+    /** La couleur d'un message, telle qu'elle se lit sur nos cartes. Ni dans le monde, ni sur le papier d'un livre. */
+    public static int colour(int rgb) {
+        Screen screen = Minecraft.getInstance().screen;
+        return inWorld || !Dress.worn() || screen instanceof BookViewScreen || screen instanceof BookEditScreen
+            || screen instanceof AbstractSignEditScreen ? rgb : Palette.message(rgb);
     }
 
     /** Pancartes et noms au-dessus des têtes gardent les lettres de Minecraft : ils sont dans son monde. */

@@ -64,7 +64,7 @@ async function course() {
   const [{ equipages }, { iles }] = await Promise.all([lire('equipages'), lire('iles')]);
   if (!equipages.length) {
     hisser(null);
-    dire('La mer est libre', 'Aucun équipage pour l’instant. En jeu, tape /equipage et fonde le premier.', 'Découvrir le jeu', './#jeu');
+    dire('La mer est libre', 'Aucun équipage pour l’instant. En jeu, tapez /equipage et fondez le premier.', 'Découvrir le jeu', './#jeu');
     return;
   }
   document.body.classList.add('liste');
@@ -113,6 +113,6 @@ async function fiche() {
 (id === null ? course() : fiche()).catch(e => {
   hisser(null);
   if (e.code === 404) dire('Perdu en mer', 'Cet équipage n’existe pas, ou plus.', 'Voir les équipages', 'equipage');
-  else dire('Pas de vent', 'La capitainerie ne répond pas. Réessaie dans un instant.', 'Réessayer', location.href);
+  else dire('Pas de vent', 'La capitainerie ne répond pas. Réessayez dans un instant.', 'Réessayer', location.href);
 }).finally(() => $('contenu').removeAttribute('aria-busy'));
 })();
