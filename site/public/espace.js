@@ -33,12 +33,13 @@ const route = b => (b < 1000 ? `${b} m` : `${nombre.format(Math.round(b / 100) /
 const ordinal = n => (n === 1 ? '1er' : `${n}e`);
 const points = n => (n > 0 ? `+${n}` : `${n}`.replace('-', '−'));
 
-/** Le canevas du personnage. Un plus : sans skin, la page s'en passe. */
-async function portrait({ uuid, nom }) {
-  try {
-    $('portrait').replaceChildren(await window.personnage(`${SERVICE}skins/${uuid}`, nom));
-    $('portrait').hidden = false; document.body.classList.add('avec-portrait');
-  } catch { /* pas de skin, ou Mojang se tait */ }
+/** Le personnage, avec son skin. S'il ne vient pas, un matelot de chez nous tient la place. */
+async function portrait({ skin, nom }) {
+  const matelot = () => window.personnage('img/matelot.png', nom);
+  const dessin = await (skin ? window.personnage(`${SERVICE}skins/${skin}`, nom).catch(matelot) : matelot()).catch(() => null);
+  if (!dessin) return;
+  $('portrait').replaceChildren(dessin);
+  $('portrait').hidden = false; document.body.classList.add('avec-portrait');
 }
 
 function grade({ rang }) {

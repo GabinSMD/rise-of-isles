@@ -20,6 +20,7 @@ final class TallyLedger extends SavedData {
     private static final String FILE = "waterline_statistiques";
 
     private final Map<UUID, Tally> tallies = new HashMap<>();
+    private final Map<UUID, String> skins = new HashMap<>();
 
     static TallyLedger of(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(TallyLedger::load, TallyLedger::new, FILE);
@@ -34,6 +35,16 @@ final class TallyLedger extends SavedData {
     /** Vide pour qui n'est pas venu depuis que l'on compte. */
     Optional<Tally> peek(UUID player) {
         return Optional.ofNullable(tallies.get(player));
+    }
+
+    /** L'empreinte de son skin, telle qu'à sa dernière venue. */
+    Optional<String> skin(UUID player) {
+        return Optional.ofNullable(skins.get(player));
+    }
+
+    void wear(UUID player, Optional<String> skin) {
+        skin.ifPresentOrElse(print -> skins.put(player, print), () -> skins.remove(player));
+        setDirty();
     }
 
     @Override
@@ -51,6 +62,9 @@ final class TallyLedger extends SavedData {
             all.add(one);
         });
         tag.put("players", all);
+        CompoundTag worn = new CompoundTag();
+        skins.forEach((player, skin) -> worn.putString(player.toString(), skin));
+        tag.put("skins", worn);
         return tag;
     }
 
@@ -65,6 +79,8 @@ final class TallyLedger extends SavedData {
             ledger.tallies.put(one.getUUID("player"),
                 Tally.of(deeds, one.getLong("seconds"), one.getDouble("sailed"), one.getInt("lost")));
         }
+        CompoundTag worn = tag.getCompound("skins");
+        worn.getAllKeys().forEach(player -> ledger.skins.put(UUID.fromString(player), worn.getString(player)));
         return ledger;
     }
 }

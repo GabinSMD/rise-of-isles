@@ -60,7 +60,7 @@ interroger plus souvent.
 |---|---|
 | `GET /v1/etat` | serveur ouvert ou non, nombre de joueurs, annonce, maintenance |
 | `GET /v1/capitaines/{uuid ou pseudo}` | la fiche d'un joueur, sans sa part `prive` |
-| `GET /v1/skins/{uuid}` | l'image du skin d'un joueur connu, prise chez Mojang et gardée une heure ; 404 sans skin |
+| `GET /v1/skins/{empreinte}` | l'image d'un skin ; l'empreinte est le champ `skin` d'une fiche |
 | `GET /v1/equipages` | `{ "equipages": […] }`, avec le nombre de membres |
 | `GET /v1/equipages/{id}` | un équipage ; `membres` y devient la liste de leurs fiches, et `iles` ses îles |
 | `GET /v1/iles` | `{ "iles": […] }`, avec qui les tient |
@@ -97,7 +97,7 @@ il a changé.
                     // Le rang de saison. `suivant` est null pour une Légende ; `passees` : les saisons finies.
                     "rang": { "saison": 2, "titre": "Gabier", "experience": 320, "suivant": 650,
                               "passees": [ { "saison": 1, "titre": "Légende", "roi": true } ] },
-                    "renommee": "Corsaire",
+                    "renommee": "Corsaire", "skin": "cd3792df…", // l'empreinte de son image chez Mojang, absente sans skin
                     "exploits": [ { "id": "navire", "titre": "Navires coulés", "nombre": 3 } ],
                     // Rendu au joueur seul, par /v1/moi. Temps et route avancent par pas de dix minutes.
                     "prive": { "minutes": 130, "route": 12400, "navires": 2, "perdus": 1,
@@ -314,7 +314,8 @@ confirmé l'achat**. L'identifiant Minecraft reste le même : inventaires, équi
 - **Mettre en ligne la capitainerie avant le mod** : l'ancienne rendrait `prive` public.
 - Le personnage est dessiné sans bibliothèque (`site/public/personnage.js`), comme dans le launcher. [skinview3d](https://github.com/bs-community/skinview3d)
   (MIT) fait plus, mais charge three.js pour une seule image.
-- Le skin passe par la capitainerie : le navigateur du joueur n'appelle pas Mojang.
+- Le skin passe par la capitainerie : le navigateur du joueur n'appelle pas Mojang. Le jeu donne son empreinte à la connexion :
+  Mojang refuse (403) qu'un Worker demande un profil, mais sert l'image. Sans skin, un matelot de chez nous (`img/matelot.png`).
 
 ## L'équipe
 
