@@ -136,7 +136,7 @@ public class CannonBlock extends BaseEntityBlock {
         return switch (cycle.stage()) {
             case FOUL -> "Encrassé : main vide pour nettoyer.";
             case CLEAN -> "Propre : mettez une gargousse.";
-            case CHARGED -> cycle.charges() + " gargousse(s) sur 3 : une autre, ou le boulet.";
+            case CHARGED -> cycle.charges() + (cycle.charges() > 1 ? " gargousses" : " gargousse") + " sur 3 : une autre, ou le boulet.";
             case LOADED -> "Chargé : main vide pour s'asseoir et viser.";
         };
     }

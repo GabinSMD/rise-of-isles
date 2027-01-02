@@ -65,7 +65,7 @@ pas tout perdre à la première brèche. Une coque pleine coule.
 | **Gouvernail** | 2 planches et un lingot de fer, en colonne | Se mène depuis la barre, ou d'un clic droit : tribord, accroupi : bâbord. Sans vitesse, il ne fait rien |
 | **Ancre** | 6 lingots de fer : `I I`, `III`, ` I ` | Clic droit : mouille ou relève |
 
-Le navire avance **devant la barre** : placez-vous à l'arrière, face à l'étrave, et posez-la. Tout est dans l'onglet créatif **Waterline**.
+Le navire avance **devant la barre** : placez-vous à l'arrière, face à l'étrave, et posez-la. Tout est dans l'onglet créatif **Rise of Isles**.
 
 Arrêtent l'eau : planches, blocs pleins, escaliers, dalles, portes et trappes **fermées**. La
 laissent passer : torches, tapis, vitres, barrières, portes ouvertes.
@@ -631,7 +631,7 @@ et décompile Minecraft au premier build : compter 5 à 15 minutes et environ 2 
 ### Essayer le jar sur un vrai serveur
 
 ```bash
-python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.66.0.jar
+python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.67.0.jar
 ```
 
 Installe un serveur Forge jetable avec Valkyrien Skies et vérifie qu'un navire que personne ne regarde

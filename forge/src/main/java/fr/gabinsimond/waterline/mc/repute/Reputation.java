@@ -218,7 +218,7 @@ public final class Reputation {
     // ------------------------------------------------------------------ montrer
 
     public static int colour(Standing standing) {
-        return standing.wanted() ? 0xFF7A5C : standing.honoured() ? 0x8CC4F2 : 0xAAAAAA;
+        return standing.wanted() ? 0xFF9A6B : standing.honoured() ? 0x8CC4F2 : 0xAAAAAA;
     }
 
     /** Ce qui suit le nom d'un joueur dans la discussion : son rang, puis ce qu'on dit de lui. */

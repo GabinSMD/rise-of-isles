@@ -19,6 +19,7 @@ public final class Palette {
     public static final int BARK = 0xFF24160A;
     public static final int GREEN = 0xFF8FDC78;
     public static final int CORAL = 0xFFFF9A6B;
+    public static final int SEA = 0xFF8CC4F2;
 
     /** Notre ton pour chacun des 256 gris du jeu. */
     private static final int[] TONES = new int[256];
@@ -111,6 +112,24 @@ public final class Palette {
 
     public static int mist() {
         return mist;
+    }
+
+    /**
+     * Les couleurs que le jeu donne aux messages, trop vives pour nos cartes : chacune a la sienne chez nous. Le violet des
+     * objets rares reste, comme toute couleur choisie au ton près.
+     */
+    static int message(int rgb) {
+        return switch (rgb) {
+            case 0xFFFFFF -> SAIL & 0xFFFFFF;
+            case 0xFFAA00 -> GOLD & 0xFFFFFF;
+            case 0xFFFF55 -> GLOW & 0xFFFFFF;
+            case 0xFF5555, 0xAA0000 -> CORAL & 0xFFFFFF;
+            case 0x55FF55, 0x00AA00 -> GREEN & 0xFFFFFF;
+            case 0x55FFFF, 0x00AAAA, 0x5555FF, 0x0000AA -> SEA & 0xFFFFFF;
+            case 0xAAAAAA -> mist & 0xFFFFFF;
+            case 0x555555 -> faint & 0xFFFFFF;
+            default -> rgb;
+        };
     }
 
     /** Cette couleur, plus ou moins transparente. */

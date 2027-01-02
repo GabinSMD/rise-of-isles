@@ -545,7 +545,7 @@ class LauncherModelTest {
             val model = model(this, dir, engine = FakeDirect(known = false))
             model.check(); settle()
             model.act(); settle()
-            assertEquals("Connecte-toi avec Discord", model.game.problem())
+            assertEquals("Connectez-vous avec Discord", model.game.problem())
             Files.writeString(dir.resolve("jeu/compte"), "jeton")
             house.answer = 403 to """{"erreur":"Non."}"""
             model.act(); settle()

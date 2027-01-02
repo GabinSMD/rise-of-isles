@@ -185,21 +185,21 @@ private fun Beside(game: Game, notes: String?, onCopy: (Problem) -> Unit) {
         when (game) {
             Game.Checking -> Words("Un instant…")
             Game.UpToDate -> Words("Prêt à partir", color = Ink.Green)
-            Game.UpdateReady -> Words("Une mise à jour t'attend", notes?.ifBlank { null } ?: "Elle se pose toute seule.", Ink.Glow)
+            Game.UpdateReady -> Words("Une mise à jour vous attend", notes?.ifBlank { null } ?: "Elle se pose toute seule.", Ink.Glow)
             Game.NotInstalled -> Words("Première traversée", "Le jeu s'installe tout seul, puis s'ouvre.", Ink.Glow)
             is Game.Working -> {
                 Words(if (game.total > 1) "${game.label} : ${game.done} sur ${game.total}" else game.label)
                 Spacer(Modifier.size(8.dp))
                 Progress(game.done, game.total, Modifier.width(320.dp))
             }
-            Game.SigningIn -> Words("Connecte-toi dans ton navigateur", "Avec le compte Microsoft qui a Minecraft.")
+            Game.SigningIn -> Words("Connectez-vous dans votre navigateur", "Avec le compte Microsoft qui a Minecraft.")
             Game.Playing -> Words("Bon vent !", "Le jeu est ouvert.", Ink.Green)
             // Déjà ouvert, il ne relit pas la liste de ses installations.
             Game.HandedOver -> Words(
-                "Dans le lanceur Minecraft, clique sur Jouer", "$SERVER_NAME absent de la liste ? Quitte-le et recommence.", Ink.Green)
+                "Dans le lanceur Minecraft, cliquez sur Jouer", "$SERVER_NAME absent de la liste ? Quittez-le et recommencez.", Ink.Green)
             Game.Proving -> Words(
-                "Une seule fois : prouve que Minecraft est à toi",
-                "Lance le jeu, attends « Compte vérifié », ferme-le, puis reviens ici.", Ink.Glow)
+                "Une seule fois : prouvez que Minecraft est à vous",
+                "Lancez le jeu, attendez « Compte vérifié », fermez-le, puis revenez ici.", Ink.Glow)
             is Game.Blocked -> Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column { Words(game.problem.title, game.problem.remedy, Ink.Coral) }
                 Link("Copier le détail") { onCopy(game.problem) }

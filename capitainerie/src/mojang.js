@@ -16,7 +16,7 @@ async function demander(chemin) {
   const uuid = avecTirets(lu?.id);
   if (!estUuid(uuid) || !estNom(lu.name)) {
     console.error('mojang', chemin.split('?')[0], r?.status);
-    throw new Refus(503, 'Mojang ne répond pas. Réessaie dans un instant.');
+    throw new Refus(503, 'Mojang ne répond pas. Réessayez dans un instant.');
   }
   const skin = lu.properties?.find(p => p.name === 'textures' && p.signature);
   return { uuid, nom: lu.name, textures: skin?.value ?? null, signature: skin?.signature ?? null };

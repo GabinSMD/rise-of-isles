@@ -19,7 +19,7 @@ Page publique qui présente l'univers et l'objectif du serveur. HTML, CSS et Jav
 - Même allure que les écrans du jeu ([interfaces maison](../docs/superpowers/specs/2026-12-29-interfaces-maison.md)) : noir goudron, cartes sombres, coins en escalier, titres crème. Ni bois ni parchemin. L'or va à ce qui compte et à un seul bouton par vue.
 - La police gothique (Grenze Gotisch) ne sert qu'aux titres de deux à quatre mots. Tout le reste est en Hanken Grotesk.
 - Une animation montre le jeu (navire qui tangue, pavillon qui se déroule, coup de canon) ; elle ne sert jamais de simple décoration. Entrées jouées une seule fois, bouton Pause, et rien ne bouge si le système demande moins de mouvement.
-- On tutoie le joueur, comme dans les autres outils.
+- On vouvoie le joueur, comme dans le jeu et les autres outils. Seuls les habitants du jeu parlent à leur façon.
 - La page dit en haut que le serveur est en essai, et « Où en est-on ? » dit ce qui n'est pas encore jouable.
 - Séparer ce qui marche, ce qui est codé et ce qui est prévu, comme dans la feuille de route. Aucune date, aucun nombre de joueurs.
 - Une image calculée est annoncée comme une image de présentation ; une capture, comme une capture. Aucune de l'île de départ.

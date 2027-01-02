@@ -202,6 +202,6 @@ internal fun PhotoCard(photo: Photo, onOpen: () -> Unit) {
     Box(Modifier.fillMaxWidth().height(164.dp).pressable(source, true, Role.Button, Round, onOpen).clip(Round)) {
         Image(photo.image, contentDescription = null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.5f to Color.Transparent, 1f to Ink.Night.copy(alpha = .85f))))
-        BasicText("Ta dernière capture", Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 14.dp), style = text(16, bold = true))
+        BasicText("Votre dernière capture", Modifier.align(Alignment.BottomStart).padding(start = 20.dp, bottom = 14.dp), style = text(16, bold = true))
     }
 }

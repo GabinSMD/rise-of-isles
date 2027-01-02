@@ -32,7 +32,7 @@ const rafraichir = (base, compte, { uuid, nom, textures, signature }, maintenant
 /** POST /v1/moi/partie : de quoi lancer le jeu, ou de quoi prouver d'abord son achat. */
 export async function partie(requete, base, maintenant) {
   const launcher = porteur(requete), moi = await session(base, launcher, 'launcher', maintenant);
-  if (!moi) throw new Refus(401, 'Connecte-toi avec Discord.');
+  if (!moi) throw new Refus(401, 'Connectez-vous avec Discord.');
   const { compte } = moi;
   let j = await base.prepare(`SELECT j.uuid, j.nom, j.vu FROM joueurs j
     JOIN discord d ON d.compte = j.compte AND d.uuid = j.uuid WHERE j.compte = ?`).bind(compte).first();
@@ -58,12 +58,12 @@ const annonce = async preuve => (await empreinte(preuve)).slice(0, 40);
 export async function prouver(base, { preuve, nom }, maintenant) {
   if (typeof preuve !== 'string' || !estNom(nom)) throw new Refus(400, 'Preuve incomplète.');
   const moi = await session(base, preuve, 'preuve', maintenant);
-  if (!moi) throw new Refus(404, 'Preuve périmée. Relance le jeu depuis le launcher.');
+  if (!moi) throw new Refus(404, 'Preuve périmée. Relancez le jeu depuis le launcher.');
   const vu = await aRejoint(nom, await annonce(preuve));
   if (!vu) throw new Refus(403, "Mojang n'a pas confirmé ce compte Minecraft.");
   const deja = await relie(base, moi.compte);
   if (deja && deja.uuid !== vu.uuid) {
-    throw new Refus(409, `Ton Discord est déjà relié à ${deja.nom}. Tape /delier sur Discord pour en changer.`);
+    throw new Refus(409, `Votre Discord est déjà relié à ${deja.nom}. Tapez /delier sur Discord pour en changer.`);
   }
   await base.batch([inscrire(base, vu.uuid, vu.nom, maintenant), ...garder(base, moi.compte, vu, maintenant),
     ...attacher(base, vu.uuid, moi.compte, maintenant)]);

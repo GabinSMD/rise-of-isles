@@ -47,7 +47,12 @@ public final class Dress {
     private static final int SEA_WIDTH = 1600;
     private static final int SEA_HEIGHT = 840;
 
+    /** L'encre des bulles du coin, prévue pour un fond beige ou noir. */
+    private static final int TOAST_TITLE = 0x500050;
+    private static final int TOAST_NEWS = 0xFFFF00;
+
     private static volatile boolean worn;
+    private static boolean toasting;
 
     private Dress() {}
 
@@ -102,6 +107,12 @@ public final class Dress {
         if ((colour & 0xFFFFFF) == GAME_LEVEL) {
             return colour & 0xFF000000 | Look.GOLD & 0xFFFFFF;
         }
+        if (toasting && ((colour & 0xFFFFFF) == TOAST_TITLE || (colour & 0xFFFFFF) == TOAST_NEWS)) {
+            return colour & 0xFF000000 | Look.GOLD & 0xFFFFFF;
+        }
+        if ((colour & 0xFFFFFF) == 0xFFFFFF || toasting && (colour & 0xFFFFFF) == 0) {
+            return colour & 0xFF000000 | Look.SAIL & 0xFFFFFF;
+        }
         if (colour == GAME_LABEL) {
             Screen screen = Minecraft.getInstance().screen;
             if (screen != null && screen.getClass().getName().startsWith("net.minecraft.")) {
@@ -109,6 +120,10 @@ public final class Dress {
             }
         }
         return colour;
+    }
+
+    public static void toasting(boolean now) {
+        toasting = now;
     }
 
     /** Le nom d'un bouton du jeu. Trop long, il défile comme dans le jeu. */

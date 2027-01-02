@@ -60,6 +60,7 @@ final class Dresser {
         switch (name) {
             case "widgets" -> widgets(pixels, width);
             case "icons" -> brass(pixels, width);
+            case "toasts" -> toasts(pixels, width);
             // Le jeu assombrit lui-même le premier, huit fois ; pas le second.
             case "options_background" -> Arrays.fill(pixels, eightfold(Palette.hollow()));
             case "light_dirt_background" -> Arrays.fill(pixels, Palette.hollow());
@@ -209,6 +210,15 @@ final class Dresser {
             int in = fromEnd < SMALL.length ? SMALL[fromEnd] : 0;
             int row = (top + y) * width + left;
             Arrays.fill(pixels, row + in, row + w - in, colour);
+        }
+    }
+
+    /** Les bulles du coin : quatre fonds de 160 sur 32, dont deux clairs, deviennent la même carte. */
+    private static void toasts(int[] pixels, int width) {
+        tones(pixels, 0, pixels.length, 1);
+        for (int y = 0; y < 128; y += 32) {
+            pill(pixels, width, 0, y, 160, 32, Palette.glass(0xF0, Palette.ground()));
+            Arrays.fill(pixels, y * width + 2, y * width + 158, Palette.edge());
         }
     }
 

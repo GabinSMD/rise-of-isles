@@ -250,15 +250,15 @@ class Account(private val harbour: String, private val file: Path) {
         val TIMEOUT: Duration = Duration.ofSeconds(8)
         /** Elle attend elle-même Mojang, dix secondes au plus. */
         val HOUSE_TIMEOUT: Duration = Duration.ofSeconds(15)
-        const val LOST = "La connexion n'a pas abouti. Recommence."
-        const val TOO_LATE = "Connexion trop longue. Recommence."
+        const val LOST = "La connexion n'a pas abouti. Recommencez."
+        const val TOO_LATE = "Connexion trop longue. Recommencez."
         val TROUBLES = mapOf(
             "annule" to "Connexion annulée.",
             "panne" to "Discord ne répond pas.",
             "absent" to "La connexion n'est pas encore ouverte.")
         const val BACK = "<!doctype html><html lang=\"fr\"><meta charset=\"utf-8\"><title>Rise of Isles</title>" +
             "<body style=\"background:#12281c;color:#f6ecd9;font:600 1.5rem system-ui;display:grid;place-items:center;min-height:90vh\">" +
-            "<p>Tu peux fermer cette page et revenir au launcher.</p>"
+            "<p>Vous pouvez fermer cette page et revenir au launcher.</p>"
 
         fun random(): String = base64(ByteArray(32).also { SecureRandom().nextBytes(it) })
         fun challenge(secret: String) = base64(MessageDigest.getInstance("SHA-256").digest(secret.toByteArray()))

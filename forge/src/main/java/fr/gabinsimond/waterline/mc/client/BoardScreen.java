@@ -90,8 +90,8 @@ public final class BoardScreen extends Screen {
         Look.title(graphics, view.port(), left + 2, top + 10);
         Look.draw(graphics, Look.text("Contrats"), left + 9 + font.width(Look.head(view.port())), top + 12,
             Palette.mist());
-        Look.drawRight(graphics, Look.text(view.players() == 1 ? "Vous êtes seul en jeu"
-            : view.players() + " joueurs en jeu"), left + WIDTH - 2, top + 12, Palette.mist());
+        Look.drawRight(graphics, Look.text(view.players() == 1 ? "Vous êtes seul en mer"
+            : view.players() + " joueurs en mer"), left + WIDTH - 2, top + 12, Palette.mist());
         for (int i = 0; i < view.sheets().size() && i < 3; i++) {
             drawSheet(graphics, sheetLeft(i), top + SHEET_TOP, view.sheets().get(i));
         }

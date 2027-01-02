@@ -75,14 +75,18 @@ final class MarketWindow {
 
     private enum Tab { MARCHAND, LOTS, COMMANDES, COURS, AFFAIRES }
 
+    private static String count(int many, String one) {
+        return many == 0 ? "Aucun" + (one.equals("commande") ? "e " : " ") + one : many + " " + one + (many > 1 ? "s" : "");
+    }
+
     private Stall stall(Tab tab) {
         Stall stall = new Stall(ROWS);
         tab(stall, tab, Tab.MARCHAND, 45, PortRegistry.CRATE_ITEM.get(), "Le marchand", "Caisses et ravitaillement",
             one -> merchant());
-        tab(stall, tab, Tab.LOTS, 46, Items.CHEST, "Vendu par les marins", book.offers(isle, false).size() + " lot(s)",
+        tab(stall, tab, Tab.LOTS, 46, Items.CHEST, "Vendu par les marins", count(book.offers(isle, false).size(), "lot"),
             one -> offers(false, 0));
         tab(stall, tab, Tab.COMMANDES, 47, Items.WRITABLE_BOOK, "Cherché par les marins",
-            book.offers(isle, true).size() + " commande(s)", one -> offers(true, 0));
+            count(book.offers(isle, true).size(), "commande"), one -> offers(true, 0));
         tab(stall, tab, Tab.COURS, 49, Items.FILLED_MAP, "Les autres marchés", "Où acheter, où vendre", one -> elsewhere());
         Dues due = book.dues(player.getUUID());
         tab(stall, tab, Tab.AFFAIRES, 51, PortRegistry.DOUBLOON.get(), "Mes affaires",
@@ -491,7 +495,7 @@ final class MarketWindow {
                 List.of("Ce que vous vendez ou commandez", "arrive ici, dans tous les marchés")), one -> { });
         } else {
             stall.put(4, Stall.label(new ItemStack(PortRegistry.DOUBLOON.get()), "Tout retirer",
-                List.of(due.doubloons + " doublons", due.goods.size() + " lot(s)")), one -> settle());
+                List.of(due.doubloons + " doublons", count(due.goods.size(), "lot"))), one -> settle());
             for (int i = 0; i < Math.min(due.goods.size(), 36); i++) {
                 stall.put(9 + i, due.goods.get(i).copy(), one -> settle());
             }

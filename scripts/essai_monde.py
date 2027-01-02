@@ -5,7 +5,7 @@ Crée un monde « waterline:archipel », puis vérifie par RCON ce qu'un joueur 
 ports fondés, des îles à leur place, un chenal devant chaque quai, la carte rangée avec la
 sauvegarde, et au large des îles de tous les climats. Mesure aussi le temps de génération.
 
-    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.66.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--accessoires] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--proues] [--familiers] [--longue-vue] [--coffres] [--equilibre] [--phares]
+    python3 scripts/essai_monde.py forge/build/libs/waterline-forge-0.67.0.jar [dossier] [--joueur] [--conquete] [--traversee] [--carte] [--mer] [--trafic] [--appels] [--course] [--fantome] [--galion] [--galion-canon] [--vent] [--marins] [--pieces] [--accessoires] [--kraken] [--monstres] [--chantier] [--accueil] [--panel] [--faune] [--proues] [--familiers] [--longue-vue] [--coffres] [--equilibre] [--phares]
 
 Avec --joueur, un vrai client visite les îles, leurs mâts se dressent, et des captures sont posées dans le dossier.
 Avec --conquete en plus, il les prend, les ravitaille par mer, et la couronne survit à un redémarrage.
@@ -274,7 +274,7 @@ def conquer(rcon, isles):
         ship = anchor(rcon, isle, owed)
         foot(rcon, name)
         check(f"{name} : {owed} caisses livrées depuis un navire au large",
-              f"{owed} caisse(s) livrée(s). Tout y est" in essai.sailor(rcon, "ile ravitailler"))
+              f"{owed} caisses livrées. Tout y est" in essai.sailor(rcon, "ile ravitailler"))
         rcon(f"naval scuttle {ship}")
     essai.sailor(rcon, "couronne")
     time.sleep(2)

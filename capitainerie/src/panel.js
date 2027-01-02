@@ -178,7 +178,7 @@ export async function panel(requete, env, ctx, chemin, maintenant) {
   }
 
   const qui = await identite(requete, env, maintenant);
-  if (!qui) throw new Refus(401, 'Connecte-toi.');
+  if (!qui) throw new Refus(401, 'Connectez-vous.');
   if (adresse === 'GET tout') return json(await tout(env, qui, maintenant));
   if (adresse === 'POST ordres') {
     const reponse = json(await ordonner(env.BASE, qui, await corps(requete), maintenant));

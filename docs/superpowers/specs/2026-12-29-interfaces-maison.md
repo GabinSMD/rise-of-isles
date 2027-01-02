@@ -42,6 +42,23 @@ choix gagne : `waterline-couleur`, à côté du jeu, retient la couleur sur laqu
   montrent leur valeur sous le texte, et les listes laissent voir le monde au lieu d'un mur de terre.
 - Au tableau, les boutons ne sont dorés que s'il y a de quoi livrer.
 
+## Ce qui s'écrit par-dessus le monde
+
+`Notices` pose sur nos cartes ce que le jeu annonçait en lettres nues : la ligne au-dessus de la barre d'objets, les grands
+titres, la vie des monstres. `Dresser` et `MixinToastComponent` font de même pour les bulles du coin. Rien à faire
+côté serveur : `displayClientMessage`, les paquets de titre et `ServerBossEvent` suffisent, et les autres mods y passent aussi.
+
+Un message prend une couleur du jeu (`ChatFormatting`), jamais un code à lui : `Palette.message` la change en celle de nos
+cartes, à l'affichage. Or : ce qui compte. Rouge : un danger, un refus. Vert : c'est réussi. Gris : un détail.
+
+À voir sur les captures de `essai_serveur.py <jar> --joueur --annonces`.
+
+## Les mots
+
+- On vouvoie le joueur partout : jeu, site, capitainerie, launcher, Discord. Les habitants parlent à leur façon.
+- « En mer » plutôt que « en jeu » ou « en ligne » ; « navire », « équipage », « marin », « doublons ».
+- Un vrai pluriel (« 1 pan », « 3 pans »), jamais « pan(s) ». Ni tiret long, ni numéro interne. Une phrase finit par un point.
+
 ## Une police par échelle d'interface
 
 Le jeu dessine une police TrueType une fois, à la finesse `oversample`, puis l'étire sans la lisser. Si cette

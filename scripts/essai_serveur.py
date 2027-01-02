@@ -5,7 +5,7 @@ Installe Forge, Valkyrien Skies et Kotlin for Forge aux versions du manifeste, y
 construit, puis déroule par RCON ce qu'un joueur ferait : lancer un navire, hisser, percer,
 reboucher, désassembler. Bibliothèque standard seulement.
 
-    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.66.0.jar [dossier] [--joueur]
+    python3 scripts/essai_serveur.py forge/build/libs/waterline-forge-0.67.0.jar [dossier] [--joueur]
 
 Avec --joueur, un vrai client Minecraft rejoint le serveur (il faut un écran, réel ou Xvfb, xdotool
 et ImageMagick). Un navire dort tant que personne n'est à proximité : sans joueur, l'essai vérifie
@@ -24,6 +24,8 @@ Avec --bataille, un second client rejoint : blocus puis bataille entre deux équ
 puis rendue parce que l'assaut est annulé. Hors de l'essai
 automatique, car deux clients demandent une bonne machine.
 
+Avec --annonces, il reçoit seulement ce que le jeu écrit par-dessus le monde, à regarder sur les captures.
+
 Avec --rang, il gagne de l'expérience de saison, prend ses pavillons, porte un perroquet, et change de saison.
 
 Ne remplace pas l'essai en jeu : personne ne juge ici si c'est amusant.
@@ -41,6 +43,7 @@ WELCOME = "--accueil" in sys.argv
 TEAM_ONLY = "--equipe" in sys.argv
 RANK_ONLY = "--rang" in sys.argv
 PANEL = "--panel" in sys.argv
+NOTICES = "--annonces" in sys.argv
 LUCKPERMS = ("https://cdn.modrinth.com/data/Vebnzrzj/versions/AudvOzqV/LuckPerms-Forge-5.4.102.jar",
              "935beff65a4d248880e004ccb5fc2f1cc5d63d3f24870ff8d472cbefa31016da")
 WAKE_ONLY = PLAYER and "--reveil" in sys.argv
@@ -921,10 +924,10 @@ def isles(rcon):
     x, y, z = sump(rcon(f"naval debug {ship}"))
     for i in range(10):
         rcon(f"setblock {x + i % 5} {y + 3} {z + i // 5} waterline:crate{{Marchandise:\"sucre\"}}")
-    check("cinq caisses pour la sixième île", "5 caisse(s) livrée(s). Tout y est" in sailor(rcon, "ile ravitailler"))
+    check("cinq caisses pour la sixième île", "5 caisses livrées. Tout y est" in sailor(rcon, "ile ravitailler"))
     rcon("tp Essai 480.5 120 -40.5 0 30")
     time.sleep(1)
-    check("quatre pour la cinquième, sur place", "4 caisse(s) livrée(s). Tout y est" in sailor(rcon, "ile ravitailler"))
+    check("quatre pour la cinquième, sur place", "4 caisses livrées. Tout y est" in sailor(rcon, "ile ravitailler"))
     rcon("tp Essai 503.5 120 0.3 0 35")
     time.sleep(1)
     check("rien pour les quatre premières", "tout ce qu'il lui faut" in sailor(rcon, "ile ravitailler"))
@@ -1359,6 +1362,10 @@ def main():
                 sys.modules["essai_serveur"] = sys.modules[__name__]  # lancé en direct, ce module s'appelle __main__
                 import essai_panel
                 essai_panel.trial(rcon)
+            elif NOTICES:
+                sys.modules["essai_serveur"] = sys.modules[__name__]
+                import essai_annonces
+                essai_annonces.trial(rcon)
             else:
                 (team if TEAM_ONLY else trial)(rcon)
         check("le serveur tourne toujours", server.poll() is None)

@@ -109,7 +109,7 @@ public final class ModerationCommands {
         long now = System.nanoTime();
         Long last = LAST_REPORT.get(from.getUUID());
         if (last != null && now - last < BETWEEN_REPORTS) {
-            return answer(ctx, new Moderation.Outcome(false, "Attends un peu avant un autre signalement."));
+            return answer(ctx, new Moderation.Outcome(false, "Attendez un peu avant un autre signalement."));
         }
         Moderation.Outcome outcome = Moderation.report(from, text(ctx, "joueur"), text(ctx, "raison"));
         if (outcome.success()) {

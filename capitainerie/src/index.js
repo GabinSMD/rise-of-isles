@@ -93,7 +93,7 @@ export default {
       throw new Refus(404, 'Adresse inconnue.');
     } catch (e) {
       if (!(e instanceof Refus)) console.error(e);
-      return json({ erreur: e instanceof Refus ? e.message : 'La capitainerie a un souci. Réessaie dans un instant.' },
+      return json({ erreur: e instanceof Refus ? e.message : 'La capitainerie a un souci. Réessayez dans un instant.' },
         e instanceof Refus ? e.code : 500, publique ? ouverture : {});
     }
   },
