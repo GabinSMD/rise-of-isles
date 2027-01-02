@@ -68,6 +68,8 @@ object ManifestReader {
             checkLink(page.url)
         }
 
+        raw.launcher?.checked()
+
         val seen = mutableSetOf<String>()
         val mods = raw.mods.map { mod ->
             checkFileName(mod.file)

@@ -63,11 +63,17 @@ jobs:
         shell: pwsh
         run: launcher-ui/windows/essayer.ps1 (Get-Item sortie/*.exe).FullName "$env:RUNNER_TEMP\captures"
 
+      - name: Se mettre à jour seul
+        shell: pwsh
+        env:
+          PYTHONUTF8: '1'
+        run: python launcher-ui/essayer_maj.py launcher-ui/build/libs/rise-of-isles-launcher-windows-x64.jar "$env:RUNNER_TEMP\captures"
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: launcher-windows
           path: |
             sortie/*.exe
-            ${{ runner.temp }}/captures/*.png
+            ${{ runner.temp }}/captures/*
             launcher*/build/reports/tests/**

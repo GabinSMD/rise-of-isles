@@ -71,7 +71,7 @@ tasks.register('jarUnique', Jar) {
     archiveBaseName = 'rise-of-isles-launcher'
     archiveClassifier = cible
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-    manifest { attributes 'Main-Class': 'fr.gabinsimond.waterline.launcher.ui.MainKt' }
+    manifest { attributes 'Main-Class': 'fr.gabinsimond.waterline.launcher.ui.StartKt' }
     from sourceSets.main.output
     from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
     exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', '**/module-info.class'

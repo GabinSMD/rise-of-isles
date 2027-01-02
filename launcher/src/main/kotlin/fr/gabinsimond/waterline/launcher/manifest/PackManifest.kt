@@ -1,6 +1,45 @@
 package fr.gabinsimond.waterline.launcher.manifest
 
+import fr.gabinsimond.waterline.launcher.LauncherVersion
 import kotlinx.serialization.Serializable
+
+private val HEX_64 = Regex("[0-9a-f]{64}")
+
+/**
+ * La dernière version du launcher, que les launchers installés vont chercher seuls.
+ *
+ * @param files un jar par cible, nommée comme `-Pcible` : `macos-x64`, `windows-x64`…
+ */
+@Serializable
+data class LauncherRelease(
+    val version: String,
+    val files: Map<String, LauncherFile>,
+) {
+    /** Lui-même, une fois sûr que tout y est bien formé. */
+    fun checked(): LauncherRelease {
+        try {
+            LauncherVersion.parse(version)
+        } catch (e: IllegalArgumentException) {
+            throw ManifestException("version du launcher illisible : ${e.message}")
+        }
+        for ((target, file) in files) {
+            if (!file.url.startsWith("https://")) {
+                throw ManifestException("l'URL du launcher « $target » doit être en https")
+            }
+            if (!HEX_64.matches(file.sha256) || file.size < 0) {
+                throw ManifestException("empreinte ou taille invalide pour le launcher « $target »")
+            }
+        }
+        return this
+    }
+}
+
+@Serializable
+data class LauncherFile(
+    val url: String,
+    val sha256: String,
+    val size: Long,
+)
 
 /** Contrat entre le serveur et le launcher. Voir la spec §5. */
 @Serializable
@@ -13,6 +52,7 @@ data class PackManifest(
     val java: JavaInfo,
     val mods: List<ModEntry>,
     val links: Links = Links(),
+    val launcher: LauncherRelease? = null,
 ) {
     /** Le pack d'un joueur : sans les mods d'ambiance, s'il n'en veut pas. */
     fun with(extras: Boolean): PackManifest = if (extras) this else copy(mods = mods.filterNot { it.extra })

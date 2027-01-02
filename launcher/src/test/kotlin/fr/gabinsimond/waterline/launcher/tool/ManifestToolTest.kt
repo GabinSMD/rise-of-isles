@@ -76,4 +76,21 @@ class ManifestToolTest {
         dir.resolve("waterline.jar").writeBytes("x".toByteArray())
         ManifestReader.read(ManifestTool.stamp(template, dir).toByteArray())
     }
+
+    @Test
+    fun `stamps the launcher when its jar is there, and keeps it otherwise`(@TempDir dir: Path) {
+        dir.resolve("waterline.jar").writeBytes("x".toByteArray())
+        val announced = template.trimEnd().removeSuffix("}") + """, "launcher": { "version": "0.9.0", "files": {
+            "macos-x64": { "url": "https://waterline/files/launcher-mac.jar", "sha256": "${"0".repeat(64)}", "size": 0 } } } }"""
+        val bytes = "launcher".toByteArray()
+
+        val kept = ManifestReader.read(ManifestTool.stamp(announced, dir).toByteArray()).launcher!!
+        assertEquals("0".repeat(64), kept.files["macos-x64"]!!.sha256)
+
+        dir.resolve("launcher-mac.jar").writeBytes(bytes)
+        val stamped = ManifestReader.read(ManifestTool.stamp(announced, dir).toByteArray()).launcher!!
+        assertEquals("0.9.0", stamped.version)
+        assertEquals(Digest.sha256(bytes), stamped.files["macos-x64"]!!.sha256)
+        assertEquals(bytes.size.toLong(), stamped.files["macos-x64"]!!.size)
+    }
 }

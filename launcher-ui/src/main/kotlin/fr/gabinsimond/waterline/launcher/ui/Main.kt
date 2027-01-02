@@ -27,6 +27,7 @@ import fr.gabinsimond.waterline.launcher.net.Downloader
 import fr.gabinsimond.waterline.launcher.official.OfficialLauncher
 import fr.gabinsimond.waterline.launcher.server.Skins
 import fr.gabinsimond.waterline.launcher.state.Graphics
+import fr.gabinsimond.waterline.launcher.update.LauncherUpdate
 import java.awt.Color
 import java.awt.Component
 import java.awt.Container
@@ -48,24 +49,34 @@ import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
  * Le pack choisi à la construction (`-PpackUrl=…`). `-Dwaterline.manifeste=…` en désigne un autre ;
  * il doit être signé.
  */
-private fun packUrl(): String =
+internal fun packUrlOrNull(): String? =
     System.getProperty("waterline.manifeste")
         ?: Picture::class.java.getResource("/pack-url.txt")?.readText()?.trim()?.ifEmpty { null }
-        ?: error("aucune adresse de pack : construire avec -PpackUrl=… ou lancer avec -Dwaterline.manifeste=…")
+
+private fun packUrl(): String = packUrlOrNull()
+    ?: error("aucune adresse de pack : construire avec -PpackUrl=… ou lancer avec -Dwaterline.manifeste=…")
 
 private const val LOOK_EVERY_MILLIS = 30_000L
+private const val HOLDS_MILLIS = 5_000L
 private const val GAME_SHOWS_MILLIS = 10_000L
 private val SKIN_PAGE = URI.create("https://www.minecraft.net/fr-fr/msaprofile/mygames/editskin")
 private const val FOLLOW_EVERY_MILLIS = 2_000L
 
 fun main() = run { scope ->
     val downloader = Downloader()
+    loadedVersion()?.let {
+        scope.launch(Dispatchers.IO) {
+            delay(HOLDS_MILLIS)
+            runCatching { LauncherUpdate.confirm(updateDirectory(), it) }
+        }
+    }
     createModel(scope, gameDirectory(), OfficialLauncher.forThisMachine(), downloader) {
         PackSource(packUrl(), downloader).read()
     }
@@ -255,7 +266,7 @@ private fun machineMemory(): Int =
         ?.let { ((it.totalMemorySize + (1L shl 29)) shr 30).toInt() } ?: 8
 
 /** Le jeu du serveur vit à part : les mondes et les mods habituels du joueur n'y sont pas mêlés. */
-private fun gameDirectory(): Path {
+internal fun gameDirectory(): Path {
     val home = Path.of(System.getProperty("user.home"))
     return when (Os.current()) {
         Os.MACOS -> home.resolve("Library/Application Support/waterline")
